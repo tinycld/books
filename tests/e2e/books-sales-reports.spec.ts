@@ -15,6 +15,7 @@ import {
 import {
     AR_AGING_SHIPPED_KEY,
     CUSTOMER_BALANCE_SHIPPED_KEY,
+    INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY,
     SALES_BY_CUSTOMER_SHIPPED_KEY,
     SALES_BY_PRODUCT_SHIPPED_KEY,
 } from '~/tinycld/books/lib/shipped-reports'
@@ -990,16 +991,20 @@ test.describe('sales-reports: entry points and phone', () => {
         await expect.poll(() => titleRowChildren(none.fresh, 'customers-title')).toBe(1)
     })
 
-    test("the Products list's Sales report button opens the report for a reader, and hides with no report", async ({
+    // Inventory-reports spec §3.7: the list's Reports menu holds Sales by Product/Service.
+    test("the Products list's Reports menu opens the sales report for a reader, and hides with no report", async ({
         page,
     }) => {
         await fakeReadOnlyAccess(page)
         await openBooks(page, DESKTOP)
         await openProductsList(page)
-        const button = page.getByTestId('products-sales-report')
-        await expect(button).toHaveText('Sales report')
+        const button = page.getByTestId('products-reports-menu')
+        await expect(button).toHaveText('Reports')
         await expect(page.getByTestId('product-new-header')).toHaveCount(0)
         await button.click()
+        const sales = page.getByTestId('products-report-sales').filter({ visible: true })
+        await expect(sales).toHaveText('Sales by Product/Service')
+        await sales.click()
         await expect(page.getByTestId('report-screen')).toBeVisible()
         await expect(shownReportTitle(page)).toHaveText(SALES_BY_PRODUCT_TITLE)
 
@@ -1016,12 +1021,15 @@ test.describe('sales-reports: entry points and phone', () => {
         // Customers test).
         await expect
             .poll(
-                () => none.answered.some(filter => filter.includes(SALES_BY_PRODUCT_SHIPPED_KEY)),
-                'the Products list got its answer for the shipped Sales by Product/Service'
+                () =>
+                    [SALES_BY_PRODUCT_SHIPPED_KEY, INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY].every(
+                        key => none.answered.some(filter => filter.includes(key))
+                    ),
+                'the Products list got its answer for the shipped reports of its Reports menu'
             )
             .toBe(true)
         await expect(productEntries(none.fresh).first()).toBeVisible()
-        await expect(none.fresh.getByTestId('products-sales-report')).toHaveCount(0)
+        await expect(none.fresh.getByTestId('products-reports-menu')).toHaveCount(0)
         await expect.poll(() => titleRowChildren(none.fresh, 'products-title')).toBe(1)
     })
 

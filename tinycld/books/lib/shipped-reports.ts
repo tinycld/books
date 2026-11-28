@@ -25,6 +25,13 @@ export const STOCK_BY_BIN_SHIPPED_KEY = 'books.stock_by_bin'
 // Its Bin param (multi-pick of bin ids), as server/report_bins.go and the fixture's
 // STOCK_BY_BIN_PARAMS name it.
 export const STOCK_BY_BIN_BINS_PARAM = 'bins'
+// server/report_inventory_valuation.go registers the Inventory Valuation Summary, which
+// the Products and services list's Reports menu links, and the Inventory Valuation
+// Detail, which the item page's Stock tab links. server/report_stock_status.go registers
+// the Stock Status.
+export const INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY = 'books.inventory_valuation_summary'
+export const INVENTORY_VALUATION_DETAIL_SHIPPED_KEY = 'books.inventory_valuation_detail'
+export const STOCK_STATUS_SHIPPED_KEY = 'books.stock_status'
 export const SALES_BY_CUSTOMER_SHIPPED_KEY = 'books.sales_by_customer'
 export const SALES_BY_PRODUCT_SHIPPED_KEY = 'books.sales_by_product'
 // server/report_statements.go: the rows of a customer statement's PDF.
@@ -50,4 +57,11 @@ export function reportParamQuery(params: ReportParams): Record<string, string> {
     return Object.fromEntries(
         Object.entries(params).map(([id, value]) => [paramKey(id), paramQueryValue(value)])
     )
+}
+
+// The Inventory Valuation Detail's params with one item picked in its Item param
+// (`items`, a multi-pick of product ids, as server/report_inventory_valuation.go
+// inventoryItemsParam declares it).
+export function valuationDetailParams(itemId: string): ReportParams {
+    return { items: [itemId] }
 }

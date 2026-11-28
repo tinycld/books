@@ -22,7 +22,7 @@ async function expectOpenPurchaseOrdersShown(page: Page): Promise<void> {
 
 // The Purchase orders tab toolbar's report button: a ShippedReportButton whose id follows
 // the toolbar's `${area.testIdPrefix}-<part>` ids (`purchases-range`, `purchases-sort`) and
-// the list report button `products-sales-report`. A test id, not the text: a stacked list
+// the list Reports menu `products-reports-menu`. A test id, not the text: a stacked list
 // keeps a covered screen in the DOM.
 export const PURCHASE_ORDERS_REPORT_BUTTON = 'purchases-open-orders-report'
 

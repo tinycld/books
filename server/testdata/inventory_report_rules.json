@@ -1,0 +1,142 @@
+{
+    "labels": [
+        {
+            "case": "an item with a code",
+            "code": "MAIL-6X9",
+            "name": "Bubble mailers, 6 x 9 in",
+            "inactive": false,
+            "label": "MAIL-6X9 · Bubble mailers, 6 x 9 in"
+        },
+        {
+            "case": "an item with no code",
+            "code": "",
+            "name": "Shipping labels, 2 x 1 in, roll of 1000",
+            "inactive": false,
+            "label": "Shipping labels, 2 x 1 in, roll of 1000"
+        },
+        {
+            "case": "an inactive item with a code",
+            "code": "TAPE-48",
+            "name": "Packing tape, 48 mm",
+            "inactive": true,
+            "label": "TAPE-48 · Packing tape, 48 mm (inactive)"
+        },
+        {
+            "case": "an inactive item with no code",
+            "code": "",
+            "name": "Shipping labels, 2 x 1 in, roll of 1000",
+            "inactive": true,
+            "label": "Shipping labels, 2 x 1 in, roll of 1000 (inactive)"
+        }
+    ],
+    "moves": [
+        {
+            "case": "an opening move opens its adjustment",
+            "kind": "opening",
+            "source": "books_inventory_adjustments",
+            "document": "iadjopenmail001",
+            "documentNumber": "IA-6",
+            "transaction": "Opening stock",
+            "open": "books/inventory-adjustments/iadjopenmail001"
+        },
+        {
+            "case": "an invoice",
+            "kind": "sale",
+            "source": "books_invoices",
+            "document": "invoicedoc00001",
+            "documentNumber": "1042",
+            "transaction": "Invoice 1042",
+            "open": "books/invoices/invoicedoc00001"
+        },
+        {
+            "case": "a sales receipt",
+            "kind": "sale",
+            "source": "books_sales_receipts",
+            "document": "salesrcptdoc001",
+            "documentNumber": "1043",
+            "transaction": "Sales receipt 1043",
+            "open": "books/sales-receipts/salesrcptdoc001"
+        },
+        {
+            "case": "a credit memo",
+            "kind": "customer_return",
+            "source": "books_credit_memos",
+            "document": "creditmemodoc01",
+            "documentNumber": "CM-4",
+            "transaction": "Credit memo CM-4",
+            "open": "books/credit-memos/creditmemodoc01"
+        },
+        {
+            "case": "a refund receipt",
+            "kind": "customer_return",
+            "source": "books_refund_receipts",
+            "document": "refundrcptdoc01",
+            "documentNumber": "RR-2",
+            "transaction": "Refund receipt RR-2",
+            "open": "books/refund-receipts/refundrcptdoc01"
+        },
+        {
+            "case": "a bill",
+            "kind": "receipt",
+            "source": "books_bills",
+            "document": "billdocument001",
+            "documentNumber": "318",
+            "transaction": "Bill 318",
+            "open": "books/bills/billdocument001"
+        },
+        {
+            "case": "an expense",
+            "kind": "receipt",
+            "source": "books_expenses",
+            "document": "expensedocumen1",
+            "documentNumber": "EXP-9",
+            "transaction": "Expense EXP-9",
+            "open": "books/expenses/expensedocumen1"
+        },
+        {
+            "case": "a vendor credit",
+            "kind": "vendor_return",
+            "source": "books_vendor_credits",
+            "document": "vendorcreditdo1",
+            "documentNumber": "VC-3",
+            "transaction": "Vendor credit VC-3",
+            "open": "books/vendor-credits/vendorcreditdo1"
+        },
+        {
+            "case": "an inventory adjustment",
+            "kind": "adjustment",
+            "source": "books_inventory_adjustments",
+            "document": "iadjmanual00012",
+            "documentNumber": "IA-12",
+            "transaction": "Inventory adjustment IA-12",
+            "open": "books/inventory-adjustments/iadjmanual00012"
+        },
+        {
+            "case": "a document with no number gives the word alone",
+            "kind": "receipt",
+            "source": "books_bills",
+            "document": "billnonumber001",
+            "documentNumber": "",
+            "transaction": "Bill",
+            "open": "books/bills/billnonumber001"
+        },
+        {
+            "case": "a move whose source has no screen has no link",
+            "kind": "adjustment",
+            "source": "books_stock_imports",
+            "document": "stockimportdoc1",
+            "documentNumber": "SI-1",
+            "open": null
+        }
+    ],
+    "natural": [
+        { "case": "a digit run compares as a number", "before": "A-2", "after": "A-10" },
+        { "case": "case does not count", "before": "a-3", "after": "A-10" },
+        { "case": "between A-2 and A-10", "before": "A-2", "after": "a-3" },
+        { "case": "a2 and a-2: the dash sorts before the digit", "before": "a-2", "after": "a2" },
+        { "case": "leading zeros do not count", "before": "a-012", "after": "a-13" },
+        { "case": "a012 and a-012: the dash sorts before the digit", "before": "a-012", "after": "a012" },
+        { "case": "A-02 and A-2 tie", "same": ["A-02", "A-2"] },
+        { "case": "text order where no digit differs", "before": "Aisle 3", "after": "Back room" }
+    ]
+}

@@ -1,9 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { REPORT_GROUPS, reportGroup } from '../tinycld/books/lib/report-groups'
 import {
+    INVENTORY_VALUATION_DETAIL_SHIPPED_KEY,
+    INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY,
     OPEN_PURCHASE_ORDERS_SHIPPED_KEY,
     STOCK_BY_BIN_SHIPPED_KEY,
 } from '../tinycld/books/lib/shipped-reports'
+
+// Inventory-reports spec §2: the group `inventory` comes after `expenses` in the list order.
+describe('REPORT_GROUPS', () => {
+    it('lists Inventory after Expenses and before Accounting', () => {
+        expect(REPORT_GROUPS).toEqual([
+            'overview',
+            'sales',
+            'expenses',
+            'inventory',
+            'accounting',
+            'saved',
+        ])
+    })
+})
+
+describe('the inventory reports', () => {
+    it('are in the Inventory group', () => {
+        expect(reportGroup(INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY)).toBe('inventory')
+        expect(reportGroup(INVENTORY_VALUATION_DETAIL_SHIPPED_KEY)).toBe('inventory')
+    })
+})
 
 describe('reportGroup', () => {
     it('puts a saved report (no shipped key) in Saved, the last group', () => {

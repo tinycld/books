@@ -96,6 +96,9 @@ func Register(app *pocketbase.PocketBase) {
 	reports.RegisterShipped(expensesByVendorShipped())
 	reports.RegisterShipped(openPurchaseOrdersReport())
 	reports.RegisterShipped(stockByBinReport())
+	// The Detail first: the Summary's Asset value drills into it.
+	reports.RegisterShipped(inventoryValuationDetailReport())
+	reports.RegisterShipped(inventoryValuationSummaryReport())
 	reports.RegisterShipped(form1099Shipped())
 	reports.RegisterShipped(salesByCustomerShipped())
 	reports.RegisterShipped(salesByProductShipped())

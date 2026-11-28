@@ -163,6 +163,9 @@ describe('inventory-adjust seed fixture', () => {
             'IA-2',
             'IA-3',
             ...Object.values(SEED_ADJUSTMENT_IDS).map(id => adjustmentOf(id).number),
+            // The bubble mailers' opening adjustment (inventory-reports seed), made after
+            // the three above.
+            'IA-6',
         ])
         for (const id of [ADJUSTMENT_IDS.recost, ADJUSTMENT_IDS.noValue]) {
             const number = adjustmentOf(id).number

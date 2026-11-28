@@ -4,9 +4,14 @@ import { useId } from 'react'
 import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View } from 'react-native'
 import { useDetailSurface } from '../../hooks/useDetailSurface'
 import { type ItemPageState, useItemPage } from '../../hooks/useItemPage'
+import { useShippedReportHref } from '../../hooks/useShippedReportHref'
 import type { DetailSurface } from '../../lib/detail-surface'
 import { type ItemTab, SHOWN_ITEM_TABS } from '../../lib/item-page-tabs'
 import { PRODUCT_DISCARD_MESSAGE } from '../../lib/product-messages'
+import {
+    INVENTORY_VALUATION_DETAIL_SHIPPED_KEY,
+    valuationDetailParams,
+} from '../../lib/shipped-reports'
 import type { BooksProducts } from '../../types'
 import { type DocumentChrome, DocumentChromeContext } from '../documents/document-chrome'
 import { ListBanner } from '../ListBanner'
@@ -15,6 +20,7 @@ import { columnsFor } from '../party/page/party-page-layout'
 import { DiscardDialog, RecordFormBody } from '../RecordChild'
 import { RecordLoadingBody, RecordSurface } from '../RecordSurface'
 import { RecordTabs } from '../RecordTabs'
+import { ShippedReportButton } from '../reports/ShippedReportButton'
 import { CostLayers } from './CostLayers'
 import { ItemBinsTab } from './ItemBinsTab'
 import { ItemHeader } from './ItemHeader'
@@ -76,10 +82,35 @@ interface TabProps {
     gutterClass: string
 }
 
-// Cost layers and the movements, in the page's one scroll.
-function StockTab({ page, isPhone, gutterClass }: TabProps) {
+/**
+ * The Stock tab's toolbar: "Valuation detail", right-aligned, opens the Inventory
+ * Valuation Detail with this item picked (inventory-reports spec §2). The href is null
+ * while the report loads, when its read fails and when the reader has none: then the
+ * toolbar draws nothing and the live query shows the link once the report loads.
+ */
+function StockToolbar({ itemId, gutterClass }: { itemId: string; gutterClass: string }) {
+    const href = useShippedReportHref(
+        INVENTORY_VALUATION_DETAIL_SHIPPED_KEY,
+        valuationDetailParams(itemId)
+    )
+    if (href === null) return null
+    const rowClass = `flex-row justify-end ${gutterClass}`
+    return (
+        <View className={rowClass}>
+            <ShippedReportButton
+                href={href}
+                label="Valuation detail"
+                testID="item-valuation-detail"
+            />
+        </View>
+    )
+}
+
+// The toolbar, cost layers and the movements, in the page's one scroll.
+function StockTab({ page, record, isPhone, gutterClass }: TabProps & { record: BooksProducts }) {
     return (
         <View testID="item-stock-tab" className="gap-4 pb-6 pt-3">
+            <StockToolbar itemId={record.id} gutterClass={gutterClass} />
             <CostLayers stock={page.stock} gutterClass={gutterClass} />
             <StockMovementsList
                 moves={page.moves}

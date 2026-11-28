@@ -1820,6 +1820,9 @@ var shippedSpecSHA256 = map[string]string{
 	"books.statement_open_items":      "3750641961b4253d572d83d623c4db2f2b9571511de3ae1b206b4ee7e2f595e9",
 	"books.open_purchase_orders":      "1d6a39da1021b9e038dba4a50df4e68b66fb495bf918a3f74fb59b50865a8886",
 	"books.stock_by_bin":              "487077f3630d9076d3a16129ec923e77a3bc7113ceb0585ad835594664fd2730",
+	// Recorded when inventory-reports shipped them (checkpoint 1).
+	"books.inventory_valuation_summary": "c8e31d8b66d2d07296f31b64fa43eddd39330b3ab75b72d3e30bfcd511dbfa97",
+	"books.inventory_valuation_detail":  "9b86190ca74227e6027892b819f1a75b724f3184f71986b2a45c8701a98384f2",
 }
 
 func TestSourceAdditionsKeepShippedSpecs(t *testing.T) {
@@ -1830,6 +1833,7 @@ func TestSourceAdditionsKeepShippedSpecs(t *testing.T) {
 		vendorBalanceShipped(), expensesByVendorShipped(), salesByCustomerShipped(), salesByProductShipped(),
 		auditLogShipped(), statementBalanceForwardShipped(), statementOpenItemsShipped(),
 		openPurchaseOrdersReport(), stockByBinReport(),
+		inventoryValuationSummaryReport(), inventoryValuationDetailReport(),
 	}
 	if len(shipped) != len(shippedSpecSHA256) {
 		t.Errorf("%d shipped reports, %d recorded sums", len(shipped), len(shippedSpecSHA256))

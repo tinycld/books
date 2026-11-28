@@ -65,6 +65,11 @@ var shippedNotLive = map[string]bool{
 	// change with each stock move, and the bins and products that label
 	// them; it reads no journal line, so it stays live.
 	"books.stock_by_bin": false,
+	// Inventory-reports spec §3.1: each reads the stock moves and the
+	// products, not the journal lines, so a post, a void or an adjustment
+	// changes an open report with no reload: both stay live.
+	"books.inventory_valuation_summary": false,
+	"books.inventory_valuation_detail":  false,
 }
 
 // requireManual fails unless res is a manual run: marked, and with no topic.

@@ -1,7 +1,14 @@
 // The groups of the Books report list, in list order. A shipped report is in the group of
 // its key; a shipped report that is not in the map is in Accounting; a saved report (no
 // shipped key) is in Saved, after every shipped report.
-export const REPORT_GROUPS = ['overview', 'sales', 'expenses', 'accounting', 'saved'] as const
+export const REPORT_GROUPS = [
+    'overview',
+    'sales',
+    'expenses',
+    'inventory',
+    'accounting',
+    'saved',
+] as const
 
 export type ReportGroup = (typeof REPORT_GROUPS)[number]
 
@@ -22,6 +29,8 @@ const GROUP_OF_KEY: Record<string, ReportGroup> = {
     'books.form_1099': 'expenses',
     'books.open_purchase_orders': 'expenses',
     'books.stock_by_bin': 'expenses',
+    'books.inventory_valuation_summary': 'inventory',
+    'books.inventory_valuation_detail': 'inventory',
 }
 
 export function reportGroup(shippedKey: string): ReportGroup {

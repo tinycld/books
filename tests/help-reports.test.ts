@@ -708,9 +708,12 @@ describe('help/reports.md', () => {
             expect(oneSentence(/\bOrder\b/, /\bLargest sales\b/)).toBe(true)
         })
 
-        it("names the lists' entry points: the Reports button and the Sales report button", () => {
+        // Inventory-reports spec §3.7: the Products and services list has the Reports menu
+        // in place of the Sales report button.
+        it("names the lists' entry points: the Reports button and the Reports menu", () => {
             expect(oneSentence(/\bReports\b/, /\bCustomers list\b/)).toBe(true)
-            expect(oneSentence(/\bSales report\b/, /\bProducts and services\b/i)).toBe(true)
+            expect(oneSentence(/\bReports menu\b/, /\bProducts and services\b/i)).toBe(true)
+            expect(sales).not.toMatch(/\bpress Sales report\b/i)
         })
 
         it('writes no "Ctrl" and no hand-written host name', () => {

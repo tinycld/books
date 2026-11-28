@@ -350,7 +350,7 @@ On a phone, each row wraps onto lines in the table: the name and the Due date; t
 
 ## Read the sales reports
 
-To see what you sold in a period, open Reports and choose Sales by Customer or Sales by Product/Service. You can also press Reports at the top of the Customers list, then Sales by Customer. On the Products and services list, press Sales report at the top to open Sales by Product/Service. The heading shows your business name, the report's title and the period.
+To see what you sold in a period, open Reports and choose Sales by Customer or Sales by Product/Service. You can also press Reports at the top of the Customers list, then Sales by Customer. On the Products and services list, open the Reports menu at the top and choose Sales by Product/Service. The heading shows your business name, the report's title and the period.
 
 Sales by Customer shows what each customer bought, and Sales by Product/Service shows what you sold of each product and service.
 

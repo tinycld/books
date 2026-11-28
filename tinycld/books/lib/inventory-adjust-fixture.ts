@@ -324,8 +324,9 @@ export const BIN_TRANSFERS: BinTransferRecord[] = [
 // writes holds the number the server stamps on it (stampStockMoveNumbers): the seeded
 // bills follow the 13 earlier seeded bills (1014 to 1016), and the seeded adjustments
 // take IA-1 to IA-5 in the order seedInventory posts them (the openings of the labels,
-// the paper roll and the tape, then the replaced and the posted adjustment). The other
-// rows are the reference's only.
+// the paper roll and the tape, then the replaced and the posted adjustment); the
+// inventory-reports seed then posts IA-6, the bubble mailers' opening. The other rows are
+// the reference's only.
 export type StockMoveRecord = Pick<
     BooksStockMoves,
     | 'id'
@@ -689,8 +690,10 @@ export const ADJUSTMENTS: AdjustmentRecord[] = [
         id: ADJ.recost,
         status: 'posted',
         kind: 'recost',
-        // Reference only (the seed does not write it): a number no seeded row uses.
-        number: 'IA-6',
+        // Reference only (the seed does not write it): a number no seeded row uses. The
+        // inventory-reports seed takes IA-6 (the bubble mailers' opening), and its
+        // reference rows IA-7 and IA-8.
+        number: 'IA-9',
         date: '2026-11-10',
         source: 'books_bills',
         document: 'billstockmov318',
@@ -702,7 +705,7 @@ export const ADJUSTMENTS: AdjustmentRecord[] = [
         id: ADJ.noValue,
         status: 'posted',
         // Reference only (the seed does not write it): a number no seeded row uses.
-        number: 'IA-7',
+        number: 'IA-10',
         date: '2026-11-18',
         memo: 'Two cases found behind the bench',
         has_entry: false,

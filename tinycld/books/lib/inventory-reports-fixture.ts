@@ -30,7 +30,7 @@ import type {
     ResultRow,
     RunResult,
 } from '@tinycld/core/reports/lib/types'
-import type { BooksProducts } from '../types'
+import type { BooksBinTransfers, BooksProducts } from '../types'
 import {
     BIN_IDS,
     BIN_STOCK,
@@ -66,7 +66,7 @@ export const REPORT_BIN_IDS = {
     a10: 'bina10shelf0001',
 } as const
 
-export const REPORT_BINS_ADDED: BinRecord[] = [
+export const REPORT_BINS_ADDED = [
     {
         id: REPORT_BIN_IDS.a2,
         name: 'A-2',
@@ -83,7 +83,7 @@ export const REPORT_BINS_ADDED: BinRecord[] = [
         created: STAMP,
         updated: STAMP,
     },
-]
+] satisfies BinRecord[]
 
 export const REPORT_BINS: BinRecord[] = [...BINS, ...REPORT_BINS_ADDED]
 
@@ -103,21 +103,23 @@ export function reportBinLabel(id: string): string {
 
 // ---- Natural order (core change 3 owns the rule; this is the fixture's copy) ----
 
-const DIGITS_OR_TEXT = /(\d+)|(\D+)/g
+const DIGIT_RUN = /[0-9]+/g
+const MAX_NATURAL_DIGITS = 99
 
-// Text compared without regard to case, each run of digits as a number; leading zeros do
-// not count, so "A-02" and "A-2" tie.
+// The natural sort key, as core's reports.NaturalKey (server/reports/functions.go) makes
+// it: the folded text, with each run of digits written without its leading zeros as a
+// two-digit length and then the digits (at most 99 digits of a run).
+function naturalKey(text: string): string {
+    return text.toLowerCase().replace(DIGIT_RUN, run => {
+        const digits = run.replace(/^0+/, '').slice(0, MAX_NATURAL_DIGITS)
+        return `${String(digits.length).padStart(2, '0')}${digits}`
+    })
+}
+
+// The two texts' natural keys in plain text order: case does not count, a digit run
+// compares as a number and leading zeros do not count ("A-02" and "A-2" tie).
 export function compareNatural(a: string, b: string): number {
-    const left = a.toLowerCase().match(DIGITS_OR_TEXT) ?? []
-    const right = b.toLowerCase().match(DIGITS_OR_TEXT) ?? []
-    for (let k = 0; k < Math.min(left.length, right.length); k++) {
-        const x = left[k] ?? ''
-        const y = right[k] ?? ''
-        const bothNumbers = /^\d/.test(x) && /^\d/.test(y)
-        const diff = bothNumbers ? Number(x) - Number(y) : compareText(x, y)
-        if (diff !== 0) return diff
-    }
-    return left.length - right.length
+    return compareText(naturalKey(a), naturalKey(b))
 }
 
 // Code unit order, as SQLite's BINARY collation gives for folded text.
@@ -158,7 +160,7 @@ const ITEM = REPORT_ITEM_IDS
 
 // The seed creates it after the last seeded document. Its opening stock lands in its
 // default bin, A-10; a move between bins then puts 3 in A-2, so it is in two bins.
-export const BUBBLE_MAILERS: ReportItemRecord = {
+export const BUBBLE_MAILERS = {
     id: ITEM.mailers,
     type: 'inventory',
     name: 'Bubble mailers, 6 x 9 in',
@@ -180,7 +182,7 @@ export const BUBBLE_MAILERS: ReportItemRecord = {
     default_bin: REPORT_BIN_IDS.a10,
     low_stock: true,
     preferred_vendor: REPORT_VENDORS.paper.id,
-}
+} satisfies ReportItemRecord
 
 // The move between bins the seed writes for the mailers (books_bin_transfers): it changes
 // no value.
@@ -190,11 +192,14 @@ export const SEED_MAILERS_TRANSFER = {
     to_bin: REPORT_BIN_IDS.a2,
     quantity: 3,
     memo: 'Mailers for the packing table',
-} as const
+} as const satisfies Pick<
+    BooksBinTransfers,
+    'product' | 'from_bin' | 'to_bin' | 'quantity' | 'memo'
+>
 
 // The seed gives the label printer (no stock) a default bin, so Stock Status lists it at 0
 // in that bin (spec §3.4, Q21).
-export const SEED_PRINTER_DEFAULT_BIN = REPORT_BIN_IDS.a2
+export const SEED_PRINTER_DEFAULT_BIN = REPORT_BIN_IDS.a2 satisfies BooksProducts['default_bin']
 
 const OLD_LABELS: ReportItemRecord = {
     id: ITEM.oldLabels,
@@ -359,42 +364,49 @@ for (const item of REPORT_ITEMS) {
     }
 }
 
-const SALE_WORDS: Record<string, string> = {
+// The word of each document type a stock move names, as the Go report has them
+// (stockMoveSourceOptions, server/report_inventory.go).
+const SOURCE_WORDS: Record<string, string> = {
     books_invoices: 'Invoice',
     books_sales_receipts: 'Sales receipt',
+    books_credit_memos: 'Credit memo',
+    books_refund_receipts: 'Refund receipt',
+    books_bills: 'Bill',
+    books_expenses: 'Expense',
+    books_vendor_credits: 'Vendor credit',
+    books_inventory_adjustments: 'Inventory adjustment',
 }
 
-// The Transaction text (spec §3.3): the kind's word and the document's number.
-export function moveTransaction(move: StockMoveRecord): string {
-    switch (move.kind) {
-        case 'opening':
-            return 'Opening stock'
-        case 'receipt':
-            return `Bill ${move.document_number}`
-        case 'sale':
-            return `${SALE_WORDS[move.source] ?? 'Sale'} ${move.document_number}`
-        case 'customer_return':
-            return `Credit memo ${move.document_number}`
-        case 'vendor_return':
-            return `Vendor credit ${move.document_number}`
-        default:
-            return `Inventory adjustment ${move.document_number}`
-    }
+// The Transaction text (spec §3.3), as stockMoveTransaction (server/
+// report_inventory_valuation.go) makes it: "Opening stock" for an opening move, else the
+// source's word and the document's number, the word alone when the document has no
+// number. A source with no word has no text.
+export function moveTransaction(move: StockMoveRecord): string | null {
+    if (move.kind === 'opening') return 'Opening stock'
+    const word = SOURCE_WORDS[move.source]
+    if (word === undefined) return null
+    if (move.document_number === '') return word
+    return `${word} ${move.document_number}`
 }
 
-// The route segment of each document kind (server/entry_routes.json).
+// The route segment of each document type a stock move names (server/entry_routes.json).
 const MOVE_ROUTES: Record<string, string> = {
     books_invoices: 'invoices',
     books_sales_receipts: 'sales-receipts',
     books_credit_memos: 'credit-memos',
+    books_refund_receipts: 'refund-receipts',
     books_bills: 'bills',
+    books_expenses: 'expenses',
     books_vendor_credits: 'vendor-credits',
     books_inventory_adjustments: 'inventory-adjustments',
 }
 
-// The app path a move row opens (spec §3.6).
-export function moveOpenPath(move: StockMoveRecord): string {
-    return `books/${MOVE_ROUTES[move.source]}/${move.document}`
+// The app path a move row opens (spec §3.6), as stockMoveOpenPath makes it; none for a
+// source with no screen.
+export function moveOpenPath(move: StockMoveRecord): string | undefined {
+    const route = MOVE_ROUTES[move.source]
+    if (route === undefined) return undefined
+    return `books/${route}/${move.document}`
 }
 
 // Value ÷ quantity, both without sign, to whole cents; null on a revaluation.
@@ -405,7 +417,13 @@ function unitCost(move: Pick<StockMoveRecord, 'quantity' | 'value'>): number | n
 
 const blankZero = (value: number): number | null => (value === 0 ? null : value)
 
-const groupId = (item: ReportItemRecord) => `g:${JSON.stringify([item.id])}`
+// The engine keys an item's rows by the item, then the currency (assemble.go rowKey),
+// and the Total by the currency alone.
+const itemKey = (item: ReportItemRecord) => [item.id, CURRENCY]
+
+const groupId = (item: ReportItemRecord) => `g:${JSON.stringify(itemKey(item))}`
+
+const TOTAL_ID = `total:${JSON.stringify([CURRENCY])}`
 
 function itemParam(header: string): ParamDef {
     return {
@@ -544,7 +562,7 @@ function summaryMoveRow(section: string, move: StockMoveRecord): ResultRow {
         id: `d:${move.id}`,
         kind: 'detail',
         depth: 1,
-        label: `${move.date} · ${moveTransaction(move)}`,
+        label: `${move.date} · ${moveTransaction(move) ?? ''}`,
         section,
         open: moveOpenPath(move),
         cells: {
@@ -566,7 +584,7 @@ function summaryRows(item: ReportItemRecord, total: number, isOpen: boolean): Re
         depth: 0,
         level: 1,
         label: reportItemLabel(item),
-        groupKey: [item.id],
+        groupKey: itemKey(item),
         expanded: isOpen,
         canExpand: true,
         ...(item.inactive ? { muted: true } : {}),
@@ -594,7 +612,7 @@ export function valuationSummaryResult(input: ValuationSummaryInput = {}): RunRe
     const total = items.reduce((sum, item) => sum + item.stock_value, 0)
     const open = input.open ?? []
     const totalRow: ResultRow = {
-        id: 'total:[]',
+        id: TOTAL_ID,
         kind: 'total',
         depth: 0,
         label: 'Total',
@@ -758,23 +776,23 @@ function detailRows(section: DetailSection): ResultRow[] {
         depth: 0,
         level: 1,
         label,
-        groupKey: [item.id],
+        groupKey: itemKey(item),
         expanded: true,
         canExpand: true,
         ...(item.inactive ? { muted: true } : {}),
         cells: figures,
     }
     const opening: ResultRow = {
-        id: `opening:${JSON.stringify([item.id])}`,
+        id: `opening:${JSON.stringify(itemKey(item))}`,
         kind: 'opening',
         depth: 1,
         label: 'Beginning balance',
         section: id,
-        groupKey: [item.id],
+        groupKey: itemKey(item),
         cells: { on_hand: beginning.quantity, asset_value: beginning.value },
     }
     const subtotal: ResultRow = {
-        id: `s:${JSON.stringify([item.id])}`,
+        id: `s:${JSON.stringify(itemKey(item))}`,
         kind: 'subtotal',
         depth: 0,
         level: 1,
@@ -789,7 +807,7 @@ export function valuationDetailResult(): RunResult {
     const sections = [...REPORT_ITEMS].sort(byName).map(detailSection).filter(isDetailShown)
     const moves = sections.flatMap(section => section.moves)
     const totalRow: ResultRow = {
-        id: 'total:[]',
+        id: TOTAL_ID,
         kind: 'total',
         depth: 0,
         label: 'Total',
