@@ -1,20 +1,19 @@
-import type { ParamDef } from '@tinycld/core/reports/lib/spec'
 import { parseViewOptions } from '@tinycld/core/reports/lib/view-url'
 import { describe, expect, it } from 'vitest'
-import { stockInBinParams } from '~/tinycld/books/lib/bin-list'
+import { countSheetParams } from '~/tinycld/books/lib/bin-list'
 import { BIN_IDS } from '~/tinycld/books/lib/inventory-adjust-fixture'
 import {
     BUBBLE_MAILERS,
+    STOCK_STATUS_PARAMS,
     VALUATION_DETAIL_PARAMS,
 } from '~/tinycld/books/lib/inventory-reports-fixture'
+import * as shippedReports from '~/tinycld/books/lib/shipped-reports'
 import {
     INVENTORY_VALUATION_DETAIL_SHIPPED_KEY,
     INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY,
     OPEN_PURCHASE_ORDERS_SHIPPED_KEY,
     RECONCILIATION_REPORT_SHIPPED_KEY,
     reportParamQuery,
-    STOCK_BY_BIN_BINS_PARAM,
-    STOCK_BY_BIN_SHIPPED_KEY,
     STOCK_STATUS_SHIPPED_KEY,
     valuationDetailParams,
 } from '~/tinycld/books/lib/shipped-reports'
@@ -47,22 +46,21 @@ describe('reportParamQuery', () => {
     })
 })
 
-// Inventory-adjust spec §3.7: the row menu's Stock in this bin opens the Stock by Bin
-// Location (§3.9) with this bin picked. The Bin param as server/report_bins.go
-// stockByBinParams declares it: a multi-pick choice over books.bins.
-const BINS_PARAM_DEF: ParamDef = {
-    id: STOCK_BY_BIN_BINS_PARAM,
-    type: 'choice',
-    label: 'Bin',
-    multiple: true,
-    header: 'Bin: {label}',
-    optionsFrom: { source: 'books.bins', value: [{ field: 'id' }], label: [{ field: 'name' }] },
-}
+// Inventory-reports spec §3.4 "Bin locations tab": the Count sheet links open Stock Status
+// with View = Count sheet, Order = Bin and, from a bin row, that bin picked. The params as
+// the fixture holds them (STOCK_STATUS_PARAMS, equal to server/testdata/stock_status_spec.json).
+describe('the Count sheet links', () => {
+    it("are read by core's report view as the Count sheet in the Bin order", () => {
+        const search = reportParamQuery(countSheetParams())
+        const params = parseViewOptions(STOCK_STATUS_PARAMS, search).params
+        expect(params.view).toEqual({ kind: 'choice', values: ['count'] })
+        expect(params.order).toEqual({ kind: 'choice', values: ['bin'] })
+        expect(params.bins).toBeUndefined()
+    })
 
-describe('the Stock in this bin link', () => {
-    it("is read by core's report view with the bin picked", () => {
-        const search = reportParamQuery(stockInBinParams(BIN_IDS.aisle3))
-        expect(parseViewOptions([BINS_PARAM_DEF], search).params[STOCK_BY_BIN_BINS_PARAM]).toEqual({
+    it("are read by core's report view with a row's bin picked", () => {
+        const search = reportParamQuery(countSheetParams(BIN_IDS.aisle3))
+        expect(parseViewOptions(STOCK_STATUS_PARAMS, search).params.bins).toEqual({
             kind: 'choice',
             values: [BIN_IDS.aisle3],
         })
@@ -77,11 +75,13 @@ describe('OPEN_PURCHASE_ORDERS_SHIPPED_KEY', () => {
     })
 })
 
-// Inventory-adjust spec §3.9: the Bin locations tab and its row menu link the shipped
-// Stock by Bin Location by the key server/report_bins.go registers.
-describe('STOCK_BY_BIN_SHIPPED_KEY', () => {
-    it("is the server's shipped key", () => {
-        expect(STOCK_BY_BIN_SHIPPED_KEY).toBe('books.stock_by_bin')
+// Inventory-reports spec §3.4 (Q19): Stock Status replaces Stock by Bin Location, so its
+// key and Bin param name are gone.
+describe('Stock by Bin Location', () => {
+    it('has no key and no Bin param name any more', () => {
+        expect(Object.keys(shippedReports)).not.toContain('STOCK_BY_BIN_SHIPPED_KEY')
+        expect(Object.keys(shippedReports)).not.toContain('STOCK_BY_BIN_BINS_PARAM')
+        expect(Object.values(shippedReports)).not.toContain('books.stock_by_bin')
     })
 })
 

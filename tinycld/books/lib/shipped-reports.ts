@@ -19,16 +19,11 @@ export const FORM_1099_SHIPPED_KEY = 'books.form_1099'
 // server/report_purchase_orders.go registers the Open Purchase Orders, which the
 // Purchase orders tab's toolbar and the Vendors list's Reports menu link.
 export const OPEN_PURCHASE_ORDERS_SHIPPED_KEY = 'books.open_purchase_orders'
-// server/report_bins.go registers the Stock by Bin Location, which the Bin locations tab's
-// toolbar and its row menu's Stock in this bin link.
-export const STOCK_BY_BIN_SHIPPED_KEY = 'books.stock_by_bin'
-// Its Bin param (multi-pick of bin ids), as server/report_bins.go and the fixture's
-// STOCK_BY_BIN_PARAMS name it.
-export const STOCK_BY_BIN_BINS_PARAM = 'bins'
 // server/report_inventory_valuation.go registers the Inventory Valuation Summary, which
 // the Products and services list's Reports menu links, and the Inventory Valuation
 // Detail, which the item page's Stock tab links. server/report_stock_status.go registers
-// the Stock Status.
+// the Stock Status, which the Reports menu and the Bin locations tab's Count sheet links
+// (lib/bin-list.ts countSheetParams).
 export const INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY = 'books.inventory_valuation_summary'
 export const INVENTORY_VALUATION_DETAIL_SHIPPED_KEY = 'books.inventory_valuation_detail'
 export const STOCK_STATUS_SHIPPED_KEY = 'books.stock_status'
@@ -41,7 +36,7 @@ export const STATEMENT_OPEN_ITEMS_SHIPPED_KEY = 'books.statement_open_items'
 export const RECONCILIATION_REPORT_SHIPPED_KEY = 'books.reconciliation_report'
 
 // A report link's params by param id: a string for a single value, a list for a
-// multi-pick param (as the Stock by Bin's Bin).
+// multi-pick param (as the Stock Status's Bin).
 export type ReportParams = Record<string, string | readonly string[]>
 
 // A param value as core's report view reads it from the URL: a string as given, a list as

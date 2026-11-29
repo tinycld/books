@@ -6,10 +6,18 @@ import { describe, expect, it } from 'vitest'
 import type { StockMoveRecord } from '~/tinycld/books/lib/inventory-adjust-fixture'
 import {
     BUBBLE_MAILERS,
+    COUNT_SHEET_COLUMNS,
     compareNatural,
+    LOW_STOCK_WORDS,
     moveOpenPath,
     moveTransaction,
     reportItemLabel,
+    STOCK_STATUS_COLUMNS,
+    STOCK_STATUS_DESCRIPTION,
+    STOCK_STATUS_DISPLAY,
+    STOCK_STATUS_EMPTY,
+    STOCK_STATUS_PARAMS,
+    STOCK_STATUS_TITLE,
     VALUATION_DETAIL_COLUMNS,
     VALUATION_DETAIL_DESCRIPTION,
     VALUATION_DETAIL_DISPLAY,
@@ -23,6 +31,7 @@ import {
     VALUATION_SUMMARY_PARAMS,
     VALUATION_SUMMARY_TITLE,
 } from '~/tinycld/books/lib/inventory-reports-fixture'
+import { STOCK_STATUS_SHIPPED_KEY } from '~/tinycld/books/lib/shipped-reports'
 
 // The Go shipped reports (server/report_inventory_valuation.go) and this fixture hold the
 // same texts, params, columns and display. Both are compared with
@@ -113,6 +122,58 @@ describe('Inventory Valuation Detail fixture against the shared spec file', () =
 
     it('draws the rows with the display the report ships with', () => {
         expect(VALUATION_DETAIL_DISPLAY).toEqual(file.display)
+    })
+})
+
+// The Go shipped Stock Status (server/report_stock_status.go) and this fixture hold the
+// same texts, params, columns of each view and display: both are compared with
+// server/testdata/stock_status_spec.json (TestStockStatusMatchesSharedSpecFile reads it).
+type StockStatusFile = Omit<SpecEntry, 'columns'> & {
+    lowStockWords: string
+    columns: { id: string; label: string }[]
+    countSheetColumns: { id: string; label: string }[]
+}
+
+const stockStatusFile: StockStatusFile = JSON.parse(
+    readFileSync(testdata('stock_status_spec.json'), 'utf8')
+)
+
+describe('Stock Status fixture against the shared spec file', () => {
+    it('has the key the report ships with', () => {
+        expect(stockStatusFile.key).toBe(STOCK_STATUS_SHIPPED_KEY)
+    })
+
+    it('has the title, description, empty text and low words the report ships with', () => {
+        expect(STOCK_STATUS_TITLE).toBe(stockStatusFile.title)
+        expect(STOCK_STATUS_DESCRIPTION).toBe(stockStatusFile.description)
+        expect(STOCK_STATUS_EMPTY).toBe(stockStatusFile.emptyText)
+        expect(LOW_STOCK_WORDS).toBe(stockStatusFile.lowStockWords)
+    })
+
+    it('has the param ids, labels, headers, defaults and option values the report ships with', () => {
+        expect(STOCK_STATUS_PARAMS.map(paramShape)).toEqual(stockStatusFile.params)
+        expect(STOCK_STATUS_PARAMS.map(param => param.id)).toEqual([
+            'view',
+            'show',
+            'bins',
+            'vendors',
+            'order',
+        ])
+    })
+
+    it('has the column ids and labels of each view the report ships with', () => {
+        expect(STOCK_STATUS_COLUMNS.map(columnShape)).toEqual(stockStatusFile.columns)
+        expect(COUNT_SHEET_COLUMNS.map(columnShape)).toEqual(stockStatusFile.countSheetColumns)
+        expect(COUNT_SHEET_COLUMNS.map(column => column.id)).toEqual([
+            'name',
+            'bin',
+            'in_bin',
+            'counted',
+        ])
+    })
+
+    it('draws the rows with the display the report ships with', () => {
+        expect(STOCK_STATUS_DISPLAY).toEqual(stockStatusFile.display)
     })
 })
 

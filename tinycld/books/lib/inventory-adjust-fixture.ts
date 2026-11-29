@@ -13,13 +13,6 @@
 // Every row type is the generated type of its collection (migration 2100000049 adds the
 // bin collections and columns), so tsc checks each column.
 
-import type { ParamDef, ReportSpec } from '@tinycld/core/reports/lib/spec'
-import type {
-    ResolvedParam,
-    ResultColumn,
-    ResultRow,
-    RunResult,
-} from '@tinycld/core/reports/lib/types'
 import type {
     BooksBinStock,
     BooksBins,
@@ -234,7 +227,9 @@ export const INVENTORY_PRINTER: InventoryItemRecord = {
     id: ITEM.printer,
     type: 'inventory',
     name: 'Thermal label printer',
-    code: 'THERMAL',
+    // The seed leaves the code empty (products-services-fixture), so the server derives it
+    // from the name's initials (server/record_codes.go; suggestedBase in record-code.ts).
+    code: 'TLP',
     vendor_part_no: '',
     price: 0,
     cost: 28_900,
@@ -974,7 +969,6 @@ export const INVENTORY_TEXTS = {
     moveTooMany: 'Aisle 3, shelf B holds 32. Move 32 or fewer.',
     movementsEmpty: 'No stock movements yet. Post a bill, or adjust the stock.',
     noLowItems: 'No items are low on stock.',
-    reportEmpty: 'No stock in a bin location',
     // A server refusal of a post, shown on its line ("Line n: …").
     lineRefusal: 'Line 3: A quantity increase cannot have a value below 0.',
     // The Void confirm (spec §3.4 "Void: confirm …"), its title and its question.
@@ -987,140 +981,3 @@ export const INVENTORY_TEXTS = {
     recostNotice: 'Books made this adjustment when the cost of Bill 318 changed.',
     closedPeriod: 'The books are closed through June 30, 2026. Choose a later date.',
 } as const
-
-// ---- The Stock by Bin Location report (spec §3.9) as static core types ----
-
-export const STOCK_BY_BIN_TITLE = 'Stock by Bin Location'
-export const STOCK_BY_BIN_DESCRIPTION = 'Quantity on hand of each item, by the bin it is in.'
-export const STOCK_BY_BIN_HEADING = 'Harbor Lane Design LLC'
-
-export const STOCK_BY_BIN_PARAMS: ParamDef[] = [
-    {
-        id: 'bins',
-        type: 'choice',
-        label: 'Bin',
-        multiple: true,
-        header: 'Bin: {label}',
-        optionsFrom: {
-            source: 'books.bins',
-            value: [{ field: 'id' }],
-            label: [{ field: 'name' }],
-        },
-    },
-    {
-        id: 'order',
-        type: 'choice',
-        label: 'Order',
-        options: [
-            { value: 'name', label: 'Item name' },
-            { value: 'code', label: 'Item code' },
-        ],
-        default: 'name',
-    },
-]
-
-// One group, Bin, open at the start, with no subtotal row (the bin row holds its count).
-export const STOCK_BY_BIN_GROUPS: { subtotals?: boolean; open: boolean }[] = [{ open: true }]
-
-// One line where a row is 420 px or wider; a narrower row takes two lines: the label alone
-// over all three tracks, then the bin's item count, Quantity and Reorder point.
-export const STOCK_BY_BIN_DISPLAY: NonNullable<ReportSpec['display']> = {
-    oneLine: { minWidth: '420px' },
-    columns: {
-        name: { whiteSpace: 'normal', lineClamp: 3 },
-    },
-    layouts: [
-        {
-            width: 'mobile',
-            tracks: 3,
-            cells: [
-                { col: 'name', line: 1, span: 3 },
-                { col: 'items', line: 2 },
-                { col: 'quantity', line: 2 },
-                { col: 'reorder_point', line: 2 },
-            ],
-        },
-    ],
-}
-
-export const STOCK_BY_BIN_COLUMNS: ResultColumn[] = [
-    { id: 'name', label: 'Bin', type: 'text' },
-    // A bin row's count of its items as text ("1 item", "<n> items"); blank on an item row.
-    { id: 'items', label: 'Items', type: 'text' },
-    { id: 'quantity', label: 'Quantity', type: 'number' },
-    { id: 'reorder_point', label: 'Reorder point', type: 'number' },
-]
-
-function reportBins(): string[] {
-    const ids = [...new Set(BIN_STOCK.filter(row => row.quantity !== 0).map(row => row.bin))]
-    // No bin sorts last, as a blank group key does.
-    return ids.sort((a, b) => {
-        if (a === NO_BIN) return 1
-        if (b === NO_BIN) return -1
-        return binLabel(a).localeCompare(binLabel(b))
-    })
-}
-
-// The shipped report's Items text (server/report_bins.go stockByBinItems).
-function itemCountText(count: number): string {
-    return count === 1 ? '1 item' : `${count} items`
-}
-
-function binRows(bin: string): ResultRow[] {
-    const stock = BIN_STOCK.filter(row => row.bin === bin && row.quantity !== 0)
-    const groupId = `g:${JSON.stringify([bin])}`
-    const group: ResultRow = {
-        id: groupId,
-        kind: 'group',
-        depth: 0,
-        level: 1,
-        label: binLabel(bin),
-        groupKey: [bin],
-        expanded: true,
-        canExpand: true,
-        cells: { items: itemCountText(stock.length), quantity: null, reorder_point: null },
-    }
-    const details: ResultRow[] = stock
-        .map(row => ({ row, item: inventoryItem(row.product) }))
-        .sort((a, b) => a.item.name.localeCompare(b.item.name))
-        .map(({ row, item }) => ({
-            id: `d:${row.id}`,
-            kind: 'detail',
-            depth: 1,
-            label: `${item.code} · ${item.name}`,
-            section: groupId,
-            open: `books/products/${item.id}`,
-            cells: {
-                items: null,
-                quantity: row.quantity,
-                reorder_point: item.reorder_point > 0 ? item.reorder_point : null,
-            },
-        }))
-    return [group, ...details]
-}
-
-const STOCK_BY_BIN_RESOLVED: ResolvedParam[] = [
-    { id: 'bins', type: 'choice', unset: true },
-    { id: 'order', type: 'choice', value: 'name' },
-]
-
-export function stockByBinResult(): RunResult {
-    return {
-        columns: STOCK_BY_BIN_COLUMNS,
-        rows: reportBins().flatMap(binRows),
-        notices: [],
-        headerLines: [],
-        topics: [
-            'collection/books_bin_stock',
-            'collection/books_bins',
-            'collection/books_products',
-        ],
-        heading: STOCK_BY_BIN_HEADING,
-        page: null,
-        params: STOCK_BY_BIN_RESOLVED,
-    }
-}
-
-export function emptyStockByBinResult(): RunResult {
-    return { ...stockByBinResult(), rows: [] }
-}

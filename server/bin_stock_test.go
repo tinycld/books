@@ -430,7 +430,8 @@ func stockMoveRows(t testing.TB, app core.App, product string) map[string][2]any
 }
 
 // Spec §3.1: changing an item's default bin moves no stock; it applies to
-// transactions posted after it.
+// transactions posted after it. Inventory-reports spec §4: the new default
+// bin gets a row at 0, and the old bin's row stays as it is.
 func TestBinStock_ChangingTheDefaultBinMovesNoStock(t *testing.T) {
 	e := newBinStockEnv(t)
 	gadget := e.gadget(t, e.aisle.Id)
@@ -441,7 +442,8 @@ func TestBinStock_ChangingTheDefaultBinMovesNoStock(t *testing.T) {
 		t.Fatalf("%d stock moves before the change, want the opening and the sale", len(moves))
 	}
 	setDefaultBin(t, e.app, gadget, e.counter.Id)
-	requireSameBinStock(t, binStockOf(t, e.app, gadget.Id), rows, "after the default bin changed")
+	requireSameBinStock(t, binStockOf(t, e.app, gadget.Id),
+		map[string]float64{e.aisle.Id: 7, e.counter.Id: 0}, "after the default bin changed")
 	after := stockMoveRows(t, e.app, gadget.Id)
 	if len(after) != len(moves) {
 		t.Errorf("%d stock moves after the default bin changed, want %d", len(after), len(moves))
@@ -488,4 +490,110 @@ func TestBinStock_ASaleMayTakeABinBelowZero(t *testing.T) {
 	requireSameBinStock(t, binStockOf(t, e.app, gadget.Id),
 		map[string]float64{"": 10, e.aisle.Id: -3}, "after the sale")
 	requireBinsAddUp(t, e.app, gadget.Id)
+}
+
+// stockState is what a write of the row at 0 must leave as it was: the item's
+// quantity on hand and stock value, its stock moves, and the book's journal
+// entries.
+type stockState struct {
+	onHand  float64
+	value   int64
+	moves   map[string][2]any
+	entries int64
+}
+
+func stockStateOf(t testing.TB, app core.App, product string) stockState {
+	t.Helper()
+	r := reload(t, app, "books_products", product)
+	entries, err := app.CountRecords("books_journal_entries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stockState{r.GetFloat("quantity_on_hand"), int64(r.GetInt("stock_value")), stockMoveRows(t, app, product), entries}
+}
+
+func requireSameStockState(t testing.TB, got, want stockState, what string) {
+	t.Helper()
+	if qtyHundredths(got.onHand) != qtyHundredths(want.onHand) || got.value != want.value {
+		t.Errorf("%s: %v on hand worth %d, want %v worth %d", what, got.onHand, got.value, want.onHand, want.value)
+	}
+	if len(got.moves) != len(want.moves) {
+		t.Errorf("%s: %d stock moves, want %d", what, len(got.moves), len(want.moves))
+	}
+	for id, m := range want.moves {
+		if got.moves[id] != m {
+			t.Errorf("%s: stock move %s is %v, want %v", what, id, got.moves[id], m)
+		}
+	}
+	if got.entries != want.entries {
+		t.Errorf("%s: %d journal entries, want %d", what, got.entries, want.entries)
+	}
+}
+
+// Inventory-reports spec §4: a change of an item's default bin gives the new
+// bin a row at 0 (the blank bin when the item has none any more); the old
+// bin's row stays as it is. The write changes no quantity on hand, no stock
+// move and no journal entry.
+func TestBinStock_ADefaultBinChangeGivesTheNewBinARowAtZero(t *testing.T) {
+	t.Run("an item with stock", func(t *testing.T) {
+		e := newBinStockEnv(t)
+		gadget := e.gadget(t, e.aisle.Id)
+		before := stockStateOf(t, e.app, gadget.Id)
+		setDefaultBin(t, e.app, gadget, e.counter.Id)
+		requireSameBinStock(t, binStockOf(t, e.app, gadget.Id),
+			map[string]float64{e.aisle.Id: 10, e.counter.Id: 0}, "after the default bin changed to Front counter")
+		requireSameStockState(t, stockStateOf(t, e.app, gadget.Id), before, "after the default bin changed")
+	})
+	t.Run("an item with no stock", func(t *testing.T) {
+		e := newBinStockEnv(t)
+		idle, err := newProduct(e.app, map[string]any{
+			"type": "inventory", "name": "Idle", "income_account": e.revenue.Id, "cost": 500, "default_bin": e.aisle.Id,
+		})
+		if err != nil {
+			t.Fatalf("save an item with no stock: %v", err)
+		}
+		before := stockStateOf(t, e.app, idle.Id)
+		setDefaultBin(t, e.app, idle, e.counter.Id)
+		requireSameBinStock(t, binStockOf(t, e.app, idle.Id),
+			map[string]float64{e.aisle.Id: 0, e.counter.Id: 0}, "after the default bin changed to Front counter")
+		setDefaultBin(t, e.app, idle, "")
+		requireSameBinStock(t, binStockOf(t, e.app, idle.Id),
+			map[string]float64{e.aisle.Id: 0, e.counter.Id: 0, "": 0}, "after the default bin was cleared")
+		requireSameStockState(t, stockStateOf(t, e.app, idle.Id), before, "after the default bin changes")
+	})
+}
+
+// Inventory-reports spec §4: rebuildBinStock keeps the row at 0 of the item's
+// default bin, also when no stock move or move between bins names that bin.
+func TestBinStock_RebuildKeepsTheDefaultBinRowAtZero(t *testing.T) {
+	e := newBinStockEnv(t)
+	idle, err := newProduct(e.app, map[string]any{
+		"type": "inventory", "name": "Idle", "income_account": e.revenue.Id, "cost": 500, "default_bin": e.aisle.Id,
+	})
+	if err != nil {
+		t.Fatalf("save an item with no stock: %v", err)
+	}
+	gadget := e.gadget(t, e.aisle.Id)
+	setDefaultBin(t, e.app, gadget, e.counter.Id)
+	for _, c := range []struct {
+		item *core.Record
+		want map[string]float64
+	}{
+		{idle, map[string]float64{e.aisle.Id: 0}},
+		{gadget, map[string]float64{e.aisle.Id: 10, e.counter.Id: 0}},
+	} {
+		before := stockStateOf(t, e.app, c.item.Id)
+		// The rows go first, so a rebuild that does not write the row at 0 is seen.
+		if _, err := e.app.DB().NewQuery("DELETE FROM books_bin_stock WHERE product = {:p}").
+			Bind(dbx.Params{"p": c.item.Id}).Execute(); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.app.RunInTransaction(func(tx core.App) error {
+			return rebuildBinStock(tx, c.item.Id)
+		}); err != nil {
+			t.Fatalf("rebuild the bin stock of %s: %v", c.item.GetString("name"), err)
+		}
+		requireSameBinStock(t, binStockOf(t, e.app, c.item.Id), c.want, "after the rebuild of "+c.item.GetString("name"))
+		requireSameStockState(t, stockStateOf(t, e.app, c.item.Id), before, "after the rebuild of "+c.item.GetString("name"))
+	}
 }

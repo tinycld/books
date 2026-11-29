@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { chooseParamOption } from '@tinycld/core/e2e-helpers'
-import { STOCK_BY_BIN_TITLE } from '~/tinycld/books/lib/inventory-adjust-fixture'
+import { STOCK_STATUS_TITLE } from '~/tinycld/books/lib/inventory-reports-fixture'
 import { isPhone } from './account-register-helpers'
-import type { ReportSnapshot } from './books-report-helpers'
+import { type ReportSnapshot, reportSnapshot } from './books-report-helpers'
 import { runLanded } from './expenses-by-vendor-helpers'
 import { localToday } from './invoice-helpers'
 import { newActionItem, openNewMenu } from './new-menu-helpers'
@@ -447,46 +447,87 @@ export async function postAdjustment(page: Page): Promise<string> {
     return adjustmentNumberOf(page)
 }
 
-// ---- The Stock by Bin Location report (inventory-adjust spec §3.9) ----
+// ---- The Stock Status report (inventory-reports spec §3.4), which replaced Stock by Bin
+// Location ----
 
 // A run of the report whose posted params hold `text` (a bin id), whatever the param's
-// name: the Bin chip and the row menu's Stock in this bin both post the picked bin.
+// name: the Bin chip and the row menu's Count sheet both post the picked bin.
 export function stockRunWith(page: Page, text: string) {
     return runLanded(page, params => JSON.stringify(params).includes(text))
 }
 
-// The shown report must be Stock by Bin Location: its screen, its table and its title.
-export async function expectStockByBin(page: Page) {
+// A run of the Count sheet view in the Bin order: the posted View and Order (a single
+// choice posts its value as a string).
+function countSheetRun(page: Page, binsPicked: boolean) {
+    return runLanded(
+        page,
+        params =>
+            params.view === 'count' &&
+            params.order === 'bin' &&
+            Array.isArray(params.bins) === binsPicked
+    )
+}
+
+// The shown report must be Stock Status: its screen, its table and its title.
+export async function expectStockStatusByBin(page: Page) {
     await expect(page.getByTestId('report-screen').filter({ visible: true })).toBeVisible()
     await expect(page.getByTestId('report-table').filter({ visible: true })).toBeVisible()
     await expect(page.getByTestId('report-document-title').filter({ visible: true })).toHaveText(
-        STOCK_BY_BIN_TITLE
+        STOCK_STATUS_TITLE
     )
 }
 
 /**
- * The bin list must be shown. Presses its toolbar's report button (Stock by bin) and waits
- * for the report's first run and its screen.
+ * The bin list must be shown. Presses its toolbar's Count sheet button and waits for the
+ * run of Stock Status with View = Count sheet and Order = Bin, and for its screen.
  */
-export async function openStockByBinFromBins(page: Page) {
-    const button = shown(page, 'bins-stock-report')
-    await expect(button).toContainText('Stock by bin')
-    const landed = runLanded(page, () => true)
+export async function openCountSheetFromBins(page: Page) {
+    const button = shown(page, 'bins-count-sheet')
+    await expect(button).toContainText('Count sheet')
+    const landed = countSheetRun(page, false)
     await button.click()
     await landed
-    await expectStockByBin(page)
+    await expectStockStatusByBin(page)
 }
 
 /**
- * The bin list must be shown. Searches the bin `name`, opens its row menu, presses Stock in
- * this bin, and waits for the run of the report with that bin picked (`id`).
+ * The bin list must be shown. Searches the bin `name`, opens its row menu, presses Count
+ * sheet (`bin-menu-stock`), and waits for the run of the Count sheet with a bin picked.
  */
-export async function openStockInBin(page: Page, name: string, id: string) {
+export async function openCountSheetOfBin(page: Page, name: string) {
     await searchBins(page, name)
-    const landed = stockRunWith(page, id)
-    await chooseBinMenu(page, name, 'Stock in this bin')
+    await binRow(page, name).locator('[data-testid^="bin-menu-"]').click()
+    const item = shown(page, 'bin-menu-stock')
+    await expect(item).toContainText('Count sheet')
+    const landed = countSheetRun(page, true)
+    await item.click()
     await landed
-    await expectStockByBin(page)
+    await expectStockStatusByBin(page)
+}
+
+// The defaults of Stock Status's single-choice params (inventory-reports spec §3.4).
+const STOCK_PARAM_DEFAULTS = { view: 'status', show: 'all', order: 'name' } as const
+
+/**
+ * Stock Status must be shown. Picks `label` in its single-choice param `paramId` (View,
+ * Show, Order) from the chip, and waits for the run of `value`. Core posts no default
+ * (an absent param takes its default on the server), as `chooseExpenseMethod` reads.
+ */
+export async function chooseStockParam(
+    page: Page,
+    paramId: 'view' | 'show' | 'order',
+    value: string,
+    label: string
+) {
+    const landed = runLanded(
+        page,
+        params => (params[paramId] ?? STOCK_PARAM_DEFAULTS[paramId]) === value
+    )
+    await chooseParamOption(page, paramId, { from: 'chip', labels: [label] })
+    await landed
+    await expect(
+        page.getByTestId(`report-param-${paramId}`).filter({ visible: true })
+    ).toContainText(label)
 }
 
 /**
@@ -501,46 +542,29 @@ export async function pickOnlyBin(page: Page, name: string, id: string) {
     await expect.poll(() => new URL(page.url()).search).toContain(id)
 }
 
-type StockRow = ReportSnapshot['rows'][number]
+export type StockRow = ReportSnapshot['rows'][number]
 
-// The bin rows (top level) of a snapshot, in screen order.
-export function binGroupLabels(snapshot: ReportSnapshot): string[] {
-    return snapshot.rows
-        .filter(row => row.kind === 'group' && row.depth === 0)
-        .map(row => row.label)
+// The flat item rows of a snapshot whose Bin cell is `binName` ("No bin", or a name with
+// " (inactive)"), in screen order.
+export function rowsInBin(snapshot: ReportSnapshot, binName: string): StockRow[] {
+    return snapshot.rows.filter(row => row.kind === 'detail' && row.cells.bin === binName)
 }
 
-// The bin row labelled `label` and its item rows, or undefined when it is not mounted.
-export function binGroup(
-    snapshot: ReportSnapshot,
-    label: string
-): { group: StockRow; items: StockRow[] } | undefined {
-    const at = snapshot.rows.findIndex(row => row.kind === 'group' && row.label === label)
-    if (at < 0) return undefined
-    const after = snapshot.rows.slice(at + 1)
-    const end = after.findIndex(row => row.kind !== 'detail')
-    return { group: snapshot.rows[at], items: end < 0 ? after : after.slice(0, end) }
-}
-
-const ITEM_COUNT = /^(\d+) items?$/
-
-// A bin row's count of its items ("2 items"), read from whichever cell shows it; null when
-// no cell does.
-export function binItemCount(group: StockRow): number | null {
-    for (const text of Object.values(group.cells)) {
-        const match = ITEM_COUNT.exec(text.trim())
-        if (match) return Number(match[1])
-    }
-    return null
+// The mounted item rows of the shown report whose Bin cell is `binName`, in screen order.
+export async function binRows(page: Page, binName: string): Promise<StockRow[]> {
+    return rowsInBin(await reportSnapshot(page), binName)
 }
 
 // A figure cell of a row as a number; null when it is blank.
-export function stockFigure(row: StockRow, column: 'quantity' | 'reorder_point'): number | null {
+export function stockFigure(
+    row: StockRow,
+    column: 'in_bin' | 'on_hand' | 'reorder_point'
+): number | null {
     const text = (row.cells[column] ?? '').replace(/,/g, '').trim()
     return text === '' ? null : Number(text)
 }
 
-// The phone row of `rowId`: whether its Quantity cell starts below its label's box.
+// The phone row of `rowId`: whether its In bin cell starts below its label's box.
 export function quantityBelowLabel(page: Page, rowId: string): Promise<boolean | null> {
     return page.evaluate(id => {
         const table = [...document.querySelectorAll('[data-testid="report-table"]')].find(node =>
@@ -551,7 +575,7 @@ export function quantityBelowLabel(page: Page, rowId: string): Promise<boolean |
                 node => node.getAttribute('data-testid') === testId
             )
         const label = find(`report-row-${id}`)
-        const quantity = find(`report-cell-quantity-${id}`)
+        const quantity = find(`report-cell-in_bin-${id}`)
         if (!label || !quantity) return null
         return quantity.getBoundingClientRect().top >= label.getBoundingClientRect().bottom - 1
     }, rowId)

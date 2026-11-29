@@ -321,13 +321,13 @@ async function openPostedAdjustmentForShot(page: Page) {
     ).toHaveText('Posted')
 }
 
-// The seeded active bin locations, with the Stock by bin button of the toolbar.
+// The seeded active bin locations, with the Count sheet button of the toolbar.
 async function openBinsForShot(page: Page) {
     await openInventoryTabForShot(page, 'Bin locations')
     const list = page.getByTestId('bins-list').filter({ visible: true })
     await expect(list).not.toHaveAttribute('aria-busy', 'true')
     await expect(list.getByTestId(`bins-row-${BIN_IDS.aisle3}`)).toBeVisible()
-    await expect(page.getByTestId('bins-stock-report').filter({ visible: true })).toBeVisible()
+    await expect(page.getByTestId('bins-count-sheet').filter({ visible: true })).toBeVisible()
 }
 
 export default {
@@ -342,7 +342,9 @@ export default {
         {
             name: 'bin-locations-1',
             setup: openBinsForShot,
-            target: '[data-testid="bins"]',
+            // The list frame: its header holds the Count sheet button and its toolbar the
+            // search field, as the topic's alt text says.
+            target: '[data-testid="bins-list"]',
         },
     ],
     dashboard: [

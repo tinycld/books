@@ -15,24 +15,23 @@ import {
     snapshotWhen,
 } from './books-report-helpers'
 import {
-    binGroup,
-    binGroupLabels,
-    binItemCount,
+    chooseStockParam,
     itemPage,
     lowStockChip,
     makeInventoryItem,
     openBins,
+    openCountSheetFromBins,
+    openCountSheetOfBin,
     openInventoryTab,
     openItem,
     openItemDetails,
-    openStockByBinFromBins,
-    openStockInBin,
     PRODUCT_URL,
     pickOnlyBin,
     productPatched,
     productTypeCell,
     quantityBelowLabel,
     reportSideScroll,
+    rowsInBin,
     setLowStockChip,
     shown,
     stockFigure,
@@ -40,14 +39,15 @@ import {
 import { productEntry, searchProducts, uniqueName } from './products-services-helpers'
 import { openBooks } from './record-form-helpers'
 
-// The Stock by Bin Location report and low stock in the Products and services list
-// (inventory-adjust spec §3.9, §3.10, checkpoint 9). Both tests read the seeded stock
+// The stock of each bin in the Stock Status report, which replaced Stock by Bin Location
+// (inventory-reports spec §3.4), and low stock in the Products and services list
+// (inventory-adjust spec §3.10, checkpoint 9). Both tests read the seeded stock
 // (SEED_BIN_STOCK, SEED_STOCK, INVENTORY_ITEMS) and write none of it: other specs make their
-// own items, some in Front counter, so a bin row's count is read and compared with the rows
-// under it. The second test makes its own item for the low_stock write.
+// own items, some in Front counter, so a test reads named rows, never a count of rows. The
+// second test makes its own item for the low_stock write.
 //
-// Phone runs: the report's phone layout of 2 tracks (display.layouts, core's phone row) and
-// the products list's ProductCard are other code than the desktop paths.
+// Phone runs: the report's phone layout (display.layouts, core's phone row) and the
+// products list's ProductCard are other code than the desktop paths.
 
 const LABELS = inventoryItem(INVENTORY_ITEM_IDS.labels)
 const PAPER_ROLL = inventoryItem(INVENTORY_ITEM_IDS.paperRoll)
@@ -84,91 +84,102 @@ function serviceRow() {
     return row
 }
 
-// The item row labelled `label` under the bin row `bin`.
+// The item row labelled `label` whose Bin cell is `bin`.
 function itemIn(snapshot: ReportSnapshot, bin: string, label: string) {
-    return binGroup(snapshot, bin)?.items.find(row => row.label === label)
+    return rowsInBin(snapshot, bin).find(row => row.label === label)
+}
+
+// The Bin cells of the mounted item rows, each bin once, in screen order.
+function binsShown(snapshot: ReportSnapshot): string[] {
+    const bins = snapshot.rows.filter(row => row.kind === 'detail').map(row => row.cells.bin)
+    return [...new Set(bins)]
 }
 
 test.describe('inventory-adjust: report and low stock', () => {
-    test('the Stock by Bin Location report lists the stock of each bin, on desktop and on a phone', async ({
+    test('the Stock Status report lists the stock of each bin, on desktop and on a phone', async ({
         page,
     }) => {
         await openBooks(page, DESKTOP)
         await openBins(page)
-        await openStockByBinFromBins(page)
+        // The tab's Count sheet opens Stock Status in the Bin order; the Reorder point is a
+        // column of the Stock status view only.
+        await openCountSheetFromBins(page)
+        await chooseStockParam(page, 'view', 'status', 'Stock status')
 
-        // The first bins: Aisle 3, shelf B open with the labels, and Back room (inactive).
+        // The seeded move between bins (BIN_TRANSFERS: 4 labels from Aisle 3, shelf B to
+        // Front counter) shows in the In bin of both bins: 32 and 4 of the 36 on hand.
         const top = await snapshotWhen(
             page,
             reportSnapshotAtTop,
-            s => itemIn(s, AISLE, LABELS_ROW) !== undefined && binGroup(s, BACK_ROOM) !== undefined,
-            `${AISLE} with ${LABELS_ROW}, and ${BACK_ROOM}`
+            s => itemIn(s, AISLE, LABELS_ROW) !== undefined && rowsInBin(s, BACK_ROOM).length > 0,
+            `${LABELS_ROW} in ${AISLE}, and a row in ${BACK_ROOM}`
         )
         const labelsInAisle = itemIn(top, AISLE, LABELS_ROW)
-        if (!labelsInAisle) throw new Error(`no ${LABELS_ROW} under ${AISLE}`)
-        expect(stockFigure(labelsInAisle, 'quantity'), 'the labels in Aisle 3').toBe(32)
+        if (!labelsInAisle) throw new Error(`no ${LABELS_ROW} in ${AISLE}`)
+        expect(stockFigure(labelsInAisle, 'in_bin'), 'the labels in Aisle 3').toBe(32)
+        expect(stockFigure(labelsInAisle, 'on_hand'), 'the labels on hand').toBe(36)
         expect(stockFigure(labelsInAisle, 'reorder_point'), 'the labels reorder point').toBe(10)
-        const aisle = binGroup(top, AISLE)
-        if (!aisle) throw new Error(`no ${AISLE} row`)
         expect(
-            stockFigure(aisle.group, 'reorder_point'),
-            'a bin row has no reorder point'
-        ).toBeNull()
+            top.rows.filter(row => row.kind === 'group'),
+            'a flat list: no bin row'
+        ).toEqual([])
 
         // The last bin: No bin, and no Total row after it.
         const end = await snapshotWhen(
             page,
             reportSnapshotAtEnd,
-            s => binGroup(s, NO_BIN) !== undefined,
-            `the ${NO_BIN} row at the end of the report`
+            s => rowsInBin(s, NO_BIN).length > 0,
+            `a ${NO_BIN} row at the end of the report`
         )
-        expect(binGroupLabels(end).at(-1), 'No bin is the last bin').toBe(NO_BIN)
+        expect(binsShown(end).at(-1), 'No bin is the last bin').toBe(NO_BIN)
         expect(
             [...top.rows, ...end.rows].filter(row => row.kind === 'total'),
             'no Total row'
         ).toEqual([])
 
-        // Only Front counter: the other bins go.
+        // Only Front counter: the rows of the other bins go.
         await pickOnlyBin(page, FRONT_COUNTER, BIN_IDS.frontCounter)
         const counter = await snapshotWhen(
             page,
             reportSnapshot,
-            s => binGroupLabels(s).join('|') === FRONT_COUNTER,
+            s =>
+                binsShown(s).join('|') === FRONT_COUNTER &&
+                itemIn(s, FRONT_COUNTER, LABELS_ROW) !== undefined,
             `only ${FRONT_COUNTER}`
         )
-        const front = binGroup(counter, FRONT_COUNTER)
-        if (!front) throw new Error(`no ${FRONT_COUNTER} row`)
-        const labelsInFront = front.items.find(row => row.label === LABELS_ROW)
-        const paperInFront = front.items.find(row => row.label === PAPER_ROLL_ROW)
+        const labelsInFront = itemIn(counter, FRONT_COUNTER, LABELS_ROW)
+        const paperInFront = itemIn(counter, FRONT_COUNTER, PAPER_ROLL_ROW)
         if (!labelsInFront || !paperInFront) {
-            throw new Error(`${FRONT_COUNTER} holds ${front.items.map(row => row.label)}`)
+            throw new Error(
+                `${FRONT_COUNTER} holds ${rowsInBin(counter, FRONT_COUNTER).map(row => row.label)}`
+            )
         }
-        expect(stockFigure(labelsInFront, 'quantity'), 'the labels in Front counter').toBe(4)
-        expect(stockFigure(paperInFront, 'quantity'), 'the paper roll in Front counter').toBe(3)
+        expect(stockFigure(labelsInFront, 'in_bin'), 'the labels in Front counter').toBe(4)
+        expect(stockFigure(labelsInFront, 'on_hand'), 'the labels on hand').toBe(36)
+        expect(stockFigure(paperInFront, 'in_bin'), 'the paper roll in Front counter').toBe(3)
         expect(stockFigure(paperInFront, 'reorder_point'), 'the paper roll reorder point').toBe(12)
-        expect(binItemCount(front.group), 'the bin row counts its item rows').toBe(
-            front.items.length
-        )
 
         // An item row opens the item page.
         await page.getByTestId(`report-row-${labelsInFront.id}`).click()
         await expect(page).toHaveURL(PRODUCT_URL)
         await expect(itemPage(page)).toContainText(LABELS.name)
 
-        // The row menu of Aisle 3, shelf B: the report with only that bin.
+        // The row menu of Aisle 3, shelf B: the Count sheet with only that bin.
         await openBins(page)
-        await openStockInBin(page, AISLE, BIN_IDS.aisle3)
+        await openCountSheetOfBin(page, AISLE)
         const onlyAisle = await snapshotWhen(
             page,
             reportSnapshot,
-            s =>
-                binGroupLabels(s).join('|') === AISLE && itemIn(s, AISLE, LABELS_ROW) !== undefined,
+            s => binsShown(s).join('|') === AISLE && itemIn(s, AISLE, LABELS_ROW) !== undefined,
             `only ${AISLE}, from its row menu`
         )
         const labelsRow = itemIn(onlyAisle, AISLE, LABELS_ROW)
-        if (!labelsRow) throw new Error(`no ${LABELS_ROW} under ${AISLE}`)
+        if (!labelsRow) throw new Error(`no ${LABELS_ROW} in ${AISLE}`)
+        expect(stockFigure(labelsRow, 'in_bin'), 'the labels in Aisle 3 on the Count sheet').toBe(
+            32
+        )
 
-        // At 390 px: Quantity on the line below the label, and no sideways scroll.
+        // At 390 px: In bin on a line below the label, and no sideways scroll.
         await page.setViewportSize(PHONE)
         await expect(page.getByTestId('report-table').filter({ visible: true })).toHaveAttribute(
             'data-layout',
@@ -176,7 +187,7 @@ test.describe('inventory-adjust: report and low stock', () => {
         )
         await expect
             .poll(() => quantityBelowLabel(page, labelsRow.id), {
-                message: `the Quantity of ${LABELS_ROW} is below its label`,
+                message: `the In bin of ${LABELS_ROW} is below its label`,
             })
             .toBe(true)
         await expect
@@ -187,7 +198,7 @@ test.describe('inventory-adjust: report and low stock', () => {
         await page.setViewportSize(NARROW_PHONE)
         await expect
             .poll(() => quantityBelowLabel(page, labelsRow.id), {
-                message: `the Quantity of ${LABELS_ROW} is below its label at 375`,
+                message: `the In bin of ${LABELS_ROW} is below its label at 375`,
             })
             .toBe(true)
         await expect

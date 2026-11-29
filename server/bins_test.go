@@ -13,6 +13,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 
 	"tinycld.org/core/offboard"
+	"tinycld.org/core/reports"
 )
 
 // Inventory-adjust spec §3.7, §3.8 and §4: the bin guard (a name unique without
@@ -165,6 +166,25 @@ func TestBin_NameIsUniqueWithoutRegardToCase(t *testing.T) {
 	}
 }
 
+// Inventory-reports spec §4 (Q23): a bin's sort_key is the natural key of its
+// name (core reports.NaturalKey over sortName), on create and on a rename.
+func TestBin_SortKeyIsTheNaturalKeyOfItsName(t *testing.T) {
+	e := newBinEnv(t)
+	shelf := mkBin(t, e.app, "Shelf A-10", false)
+	if got, want := reload(t, e.app, "books_bins", shelf.Id).GetString("sort_key"), reports.NaturalKey(sortName("Shelf A-10")); got != want {
+		t.Errorf("sort_key on create = %q, want %q", got, want)
+	}
+	if got, plain := reload(t, e.app, "books_bins", shelf.Id).GetString("sort_key"), sortName("Shelf A-10"); got == plain {
+		t.Errorf("sort_key on create = %q, the plain sort name; want the natural key", got)
+	}
+	if err := setFields(t, e.app, "books_bins", shelf.Id, map[string]any{"name": "Étagère B-2"}); err != nil {
+		t.Fatalf("rename the bin: %v", err)
+	}
+	if got, want := reload(t, e.app, "books_bins", shelf.Id).GetString("sort_key"), reports.NaturalKey(sortName("Étagère B-2")); got != want {
+		t.Errorf("sort_key after the rename = %q, want %q", got, want)
+	}
+}
+
 // Spec §3.7: delete is refused while anything names the bin. Each case makes
 // one reference alone.
 func TestBin_DeleteIsRefusedWhileAnythingNamesIt(t *testing.T) {
@@ -198,6 +218,11 @@ func TestBin_DeleteIsRefusedWhileAnythingNamesIt(t *testing.T) {
 		{"an item's default bin", func(t *testing.T, e *binEnv, bin string) {
 			setDefaultBin(t, e.app, e.widget, bin)
 		}},
+		// The guard counts a quantity that is not 0, so a row below 0 refuses
+		// the delete as a row above 0 does.
+		{"a bin stock row below 0", func(t *testing.T, e *binEnv, bin string) {
+			rawInsert(t, e.app, "books_bin_stock", dbx.Params{"id": "bstkrawneg00001", "product": e.widget.Id, "bin": bin, "quantity": -2})
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -216,6 +241,39 @@ func TestBin_DeleteIsRefusedWhileAnythingNamesIt(t *testing.T) {
 			t.Error("the bin is still there after its delete")
 		}
 	})
+	// A bin that was an item's default bin keeps its row at 0 (keepDefaultBinRow)
+	// after the default changes. That row is no stock and no history, so the bin
+	// is one nothing names: the delete succeeds and takes the row at 0 with it.
+	for _, next := range []struct{ name, bin string }{{"another bin", "counter"}, {"no bin", ""}} {
+		t.Run("a former default bin whose row is at 0, default now "+next.name, func(t *testing.T) {
+			e := newBinEnv(t)
+			setDefaultBin(t, e.app, e.widget, e.aisle.Id)
+			newDefault := next.bin
+			if newDefault == "counter" {
+				newDefault = e.counter.Id
+			}
+			setDefaultBin(t, e.app, e.widget, newDefault)
+			before := binStockOf(t, e.app, e.widget.Id)
+			if q, ok := before[e.aisle.Id]; !ok || q != 0 {
+				t.Fatalf("the former default bin holds %v (row %v), want its row at 0", q, ok)
+			}
+			if err := e.app.Delete(reload(t, e.app, "books_bins", e.aisle.Id)); err != nil {
+				t.Fatalf("delete a former default bin whose only row is at 0: %v", err)
+			}
+			if _, err := e.app.FindRecordById("books_bins", e.aisle.Id); err == nil {
+				t.Error("the bin is still there after its delete")
+			}
+			rows, err := e.app.FindRecordsByFilter("books_bin_stock", "bin = {:b}", "", 0, 0, dbx.Params{"b": e.aisle.Id})
+			if err != nil {
+				t.Fatalf("read the bin stock rows of the deleted bin: %v", err)
+			}
+			if len(rows) != 0 {
+				t.Errorf("%d bin stock rows still name the deleted bin, want none", len(rows))
+			}
+			delete(before, e.aisle.Id)
+			requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id), before, "the item's other rows after the delete")
+		})
+	}
 }
 
 // Spec §3.8: the server refuses a move between bins the dialog refuses, and

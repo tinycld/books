@@ -102,6 +102,23 @@ func TestSortKey_VendorsAndProductsSortByName(t *testing.T) {
 	}
 }
 
+// Inventory-reports spec §4 (Q23): the Bin locations list orders by sort_key,
+// so bins "A-10", "A-2" and "a-3" list as A-2, a-3, A-10 (natural order), by
+// SQLite's byte order as PocketBase sorts them.
+func TestSortKey_BinsSortInNaturalOrder(t *testing.T) {
+	e := newBinEnv(t)
+	for _, name := range []string{"A-10", "A-2", "a-3"} {
+		mkBin(t, e.app, name, false)
+	}
+	var names []string
+	if err := e.app.DB().NewQuery("SELECT name FROM books_bins WHERE name IN ('A-10', 'A-2', 'a-3') ORDER BY sort_key, id").Column(&names); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(names, ","), "A-2,a-3,A-10"; got != want {
+		t.Fatalf("bin order by sort_key %s, want %s", got, want)
+	}
+}
+
 // A reader sees sort_key and pages by it, as a list's cursor request does: it
 // is not hidden, so a non-superuser may sort and filter on it.
 func TestSortKey_AReaderSortsAndPagesByIt(t *testing.T) {

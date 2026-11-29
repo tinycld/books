@@ -1076,18 +1076,27 @@ describe('help/reports.md', () => {
         expect(section('## Who sees Books reports')).toContain('the Expenses by Vendor')
     })
 
-    // Inventory-adjust spec §3.9: shared with every Books reader as the other Books reports.
-    it('"Who sees Books reports" names the Stock by Bin Location', () => {
-        expect(section('## Who sees Books reports')).toContain('Stock by Bin Location')
+    // Inventory-reports spec §3.4 (Q19): Stock Status replaces Stock by Bin Location, so
+    // the topic names the old report, its section and its links no more.
+    it('has no Stock by Bin Location', () => {
+        expect(body).not.toContain('Stock by Bin Location')
+        expect(body).not.toMatch(/^## Read the Stock by Bin Location report$/m)
+        expect(body).not.toContain('Stock in this bin')
+        expect(body).not.toMatch(/\bStock by bin\b/)
     })
 
-    // Inventory-adjust spec §3.9: the report reads no journal line, so it stays current.
-    it('"Reports that you refresh" lists the Stock by Bin Location with the reports that stay current', () => {
+    // Inventory-reports spec §3.1: shared with every Books reader as the other Books reports.
+    it('"Who sees Books reports" names the Stock Status', () => {
+        expect(section('## Who sees Books reports')).toContain('Stock Status')
+    })
+
+    // Inventory-reports spec §3.1: the report reads no journal line, so it stays current.
+    it('"Reports that you refresh" lists the Stock Status with the reports that stay current', () => {
         const current =
             section('## Reports that you refresh')
                 .split(/(?<=[.!?])\s+/)
                 .find(sentence => /stay current/.test(sentence)) ?? ''
-        expect(current).toContain('Stock by Bin Location')
+        expect(current).toContain('Stock Status')
     })
 
     // Sentences that do not break inside a quoted note ("This report does not update by

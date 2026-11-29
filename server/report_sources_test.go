@@ -721,8 +721,8 @@ func expectedCatalog(t *testing.T) []wantSource {
 				{key: "quantity_on_po", typ: reports.Number, aggs: reports.SumAll},
 				// Inventory-adjust spec §4: "Low stock".
 				boolField("low_stock"),
-				// Inventory-adjust spec §3.9: Stock by Bin Location labels its
-				// rows "<code> · <name>" and orders them by Item code.
+				// Inventory-reports spec §3.1, §3.4: the inventory reports label
+				// an item "<code> · <name>" and order by Item code.
 				{key: "code", typ: reports.Text, label: "Code"},
 			},
 			links: []wantLink{
@@ -1797,8 +1797,6 @@ func TestSettingsSource(t *testing.T) {
 // with its detail opening the order by its number key.
 // The detail open paths were recorded again when inventory-adjust added its
 // `inventory_adjustment` route row (same Revision).
-// books.stock_by_bin was recorded when inventory-adjust shipped it, with no
-// Total row (NoTotal), and recorded again in its checkpoint 9 fix round 1.
 var shippedSpecSHA256 = map[string]string{
 	"books.trial_balance":             "ca0934c2a82698e84846cdd346a0bdaf3d99c323e63fcd47f259249219e19467",
 	"books.general_ledger":            "ec5506892fa9ac4430346105641f570161d3b5abb650db8fa464add26af4e7ee",
@@ -1819,10 +1817,12 @@ var shippedSpecSHA256 = map[string]string{
 	"books.statement_balance_forward": "401cda8e834748a07211f7edd153049bfe47895e36ab3769bc141c37af2ad118",
 	"books.statement_open_items":      "3750641961b4253d572d83d623c4db2f2b9571511de3ae1b206b4ee7e2f595e9",
 	"books.open_purchase_orders":      "1d6a39da1021b9e038dba4a50df4e68b66fb495bf918a3f74fb59b50865a8886",
-	"books.stock_by_bin":              "487077f3630d9076d3a16129ec923e77a3bc7113ceb0585ad835594664fd2730",
 	// Recorded when inventory-reports shipped them (checkpoint 1).
 	"books.inventory_valuation_summary": "c8e31d8b66d2d07296f31b64fa43eddd39330b3ab75b72d3e30bfcd511dbfa97",
 	"books.inventory_valuation_detail":  "9b86190ca74227e6027892b819f1a75b724f3184f71986b2a45c8701a98384f2",
+	// Recorded when inventory-reports shipped it (checkpoint 2), in place of
+	// the removed books.stock_by_bin.
+	"books.stock_status": "c2d778100c54cb74cc8aba51e66fed62d2501154761b7f32b71df1268b59c25e",
 }
 
 func TestSourceAdditionsKeepShippedSpecs(t *testing.T) {
@@ -1832,7 +1832,7 @@ func TestSourceAdditionsKeepShippedSpecs(t *testing.T) {
 		salesTaxLiabilityShipped(), customerBalanceShipped(), arAgingShipped(), apAgingShipped(),
 		vendorBalanceShipped(), expensesByVendorShipped(), salesByCustomerShipped(), salesByProductShipped(),
 		auditLogShipped(), statementBalanceForwardShipped(), statementOpenItemsShipped(),
-		openPurchaseOrdersReport(), stockByBinReport(),
+		openPurchaseOrdersReport(), stockStatusReport(),
 		inventoryValuationSummaryReport(), inventoryValuationDetailReport(),
 	}
 	if len(shipped) != len(shippedSpecSHA256) {

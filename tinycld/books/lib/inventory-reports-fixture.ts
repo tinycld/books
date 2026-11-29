@@ -908,19 +908,37 @@ export const STOCK_STATUS_PARAMS: ParamDef[] = [
 // A flat list: no group.
 export const STOCK_STATUS_GROUPS: SpecGroups = []
 
-// One line from 900 px. A tablet arrangement from 560 px (12 tracks). Narrower rows take
-// 6 tracks. `counted` (the Count sheet view) has a line of its own after the others in
-// each wrapped arrangement, so no line's spans pass its tracks in either view; a line
-// whose columns are all out of the result draws nothing (spec §3.4 Display, Count sheet).
+// One line from 900 px; the label takes twice the spare room of a text column, and the
+// label, Bin and Preferred vendor wrap. A tablet arrangement from 560 px (12 tracks).
+// Narrower rows take 6 tracks. `counted` (the Count sheet view) has a line of its own
+// after the others in each wrapped arrangement, so no line's spans pass its tracks in
+// either view; a line whose columns are all out of the result draws nothing (spec §3.4
+// Display, Count sheet). Core shares a line by content before tracks, so the label's
+// column maxWidth and the tablet Bin and Preferred vendor cells' maxWidths hold the
+// tablet's first line at its spans (label 350, Bin 117, Preferred vendor 233 at 700 px),
+// also when a vendor name is long. The Bin and Preferred vendor caps are on the tablet
+// cells only (core reads a cell's maxWidth in that arrangement alone), so one line and the
+// phone give a long bin or vendor name its room. On a wide
+// one-line row the spare room is shared by flex grow (label 2, Bin and Preferred vendor 1
+// each; Status stops at its heading's width) until a column reaches its cap.
+// Go: stockStatusDisplay (server/report_stock_status.go).
 export const STOCK_STATUS_DISPLAY: Display = {
     oneLine: { minWidth: '900px' },
     columns: {
-        name: { whiteSpace: 'normal', lineClamp: 3, minWidth: '200px' },
+        name: {
+            whiteSpace: 'normal',
+            lineClamp: 3,
+            minWidth: '200px',
+            maxWidth: '322px',
+            flexGrow: 2,
+        },
         bin: { whiteSpace: 'normal', lineClamp: 2 },
         in_bin: WHOLE_FIGURE,
         on_hand: WHOLE_FIGURE,
         on_po: WHOLE_FIGURE,
         reorder_point: WHOLE_FIGURE,
+        status: { maxWidth: '77px' },
+        vendor: { whiteSpace: 'normal', lineClamp: 2 },
         counted: { minWidth: '120px' },
     },
     layouts: [
@@ -930,8 +948,8 @@ export const STOCK_STATUS_DISPLAY: Display = {
             tracks: 12,
             cells: [
                 { col: 'name', line: 1, span: 6 },
-                { col: 'bin', line: 1, span: 2 },
-                { col: 'vendor', line: 1, span: 4 },
+                { col: 'bin', line: 1, span: 2, maxWidth: '93px' },
+                { col: 'vendor', line: 1, span: 4, maxWidth: '209px' },
                 { col: 'in_bin', line: 2, span: 2 },
                 { col: 'on_hand', line: 2, span: 2 },
                 { col: 'on_po', line: 2, span: 2 },

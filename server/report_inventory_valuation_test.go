@@ -26,7 +26,7 @@ import (
 // adjustments), so every stock writer runs; a few cases write a stock move
 // past the hooks (raw SQL) for a value the app never stores.
 //
-// The book is the Stock by Bin Location's (sbbBook.shape) plus the two rows of
+// The book is the small bin stock book (sbbBook.shape) plus the two rows of
 // the plan's probe: a bill of 5 anchor bolts at 4.50 on 2026-11-03 and a sale
 // of 2 on 2026-11-10. The anchor bolts then hold 13 units worth 54.50, and the
 // five items with stock are worth 122.50.
@@ -41,7 +41,7 @@ const (
 	ivScaleBar = 2 * time.Second
 )
 
-// ivBook is the Stock by Bin Location book with the Detail registered, so the
+// ivBook is the small bin stock book with the Detail registered, so the
 // Summary's drill into it passes core's check.
 type ivBook struct {
 	*sbbBook

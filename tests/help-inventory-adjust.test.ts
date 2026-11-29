@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ADJUSTMENT_CHROME } from '../tinycld/books/lib/adjustment-kind'
-import { STOCK_BY_BIN_TITLE } from '../tinycld/books/lib/inventory-adjust-fixture'
+import { STOCK_STATUS_TITLE } from '../tinycld/books/lib/inventory-reports-fixture'
 import { letterKey, lineWith, readHelpTopic } from './help-topic'
 
 // The help of inventory-adjust (spec §3.12): the two new topics, books:inventory-adjustments
@@ -110,9 +110,24 @@ describe('help/bin-locations.md', () => {
         }
     })
 
-    it('names the Stock by Bin Location report and how to open it', () => {
-        expect(body).toContain(STOCK_BY_BIN_TITLE)
-        expect(body).toContain('Stock in this bin')
+    // Inventory-reports spec §3.4: one sentence names Stock Status and its Count sheet,
+    // which the tab's button and a row's menu open; the old report is gone.
+    it('names the Stock Status report and its Count sheet in one sentence', () => {
+        expect(STOCK_STATUS_TITLE).toBe('Stock Status')
+        const sentences = body.split(/(?<=[.!?])\s+/)
+        expect(
+            sentences.some(
+                sentence =>
+                    sentence.includes(STOCK_STATUS_TITLE) && /\bCount sheet\b/.test(sentence)
+            ),
+            'a sentence that names Stock Status and Count sheet'
+        ).toBe(true)
+    })
+
+    it('has no Stock by Bin Location', () => {
+        expect(body).not.toContain('Stock by Bin Location')
+        expect(body).not.toContain('Stock in this bin')
+        expect(body).not.toMatch(/\bStock by bin\b/)
     })
 })
 
@@ -131,10 +146,9 @@ describe('the topics inventory-adjust updates', () => {
         expect(body).toMatch(/on hand/)
     })
 
-    it('reports names the Stock by Bin Location and links the bin locations topic', () => {
+    // Inventory-reports spec §3.4: one sentence of the reports topic names Stock Status.
+    it('reports names the Stock Status in a sentence', () => {
         const { body } = readHelpTopic('reports')
-        expect(
-            lineWith(body, new RegExp(STOCK_BY_BIN_TITLE), /help:\/\/books:bin-locations/)
-        ).toBeDefined()
+        expect(lineWith(body, new RegExp(`\\b${STOCK_STATUS_TITLE}\\b`))).toBeDefined()
     })
 })

@@ -4,7 +4,7 @@ import {
     INVENTORY_VALUATION_DETAIL_SHIPPED_KEY,
     INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY,
     OPEN_PURCHASE_ORDERS_SHIPPED_KEY,
-    STOCK_BY_BIN_SHIPPED_KEY,
+    STOCK_STATUS_SHIPPED_KEY,
 } from '../tinycld/books/lib/shipped-reports'
 
 // Inventory-reports spec §2: the group `inventory` comes after `expenses` in the list order.
@@ -25,6 +25,14 @@ describe('the inventory reports', () => {
     it('are in the Inventory group', () => {
         expect(reportGroup(INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY)).toBe('inventory')
         expect(reportGroup(INVENTORY_VALUATION_DETAIL_SHIPPED_KEY)).toBe('inventory')
+        expect(reportGroup(STOCK_STATUS_SHIPPED_KEY)).toBe('inventory')
+    })
+
+    // Inventory-reports spec §3.4 (Q19): Stock Status replaces Stock by Bin Location, so
+    // the map names the old key no more and it falls to the default group.
+    it('have no Stock by Bin Location', () => {
+        expect(reportGroup('books.stock_by_bin')).toBe(reportGroup('books.some_new_report'))
+        expect(reportGroup('books.stock_by_bin')).toBe('accounting')
     })
 })
 
@@ -48,9 +56,5 @@ describe('reportGroup', () => {
             reportGroup('books.expenses_by_vendor')
         )
         expect(reportGroup(OPEN_PURCHASE_ORDERS_SHIPPED_KEY)).toBe('expenses')
-    })
-
-    it('puts the Stock by Bin Location with Expenses, beside the Open Purchase Orders', () => {
-        expect(reportGroup(STOCK_BY_BIN_SHIPPED_KEY)).toBe('expenses')
     })
 })

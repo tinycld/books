@@ -324,12 +324,14 @@ func TestAdjustmentBin_ALineMovesStockInItsBin(t *testing.T) {
 	e := newBinAdjustEnv(t)
 	setDefaultBin(t, e.app, e.widget, e.counter.Id)
 	in := e.postLines(t, "2026-07-01", adjustmentLineInput{Product: e.widget.Id, Quantity: 10, Value: 1000, Bin: e.aisle.Id})
-	requireMoveInBin(t, e.app, e.widget.Id, inventoryAdjustmentsCollection, in.Id, e.aisle.Id, map[string]float64{})
+	// The rows at 0 (inventory-reports spec §3.4): the widget's create gave it
+	// one in no bin, the default bin change one in Front counter.
+	requireMoveInBin(t, e.app, e.widget.Id, inventoryAdjustmentsCollection, in.Id, e.aisle.Id, map[string]float64{"": 0, e.counter.Id: 0})
 
 	before := binStockOf(t, e.app, e.widget.Id)
 	out := e.postLines(t, "2026-07-02", adjustmentLineInput{Product: e.widget.Id, Quantity: -4, Bin: e.aisle.Id})
 	requireMoveInBin(t, e.app, e.widget.Id, inventoryAdjustmentsCollection, out.Id, e.aisle.Id, before)
-	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id), map[string]float64{e.aisle.Id: 6}, "after the decrease in Aisle 3")
+	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id), map[string]float64{e.aisle.Id: 6, "": 0, e.counter.Id: 0}, "after the decrease in Aisle 3")
 	requireBinsAddUp(t, e.app, e.widget.Id)
 }
 
@@ -379,8 +381,11 @@ func TestAdjustmentBin_ALineWithNoBinMovesNoBin(t *testing.T) {
 	e := newBinAdjustEnv(t)
 	setDefaultBin(t, e.app, e.widget, e.counter.Id)
 	in := e.postLines(t, "2026-07-01", adjustmentLineInput{Product: e.widget.Id, Quantity: 5, Value: 500})
-	requireMoveInBin(t, e.app, e.widget.Id, inventoryAdjustmentsCollection, in.Id, "", map[string]float64{})
-	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id), map[string]float64{"": 5}, "after the line with no bin")
+	// The rows at 0 (inventory-reports spec §3.4): the widget's create gave it
+	// one in no bin, the default bin change one in Front counter, which the
+	// line does not move.
+	requireMoveInBin(t, e.app, e.widget.Id, inventoryAdjustmentsCollection, in.Id, "", map[string]float64{"": 0, e.counter.Id: 0})
+	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id), map[string]float64{"": 5, e.counter.Id: 0}, "after the line with no bin")
 }
 
 // Spec §4: value_change is written at the post, the sum of the adjustment's
@@ -467,13 +472,15 @@ func TestAdjustment_AVoidTakesEachLineBackFromItsBin(t *testing.T) {
 		adjustmentLineInput{Product: e.widget.Id, Quantity: 6, Value: 600, Bin: e.aisle.Id},
 		adjustmentLineInput{Product: e.widget.Id, Quantity: 4, Value: 400, Bin: e.counter.Id},
 	)
+	// The rows at 0 (inventory-reports spec §3.4): no bin from the widget's
+	// create, Shelf C from its default bin change; the lines move neither.
 	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id),
-		map[string]float64{e.aisle.Id: 6, e.counter.Id: 4}, "after the post")
+		map[string]float64{e.aisle.Id: 6, e.counter.Id: 4, "": 0, shelf.Id: 0}, "after the post")
 	if err := e.voidAdjustment(adj.Id); err != nil {
 		t.Fatalf("void: %v", err)
 	}
 	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id),
-		map[string]float64{e.aisle.Id: 0, e.counter.Id: 0}, "after the void")
+		map[string]float64{e.aisle.Id: 0, e.counter.Id: 0, "": 0, shelf.Id: 0}, "after the void")
 	requireOnHand(t, e.app, e.widget, 0, 0)
 }
 

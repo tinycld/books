@@ -17,13 +17,13 @@ import {
     type BinDialogTarget,
     type BinRowAction,
     binRowMenuItems,
-    stockInBinParams,
+    countSheetParams,
 } from '../../lib/bin-list'
 import { BINS_PATH } from '../../lib/bin-route'
 import { INVENTORY_TEXTS } from '../../lib/inventory-adjust-fixture'
 import type { PartyListCopy } from '../../lib/party-list'
 import { recordMenuTestIds } from '../../lib/record-menu'
-import { type ReportParams, STOCK_BY_BIN_SHIPPED_KEY } from '../../lib/shipped-reports'
+import { STOCK_STATUS_SHIPPED_KEY } from '../../lib/shipped-reports'
 import { useBinDialogStore, useBinFormStore } from '../../stores/bin-dialog-store'
 import { ListCards } from '../ListCards'
 import { ListHeaderCell, ListHeaderRow, ListTable } from '../ListTable'
@@ -56,8 +56,8 @@ const BIN_MENU = {
     testIds: { ...recordMenuTestIds('bin'), stock: 'bin-menu-stock' },
 }
 
-// The toolbar's report link opens the report with no bin picked (default all).
-const NO_PARAMS: ReportParams = {}
+// The toolbar's Count sheet link picks no bin (default all).
+const COUNT_SHEET_PARAMS = countSheetParams()
 
 const binKey = (bin: BinListRow) => bin.id
 const binName = (bin: BinListRow) => bin.name
@@ -92,11 +92,12 @@ function OpenBinDialog({ target, edited }: { target: BinDialogTarget | null; edi
  * The bin list (inventory-adjust spec §3.7), the third tab of Products and services: the
  * name search and Show inactive in the query (useBinsQuery), ordered by name; the table
  * (Name · Note · Status) where it fits (484 px of its own width) and cards below it; each
- * row with its menu (binRowMenuItems: Edit, Stock in this bin, Make inactive or Make
- * active, Delete for a writer; Stock in this bin alone for a reader). The toolbar's Stock
- * by bin button and Stock in this bin open the Stock by Bin Location report (spec §3.9),
- * the second with the row's bin picked; both wait for the report's id and are not offered
- * while it is not known (useShippedReportId). New bin location, a writer's row press and
+ * row with its menu (binRowMenuItems: Edit, Count sheet, Make inactive or Make active,
+ * Delete for a writer; Count sheet alone for a reader). The toolbar's Count sheet button
+ * and the row menu's Count sheet open the Stock Status report's Count sheet view in the
+ * Bin order (countSheetParams, inventory-reports spec §3.4), the second with the row's bin
+ * picked; both wait for the report's id and are not offered while it is not known
+ * (useShippedReportId). New bin location, a writer's row press and
  * Edit open the bin dialog (useBinDialogStore); a reader's row opens nothing. The search
  * and Show inactive stay on the empty state, where every bin may be inactive
  * (keepsToolbarWhenEmpty). Delete confirms in its dialog, which shows the server's refusal.
@@ -106,24 +107,21 @@ function OpenBinDialog({ target, edited }: { target: BinDialogTarget | null; edi
 export function BinsList() {
     const { canWrite } = useBooksAccess()
     const orgHref = useOrgHref()
-    const reportId = useShippedReportId(STOCK_BY_BIN_SHIPPED_KEY)
+    const reportId = useShippedReportId(STOCK_STATUS_SHIPPED_KEY)
     const hasReport = reportId !== null
-    const reportHref = reportId === null ? null : shippedReportHref(orgHref, reportId, NO_PARAMS)
+    const reportHref =
+        reportId === null ? null : shippedReportHref(orgHref, reportId, COUNT_SHEET_PARAMS)
     // Undefined, not a button that renders null, so the header draws no empty button group.
     const reportButton =
         reportHref === null ? undefined : (
-            <ShippedReportButton
-                href={reportHref}
-                label="Stock by bin"
-                testID="bins-stock-report"
-            />
+            <ShippedReportButton href={reportHref} label="Count sheet" testID="bins-count-sheet" />
         )
-    const openStockInBin = (bin: BinListRow) => {
+    const openCountSheet = (bin: BinListRow) => {
         if (reportId === null) return
-        router.push(shippedReportHref(orgHref, reportId, stockInBinParams(bin.id)))
+        router.push(shippedReportHref(orgHref, reportId, countSheetParams(bin.id)))
     }
     const onExtra = (bin: BinListRow, item: BinRowAction) => {
-        if (item === 'stock') openStockInBin(bin)
+        if (item === 'stock') openCountSheet(bin)
     }
     const itemsFor = (bin: BinListRow, writes: boolean) => binRowMenuItems(bin, writes, hasReport)
     const openNew = useBinDialogStore(s => s.openNew)

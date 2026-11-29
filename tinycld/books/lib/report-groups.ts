@@ -28,9 +28,9 @@ const GROUP_OF_KEY: Record<string, ReportGroup> = {
     'books.expenses_by_vendor': 'expenses',
     'books.form_1099': 'expenses',
     'books.open_purchase_orders': 'expenses',
-    'books.stock_by_bin': 'expenses',
     'books.inventory_valuation_summary': 'inventory',
     'books.inventory_valuation_detail': 'inventory',
+    'books.stock_status': 'inventory',
 }
 
 export function reportGroup(shippedKey: string): ReportGroup {

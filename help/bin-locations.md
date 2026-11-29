@@ -1,13 +1,13 @@
 ---
 title: Bin locations
 summary: Keep track of where your stock is, give an item a default bin, move stock between bins and see what each bin holds.
-tags: [inventory, bin location, bins, warehouse, shelf, move stock, default bin, stock by bin location]
+tags: [inventory, bin location, bins, warehouse, shelf, move stock, default bin, stock status, count sheet]
 order: 35
 ---
 
 To know where your stock is, create a bin location for each place where you keep it, for example Aisle 3, shelf B. Books then counts the quantity of each Inventory item in each bin location. Stock that is in no bin location is in No bin. A bin location has a quantity and no value: the cost of the stock is the item's (see [Inventory](help://books:inventory)).
 
-![Bin locations: the list of bin locations with their notes, the search field and the Stock by bin button above them.](images/bin-locations-1.png)
+![Bin locations: the list of bin locations with their notes, the search field and the Count sheet button above them.](images/bin-locations-1.png)
 
 ## Create a bin location
 
@@ -45,6 +45,6 @@ The Bins tab of the item page shows how much each bin location holds, with the m
 
 ## See the stock in each bin
 
-To see what each bin location holds, press **Stock by bin** above the bin list. The Stock by Bin Location report opens. To see one bin location only, open its row menu and choose Stock in this bin. For how to read the report, see [Reports](help://books:reports).
+To count the stock of your bin locations, press **Count sheet** above the bin list: the Stock Status report opens in its Count sheet view, ordered by bin, with a blank Counted column to write in. To count one bin location only, open its row menu and choose Count sheet. For how to read the report, see [Reports](help://books:reports).
 
-The report has one group for each bin location that holds stock, with the items under it as "<code> · <name>", their Quantity and their Reorder point. Use it as the list to count a shelf.
+The list of bin locations and the Order "Bin" of the report sort the names with their numbers in order, so A-2 comes before A-10.

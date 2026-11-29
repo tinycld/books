@@ -61,15 +61,16 @@ var shippedNotLive = map[string]bool{
 	// which change with the order lines, the orders, and the vendors, products
 	// and accounts that label them; it reads no journal line, so it stays live.
 	"books.open_purchase_orders": false,
-	// Inventory-adjust spec §3.9: its rows are the bin stock rows, which
-	// change with each stock move, and the bins and products that label
-	// them; it reads no journal line, so it stays live.
-	"books.stock_by_bin": false,
 	// Inventory-reports spec §3.1: each reads the stock moves and the
 	// products, not the journal lines, so a post, a void or an adjustment
 	// changes an open report with no reload: both stay live.
 	"books.inventory_valuation_summary": false,
 	"books.inventory_valuation_detail":  false,
+	// Inventory-reports spec §3.1, §3.4: its rows are the bin stock rows,
+	// which change with each stock move, and the bins, products and vendors
+	// that label them; it reads no journal line, so it stays live. It
+	// replaces Stock by Bin Location (Q19).
+	"books.stock_status": false,
 }
 
 // requireManual fails unless res is a manual run: marked, and with no topic.
@@ -255,7 +256,7 @@ func TestShippedLiveDeclarations(t *testing.T) {
 		salesByCustomerShipped(), salesByProductShipped(), auditLogShipped(),
 		apAgingShipped(), statementBalanceForwardShipped(), statementOpenItemsShipped(),
 		vendorBalanceShipped(), expensesByVendorShipped(), form1099Shipped(),
-		stockByBinReport(),
+		stockStatusReport(),
 	}
 	var live []string
 	for _, s := range all {

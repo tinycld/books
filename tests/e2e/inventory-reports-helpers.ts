@@ -1,16 +1,18 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { rowOf } from '@tinycld/core/e2e-helpers'
 import {
+    STOCK_STATUS_TITLE,
     VALUATION_DETAIL_TITLE,
     VALUATION_SUMMARY_TITLE,
 } from '~/tinycld/books/lib/inventory-reports-fixture'
+import { type ReportSnapshot, reportSnapshot } from './books-report-helpers'
 import { runLanded } from './expenses-by-vendor-helpers'
 import { itemPage, itemTab, shown } from './inventory-adjust-helpers'
 import { openProductsList } from './products-services-helpers'
 
-// The inventory valuation reports (inventory-reports spec §3.2, §3.3, §3.7): the Summary
-// from the Products and services list's Reports menu, the Detail from an item page's Stock
-// tab. Both run in core's report view, so the reads go through core's test ids.
+// The inventory reports (inventory-reports spec §3.2, §3.3, §3.4, §3.7): the Summary and
+// Stock Status from the Products and services list's Reports menu, the Detail from an item
+// page's Stock tab. Each runs in core's report view, so the reads go through core's test ids.
 
 function shownReportTitle(page: Page): Locator {
     return page.getByTestId('report-document-title').filter({ visible: true })
@@ -47,6 +49,30 @@ export async function openValuationSummary(page: Page) {
     await item.click()
     await landed
     await expectReport(page, VALUATION_SUMMARY_TITLE)
+}
+
+/**
+ * From anywhere in Books: the Products and services list, its Reports menu, then Stock
+ * Status (inventory-reports spec §2, §3.4). Waits for the report's first run, its table and
+ * its title.
+ */
+export async function openStockStatus(page: Page) {
+    await openProductsList(page)
+    const menu = shown(page, 'products-reports-menu')
+    await expect(menu).toHaveText('Reports')
+    await menu.click()
+    const item = shown(page, 'products-report-stock-status')
+    await expect(item).toHaveText(STOCK_STATUS_TITLE)
+    const landed = runLanded(page, () => true)
+    await item.click()
+    await landed
+    await expectReport(page, STOCK_STATUS_TITLE)
+}
+
+// The mounted item rows of the shown Stock Status, in screen order: a flat list, so every
+// row is an item in one bin (its label, and its cells by column id).
+export async function stockStatusRows(page: Page): Promise<ReportSnapshot['rows']> {
+    return (await reportSnapshot(page)).rows.filter(row => row.kind === 'detail')
 }
 
 /**

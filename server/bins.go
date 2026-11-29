@@ -9,6 +9,8 @@ import (
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
+
+	"tinycld.org/core/reports"
 )
 
 // Bin locations and the moves of stock between them (inventory-adjust spec
@@ -38,9 +40,12 @@ const (
 const noBinLabel = "No bin"
 
 // The reads of the bin delete guard: one for each kind of row that names a bin.
-// Every value is bound.
+// A bin stock row at 0 does not count: keepDefaultBinRow writes one for an
+// item's default bin and it stays after the default changes, so a bin that held
+// no stock must still delete (spec §3.7). The moves, the adjustment lines and
+// the moves between bins guard the history. Every value is bound.
 var binReferenceQueries = []string{
-	"SELECT 1 FROM books_bin_stock WHERE bin = {:bin} LIMIT 1",
+	"SELECT 1 FROM books_bin_stock WHERE bin = {:bin} AND quantity != 0 LIMIT 1",
 	"SELECT 1 FROM books_stock_moves WHERE bin = {:bin} LIMIT 1",
 	"SELECT 1 FROM books_inventory_adjustment_lines WHERE bin = {:bin} LIMIT 1",
 	"SELECT 1 FROM books_bin_transfers WHERE from_bin = {:bin} OR to_bin = {:bin} LIMIT 1",
@@ -75,13 +80,14 @@ func registerBinGuards(app core.App) {
 	})
 }
 
-// validateBin stores the name trimmed and its sort key, and refuses a name
+// validateBin stores the name trimmed and its sort key (the natural key of
+// the sort name, so the Bin locations list has "A-2" before "A-10"), and refuses a name
 // another bin has without regard to case. A bin may take a new case of its own
 // name. stored is the record before an update, nil on a create.
 func validateBin(tx core.App, _, r *core.Record) error {
 	name := strings.TrimSpace(r.GetString("name"))
 	r.Set("name", name)
-	r.Set("sort_key", sortName(name))
+	r.Set("sort_key", reports.NaturalKey(sortName(name)))
 	if name == "" {
 		// The schema refuses an empty name.
 		return nil
@@ -97,8 +103,11 @@ func validateBin(tx core.App, _, r *core.Record) error {
 	return refuseField("name", msgBinNameTaken, name)
 }
 
-// checkBinDelete refuses the delete of a bin that a quantity, a stock move, an
-// adjustment line, a move between bins or an item's default bin names.
+// checkBinDelete refuses the delete of a bin that a quantity other than 0, a
+// stock move, an adjustment line, a move between bins or an item's default bin
+// names. When nothing does, it deletes the bin's rows at 0 before the bin: the
+// bin relation does not cascade, and a blanked bin would collide with the
+// unique (product, bin) index on the item's No bin row.
 func checkBinDelete(tx core.App, r *core.Record) error {
 	for _, q := range binReferenceQueries {
 		var one int
@@ -110,6 +119,15 @@ func checkBinDelete(tx core.App, r *core.Record) error {
 			return fmt.Errorf("books: look up what names the bin: %w", err)
 		}
 		return refuseNamed(msgBinInUse, r.GetString("name"))
+	}
+	rows, err := tx.FindAllRecords(binStockCollection, dbx.HashExp{"bin": r.Id})
+	if err != nil {
+		return fmt.Errorf("books: read the bin's rows at 0: %w", err)
+	}
+	for _, row := range rows {
+		if err := tx.Delete(row); err != nil {
+			return fmt.Errorf("books: delete the bin's row at 0: %w", err)
+		}
 	}
 	return nil
 }

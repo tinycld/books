@@ -2,6 +2,7 @@ package books
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -183,8 +184,10 @@ func TestCLIBins_AnAdjustmentLineMovesStockInItsBin(t *testing.T) {
 
 	adjustCLI(t, env, id, `"date":"2026-09-05","memo":"count"`,
 		fmt.Sprintf(`"bin":%q,"product":%q,"quantity":10,"value":5000,"value_given":true`, aisle, widget.Id)).requireStatus(t, http.StatusOK)
-	if got := cliBinStockOf(t, env, widget.Id); len(got) != 1 || got[aisle] != 10 {
-		t.Errorf("bin-stock of the widget = %v, want 10 in Aisle 3", got)
+	// The widget has no default bin, so it keeps its row at 0 in the blank bin
+	// (inventory-reports spec §3.4).
+	if got, want := cliBinStockOf(t, env, widget.Id), map[string]float64{aisle: 10, "": 0}; !maps.Equal(got, want) {
+		t.Errorf("bin-stock of the widget = %v, want %v (10 in Aisle 3, the row at 0 in no bin)", got, want)
 	}
 	header := env.call(t, env.writer, http.MethodGet, collectionURL(inventoryAdjustmentsCollection)+"/"+id, "").json(t)
 	if header["status"] != "posted" || header["value_change"] != float64(5000) {
@@ -227,8 +230,8 @@ func TestCLIBins_ATokenMovesStockBetweenBins(t *testing.T) {
 	if got := moved.json(t); got["created_by"] == "" || got["created"] == "" || got["quantity"] != float64(4) || got["memo"] != "to the counter" {
 		t.Errorf("bin-transfers add printed %s", moved.body)
 	}
-	if got := cliBinStockOf(t, env, widget.Id); len(got) != 2 || got[aisle] != 6 || got[counter] != 4 {
-		t.Errorf("bin-stock after the move = %v, want 6 in Aisle 3 and 4 in Front counter", got)
+	if got, want := cliBinStockOf(t, env, widget.Id), map[string]float64{aisle: 6, counter: 4, "": 0}; !maps.Equal(got, want) {
+		t.Errorf("bin-stock after the move = %v, want %v (6 in Aisle 3, 4 in Front counter, the row at 0 in no bin)", got, want)
 	}
 	transfer(env.writer, 7).requireRefusal(t, binText(t, "holds", "Aisle 3, shelf B", "6", "6"))
 	if got := cliBinStockOf(t, env, widget.Id); got[aisle] != 6 || got[counter] != 4 {
@@ -308,7 +311,7 @@ func TestCLIBins_ACorrectionOfFreeStockKeepsItsValue(t *testing.T) {
 	if len(lines) != 1 || lines[0]["bin"] != aisle || lines[0]["value_given"] != true || lines[0]["posted_value"] != float64(0) {
 		t.Errorf("the correction's lines = %v, want one line in %s with value_given true and posted_value 0", lines, aisle)
 	}
-	if got := cliBinStockOf(t, env, widget.Id); len(got) != 1 || got[aisle] != 5 {
-		t.Errorf("bin-stock after the correction = %v, want 5 in Aisle 3", got)
+	if got, want := cliBinStockOf(t, env, widget.Id), map[string]float64{aisle: 5, "": 0}; !maps.Equal(got, want) {
+		t.Errorf("bin-stock after the correction = %v, want %v (5 in Aisle 3, the row at 0 in no bin)", got, want)
 	}
 }

@@ -103,9 +103,16 @@ const (
 // same way.
 func registerProductGuards(app core.App) {
 	bindSerializedGuardThen(app, "books_products", validateProduct, func(tx core.App, r *core.Record) error {
-		// A new item's opening stock posts after the item's own write: the
-		// adjustment's line and its stock moves name the item's row.
-		if !isInventoryProduct(r) || !openingChanged(nil, r) {
+		// A new item's opening stock and its default bin's row post after the
+		// item's own write: the adjustment's line, its stock moves and the bin
+		// stock row name the item's row.
+		if !isInventoryProduct(r) {
+			return nil
+		}
+		if err := keepDefaultBinRow(tx, r); err != nil {
+			return err
+		}
+		if !openingChanged(nil, r) {
 			return nil
 		}
 		return syncOpeningStock(tx, r)
@@ -200,6 +207,13 @@ func validateProduct(app core.App, stored, r *core.Record) error {
 		}
 		if taken {
 			return refuseField("name", msgProductDuplicateName, name)
+		}
+	}
+	// A changed default bin gets its row at 0 (a new item's is written after
+	// its create); the old bin's row stays as it is.
+	if stored != nil && isInventoryProduct(r) && stored.GetString("default_bin") != r.GetString("default_bin") {
+		if err := keepDefaultBinRow(app, r); err != nil {
+			return err
 		}
 	}
 	// Last, when nothing else refuses the write: a stored item's changed cost

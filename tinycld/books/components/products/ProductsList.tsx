@@ -12,7 +12,7 @@ import { useRecordRowMenus } from '../../hooks/useRecordRowMenus'
 import { useShippedReportHref } from '../../hooks/useShippedReportHref'
 import { type ListLayout, RECORD_LIST_WIDTH } from '../../lib/detail-surface'
 import { INVENTORY_TEXTS } from '../../lib/inventory-adjust-fixture'
-import { VALUATION_SUMMARY_TITLE } from '../../lib/inventory-reports-fixture'
+import { STOCK_STATUS_TITLE, VALUATION_SUMMARY_TITLE } from '../../lib/inventory-reports-fixture'
 import { productListCopy } from '../../lib/product-display'
 import {
     PRODUCT_COLUMNS,
@@ -33,6 +33,7 @@ import { SALES_BY_PRODUCT_TITLE } from '../../lib/sales-reports-fixture'
 import {
     INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY,
     SALES_BY_PRODUCT_SHIPPED_KEY,
+    STOCK_STATUS_SHIPPED_KEY,
 } from '../../lib/shipped-reports'
 import { useProductFormStore } from '../../stores/product-form-store'
 import { ListCards } from '../ListCards'
@@ -157,6 +158,7 @@ export function ProductsList({ openId, layout }: { openId: string; layout: ListL
     // the list stays usable, and the live query shows the item once the report loads.
     const salesHref = useShippedReportHref(SALES_BY_PRODUCT_SHIPPED_KEY)
     const valuationHref = useShippedReportHref(INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY)
+    const stockStatusHref = useShippedReportHref(STOCK_STATUS_SHIPPED_KEY)
     const reportItems = [
         {
             key: SALES_BY_PRODUCT_SHIPPED_KEY,
@@ -170,9 +172,15 @@ export function ProductsList({ openId, layout }: { openId: string; layout: ListL
             href: valuationHref,
             testID: 'products-report-valuation',
         },
+        {
+            key: STOCK_STATUS_SHIPPED_KEY,
+            label: STOCK_STATUS_TITLE,
+            href: stockStatusHref,
+            testID: 'products-report-stock-status',
+        },
     ]
     // Undefined, not a menu that renders null, so the header draws no empty button group.
-    const hasReport = salesHref !== null || valuationHref !== null
+    const hasReport = reportItems.some(item => item.href !== null)
     const reportsMenu = hasReport ? (
         <ShippedReportsMenu items={reportItems} testID="products-reports-menu" />
     ) : undefined
