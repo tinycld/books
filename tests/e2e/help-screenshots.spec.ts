@@ -13,6 +13,8 @@ const TOPICS = [
     // Inventory-adjust checkpoint 9 (tests/help-inventory-adjust.test.ts pins the titles).
     { title: 'Inventory adjustments', image: 'inventory-adjustments-1' },
     { title: 'Bin locations', image: 'bin-locations-1' },
+    // Inventory-reports checkpoint 3 (tests/help-inventory-reports.test.ts pins the title).
+    { title: 'Inventory reports', image: 'inventory-reports-1' },
 ]
 
 async function openTopic(page: Page, title: string) {

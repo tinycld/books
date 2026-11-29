@@ -17,8 +17,15 @@ import {
 import { type MonthRange, monthLabels, yearBefore } from './dashboard-periods'
 import type { PeriodId, SalesPeriodId } from './dashboard-prefs'
 import { addDays } from './document-dates'
+import {
+    LOW_STOCK_ROW_LIMIT,
+    LOW_STOCK_TEXTS,
+    type LowStockModel,
+    type LowStockRow,
+} from './inventory-reports-fixture'
 import { amountText, formatMoney, TOO_LARGE_TEXT } from './money'
 import { monthStartOf } from './register-range'
+import { quantityText } from './stock-display'
 
 // With Hide amounts on, every money figure is this fixed text, whatever the amount.
 export const MASK = '•••••'
@@ -384,6 +391,47 @@ export function latestShownMonth(
     const thisMonth = monthStartOf(today)
     const shown = months.filter(month => month.month <= thisMonth)
     return shown[shown.length - 1]
+}
+
+// How far an item is below its reorder point, in hundredths of a unit (quantities hold at
+// most 2 decimals), so two items the same distance below tie exactly.
+function lowDistance(row: LowStockRow): number {
+    return Math.round(row.quantity_on_hand * 100) - Math.round(row.reorder_point * 100)
+}
+
+function compareLowRows(a: LowStockRow, b: LowStockRow): number {
+    return lowDistance(a) - lowDistance(b) || compareText(a.name, b.name) || compareText(a.id, b.id)
+}
+
+// The Low stock widget (inventory-reports spec §3.5): the count of the low items, the
+// LOW_STOCK_ROW_LIMIT furthest below their reorder point (on hand − reorder point, lowest
+// first; then the name without regard to case), and how many are left for the more row.
+export function lowStockModel(rows: readonly LowStockRow[]): LowStockModel {
+    const ordered = [...rows].sort(compareLowRows)
+    const shown = ordered.slice(0, LOW_STOCK_ROW_LIMIT)
+    return { count: rows.length, rows: shown, moreCount: rows.length - shown.length }
+}
+
+export function lowStockFigureLabel(count: number): string {
+    return count === 1 ? LOW_STOCK_TEXTS.figureOne : LOW_STOCK_TEXTS.figureMany
+}
+
+export function lowStockMoreText(moreCount: number): string {
+    const words = moreCount === 1 ? LOW_STOCK_TEXTS.moreOne : LOW_STOCK_TEXTS.moreMany
+    return `${moreCount} ${words}`
+}
+
+export function lowStockOnHandText(row: Pick<LowStockRow, 'quantity_on_hand'>): string {
+    return `${quantityText(row.quantity_on_hand)} ${LOW_STOCK_TEXTS.onHand}`
+}
+
+// Line 2 of a low row: the reorder point, and the quantity on PO when it is above 0.
+export function lowStockRowNote(
+    row: Pick<LowStockRow, 'reorder_point' | 'quantity_on_po'>
+): string {
+    const reorder = `${LOW_STOCK_TEXTS.reorderAt} ${quantityText(row.reorder_point)}`
+    if (row.quantity_on_po <= 0) return reorder
+    return `${reorder} · ${quantityText(row.quantity_on_po)} ${LOW_STOCK_TEXTS.onPo}`
 }
 
 export const BANK_ROW_LIMIT = 6

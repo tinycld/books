@@ -1,7 +1,7 @@
 ---
 title: Run and customize a report
 summary: Pick a report, set its period and filters, and change how its numbers look.
-tags: [reports, trial balance, general ledger, balance sheet, journal, profit and loss, transaction detail, sales tax liability, customer balance, a/r aging, vendor balance, expenses by vendor, 1099 summary and detail, Audit Log, reconciliation report, stock by bin location]
+tags: [reports, trial balance, general ledger, balance sheet, journal, profit and loss, transaction detail, sales tax liability, customer balance, a/r aging, vendor balance, expenses by vendor, 1099 summary and detail, Audit Log, reconciliation report, inventory valuation, stock status]
 order: 60
 ---
 
@@ -538,7 +538,7 @@ On a phone, each line shows its name and Open amount on the first line, then Ord
 
 ## Read the inventory reports
 
-To see how many of each Inventory item you have and where it is, open Reports and choose Stock Status, or choose it from the Reports menu of the Products and services list. Each row is one item in one [bin location](help://books:bin-locations), with In bin, On hand, On PO, Reorder point, Status and Preferred vendor; a low item says "Low stock". To print a list to count the stock, press the View chip and choose Count sheet.
+Three Books reports show your stock. The Inventory Valuation Summary shows the quantity and the value of each Inventory item on a day. The Inventory Valuation Detail shows each stock movement of each item in a period, with the quantity and the value after it. The Stock Status shows each item in each [bin location](help://books:bin-locations), with In bin, On hand, On PO, Reorder point, Status and Preferred vendor; a low item says "Low stock", and its View chip turns it into a Count sheet to print. To read them, see [Inventory reports](help://books:inventory-reports).
 
 ## Reports that you refresh
 

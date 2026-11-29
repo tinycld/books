@@ -6,6 +6,7 @@ import { Switch } from '@tinycld/core/ui/switch'
 import { ArrowDown, ArrowUp } from 'lucide-react-native'
 import { type RefObject, useRef } from 'react'
 import { type PressableInstance, Text, View } from 'react-native'
+import type { LowStockState } from '../../hooks/useLowStock'
 import { type FocusRequest, type MoveDirection, useMovedFocus } from '../../hooks/useMovedFocus'
 import {
     type DashboardPrefs,
@@ -15,11 +16,25 @@ import {
     WIDGET_NAMES,
     type WidgetId,
 } from '../../lib/dashboard-prefs'
+import { LOW_STOCK_TEXTS } from '../../lib/inventory-reports-fixture'
 import { DashboardIconButton } from './DashboardIconButton'
+
+// The name and its note take the row's room beside the controls.
+const NAME_STYLE = { flex: 1, minWidth: 0 }
 
 function ShowLabel({ isVisible }: { isVisible: boolean }) {
     if (!isVisible) return null
     return <Text className="text-sm text-muted-foreground">Show</Text>
+}
+
+// A line under the widget's name that says why the grid does not draw it.
+function EditRowNote({ id, note }: { id: WidgetId; note: string | null }) {
+    if (!note) return null
+    return (
+        <Text testID={`dashboard-edit-note-${id}`} className="text-xs text-muted-foreground">
+            {note}
+        </Text>
+    )
 }
 
 interface EditRowProps {
@@ -27,11 +42,12 @@ interface EditRowProps {
     index: number
     prefs: DashboardPrefs
     isPhone: boolean
+    note: string | null
     focusRequest: RefObject<FocusRequest | null>
     onPrefsChange: (next: DashboardPrefs) => void
 }
 
-function EditRow({ id, index, prefs, isPhone, focusRequest, onPrefsChange }: EditRowProps) {
+function EditRow({ id, index, prefs, isPhone, note, focusRequest, onPrefsChange }: EditRowProps) {
     const server = useServerActionState()
     const upRef = useRef<PressableInstance>(null)
     const downRef = useRef<PressableInstance>(null)
@@ -48,9 +64,7 @@ function EditRow({ id, index, prefs, isPhone, focusRequest, onPrefsChange }: Edi
     const up = useServerActionState({ isDisabled: isFirst })
     const down = useServerActionState({ isDisabled: isLast })
     const isShown = !prefs.hidden.includes(id)
-    const nameClass = isShown
-        ? 'flex-1 text-base text-foreground'
-        : 'flex-1 text-base text-muted-foreground'
+    const nameClass = isShown ? 'text-base text-foreground' : 'text-base text-muted-foreground'
     const move = (direction: MoveDirection) => {
         focusRequest.current = { id, direction }
         onPrefsChange(moveWidget(prefs, id, direction === 'up' ? -1 : 1))
@@ -67,9 +81,12 @@ function EditRow({ id, index, prefs, isPhone, focusRequest, onPrefsChange }: Edi
                 testID={`dashboard-edit-handle-${id}`}
                 disabled={server.isDisabled}
             />
-            <Text className={nameClass} numberOfLines={1}>
-                {name}
-            </Text>
+            <View style={NAME_STYLE}>
+                <Text className={nameClass} numberOfLines={1}>
+                    {name}
+                </Text>
+                <EditRowNote id={id} note={note} />
+            </View>
             <DashboardIconButton
                 buttonRef={upRef}
                 testID={`dashboard-edit-up-${id}`}
@@ -107,6 +124,8 @@ function EditRow({ id, index, prefs, isPhone, focusRequest, onPrefsChange }: Edi
 interface DashboardEditListProps {
     isVisible: boolean
     prefs: DashboardPrefs
+    // The Low stock read's state: while it is `hidden`, the row says when the widget shows.
+    lowStockState: LowStockState
     // Every change is saved at once; a failed save shows the dashboard toast and the saved
     // value comes back (hooks/useDashboardPrefs.ts).
     onPrefsChange: (next: DashboardPrefs) => void
@@ -120,19 +139,27 @@ function keyOf(id: WidgetId) {
 
 // Edit mode (spec §3 "Customize"): one row per widget in the user's order, hidden widgets
 // included, in the page (core SortableList, as core NavigationSection uses it).
-export function DashboardEditList({ isVisible, prefs, onPrefsChange }: DashboardEditListProps) {
+export function DashboardEditList({
+    isVisible,
+    prefs,
+    lowStockState,
+    onPrefsChange,
+}: DashboardEditListProps) {
     const isPhone = useBreakpoint() === 'mobile'
     const focusRequest = useRef<FocusRequest | null>(null)
     if (!isVisible) return null
 
     const onReorder = (order: WidgetId[]) => onPrefsChange({ ...prefs, order })
     const onReset = () => onPrefsChange(resetArrangement(prefs))
+    const lowStockNote = lowStockState === 'hidden' ? LOW_STOCK_TEXTS.customizeNote : null
+    const noteOf = (id: WidgetId) => (id === 'lowStock' ? lowStockNote : null)
     const renderItem = ({ item, index }: { item: WidgetId; index: number }) => (
         <EditRow
             id={item}
             index={index}
             prefs={prefs}
             isPhone={isPhone}
+            note={noteOf(item)}
             focusRequest={focusRequest}
             onPrefsChange={onPrefsChange}
         />

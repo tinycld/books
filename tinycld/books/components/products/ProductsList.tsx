@@ -1,5 +1,6 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useState } from 'react'
+import { useUrl } from '@tinycld/core/lib/use-url'
+import { router } from 'expo-router'
 import { Text, View } from 'react-native'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useFitsTable } from '../../hooks/useFitsTable'
@@ -22,7 +23,12 @@ import {
     productCardHeight,
 } from '../../lib/product-list'
 import { PRODUCT_LOAD_ERROR } from '../../lib/product-messages'
-import { PRODUCTS_PATH } from '../../lib/product-route'
+import {
+    isLowStockParam,
+    PRODUCTS_LOW_ON,
+    PRODUCTS_LOW_PARAM,
+    PRODUCTS_PATH,
+} from '../../lib/product-route'
 import {
     RECORD_MENU_LABELS,
     type RecordMenuItem,
@@ -120,10 +126,13 @@ export function ProductsList({ openId, layout }: { openId: string; layout: ListL
     // A name-only row draws no menu, so it asks for none.
     const menuOf = (product: ProductRecord) => (isNameOnly ? null : menus.menuFor(product))
     const filters = useListFilters()
-    // The Low stock chip. Local to the list, which its layout keeps mounted while products
-    // open and close.
-    const [lowOnly, setLowOnly] = useState(false)
-    const toggleLowOnly = () => setLowOnly(on => !on)
+    // The Low stock chip is the route param `low` (spec §3.6). The layout draws the list, so
+    // the URL is the list's or the open product's; useProductNavigation carries the param
+    // when a product opens and closes.
+    const { params } = useUrl()
+    const lowOnly = isLowStockParam(params[PRODUCTS_LOW_PARAM])
+    const toggleLowOnly = () =>
+        router.setParams({ [PRODUCTS_LOW_PARAM]: lowOnly ? undefined : PRODUCTS_LOW_ON })
     const source = useProductsQuery(filters.listFilters, lowOnly)
     // The chip is part of the query, so a change of it keeps the last rows until the new
     // query settles (keepLastSettled reads `view`).

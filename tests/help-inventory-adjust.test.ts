@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ADJUSTMENT_CHROME } from '../tinycld/books/lib/adjustment-kind'
-import { STOCK_STATUS_TITLE } from '../tinycld/books/lib/inventory-reports-fixture'
-import { letterKey, lineWith, readHelpTopic } from './help-topic'
+import { LOW_STOCK_TEXTS, STOCK_STATUS_TITLE } from '../tinycld/books/lib/inventory-reports-fixture'
+import { letterKey, lineWith, readHelpTopic, sectionOf } from './help-topic'
 
 // The help of inventory-adjust (spec §3.12): the two new topics, books:inventory-adjustments
 // and books:bin-locations, and the topics it updates. Each case fails when a topic does not
@@ -144,6 +144,31 @@ describe('the topics inventory-adjust updates', () => {
         const { body } = readHelpTopic('products-services')
         expect(body).toContain('Low stock')
         expect(body).toMatch(/on hand/)
+    })
+
+    // Inventory-reports spec §3.7: "On purchase order" and "Low stock" of the inventory topic
+    // name Stock Status, and "Low stock" names the dashboard widget.
+    it('inventory names Stock Status under "On purchase order" and "Low stock", and the widget', () => {
+        const { body } = readHelpTopic('inventory')
+        const onOrder = sectionOf(body, 'On purchase order')
+        const low = sectionOf(body, 'Low stock')
+        expect(onOrder).toContain(STOCK_STATUS_TITLE)
+        expect(low).toContain(STOCK_STATUS_TITLE)
+        expect(low).toMatch(/\bwidget\b/i)
+        expect(low).toMatch(/\bDashboard\b/i)
+    })
+
+    // Inventory-reports spec §3.7: the dashboard topic names the Low stock widget.
+    it('dashboard names the Low stock widget and what it lists', () => {
+        const { body } = readHelpTopic('dashboard')
+        expect(lineWith(body, new RegExp(`\\*\\*${LOW_STOCK_TEXTS.title}\\*\\*`))).toBeDefined()
+        expect(lineWith(body, /\bLow stock\b/, /reorder point/i)).toBeDefined()
+    })
+
+    // Inventory-reports spec §2, §3.7: the Reports menu of the list opens Stock Status too.
+    it('products-services names Stock Status with the Reports menu', () => {
+        const { body } = readHelpTopic('products-services')
+        expect(lineWith(body, /\bReports menu\b/, new RegExp(STOCK_STATUS_TITLE))).toBeDefined()
     })
 
     // Inventory-reports spec §3.4: one sentence of the reports topic names Stock Status.

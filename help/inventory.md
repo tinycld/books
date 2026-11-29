@@ -48,11 +48,13 @@ A draft changes nothing. When you void a transaction, Books takes its stock chan
 
 ## On purchase order
 
-A [purchase order](help://books:purchase-orders) does not change the quantity on hand: the stock comes in only when you post the bill made from the order. Until then, Books counts the quantity on PO of each product: the quantity on the open purchase orders that is not received yet. When a posted bill receives a line of an order, or an order is closed, the quantity on PO goes down. To see it, open the item: its page shows it as On PO ("—" when nothing is on order). You can also build a report over Products with its field On purchase order (see [Reports](help://books:reports)), or run `tinycld books products show` (see [Command line](help://books:command-line)).
+A [purchase order](help://books:purchase-orders) does not change the quantity on hand: the stock comes in only when you post the bill made from the order. Until then, Books counts the quantity on PO of each product: the quantity on the open purchase orders that is not received yet. When a posted bill receives a line of an order, or an order is closed, the quantity on PO goes down. To see it, open the item: its page shows it as On PO ("—" when nothing is on order). To see the quantity on PO of every item, open the Stock Status report: its On PO column shows it (see [Inventory reports](help://books:inventory-reports)). You can also build a report over Products with its field On purchase order (see [Reports](help://books:reports)), or run `tinycld books products show` (see [Command line](help://books:command-line)).
 
 ## Low stock
 
 An item is low when its reorder point is above 0 and its quantity on hand is at or below the reorder point. The quantity on PO does not count. A low item shows the badge Low stock on its page, and "Low · 3 on hand" (with its own quantity) in the list of products and services. The chip Low stock of that list shows only the low items (see [Products and services](help://books:products-services)). To set the reorder point, open the item, choose the Details tab, type the Reorder point and save. Books works out again if the item is low each time its quantity on hand or its reorder point changes.
+
+To see every low item in one place, open the Low stock widget of the [Dashboard](help://books:dashboard): it counts the low, active items and lists the five furthest below their reorder point. To see where the low stock is and who you buy it from, open the Stock Status report and choose Low stock only in its Show chip (see [Inventory reports](help://books:inventory-reports)).
 
 ## Bundles with Inventory items
 
@@ -74,6 +76,10 @@ The costing method decides which cost a sale takes:
 You choose the method in setup, and a Books admin can change it in Settings: open Settings, choose Accounting, pick the method under Inventory and press Save. See [Settings](help://books:settings).
 
 You can change the method only until the first inventory transaction posts. After that the method is locked, and Settings shows it as text with "The costing method cannot change after the first inventory transaction posts." Saving an item with opening stock also locks it, so choose the method before you save the first item that has an opening quantity. A change of method later would change the cost of every sale already in your books.
+
+## What the stock is worth
+
+To see the quantity and the value of each item on a day, open the Inventory Valuation Summary. To see each movement of an item with the quantity and the value after it, open the Inventory Valuation Detail, or press Valuation detail on the Stock tab of the item. See [Inventory reports](help://books:inventory-reports).
 
 ## When an earlier date changes
 

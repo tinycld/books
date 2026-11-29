@@ -5,7 +5,7 @@ tags: [products, services, bundles, prices, inactive, delete, custom fields]
 order: 32
 ---
 
-Products and services are the things you sell and buy. To see them, choose Lists in the sidebar and pick the Products and services card. Books opens on the Dashboard the first time. On a phone, Books opens where you left it. To get back to Lists on a phone, choose All lists at the top of the Products and services list, or swipe in from the left edge of the screen to open the Books menu and choose Lists. A read-only user can open products and services but cannot change them. To see what you sold of each product and service in a period, open the Reports menu at the top of the Products and services list and choose Sales by Product/Service. To read it, see the [sales reports](help://books:reports). The same menu opens Inventory Valuation Summary.
+Products and services are the things you sell and buy. To see them, choose Lists in the sidebar and pick the Products and services card. Books opens on the Dashboard the first time. On a phone, Books opens where you left it. To get back to Lists on a phone, choose All lists at the top of the Products and services list, or swipe in from the left edge of the screen to open the Books menu and choose Lists. A read-only user can open products and services but cannot change them. To see what you sold of each product and service in a period, open the Reports menu at the top of the Products and services list and choose Sales by Product/Service. To read it, see the [sales reports](help://books:reports). The Reports menu also opens the Inventory Valuation Summary (what your stock is worth) and the Stock Status (on hand, on PO and reorder point of each item, by bin location); see [Inventory reports](help://books:inventory-reports).
 
 ## The four types
 
@@ -72,7 +72,7 @@ When you pick a bundle on an invoice line, Books adds one line for each item in 
 
 The Type cell of an Inventory item shows its quantity on hand under the type, for example "36 on hand". A low item (its reorder point is above 0 and its quantity on hand is at or below it) shows "Low · 3 on hand" in the warning color. On a phone, the card of an Inventory item shows its stock at the end of its type line, for example "Inventory · $289.00 · 36 on hand", and a low item has the badge Low stock. A Service, a Non-inventory item and a bundle show no stock.
 
-To see only the low items, turn on the chip Low stock above the list. When no item is low, the list shows "No items are low on stock." To see every item again, turn the chip off. See [Inventory](help://books:inventory).
+To see only the low items, turn on the chip Low stock above the list. The chip stays on while you open an item and go back to the list, and a link to the list with the chip on (as View low stock items in the Low stock widget of the [Dashboard](help://books:dashboard)) opens it that way. When no item is low, the list shows "No items are low on stock." To see every item again, turn the chip off. See [Inventory](help://books:inventory).
 
 The tabs Inventory adjustments and Bin locations beside Products and services open the [inventory adjustments](help://books:inventory-adjustments) and the [bin locations](help://books:bin-locations).
 

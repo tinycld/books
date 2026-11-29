@@ -121,9 +121,16 @@ export const DEFAULT_ORDER = [
     'bankAccounts',
     'profitAndLoss',
     'sales',
+    'lowStock',
 ] as const
 
 export type DashboardWidgetId = (typeof DEFAULT_ORDER)[number]
+
+// The grid draws Low stock only after its own read lands, and never in a book with no
+// Inventory item (inventory-reports spec §3.5), so a check of the other cards leaves it out.
+export function withoutLowStock(ids: readonly string[]): string[] {
+    return ids.filter(id => id !== 'lowStock')
+}
 
 export function customizeButton(page: Page): Locator {
     return dashboardScreen(page).getByTestId('dashboard-customize')
@@ -233,8 +240,17 @@ export async function dragRow(
     expect((await saved).ok()).toBe(true)
 }
 
+// Whether every Show switch of the edit list is on.
+async function everyWidgetShown(page: Page): Promise<boolean> {
+    for (const id of DEFAULT_ORDER) {
+        if ((await showSwitch(page, id).getAttribute('aria-checked')) !== 'true') return false
+    }
+    return true
+}
+
 // Puts the default order back with every widget shown, through edit mode's Reset to
-// default. The grid is read first, so a default arrangement costs no write.
+// default. The edit list is read first (it names every widget, Low stock too, which the
+// grid may not draw), so a default arrangement costs no write.
 async function resetArrangementThroughUi(page: Page): Promise<void> {
     if (await editList(page).isVisible()) await closeCustomize(page)
     await expect(
@@ -243,14 +259,20 @@ async function resetArrangementThroughUi(page: Page): Promise<void> {
             .or(dashboardScreen(page).getByTestId('dashboard-all-hidden'))
             .first()
     ).toBeVisible()
-    if ((await gridOrder(page)).join() === DEFAULT_ORDER.join()) return
     await openCustomize(page)
+    await expect(editRow(page, DEFAULT_ORDER[DEFAULT_ORDER.length - 1])).toBeVisible()
+    if ((await editOrder(page)).join() === DEFAULT_ORDER.join() && (await everyWidgetShown(page))) {
+        await closeCustomize(page)
+        return
+    }
     const saved = prefsWrite(page)
     await dashboardScreen(page).getByTestId('dashboard-reset').click()
     expect((await saved).ok()).toBe(true)
     await expect.poll(() => editOrder(page)).toEqual([...DEFAULT_ORDER])
     await closeCustomize(page)
-    await expect.poll(() => gridOrder(page)).toEqual([...DEFAULT_ORDER])
+    await expect
+        .poll(async () => withoutLowStock(await gridOrder(page)))
+        .toEqual(withoutLowStock(DEFAULT_ORDER))
 }
 
 // Restores the default arrangement through the UI: the default order with every widget

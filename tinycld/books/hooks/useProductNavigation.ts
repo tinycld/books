@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { PRODUCTS_PATH } from '../lib/product-route'
+import { PRODUCTS_LOW_PARAM, PRODUCTS_PATH } from '../lib/product-route'
 import type { ProductType } from '../lib/product-types'
 import {
     useIsShowingNewRecord,
@@ -8,8 +8,15 @@ import {
 } from './useRecordNavigation'
 import { useStoredCodeKey } from './useRouteRecordId'
 
+// The list's Low stock chip (`?low=1`) stays on while products open and close.
+const PRODUCT_LIST_PARAMS = [PRODUCTS_LOW_PARAM] as const
+
 export function useProductNavigation() {
-    const nav = useRecordNavigation(PRODUCTS_PATH, useStoredCodeKey('books_products'))
+    const nav = useRecordNavigation(
+        PRODUCTS_PATH,
+        useStoredCodeKey('books_products'),
+        PRODUCT_LIST_PARAMS
+    )
     return {
         open: nav.open,
         openNew: (type?: ProductType) => nav.openNew(type ? { type } : undefined),

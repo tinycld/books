@@ -1,5 +1,5 @@
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
-import { urlFromState, useUrl } from '@tinycld/core/lib/use-url'
+import { type UrlParams, urlFromState, useUrl } from '@tinycld/core/lib/use-url'
 import { router, useNavigation, useNavigationContainerRef } from 'expo-router'
 import {
     navigationModeFor,
@@ -11,16 +11,37 @@ import {
 } from '../lib/record-route'
 import { useRecordIdForKey } from '../stores/route-key-store'
 
+const NO_CARRIED_PARAMS: readonly string[] = []
+
+// The list's own search params (`carried`) that the URL holds now, as text. The list is
+// drawn by the kind's layout, so the URL is the list's or the open record's.
+function carriedParams(params: UrlParams, carried: readonly string[]): Record<string, string> {
+    const kept: Record<string, string> = {}
+    for (const name of carried) {
+        const value = params[name]
+        const text = Array.isArray(value) ? value[0] : value
+        if (text) kept[name] = text
+    }
+    return kept
+}
+
 // `keyOf` turns a record id into its URL key (a code); the open record is still matched
-// by id (record-route.ts reads a key back through the route-key store).
-export function useRecordNavigation(listPath: string, keyOf: (id: string) => string = id => id) {
+// by id (record-route.ts reads a key back through the route-key store). `carried` names
+// the list's search params (the Products and services list's `low`) that every route of
+// the kind's stack keeps, so opening and closing a record leaves the list as it was.
+export function useRecordNavigation(
+    listPath: string,
+    keyOf: (id: string) => string = id => id,
+    carried: readonly string[] = NO_CARRIED_PARAMS
+) {
     const orgHref = useOrgHref()
-    const { pathname } = useUrl()
+    const { pathname, params } = useUrl()
     const current = openRecordFromPath(listPath, pathname)
     const mode = navigationModeFor(current)
+    const kept = carriedParams(params, carried)
 
     const go = (route: RecordRoute) => {
-        const href = orgHref(route.path, route.params)
+        const href = orgHref(route.path, { ...kept, ...route.params })
         if (mode === 'replace') router.replace(href)
         else router.push(href)
     }
@@ -42,7 +63,7 @@ export function useRecordNavigation(listPath: string, keyOf: (id: string) => str
         },
         openNew: (params?: Record<string, string>) => go(newRecordPath(listPath, params)),
         // Dismisses to the list even after a deep link with no history to go back through.
-        leave: () => router.dismissTo(orgHref(listPath)),
+        leave: () => router.dismissTo(orgHref(listPath, kept)),
     }
 }
 

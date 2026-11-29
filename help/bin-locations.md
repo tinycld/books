@@ -45,6 +45,6 @@ The Bins tab of the item page shows how much each bin location holds, with the m
 
 ## See the stock in each bin
 
-To count the stock of your bin locations, press **Count sheet** above the bin list: the Stock Status report opens in its Count sheet view, ordered by bin, with a blank Counted column to write in. To count one bin location only, open its row menu and choose Count sheet. For how to read the report, see [Reports](help://books:reports).
+To count the stock of your bin locations, press **Count sheet** above the bin list: the Stock Status report opens in its Count sheet view, ordered by bin, with a blank Counted column to write in. To count one bin location only, open its row menu and choose Count sheet. To see the stock of every bin location with On hand, On PO and Reorder point, press the report's View chip and choose Stock status. For how to read the report and how to count the stock, see [Inventory reports](help://books:inventory-reports).
 
 The list of bin locations and the Order "Bin" of the report sort the names with their numbers in order, so A-2 comes before A-10.

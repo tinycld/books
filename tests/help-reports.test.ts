@@ -15,6 +15,11 @@ const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(source)
 const frontmatter = match?.[1] ?? ''
 const body = match?.[2] ?? ''
 
+const WHO_SEES_BOOKS_REPORTS = [
+    'Every user with Books read access sees the Trial Balance, the General Ledger, the Balance Sheet, the Journal, the Profit and Loss, the Profit and Loss by Month, Transaction Detail by Account, the Sales Tax Liability, the Customer Balance, the A/R Aging, the A/P Aging, the Vendor Balance, the Expenses by Vendor, the 1099 Summary and Detail, Sales by Customer, Sales by Product/Service, the Open Purchase Orders, the Inventory Valuation Summary, the Inventory Valuation Detail, the Stock Status, the Reconciliation Report and the Audit Log, in every role, guests with Books access included. Books gives each of these users a viewer share of each report, and keeps the shares in step with Books access. When you give a user Books access, the user gets the share. When you remove the access, the share is removed. A user who has been offboarded has no share. Books gives no share to a user without Books access. An editor share that someone gives by hand stays until someone removes it.',
+    'A reader can change the chips and Customize for the run, copy a link with Copy link, and keep a copy with Save as. Each reader sees only the data that the reader can access.',
+].join('\n\n')
+
 // The body under `heading`, up to the next second-level heading.
 function section(heading: string): string {
     const start = body.indexOf(`${heading}\n`)
@@ -1097,6 +1102,19 @@ describe('help/reports.md', () => {
                 .split(/(?<=[.!?])\s+/)
                 .find(sentence => /stay current/.test(sentence)) ?? ''
         expect(current).toContain('Stock Status')
+    })
+
+    // Inventory-reports spec §3.7: a short section that links the inventory reports topic.
+    it('"Read the inventory reports" links the inventory reports topic', () => {
+        expect(section('## Read the inventory reports')).toContain(
+            '(help://books:inventory-reports)'
+        )
+    })
+
+    // Inventory-reports spec §3.7: "Who sees Books reports" does not change in this unit. The
+    // text is the section as it stood before checkpoint 3, byte for byte.
+    it('"Who sees Books reports" is unchanged', () => {
+        expect(section('## Who sees Books reports').trim()).toBe(WHO_SEES_BOOKS_REPORTS)
     })
 
     // Sentences that do not break inside a quoted note ("This report does not update by

@@ -1204,4 +1204,10 @@ export const LOW_STOCK_TEXTS = {
     reportLink: 'Stock Status report',
     listLink: 'View low stock items',
     customizeNote: 'Shows when you have Inventory items.',
+    // The words of a row and of the more row; `dashboard-figures.ts` puts the numbers in.
+    moreOne: 'more item',
+    moreMany: 'more items',
+    onHand: 'on hand',
+    reorderAt: 'Reorder at',
+    onPo: 'on PO',
 } as const

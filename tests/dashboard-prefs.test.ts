@@ -8,7 +8,57 @@ import {
     setWidgetShown,
     shownWidgets,
     WIDGET_IDS,
+    WIDGET_NAMES,
 } from '../tinycld/books/lib/dashboard-prefs'
+
+// Inventory reports spec §3.5: Low stock is the sixth widget, last in the default order.
+describe('the Low stock widget id', () => {
+    it('ends WIDGET_IDS and is named "Low stock"', () => {
+        expect(WIDGET_IDS[WIDGET_IDS.length - 1]).toBe('lowStock')
+        expect(WIDGET_NAMES.lowStock).toBe('Low stock')
+    })
+
+    it('lists the six widgets in the default order', () => {
+        expect(DEFAULT_DASHBOARD_PREFS.order).toEqual([
+            'invoices',
+            'expenses',
+            'bankAccounts',
+            'profitAndLoss',
+            'sales',
+            'lowStock',
+        ])
+        expect(DEFAULT_DASHBOARD_PREFS.hidden).toEqual([])
+    })
+
+    it('adds lowStock last and shown to a value stored with the five older ids', () => {
+        const prefs = parseDashboardPrefs({
+            ...DEFAULT_DASHBOARD_PREFS,
+            order: ['sales', 'bankAccounts', 'invoices', 'profitAndLoss', 'expenses'],
+            hidden: ['bankAccounts'],
+        })
+        expect(prefs.order).toEqual([
+            'sales',
+            'bankAccounts',
+            'invoices',
+            'profitAndLoss',
+            'expenses',
+            'lowStock',
+        ])
+        expect(prefs.hidden).toEqual(['bankAccounts'])
+        expect(shownWidgets(prefs)).toContain('lowStock')
+    })
+
+    it('keeps a stored hidden lowStock hidden', () => {
+        const prefs = parseDashboardPrefs({
+            ...DEFAULT_DASHBOARD_PREFS,
+            order: ['lowStock', 'invoices', 'expenses', 'bankAccounts', 'profitAndLoss', 'sales'],
+            hidden: ['lowStock'],
+        })
+        expect(prefs.order[0]).toBe('lowStock')
+        expect(prefs.hidden).toEqual(['lowStock'])
+        expect(shownWidgets(prefs)).not.toContain('lowStock')
+    })
+})
 
 // Spec §3 "What is saved": a value that does not parse falls back to the defaults; a
 // missing widget id goes to the end, shown; an unknown id is dropped.
@@ -35,6 +85,7 @@ describe('parseDashboardPrefs', () => {
             'expenses',
             'bankAccounts',
             'profitAndLoss',
+            'lowStock',
         ])
         expect(prefs.hidden).toEqual([])
     })
@@ -60,6 +111,7 @@ describe('parseDashboardPrefs', () => {
             'expenses',
             'sales',
             'profitAndLoss',
+            'lowStock',
         ])
         expect(prefs.hidden).toEqual(['sales'])
     })
@@ -104,8 +156,8 @@ describe('parseDashboardPrefs', () => {
 
     it('gives back a valid stored value equal to itself', () => {
         const stored: DashboardPrefs = {
-            order: ['bankAccounts', 'invoices', 'expenses', 'profitAndLoss', 'sales'],
-            hidden: ['sales', 'expenses'],
+            order: ['bankAccounts', 'invoices', 'expenses', 'profitAndLoss', 'lowStock', 'sales'],
+            hidden: ['sales', 'expenses', 'lowStock'],
             hideAmounts: true,
             periods: {
                 profitAndLoss: 'last_fiscal_year',
@@ -122,13 +174,20 @@ describe('shownWidgets', () => {
         expect(
             shownWidgets({
                 ...DEFAULT_DASHBOARD_PREFS,
-                order: ['sales', 'invoices', 'expenses', 'bankAccounts', 'profitAndLoss'],
+                order: [
+                    'sales',
+                    'invoices',
+                    'expenses',
+                    'bankAccounts',
+                    'profitAndLoss',
+                    'lowStock',
+                ],
                 hidden: ['invoices', 'bankAccounts'],
             })
-        ).toEqual(['sales', 'expenses', 'profitAndLoss'])
+        ).toEqual(['sales', 'expenses', 'profitAndLoss', 'lowStock'])
     })
 
-    it('gives [] when all five are hidden', () => {
+    it('gives [] when all six are hidden', () => {
         expect(shownWidgets({ ...DEFAULT_DASHBOARD_PREFS, hidden: [...WIDGET_IDS] })).toEqual([])
     })
 })
@@ -136,7 +195,7 @@ describe('shownWidgets', () => {
 // A value with every part away from its default, so a function that drops or resets a part
 // it must keep fails.
 const ARRANGED: DashboardPrefs = {
-    order: ['bankAccounts', 'invoices', 'sales', 'expenses', 'profitAndLoss'],
+    order: ['bankAccounts', 'invoices', 'sales', 'expenses', 'profitAndLoss', 'lowStock'],
     hidden: ['expenses'],
     hideAmounts: true,
     periods: { profitAndLoss: 'last_month', expenses: 'this_quarter', sales: 'last_12_months' },
@@ -158,6 +217,7 @@ describe('moveWidget', () => {
             'invoices',
             'expenses',
             'profitAndLoss',
+            'lowStock',
         ])
         expect(moved.hidden).toEqual(['expenses'])
         expect(moved.hideAmounts).toBe(true)
@@ -174,6 +234,7 @@ describe('moveWidget', () => {
             'invoices',
             'expenses',
             'profitAndLoss',
+            'lowStock',
         ])
         expect(moved.hidden).toEqual(['expenses'])
         expect(moved.hideAmounts).toBe(true)
@@ -183,7 +244,7 @@ describe('moveWidget', () => {
 
     it('returns an equal value for the first id by -1 and the last id by 1', () => {
         expect(moveWidget(ARRANGED, 'bankAccounts', -1)).toEqual(ARRANGED)
-        expect(moveWidget(ARRANGED, 'profitAndLoss', 1)).toEqual(ARRANGED)
+        expect(moveWidget(ARRANGED, 'lowStock', 1)).toEqual(ARRANGED)
     })
 
     it('moves a hidden widget like a shown one', () => {
@@ -193,6 +254,7 @@ describe('moveWidget', () => {
             'expenses',
             'sales',
             'profitAndLoss',
+            'lowStock',
         ])
         expect(moveWidget(ARRANGED, 'expenses', 1).order).toEqual([
             'bankAccounts',
@@ -200,6 +262,7 @@ describe('moveWidget', () => {
             'sales',
             'profitAndLoss',
             'expenses',
+            'lowStock',
         ])
         expect(moveWidget(ARRANGED, 'expenses', 1).hidden).toEqual(['expenses'])
     })
@@ -230,7 +293,7 @@ describe('setWidgetShown', () => {
     })
 })
 
-// Spec §3 "Customize": Reset to default restores the default order and shows all five; it
+// Spec §3 "Customize": Reset to default restores the default order and shows all six; it
 // does not change Hide amounts or a widget's period.
 describe('resetArrangement', () => {
     it('gives the default order and no hidden ids, and keeps hideAmounts and periods', () => {
