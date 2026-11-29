@@ -362,14 +362,14 @@ function toneOf(page: Page, column: string, rowId: string) {
     return shown(page, `report-cell-${column}-${rowId}`).locator('.text-warning')
 }
 
-// A run with core's heading sort on `col` (options.sort, not a param).
-function sortLanded(page: Page, col: string) {
+// A run with core's heading sort on `col` in direction `dir` (options.sort, not a param).
+function sortLanded(page: Page, col: string, dir: 'asc' | 'desc') {
     return page.waitForResponse(response => {
         if (!response.url().includes('/api/reports/run') || !response.ok()) return false
         const body = response.request().postDataJSON() as {
-            options?: { sort?: { col: string }[] }
+            options?: { sort?: { col: string; dir?: string }[] }
         } | null
-        return (body?.options?.sort ?? []).some(sort => sort.col === col)
+        return (body?.options?.sort ?? []).some(sort => sort.col === col && sort.dir === dir)
     })
 }
 
@@ -480,7 +480,7 @@ test.describe('inventory-reports: stock status', () => {
         await expect(itemPage(page)).toContainText(INVENTORY_PRINTER.name)
     })
 
-    test('Order = Bin walks the bins in natural order with No bin last; a sort from the Bin heading is in plain text order', async ({
+    test('Order = Bin walks the bins in natural order with No bin last; a sort from the Bin heading is in natural order both ways', async ({
         page,
     }) => {
         await openBooks(page, DESKTOP)
@@ -523,20 +523,37 @@ test.describe('inventory-reports: stock status', () => {
         })
         await twoBins
 
-        // The Bin heading sorts the cell's text: A-10 is above A-2.
+        // The Bin heading sorts in natural order (spec §3.4, eval-gate revise 1): A-2 is
+        // above A-10 ascending, and A-10 above A-2 descending. "No bin" last in both
+        // directions is pinned in Go (TestStockStatusViewerSortOnBin): with the two bins
+        // picked the table has no No bin row.
         const heading = shown(page, 'report-sort-bin')
         await expect(heading).toBeVisible()
-        const sorted = sortLanded(page, 'bin')
+        const ascending = sortLanded(page, 'bin', 'asc')
         await heading.click()
-        await sorted
+        await ascending
         await expect.poll(() => new URL(page.url()).searchParams.get('s')).toBe('bin:asc')
-        const byText = await snapshotWhen(
+        const up = await snapshotWhen(
             page,
             async p => (await reportSnapshotAtTop(p)).rows.filter(row => row.kind === 'detail'),
             rows => firstIn(rows, A2) >= 0 && firstIn(rows, A10) >= 0,
-            `the rows of ${A10} and ${A2} at the top, by the heading sort`
+            `the rows of ${A2} and ${A10} at the top, by the ascending heading sort`
         )
-        expect(firstIn(byText, A10), `${A10} is above ${A2}`).toBeLessThan(firstIn(byText, A2))
+        expect(firstIn(up, A2), `ascending: ${A2} is above ${A10}`).toBeLessThan(firstIn(up, A10))
+
+        const descending = sortLanded(page, 'bin', 'desc')
+        await heading.click()
+        await descending
+        await expect.poll(() => new URL(page.url()).searchParams.get('s')).toBe('bin:desc')
+        const down = await snapshotWhen(
+            page,
+            async p => (await reportSnapshotAtTop(p)).rows.filter(row => row.kind === 'detail'),
+            rows => firstIn(rows, A2) >= 0 && firstIn(rows, A10) >= 0,
+            `the rows of ${A10} and ${A2} at the top, by the descending heading sort`
+        )
+        expect(firstIn(down, A10), `descending: ${A10} is above ${A2}`).toBeLessThan(
+            firstIn(down, A2)
+        )
     })
 
     test('the Bin locations tab lists A-2 above A-10 and opens the Count sheet, whose PDF and CSV have its four columns; a row opens it for that bin', async ({

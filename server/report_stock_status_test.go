@@ -192,7 +192,7 @@ func ssLines(t *testing.T, res *reports.Result) []ssLine {
 	t.Helper()
 	var out []ssLine
 	for _, r := range ssDetails(res) {
-		bin, _ := r.Cells["bin"].(string)
+		bin := ssBinText(r)
 		qty, ok := opoQty(t, r, "in_bin")
 		if !ok {
 			t.Errorf("%s in %s has a blank In bin, want a figure (0 too)", r.Label, bin)
@@ -200,6 +200,16 @@ func ssLines(t *testing.T, res *reports.Result) []ssLine {
 		out = append(out, ssLine{r.Label, bin, qty})
 	}
 	return out
+}
+
+// ssBinText is the text a row's Bin cell shows: the cell's value, or, where
+// the value is NULL (no bin), the column's blank text in bin@blank.
+func ssBinText(r reports.Row) string {
+	if bin, ok := r.Cells["bin"].(string); ok {
+		return bin
+	}
+	blank, _ := r.Cells["bin@blank"].(string)
+	return blank
 }
 
 func ssLineTexts(lines []ssLine) []string {
@@ -474,6 +484,28 @@ func TestStockStatusRows(t *testing.T) {
 		{"WIDGET · Widget", "No bin", 0},
 	}, "the default run")
 
+	// Revise 1 item 1: a row with no bin keeps a NULL Bin value and shows the
+	// column's blank text "No bin" (bin@blank), so a heading sort puts it last;
+	// a real bin's cell is its name, with the inactive mark.
+	for _, label := range []string{"BUB-1 · Bubble wrap", "GEAR-1 · Gear", "WIDGET · Widget"} {
+		for _, r := range ssRowsOf(res, label) {
+			if v, has := r.Cells["bin"]; !has || v != nil {
+				t.Errorf("%s: Bin = %#v (present %v), want a NULL value for no bin", label, v, has)
+			}
+			if got := r.Cells["bin@blank"]; got != noBinLabel {
+				t.Errorf("%s: bin@blank = %#v, want %q", label, got, noBinLabel)
+			}
+		}
+	}
+	for _, r := range ssRowsOf(res, "HNG-1 · Hinges") {
+		if got := r.Cells["bin"]; got != "Old cage (inactive)" {
+			t.Errorf("Hinges: Bin = %#v, want the inactive bin's name with its mark", got)
+		}
+		if got, has := r.Cells["bin@blank"]; has {
+			t.Errorf("Hinges: bin@blank = %#v, want no blank text beside a real bin", got)
+		}
+	}
+
 	// The In bin figures of an item's rows add up to its On hand, which each
 	// of its rows shows.
 	byItem := map[string][]reports.Row{}
@@ -746,26 +778,37 @@ func TestStockStatusOrder(t *testing.T) {
 	}, "Order Bin")
 }
 
-// Spec §3.4 Order: a sort from the Bin heading (core's viewer sort) is in
-// plain text order of the cell's text: "A-10" before "A-2", and "No bin"
-// among the names, not last ("Z-1" after it).
+// Spec §3.4 line 98 (eval-gate revise 1): a sort from the Bin heading (core's
+// viewer sort) is in natural order, "No bin" last, in both directions:
+// ascending A-2, a-3, A-10, Z-1, then the No bin rows; descending Z-1, A-10,
+// a-3, A-2, then the No bin rows. The Order param is Item name, so the order
+// comes from the heading sort, not from Order = Bin.
 func TestStockStatusViewerSortOnBin(t *testing.T) {
 	b := newSSOrderBook(t)
-	res := b.runWith(t, map[string]any{"order": "bin"}, reports.Options{Sort: []reports.ViewSort{{Col: "bin", Dir: "asc"}}})
-	lines := ssLines(t, res)
-	first := func(bin string) int {
-		return slices.IndexFunc(lines, func(l ssLine) bool { return l.Bin == bin })
-	}
-	if a10, a2 := first("A-10"), first("A-2"); a10 < 0 || a2 < 0 || a10 > a2 {
-		t.Errorf("a sort from the Bin heading puts A-10 at %d and A-2 at %d, want A-10 first; rows %q", a10, a2, ssLineTexts(lines))
-	}
-	if noBin, z1 := first("No bin"), first("Z-1"); noBin < 0 || z1 < 0 || noBin > z1 {
-		t.Errorf("a sort from the Bin heading puts No bin at %d and Z-1 at %d, want No bin among the names; rows %q", noBin, z1, ssLineTexts(lines))
+	for _, c := range []struct {
+		dir  string
+		bins []string
+	}{
+		{"asc", []string{"A-2", "a-3", "A-10", "Z-1", "No bin"}},
+		{"desc", []string{"Z-1", "A-10", "a-3", "A-2", "No bin"}},
+	} {
+		res := b.runWith(t, map[string]any{"order": "name"}, reports.Options{Sort: []reports.ViewSort{{Col: "bin", Dir: c.dir}}})
+		lines := ssLines(t, res)
+		var bins []string
+		for _, l := range lines {
+			if len(bins) == 0 || bins[len(bins)-1] != l.Bin {
+				bins = append(bins, l.Bin)
+			}
+		}
+		if !reflect.DeepEqual(bins, c.bins) {
+			t.Errorf("a %s sort from the Bin heading gives the bins %q, want %q (natural order, No bin last); rows\n  %s",
+				c.dir, bins, c.bins, strings.Join(ssLineTexts(lines), "\n  "))
+		}
 	}
 }
 
-// Spec §3.4: the Bin param lists the bins by name in plain text order ("A-10"
-// before "A-2"), an inactive bin included.
+// Spec §3.4 (eval-gate revise 1): the Bin param lists the bins by name in
+// natural order ("A-2", "a-3", "A-10", "Z-1"), an inactive bin included.
 func TestStockStatusBinParamOptions(t *testing.T) {
 	b := newSSOrderBook(t)
 	spec, _, err := reports.Load(stockStatusReport().Spec)
@@ -782,9 +825,14 @@ func TestStockStatusBinParamOptions(t *testing.T) {
 	for _, o := range options.Options {
 		labels = append(labels, o.Label)
 	}
-	a10, a2 := slices.Index(labels, "A-10"), slices.Index(labels, "A-2")
-	if a10 < 0 || a2 < 0 || a10 > a2 {
-		t.Errorf("the Bin options are %q, want A-10 before A-2 (plain text order)", labels)
+	var named []string
+	for _, l := range labels {
+		if slices.Contains([]string{"A-2", "a-3", "A-10", "Z-1"}, l) {
+			named = append(named, l)
+		}
+	}
+	if want := []string{"A-2", "a-3", "A-10", "Z-1"}; !reflect.DeepEqual(named, want) {
+		t.Errorf("the Bin options are %q, want %q in that order (natural order)", labels, want)
 	}
 	if !slices.ContainsFunc(labels, func(l string) bool { return strings.HasPrefix(l, "Front counter") }) {
 		t.Errorf("the Bin options are %q, want the inactive Front counter too", labels)

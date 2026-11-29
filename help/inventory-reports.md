@@ -63,7 +63,7 @@ To count the stock, open the Stock Status and press the **View** chip, then choo
 
 Then export the PDF and print it: the PDF draws a line in each Counted cell to write on. After the count, enter each difference between Counted and In bin as an [inventory adjustment](help://books:inventory-adjustments).
 
-A sort that you pick from a column heading sorts the text of the column as it is, so a heading sort by Bin puts A-10 before A-2. The Order chip keeps the number order.
+A sort that you pick from the Bin heading also sorts the bin locations in number order, so A-2 comes before A-10, and No bin comes last in both directions. The **Bin** filter lists the bin locations in the same number order.
 
 ## The Low stock widget
 

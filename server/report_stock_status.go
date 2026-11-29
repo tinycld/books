@@ -94,7 +94,7 @@ func stockStatusSpec() *reports.Spec {
 }
 
 // stockStatusParams are View, Show, Bin (any number of bins, inactive ones
-// included, by name in plain text order; the document header names the
+// included, by name in natural order; the document header names the
 // picks), Vendor (the item's preferred vendor) and Order, in the order the
 // chips show them.
 func stockStatusParams() []reports.ParamDef {
@@ -118,7 +118,7 @@ func stockStatusParams() []reports.ParamDef {
 		{
 			ID: "bins", Type: reports.ParamChoice, Label: "Bin", Multiple: true,
 			Header:      "Bin: {label}",
-			OptionsFrom: &reports.OptionsFrom{Source: "books.bins", Value: path("id"), Label: path("name")},
+			OptionsFrom: &reports.OptionsFrom{Source: "books.bins", Value: path("id"), Label: path("name"), Natural: true},
 		},
 		vendorsParam(),
 		ivOrderParam(reports.Option{Value: "bin", Label: "Bin"}),
@@ -135,13 +135,16 @@ func stockStatusColumns() []reports.Column {
 	notCount := op("ne", prm("view"), lit("count"))
 	lowTone := &reports.ColumnTone{When: ssIsLow(), Tone: reports.ToneWarning}
 	// The suffix keeps the mark of an inactive bin in exports and screen readers.
-	bin := op("concat",
-		op("coalesce", fld("bin", "name"), lit(noBinLabel)),
+	// A row with no bin has a NULL value, which blankText shows as "No bin" and
+	// a heading sort puts last in both directions.
+	bin := op("if", op("isEmpty", &reports.Node{Path: ssLinks("bin")}), lit(nil), op("concat",
+		fld("bin", "name"),
 		op("if", op("eq", fld("bin", "inactive"), lit(true)), lit(" (inactive)"), lit("")),
-	)
+	))
+	noBin := noBinLabel
 	return []reports.Column{
 		{ID: "name", Label: "Item", Path: ssLinks("product")},
-		{ID: "bin", Label: "Bin", Formula: bin},
+		{ID: "bin", Label: "Bin", Formula: bin, Natural: true, BlankText: &noBin},
 		{ID: "in_bin", Label: "In bin", Scale: &two, Formula: ivQuantity(fld("quantity"))},
 		{
 			ID: "on_hand", Label: "On hand", Scale: &two, ShowWhen: notCount, Tone: lowTone,

@@ -1822,7 +1822,7 @@ var shippedSpecSHA256 = map[string]string{
 	"books.inventory_valuation_detail":  "9b86190ca74227e6027892b819f1a75b724f3184f71986b2a45c8701a98384f2",
 	// Recorded when inventory-reports shipped it (checkpoint 2), in place of
 	// the removed books.stock_by_bin.
-	"books.stock_status": "c2d778100c54cb74cc8aba51e66fed62d2501154761b7f32b71df1268b59c25e",
+	"books.stock_status": "90bfc115aec03732fde4fb45d1e270c772a7c50effff39fb0001fe2b197133d9",
 }
 
 func TestSourceAdditionsKeepShippedSpecs(t *testing.T) {
