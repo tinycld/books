@@ -13,8 +13,8 @@ import { usePagedListSource } from './useRecordList'
 
 /**
  * The bin list (inventory-adjust spec §3.7), one page at a time, as the products list: the
- * name search and Show inactive in the `where`, ordered by `sort_key` (the name case- and
- * accent-folded by the server, migration 2100000049), then id. The order is lexical on both
+ * name search and Show inactive in the `where`, ordered by `sort_key` (the natural key of
+ * the case- and accent-folded name, server/bins.go, so A-2 sorts before A-10), then id. The order is lexical on both
  * sides (SORT_KEY_ORDER and SQLite's BINARY).
  */
 export function useBinsQuery(filters: ListFilters) {

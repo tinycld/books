@@ -35,15 +35,17 @@ describe('help/products-services.md', () => {
         }
     })
 
-    // Sales reports checkpoint 3: the list's Sales report button opens Sales by
-    // Product/Service.
-    it('links the sales reports section and names the Sales report button', () => {
+    // Sales reports checkpoint 3, inventory-reports spec §3.7: the list's Reports menu
+    // opens Sales by Product/Service; the Sales report button is gone.
+    it('links the sales reports section and names the Reports menu', () => {
         const links = [...body.matchAll(/\[([^\]]+)\]\(help:\/\/books:reports\)/g)].map(m => m[1])
         expect(
             links.some(text => /\bsales reports?\b|\bSales by Product\/Service\b/i.test(text))
         ).toBe(true)
-        // The button's name, apart from the links' own text.
-        expect(body.replace(/\[[^\]]*\]\([^)]*\)/g, '')).toMatch(/\bSales report\b/)
+        // The menu's name, apart from the links' own text.
+        const prose = body.replace(/\[[^\]]*\]\([^)]*\)/g, '')
+        expect(prose).toMatch(/\bReports menu\b/)
+        expect(prose).not.toMatch(/\bpress Sales report\b/i)
     })
 
     // The chooser's sentence says what each type is for; the topic gives it beside the label.

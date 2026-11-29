@@ -1,6 +1,6 @@
 import type { BooksBins, BooksBinTransfers } from '../types'
 import { binLabel } from './adjustment-read'
-import { type ReportParams, STOCK_BY_BIN_BINS_PARAM } from './shipped-reports'
+import type { ReportParams } from './shipped-reports'
 import { quantityText } from './stock-display'
 
 // The bin list (inventory-adjust spec §3.7): the row menu, the Status cell, the table's
@@ -11,16 +11,16 @@ export type BinRowAction = 'edit' | 'stock' | 'make-inactive' | 'make-active' | 
 
 export const BIN_ROW_MENU_LABELS: Record<BinRowAction, string> = {
     edit: 'Edit',
-    stock: 'Stock in this bin',
+    stock: 'Count sheet',
     'make-inactive': 'Make inactive',
     'make-active': 'Make active',
     delete: 'Delete',
 }
 
 /**
- * The row menu (spec §3.7): Edit, Stock in this bin, Make inactive or Make active, Delete.
- * Stock in this bin only opens the Stock by Bin Location report, which every Books reader
- * may run, so a reader keeps it and no other item. `hasReport` is false while the report's
+ * The row menu (spec §3.7): Edit, Count sheet, Make inactive or Make active, Delete.
+ * Count sheet only opens the Stock Status report's Count sheet view of the bin, which every
+ * Books reader may run, so a reader keeps it and no other item. `hasReport` is false while the report's
  * link is not known (it loads, its read failed, or the reader has no such report): the
  * item then is not offered, as the toolbar's report button is not.
  */
@@ -35,10 +35,15 @@ export function binRowMenuItems(
     return ['edit', ...stock, toggle, 'delete']
 }
 
-// Stock in this bin's report params: the Stock by Bin Location report's Bin param is a
-// multi-pick, so the bin goes in as a one-item list (reportParamQuery writes it as JSON).
-export function stockInBinParams(binId: string): ReportParams {
-    return { [STOCK_BY_BIN_BINS_PARAM]: [binId] }
+// The Count sheet links' Stock Status params (inventory-reports spec §3.4): the Count
+// sheet view (`view` = count) in the walk order of the bins (`order` = bin), the ids of
+// server/report_stock_status.go. A bin row's link also picks its bin: the Bin param
+// (`bins`) is a multi-pick, so the bin goes in as a one-item list (reportParamQuery
+// writes it as JSON).
+export function countSheetParams(binId?: string): ReportParams {
+    const sheet = { view: 'count', order: 'bin' }
+    if (binId === undefined) return sheet
+    return { ...sheet, bins: [binId] }
 }
 
 // The Status cell: blank for an active bin.

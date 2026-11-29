@@ -92,6 +92,7 @@ test.describe('reconcile: clear matched', () => {
         // A reader on the same work screen sees the matched mark but no Clear matched.
         const reader = await openReaderPage(page)
         await openReconcile(reader)
+        await accountIdOf(reader, accountName)
         const view = reader.getByTestId(`reconcile-view-${id}`).filter({ visible: true })
         await expect(view).toBeVisible()
         await view.click()

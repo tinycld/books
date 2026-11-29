@@ -1,6 +1,6 @@
 import { View } from 'react-native'
 import { columnsFor, gridRows } from '../../lib/dashboard-layout'
-import { shownWidgets, type WidgetId } from '../../lib/dashboard-prefs'
+import { drawnWidgets, type WidgetId } from '../../lib/dashboard-prefs'
 import { DASHBOARD_WIDGETS, type WidgetProps } from './widgets'
 
 // The cell, not the card, takes the flex share, so every column has one width and a
@@ -36,7 +36,9 @@ export function DashboardGrid({
     if (!isVisible) return null
     const columns = columnsFor(pageWidth)
     const props: WidgetProps = { ...gridProps, isOneColumn: columns === 1 }
-    const rows = pageWidth > 0 ? gridRows(shownWidgets(props.prefs), columns) : []
+    // Low stock takes no cell while its read says the book has no active Inventory item.
+    const drawn = drawnWidgets(props.prefs, props.lowStock.state === 'hidden')
+    const rows = pageWidth > 0 ? gridRows(drawn, columns) : []
     const drawnRows = rows.map(row => <GridRow key={row.join('-')} row={row} props={props} />)
     return (
         <View testID="dashboard-grid" className="gap-4">

@@ -51,11 +51,19 @@ import {
     BIN_TRANSFERS,
     BINS,
     INVENTORY_ITEMS,
+    INVENTORY_PRINTER,
+    type InventoryItemRecord,
     inventoryItem,
     NO_BIN,
     SEED_ADJUSTMENT_IDS,
     SEED_RECEIPTS,
 } from './lib/inventory-adjust-fixture'
+import {
+    BUBBLE_MAILERS,
+    REPORT_BINS_ADDED,
+    SEED_MAILERS_TRANSFER,
+    SEED_PRINTER_DEFAULT_BIN,
+} from './lib/inventory-reports-fixture'
 import {
     CUSTOMER_TERMS_PATCHES,
     INVOICE_IDS,
@@ -1824,9 +1832,11 @@ export async function seedPurchaseOrderBills(
 }
 
 // The bins, the four Inventory items, the scanner's bills, three inventory adjustments and
-// the newest move between bins (inventory-adjust spec §4 Seed), in the order the server
-// needs. Every bin is created active, because the line and item guards refuse an inactive
-// bin; Back room is made inactive last, with the scanner's increase still in it. Each item
+// the newest move between bins (inventory-adjust spec §4 Seed), then the inventory-reports
+// rows (its spec §4 Seed: the bins A-2 and A-10, the printer's default bin, the bubble
+// mailers and their move between bins), in the order the server needs. Every bin is
+// created active, because the line and item guards refuse an inactive bin; Back room is
+// made inactive last, with the scanner's increase still in it. Each item
 // is created as seedProducts creates a product, with its default bin and opening stock, so
 // the server posts its opening adjustment in that bin. The replaced adjustment posts
 // before the one that names it in `replaces`, whose post voids it. The seed is a
@@ -1839,7 +1849,7 @@ export async function seedInventory(
     accountIds: Map<string, string>
 ): Promise<void> {
     const binIds = new Map<string, string>()
-    for (const bin of BINS) {
+    for (const bin of [...BINS, ...REPORT_BINS_ADDED]) {
         const created = await pb
             .collection('books_bins')
             .create({ id: bin.id, name: bin.name, note: bin.note, inactive: false })
@@ -1848,12 +1858,18 @@ export async function seedInventory(
     const binOf = (id: string) => {
         if (id === NO_BIN) return NO_BIN
         const created = binIds.get(id)
-        if (created === undefined) throw new Error(`seed: bin ${id} is not in BINS`)
+        if (created === undefined) throw new Error(`seed: bin ${id} is not in REPORT_BINS`)
         return created
     }
+    // seedProducts made the label printer before any bin existed (inventory-reports
+    // spec §4 Seed): it gets its default bin here, so Stock Status lists it at 0 there.
+    await pb
+        .collection('books_products')
+        .update(INVENTORY_PRINTER.id, { default_bin: binOf(SEED_PRINTER_DEFAULT_BIN) })
 
-    const itemIds = new Map<string, string>()
-    for (const item of INVENTORY_ITEMS) {
+    // Each item is created as seedProducts creates a product, with its default bin and
+    // opening stock, so the server posts its opening adjustment in that bin.
+    const createItem = async (item: InventoryItemRecord & { preferred_vendor?: string }) => {
         const {
             quantity_on_hand: _onHand,
             stock_value: _value,
@@ -1872,7 +1888,11 @@ export async function seedInventory(
             expense_account: '',
             inactive: false,
         })
-        itemIds.set(item.id, created.id)
+        return created.id
+    }
+    const itemIds = new Map<string, string>()
+    for (const item of INVENTORY_ITEMS) {
+        itemIds.set(item.id, await createItem(item))
     }
     const itemOf = (id: string) => {
         const created = itemIds.get(id)
@@ -1951,6 +1971,20 @@ export async function seedInventory(
         to_bin: binOf(newest.to_bin),
         quantity: newest.quantity,
         memo: newest.memo,
+        created_by: ctx.user.id,
+    })
+
+    // The low bubble mailers (inventory-reports spec §4 Seed), after every older seeded
+    // document, so their opening adjustment takes the next number (IA-6) and no earlier
+    // number moves. Their opening stock lands in A-10; the move of 3 to A-2 puts them in
+    // two bins.
+    const mailersId = await createItem(BUBBLE_MAILERS)
+    await pb.collection('books_bin_transfers').create({
+        product: mailersId,
+        from_bin: binOf(SEED_MAILERS_TRANSFER.from_bin),
+        to_bin: binOf(SEED_MAILERS_TRANSFER.to_bin),
+        quantity: SEED_MAILERS_TRANSFER.quantity,
+        memo: SEED_MAILERS_TRANSFER.memo,
         created_by: ctx.user.id,
     })
 

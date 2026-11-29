@@ -343,7 +343,9 @@ func TestInventoryAdjustment_ACorrectionReplacesItsOriginalInOnePost(t *testing.
 	}
 	requireOnHand(t, e.app, e.widget, 4, 600)
 	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id),
-		map[string]float64{e.aisle.Id: 0, e.counter.Id: 4}, "after the correction")
+		// The widget has no default bin: its row at 0 in no bin stays
+		// (inventory-reports spec §3.4).
+		map[string]float64{e.aisle.Id: 0, e.counter.Id: 4, "": 0}, "after the correction")
 }
 
 // Spec §4: replaces names a posted manual adjustment that was not replaced
@@ -524,7 +526,7 @@ func TestInventoryAdjustment_AFailedCorrectionLeavesTheOriginalPosted(t *testing
 		t.Errorf("the correction is %q, want draft", got)
 	}
 	requireOnHand(t, e.app, e.widget, 10, 1000)
-	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id), map[string]float64{e.aisle.Id: 10}, "after the refused correction")
+	requireSameBinStock(t, binStockOf(t, e.app, e.widget.Id), map[string]float64{e.aisle.Id: 10, "": 0}, "after the refused correction")
 }
 
 // The seed's path: a superuser posts a correction with posted_by set. The

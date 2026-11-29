@@ -1,8 +1,13 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Route } from '@playwright/test'
 import { expect } from '@playwright/test'
-import { navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import type { ScreenshotPlan } from '@tinycld/package-scripts/help-screenshots'
 import { ADJUSTMENT_IDS, BIN_IDS } from '../tinycld/books/lib/inventory-adjust-fixture'
+import {
+    LOW_STOCK_SEVEN,
+    LOW_STOCK_TEXTS,
+    type LowStockRow,
+} from '../tinycld/books/lib/inventory-reports-fixture'
 import { RECONCILIATION_REPORT_SEED } from '../tinycld/books/lib/reconciliation-report-fixture'
 
 // Only screens that are not obvious get a picture. The navigation overview,
@@ -41,6 +46,8 @@ async function openDashboardForHelp(page: Page) {
     // bottom edge so the shot holds every card whole.
     const grid = page.getByTestId('dashboard-grid').filter({ visible: true })
     await expect(grid.getByTestId('dashboard-sales-report')).toBeVisible()
+    // Low stock is drawn only after its own read lands; the seeded book has low items.
+    await expect(grid.getByTestId('low-stock-count')).toBeVisible()
     const box = await grid.boundingBox()
     const viewport = page.viewportSize()
     if (!box || !viewport) throw new Error('cannot measure the dashboard grid')
@@ -321,16 +328,134 @@ async function openPostedAdjustmentForShot(page: Page) {
     ).toHaveText('Posted')
 }
 
-// The seeded active bin locations, with the Stock by bin button of the toolbar.
+// The seeded active bin locations, with the Count sheet button of the toolbar.
 async function openBinsForShot(page: Page) {
     await openInventoryTabForShot(page, 'Bin locations')
     const list = page.getByTestId('bins-list').filter({ visible: true })
     await expect(list).not.toHaveAttribute('aria-busy', 'true')
     await expect(list.getByTestId(`bins-row-${BIN_IDS.aisle3}`)).toBeVisible()
-    await expect(page.getByTestId('bins-stock-report').filter({ visible: true })).toBeVisible()
+    await expect(page.getByTestId('bins-count-sheet').filter({ visible: true })).toBeVisible()
 }
 
+// ---- The Low stock widget (inventory-reports spec §3.5) ----
+// Each state is reached by faking the widget's two reads of books_products, as
+// tests/e2e/low-stock-widget.spec.ts does: the low, active items (its filter names
+// `low_stock`) and the one-row read of an active Inventory item (its filter names
+// `inventory`).
+
+const PRODUCTS_RECORDS = '/api/collections/books_products/records'
+
+// What a fake answers to one read: the server, no row, or the rows given.
+type ProductsAnswer = 'pass' | 'empty' | readonly object[]
+
+interface ProductsAnswers {
+    low: ProductsAnswer
+    inventory: ProductsAnswer
+    other?: ProductsAnswer
+}
+
+function lowRecord(row: LowStockRow) {
+    return {
+        collectionId: 'books_products',
+        collectionName: 'books_products',
+        type: 'inventory',
+        code: '',
+        inactive: false,
+        low_stock: true,
+        ...row,
+    }
+}
+
+function listBody(url: string, items: readonly object[]) {
+    const perPage = Number(new URL(url).searchParams.get('perPage') ?? 500)
+    return { page: 1, perPage, totalItems: items.length, totalPages: 1, items }
+}
+
+function answerFor(url: string, answers: ProductsAnswers): ProductsAnswer {
+    const filter = new URL(url).searchParams.get('filter') ?? ''
+    if (filter.includes('low_stock')) return answers.low
+    if (filter.includes('inventory')) return answers.inventory
+    return answers.other ?? 'pass'
+}
+
+async function answerRead(route: Route, given: ProductsAnswer) {
+    const url = route.request().url()
+    if (given === 'pass') return route.fallback()
+    if (given === 'empty') return route.fulfill({ json: listBody(url, []) })
+    return route.fulfill({ json: listBody(url, given) })
+}
+
+/**
+ * Cuts realtime (no event refills the store), answers the dashboard preference with the
+ * default arrangement, and answers each read of books_products by `answers`. The harness has
+ * logged in already, so the app loads again (login's own first load) to read through the
+ * fakes from an empty store, then opens the Dashboard.
+ */
+async function openFakedDashboardForShot(page: Page, answers: ProductsAnswers) {
+    await page.route('**/api/realtime*', route => route.abort())
+    await page.route('**/api/collections/user_preferences/records**', async route => {
+        const filter = new URL(route.request().url()).searchParams.get('filter') ?? ''
+        if (route.request().method() !== 'GET' || !filter.includes('dashboard')) {
+            await route.fallback()
+            return
+        }
+        await route.fulfill({ json: listBody(route.request().url(), []) })
+    })
+    await page.route(`**${PRODUCTS_RECORDS}*`, async route => {
+        if (route.request().method() !== 'GET') {
+            await route.fallback()
+            return
+        }
+        await answerRead(route, answerFor(route.request().url(), answers))
+    })
+    await login(page)
+    await navigateToPackage(page, 'books')
+    await page.getByTestId('books-nav-dashboard').filter({ visible: true }).click()
+    await expect(page.getByTestId('dashboard-screen').filter({ visible: true })).toBeVisible()
+}
+
+function lowStockCard(page: Page): Locator {
+    return page
+        .getByTestId('dashboard-screen')
+        .filter({ visible: true })
+        .getByTestId('dashboard-widget-lowStock')
+}
+
+// Seven low items: the count, the five rows furthest below, "2 more items", the two links.
+async function openLowStockSevenForShot(page: Page) {
+    await openFakedDashboardForShot(page, {
+        low: LOW_STOCK_SEVEN.map(lowRecord),
+        // The store keeps one row per id: the Inventory read must agree with the low read.
+        inventory: LOW_STOCK_SEVEN.map(lowRecord),
+        // Real rows that other reads file (the last Books screen) would show in the low query.
+        other: 'empty',
+    })
+    await expect(lowStockCard(page).getByTestId('low-stock-count')).toHaveText('7')
+    await expect(lowStockCard(page).getByTestId('low-stock-more')).toBeVisible()
+}
+
+// No Inventory item: the grid leaves the widget out; Customize names it with its note.
+async function openLowStockCustomizeForShot(page: Page) {
+    await openFakedDashboardForShot(page, { low: 'empty', inventory: 'empty', other: 'empty' })
+    const screen = page.getByTestId('dashboard-screen').filter({ visible: true })
+    await expect(screen.getByTestId('dashboard-widget-invoices')).toBeVisible()
+    await screen.getByTestId('dashboard-customize').click()
+    await expect(screen.getByTestId('dashboard-edit-note-lowStock')).toHaveText(
+        LOW_STOCK_TEXTS.customizeNote
+    )
+}
+
+const LOW_STOCK_CARD = '[data-testid="dashboard-widget-lowStock"]'
+
 export default {
+    'inventory-reports': [
+        { name: 'inventory-reports-1', setup: openLowStockSevenForShot, target: LOW_STOCK_CARD },
+        {
+            name: 'inventory-reports-4',
+            setup: openLowStockCustomizeForShot,
+            target: '[data-testid="dashboard-edit-list"]',
+        },
+    ],
     'inventory-adjustments': [
         {
             name: 'inventory-adjustments-1',
@@ -342,7 +467,9 @@ export default {
         {
             name: 'bin-locations-1',
             setup: openBinsForShot,
-            target: '[data-testid="bins"]',
+            // The list frame: its header holds the Count sheet button and its toolbar the
+            // search field, as the topic's alt text says.
+            target: '[data-testid="bins-list"]',
         },
     ],
     dashboard: [

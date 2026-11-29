@@ -9,6 +9,7 @@ export const WIDGET_IDS = [
     'bankAccounts',
     'profitAndLoss',
     'sales',
+    'lowStock',
 ] as const
 
 export type WidgetId = (typeof WIDGET_IDS)[number]
@@ -19,6 +20,7 @@ export const WIDGET_NAMES: Record<WidgetId, string> = {
     bankAccounts: 'Bank accounts',
     profitAndLoss: 'Profit and loss',
     sales: 'Sales',
+    lowStock: 'Low stock',
 }
 
 const PERIOD_IDS = [
@@ -106,6 +108,15 @@ export function parseDashboardPrefs(value: unknown): DashboardPrefs {
 // The ids the grid draws: the order without the hidden ids.
 export function shownWidgets(prefs: DashboardPrefs): WidgetId[] {
     return prefs.order.filter(id => !prefs.hidden.includes(id))
+}
+
+// The ids the grid draws a cell for: the shown widgets, less Low stock while its own read
+// says the book has no active Inventory item (`isLowStockHidden`; inventory-reports spec
+// §3.5). The Customize list still names it.
+export function drawnWidgets(prefs: DashboardPrefs, isLowStockHidden: boolean): WidgetId[] {
+    const shown = shownWidgets(prefs)
+    if (!isLowStockHidden) return shown
+    return shown.filter(id => id !== 'lowStock')
 }
 
 // Moves a widget one place in the order, shown or hidden; at an end the value stays the same.

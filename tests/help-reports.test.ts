@@ -15,6 +15,11 @@ const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(source)
 const frontmatter = match?.[1] ?? ''
 const body = match?.[2] ?? ''
 
+const WHO_SEES_BOOKS_REPORTS = [
+    'Every user with Books read access sees the Trial Balance, the General Ledger, the Balance Sheet, the Journal, the Profit and Loss, the Profit and Loss by Month, Transaction Detail by Account, the Sales Tax Liability, the Customer Balance, the A/R Aging, the A/P Aging, the Vendor Balance, the Expenses by Vendor, the 1099 Summary and Detail, Sales by Customer, Sales by Product/Service, the Open Purchase Orders, the Inventory Valuation Summary, the Inventory Valuation Detail, the Stock Status, the Reconciliation Report and the Audit Log, in every role, guests with Books access included. Books gives each of these users a viewer share of each report, and keeps the shares in step with Books access. When you give a user Books access, the user gets the share. When you remove the access, the share is removed. A user who has been offboarded has no share. Books gives no share to a user without Books access. An editor share that someone gives by hand stays until someone removes it.',
+    'A reader can change the chips and Customize for the run, copy a link with Copy link, and keep a copy with Save as. Each reader sees only the data that the reader can access.',
+].join('\n\n')
+
 // The body under `heading`, up to the next second-level heading.
 function section(heading: string): string {
     const start = body.indexOf(`${heading}\n`)
@@ -708,9 +713,12 @@ describe('help/reports.md', () => {
             expect(oneSentence(/\bOrder\b/, /\bLargest sales\b/)).toBe(true)
         })
 
-        it("names the lists' entry points: the Reports button and the Sales report button", () => {
+        // Inventory-reports spec §3.7: the Products and services list has the Reports menu
+        // in place of the Sales report button.
+        it("names the lists' entry points: the Reports button and the Reports menu", () => {
             expect(oneSentence(/\bReports\b/, /\bCustomers list\b/)).toBe(true)
-            expect(oneSentence(/\bSales report\b/, /\bProducts and services\b/i)).toBe(true)
+            expect(oneSentence(/\bReports menu\b/, /\bProducts and services\b/i)).toBe(true)
+            expect(sales).not.toMatch(/\bpress Sales report\b/i)
         })
 
         it('writes no "Ctrl" and no hand-written host name', () => {
@@ -1073,18 +1081,40 @@ describe('help/reports.md', () => {
         expect(section('## Who sees Books reports')).toContain('the Expenses by Vendor')
     })
 
-    // Inventory-adjust spec §3.9: shared with every Books reader as the other Books reports.
-    it('"Who sees Books reports" names the Stock by Bin Location', () => {
-        expect(section('## Who sees Books reports')).toContain('Stock by Bin Location')
+    // Inventory-reports spec §3.4 (Q19): Stock Status replaces Stock by Bin Location, so
+    // the topic names the old report, its section and its links no more.
+    it('has no Stock by Bin Location', () => {
+        expect(body).not.toContain('Stock by Bin Location')
+        expect(body).not.toMatch(/^## Read the Stock by Bin Location report$/m)
+        expect(body).not.toContain('Stock in this bin')
+        expect(body).not.toMatch(/\bStock by bin\b/)
     })
 
-    // Inventory-adjust spec §3.9: the report reads no journal line, so it stays current.
-    it('"Reports that you refresh" lists the Stock by Bin Location with the reports that stay current', () => {
+    // Inventory-reports spec §3.1: shared with every Books reader as the other Books reports.
+    it('"Who sees Books reports" names the Stock Status', () => {
+        expect(section('## Who sees Books reports')).toContain('Stock Status')
+    })
+
+    // Inventory-reports spec §3.1: the report reads no journal line, so it stays current.
+    it('"Reports that you refresh" lists the Stock Status with the reports that stay current', () => {
         const current =
             section('## Reports that you refresh')
                 .split(/(?<=[.!?])\s+/)
                 .find(sentence => /stay current/.test(sentence)) ?? ''
-        expect(current).toContain('Stock by Bin Location')
+        expect(current).toContain('Stock Status')
+    })
+
+    // Inventory-reports spec §3.7: a short section that links the inventory reports topic.
+    it('"Read the inventory reports" links the inventory reports topic', () => {
+        expect(section('## Read the inventory reports')).toContain(
+            '(help://books:inventory-reports)'
+        )
+    })
+
+    // Inventory-reports spec §3.7: "Who sees Books reports" does not change in this unit. The
+    // text is the section as it stood before checkpoint 3, byte for byte.
+    it('"Who sees Books reports" is unchanged', () => {
+        expect(section('## Who sees Books reports').trim()).toBe(WHO_SEES_BOOKS_REPORTS)
     })
 
     // Sentences that do not break inside a quoted note ("This report does not update by

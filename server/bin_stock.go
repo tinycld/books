@@ -8,7 +8,8 @@ import (
 )
 
 // books_bin_stock holds the quantity of each item in each bin location ('' is
-// No bin): one row for each item and bin that ever held stock
+// No bin): one row for each item and bin that ever held stock, and a row for
+// an Inventory item's default bin (keepDefaultBinRow)
 // (pb-migrations/2100000049_create_books_bins.js). This file is its one writer.
 // Every stock move with a quantity (stock.go addStockMoves and
 // removeStockMoves) and every move between bins (bins.go) changes it, so the
@@ -48,6 +49,17 @@ func moveBinStock(tx core.App, product, bin string, hundredths int64) error {
 		return fmt.Errorf("books: write the bin stock of %s: %w", product, err)
 	}
 	return nil
+}
+
+// keepDefaultBinRow gives an Inventory item a bin stock row in its default bin
+// (No bin with none), at 0 when the bin holds none of it (inventory-reports spec
+// §4), so Stock Status lists an item with no stock in the bin it is put away
+// in. A row that exists is left as it is: the write changes no quantity.
+func keepDefaultBinRow(tx core.App, product *core.Record) error {
+	if !isInventoryProduct(product) {
+		return nil
+	}
+	return moveBinStock(tx, product.Id, product.GetString("default_bin"), 0)
 }
 
 // binStockKey is one item in one bin.
@@ -110,7 +122,8 @@ func binQuantity(tx core.App, product, bin string) (int64, error) {
 // their bin) and its moves between bins, so they hold what the incremental
 // writes would hold. Each bin that a move names gets a row, as moveBinStock
 // gives it one; a stored row that no move names any more (its moves were
-// voided) is kept at 0, because the bin held the item.
+// voided) is kept at 0, because the bin held the item. Last, the item's
+// default bin keeps its row (keepDefaultBinRow).
 func rebuildBinStock(tx core.App, product string) error {
 	stored, err := tx.FindRecordsByFilter(binStockCollection, "product = {:product}", "", 0, 0,
 		dbx.Params{"product": product})
@@ -175,5 +188,9 @@ func rebuildBinStock(tx core.App, product string) error {
 			return fmt.Errorf("books: write the bin stock of %s: %w", product, err)
 		}
 	}
-	return nil
+	item, err := tx.FindRecordById("books_products", product)
+	if err != nil {
+		return fmt.Errorf("books: read the item %s: %w", product, err)
+	}
+	return keepDefaultBinRow(tx, item)
 }

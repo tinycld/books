@@ -756,14 +756,14 @@ test.describe('dashboard: customize', () => {
         await expect.poll(() => editOrder(page)).toEqual([...DEFAULT_ORDER])
         await expect(customizeButton(page)).toHaveText('Done')
         await expect(editButton(page, 'up', 'invoices')).toBeDisabled()
-        await expect(editButton(page, 'down', 'sales')).toBeDisabled()
+        await expect(editButton(page, 'down', 'lowStock')).toBeDisabled()
 
         // The keyboard path (spec §6): a moved row keeps the focus on its Move button, or on
         // its other Move button when the pressed one is disabled at the top.
         await pressMoveKey(page, 'down', 'invoices')
         await expect
             .poll(() => editOrder(page))
-            .toEqual(['expenses', 'invoices', 'bankAccounts', 'profitAndLoss', 'sales'])
+            .toEqual(['expenses', 'invoices', 'bankAccounts', 'profitAndLoss', 'sales', 'lowStock'])
         await expect(editButton(page, 'down', 'invoices')).toBeFocused()
         await pressMoveKey(page, 'up', 'invoices')
         await expect.poll(() => editOrder(page)).toEqual([...DEFAULT_ORDER])
@@ -774,7 +774,7 @@ test.describe('dashboard: customize', () => {
         await moveRow(page, 'up', 'bankAccounts')
         await expect
             .poll(() => editOrder(page))
-            .toEqual(['invoices', 'bankAccounts', 'expenses', 'profitAndLoss', 'sales'])
+            .toEqual(['invoices', 'bankAccounts', 'expenses', 'profitAndLoss', 'sales', 'lowStock'])
 
         await dragRow(page, 'profitAndLoss', 'invoices')
         await expect.poll(async () => (await editOrder(page))[0]).toBe('profitAndLoss')
@@ -785,7 +785,7 @@ test.describe('dashboard: customize', () => {
         await expect(customizeButton(page)).toHaveText('Customize')
         await expect
             .poll(() => gridOrder(page))
-            .toEqual(['profitAndLoss', 'invoices', 'bankAccounts', 'expenses'])
+            .toEqual(['profitAndLoss', 'invoices', 'bankAccounts', 'expenses', 'lowStock'])
         await expect(widget(page, 'sales')).toHaveCount(0)
 
         await openCustomize(page)
@@ -889,5 +889,49 @@ test.describe('dashboard: customize', () => {
         await expect
             .poll(async () => (await gridOrder(page)).slice(0, 2))
             .toEqual(['expenses', 'invoices'])
+    })
+})
+
+// Inventory-reports checkpoint 3, test 3 of the Low stock widget (spec §3.5): the widget is
+// arranged as every widget. It writes the one shared preference row, so it lives in this
+// file with the other dashboard tests that write it (one worker, in order); the other Low
+// stock widget tests are in low-stock-widget.spec.ts.
+test.describe('inventory-reports: low stock widget customize', () => {
+    test.afterEach(async ({ page }) => {
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+        await resetDashboardPrefs(page)
+    })
+
+    test('Customize names Low stock, hides and shows it, and Reset to default puts it last', async ({
+        page,
+    }) => {
+        await openBooksDashboard(page)
+        await expect(widget(page, 'lowStock')).toBeVisible()
+
+        await openCustomize(page)
+        await expect(editRow(page, 'lowStock')).toContainText('Low stock')
+        await setShown(page, 'lowStock', false)
+        await closeCustomize(page)
+        await expect(dashboardGrid(page)).toBeVisible()
+        await expect(widget(page, 'invoices')).toBeVisible()
+        await expect(widget(page, 'lowStock')).toHaveCount(0)
+
+        await openCustomize(page)
+        await setShown(page, 'lowStock', true)
+        await closeCustomize(page)
+        await expect(widget(page, 'lowStock')).toBeVisible()
+
+        await openCustomize(page)
+        await moveRow(page, 'up', 'lowStock')
+        await expect
+            .poll(() => editOrder(page))
+            .toEqual(['invoices', 'expenses', 'bankAccounts', 'profitAndLoss', 'lowStock', 'sales'])
+        const reset = prefsWrite(page)
+        await dashboardScreen(page).getByTestId('dashboard-reset').click()
+        expect((await reset).ok()).toBe(true)
+        await expect.poll(() => editOrder(page)).toEqual([...DEFAULT_ORDER])
+        await closeCustomize(page)
+        await expect.poll(() => gridOrder(page)).toEqual([...DEFAULT_ORDER])
+        await expect.poll(async () => (await gridOrder(page)).at(-1)).toBe('lowStock')
     })
 })

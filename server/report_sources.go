@@ -611,7 +611,7 @@ func productsSource() reports.Source {
 			// Reorder point above 0 and quantity on hand at or below it, as
 			// the store keeps it (stock.go).
 			{Key: "low_stock", Label: "Low stock", Type: reports.Bool},
-			// The item's code (the Stock by Bin Location labels and orders its
+			// The item's code (the inventory reports label and order their
 			// items by it).
 			{Key: "code", Label: "Code", Type: reports.Text},
 		},

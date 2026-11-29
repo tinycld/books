@@ -12,8 +12,9 @@ import { ListBanner } from '../components/ListBanner'
 import { SetupCard } from '../components/SetupCard'
 import { useBooksAccess } from '../hooks/useBooksAccess'
 import { useDashboardPrefs } from '../hooks/useDashboardPrefs'
+import { useLowStock } from '../hooks/useLowStock'
 import { useShowSetupCard } from '../hooks/useShowSetupCard'
-import { shownWidgets } from '../lib/dashboard-prefs'
+import { drawnWidgets } from '../lib/dashboard-prefs'
 import { useFabClearanceStyle } from '../lib/fab-clearance'
 
 const PREFS_ERROR = 'Your dashboard settings could not load.'
@@ -23,6 +24,8 @@ const PREFS_ERROR = 'Your dashboard settings could not load.'
 // controls that save stay disabled until the read lands.
 export default function DashboardScreen() {
     const { prefs, isReady, isError, retry, save } = useDashboardPrefs()
+    // Read once here: the grid, the Customize list and the widget share its state.
+    const lowStock = useLowStock()
     const access = useBooksAccess()
     const showSetupCard = useShowSetupCard()
     const isPhone = useBreakpoint() === 'mobile'
@@ -44,7 +47,8 @@ export default function DashboardScreen() {
     // A read that fails while editing returns the page to the grid under the banner: the
     // edit list's saves would do nothing until the read lands again.
     const showEditList = isEditing && isPrefsReady
-    const isAllHidden = shownWidgets(prefs).length === 0
+    // Low stock counts as not shown while its read says the book has no Inventory item.
+    const isAllHidden = drawnWidgets(prefs, lowStock.state === 'hidden').length === 0
     const showAllHidden = !showEditList && isAllHidden
     const showGrid = !showEditList && !isAllHidden
     const startEditing = () => setIsEditing(true)
@@ -73,7 +77,12 @@ export default function DashboardScreen() {
                     onRetry={retry}
                     isFlush
                 />
-                <DashboardEditList isVisible={showEditList} prefs={prefs} onPrefsChange={save} />
+                <DashboardEditList
+                    isVisible={showEditList}
+                    prefs={prefs}
+                    lowStockState={lowStock.state}
+                    onPrefsChange={save}
+                />
                 <AllHidden
                     isVisible={showAllHidden}
                     onCustomize={startEditing}
@@ -87,6 +96,7 @@ export default function DashboardScreen() {
                     prefs={prefs}
                     isPrefsReady={isPrefsReady}
                     onPrefsChange={save}
+                    lowStock={lowStock}
                 />
             </View>
         </ScrollView>

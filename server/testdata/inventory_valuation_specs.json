@@ -1,0 +1,138 @@
+{
+    "summary": {
+        "key": "books.inventory_valuation_summary",
+        "title": "Inventory Valuation Summary",
+        "description": "Quantity and value of the stock of each item, as of a day.",
+        "emptyText": "No stock on this day",
+        "params": [
+            { "id": "asOf", "type": "asOf", "label": "As of", "default": { "preset": "today" } },
+            { "id": "items", "type": "choice", "label": "Item", "header": "Item: {label}" },
+            {
+                "id": "rows",
+                "type": "choice",
+                "label": "Rows",
+                "default": "stock",
+                "options": [
+                    { "value": "stock", "label": "With stock" },
+                    { "value": "all", "label": "All items" }
+                ]
+            },
+            {
+                "id": "order",
+                "type": "choice",
+                "label": "Order",
+                "default": "name",
+                "options": [
+                    { "value": "name", "label": "Item name" },
+                    { "value": "code", "label": "Item code" },
+                    { "value": "value", "label": "Largest value" }
+                ]
+            }
+        ],
+        "columns": [
+            { "id": "name", "label": "Item" },
+            { "id": "quantity", "label": "Quantity" },
+            { "id": "avg", "label": "Avg cost" },
+            { "id": "value", "label": "Asset value" },
+            { "id": "pct", "label": "% of total" }
+        ],
+        "display": {
+            "oneLine": { "minWidth": "640px" },
+            "columns": {
+                "name": { "whiteSpace": "normal", "lineClamp": 3, "minWidth": "200px" },
+                "quantity": { "minWidth": "max-content" },
+                "avg": { "minWidth": "max-content" },
+                "value": { "minWidth": "max-content" },
+                "pct": { "minWidth": "max-content" }
+            },
+            "layouts": [
+                {
+                    "width": "mobile",
+                    "tracks": 2,
+                    "cells": [
+                        { "col": "name", "line": 1, "span": 2 },
+                        { "col": "quantity", "line": 2 },
+                        { "col": "value", "line": 2 },
+                        { "col": "avg", "line": 3 },
+                        { "col": "pct", "line": 3 }
+                    ]
+                }
+            ]
+        }
+    },
+    "detail": {
+        "key": "books.inventory_valuation_detail",
+        "title": "Inventory Valuation Detail",
+        "description": "Each stock movement of each item in a period, with the quantity and the value after it.",
+        "emptyText": "No stock movements in this period",
+        "params": [
+            {
+                "id": "period",
+                "type": "dateRange",
+                "label": "Period",
+                "default": { "preset": "thisMonthToDate" }
+            },
+            { "id": "items", "type": "choice", "label": "Item", "header": "Item: {label}" },
+            {
+                "id": "order",
+                "type": "choice",
+                "label": "Order",
+                "default": "name",
+                "options": [
+                    { "value": "name", "label": "Item name" },
+                    { "value": "code", "label": "Item code" }
+                ]
+            }
+        ],
+        "columns": [
+            { "id": "name", "label": "Item / Date" },
+            { "id": "transaction", "label": "Transaction" },
+            { "id": "quantity", "label": "Quantity" },
+            { "id": "unit_cost", "label": "Unit cost" },
+            { "id": "value", "label": "Value" },
+            { "id": "on_hand", "label": "On hand" },
+            { "id": "asset_value", "label": "Asset value" }
+        ],
+        "display": {
+            "oneLine": { "minWidth": "860px" },
+            "columns": {
+                "name": { "whiteSpace": "normal", "lineClamp": 3 },
+                "transaction": { "whiteSpace": "normal", "lineClamp": 2 },
+                "quantity": { "minWidth": "max-content" },
+                "unit_cost": { "minWidth": "max-content" },
+                "value": { "minWidth": "max-content" },
+                "on_hand": { "minWidth": "max-content" },
+                "asset_value": { "minWidth": "max-content" }
+            },
+            "layouts": [
+                {
+                    "width": "tablet",
+                    "minWidth": "600px",
+                    "tracks": 12,
+                    "cells": [
+                        { "col": "name", "line": 1, "span": 3 },
+                        { "col": "transaction", "line": 1, "span": 9 },
+                        { "col": "quantity", "line": 2, "span": 2 },
+                        { "col": "unit_cost", "line": 2, "span": 2 },
+                        { "col": "value", "line": 2, "span": 3 },
+                        { "col": "on_hand", "line": 2, "span": 2 },
+                        { "col": "asset_value", "line": 2, "span": 3 }
+                    ]
+                },
+                {
+                    "width": "mobile",
+                    "tracks": 6,
+                    "cells": [
+                        { "col": "name", "line": 1, "span": 2 },
+                        { "col": "transaction", "line": 1, "span": 4 },
+                        { "col": "quantity", "line": 2, "span": 2 },
+                        { "col": "unit_cost", "line": 2, "span": 2 },
+                        { "col": "value", "line": 2, "span": 2 },
+                        { "col": "on_hand", "line": 3, "span": 3 },
+                        { "col": "asset_value", "line": 3, "span": 3 }
+                    ]
+                }
+            ]
+        }
+    }
+}

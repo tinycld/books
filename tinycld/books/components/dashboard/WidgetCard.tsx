@@ -13,6 +13,7 @@ const SKELETON_HEIGHTS: Record<WidgetId, number> = {
     bankAccounts: 140,
     profitAndLoss: 140,
     sales: 160,
+    lowStock: 140,
 }
 
 const LINK_STYLE = { minHeight: 44 }
@@ -23,10 +24,16 @@ export const LABEL_STYLE = { flex: 1, minWidth: 0 }
 // Draws one dashboard amount (dashboardAmount with the widget's currency and mask).
 export type Money = (cents: number | null) => string
 
-export type FigureTone = 'normal' | 'danger'
+export type FigureTone = 'normal' | 'danger' | 'warning'
+
+const TONE_CLASSES: Record<FigureTone, string> = {
+    normal: 'text-foreground',
+    danger: 'text-danger',
+    warning: 'text-warning',
+}
 
 function toneClass(tone: FigureTone): string {
-    return tone === 'danger' ? 'text-danger' : 'text-foreground'
+    return TONE_CLASSES[tone]
 }
 
 export function WidgetSkeleton({ widget }: { widget: WidgetId }) {

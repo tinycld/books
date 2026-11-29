@@ -324,6 +324,47 @@ func TestInventoryItem_LowStockFollowsTheOpeningStock(t *testing.T) {
 	requireLowStock(t, env.app, widget, false, "opening quantity 20, reorder point 12")
 }
 
+// Inventory-reports spec §4 (Q21): a new Inventory item gets a bin stock row at
+// 0 in its default bin, or in the blank bin (No bin) when it has none, in the
+// transaction of its save and before any stock move. The write changes no
+// quantity on hand, no stock move and no journal entry. A Service item gets no
+// row, and neither does a refused change of a Service item to Inventory.
+func TestInventoryItem_ANewItemHasABinStockRowAtZero(t *testing.T) {
+	for _, withDefault := range []bool{true, false} {
+		t.Run(fmt.Sprintf("default bin %v", withDefault), func(t *testing.T) {
+			e := newBinStockEnv(t)
+			fields := map[string]any{"type": "inventory", "name": "Sprocket", "income_account": e.revenue.Id, "cost": 500}
+			bin := ""
+			if withDefault {
+				bin = e.aisle.Id
+				fields["default_bin"] = bin
+			}
+			entries, err := e.app.CountRecords("books_journal_entries")
+			if err != nil {
+				t.Fatal(err)
+			}
+			widget, err := newProduct(e.app, fields)
+			if err != nil {
+				t.Fatalf("save an Inventory item: %v", err)
+			}
+			requireSameBinStock(t, binStockOf(t, e.app, widget.Id), map[string]float64{bin: 0}, "after the create")
+			requireSameStockState(t, stockStateOf(t, e.app, widget.Id),
+				stockState{onHand: 0, value: 0, moves: map[string][2]any{}, entries: entries}, "after the create")
+		})
+	}
+
+	e := newBinStockEnv(t)
+	service := mkService(t, e.app, "Setup", e.revenue)
+	if rows := binStockOf(t, e.app, service.Id); len(rows) != 0 {
+		t.Errorf("a Service item has bin stock rows %v, want none", rows)
+	}
+	requireFieldRefusal(t, setFields(t, e.app, "books_products", service.Id, map[string]any{"type": "inventory"}),
+		"type", "Only a new product can be an Inventory item.")
+	if rows := binStockOf(t, e.app, service.Id); len(rows) != 0 {
+		t.Errorf("the refused change to Inventory left bin stock rows %v, want none", rows)
+	}
+}
+
 // A write that loaded the item before a posting moved its stock does not put
 // the old totals back, and is not refused for them.
 func TestInventoryItem_AStaleWriteKeepsTheStoredTotals(t *testing.T) {

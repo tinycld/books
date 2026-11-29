@@ -23,7 +23,14 @@ import {
     BIN_IDS,
     BINS,
     INVENTORY_ITEMS,
+    INVENTORY_PRINTER,
 } from '../tinycld/books/lib/inventory-adjust-fixture'
+import {
+    BUBBLE_MAILERS,
+    REPORT_BINS,
+    SEED_MAILERS_TRANSFER,
+    SEED_PRINTER_DEFAULT_BIN,
+} from '../tinycld/books/lib/inventory-reports-fixture'
 import {
     orderLineOpenAmount,
     orderLineOpenQuantity,
@@ -2768,11 +2775,31 @@ describe('seedInventory', () => {
         await seedInventory(pb, { user: USER }, seededAccounts())
         const at = (w: Write | undefined) => (w ? writes.indexOf(w) : -1)
 
-        // The three bins, each created active, before any item that names one.
+        // The five bins (the inventory-reports seed adds A-2 and A-10), each created active,
+        // before any item that names one.
         const binCreates = writes.filter(w => w.collection === 'books_bins' && w.op === 'create')
-        expect(binCreates.map(w => w.data.name).sort()).toEqual(BINS.map(bin => bin.name).sort())
+        expect(binCreates.map(w => w.data.name).sort()).toEqual(
+            REPORT_BINS.map(bin => bin.name).sort()
+        )
         for (const bin of binCreates)
             expect(bin.data.inactive ?? false, String(bin.data.name)).toBe(false)
+        const binIdOf = (fixtureId: string) => {
+            const name = REPORT_BINS.find(bin => bin.id === fixtureId)?.name
+            return binCreates.find(w => w.data.name === name)?.id
+        }
+
+        // Right after the bins, the label printer (made by seedProducts before any bin
+        // existed) gets its default bin, A-2.
+        const printerUpdate = writes.find(
+            w =>
+                w.op === 'update' &&
+                w.collection === 'books_products' &&
+                w.id === INVENTORY_PRINTER.id &&
+                'default_bin' in w.data
+        )
+        expect(printerUpdate?.data.default_bin).toBe(binIdOf(SEED_PRINTER_DEFAULT_BIN))
+        expect(binIdOf(SEED_PRINTER_DEFAULT_BIN)).toBeDefined()
+        expect(at(printerUpdate)).toBe(Math.max(...binCreates.map(at)) + 1)
         const itemNames = new Set(INVENTORY_ITEMS.map(item => item.name))
         const itemCreates = writes.filter(
             w =>
@@ -2811,8 +2838,58 @@ describe('seedInventory', () => {
         const transfers = writes.filter(
             w => w.collection === 'books_bin_transfers' && w.op === 'create'
         )
-        expect(transfers).toHaveLength(1)
-        expect(transfers[0]?.data.created_by).toBe(USER.id)
+        expect(transfers).toHaveLength(2)
+        for (const transfer of transfers) expect(transfer.data.created_by).toBe(USER.id)
+
+        // After the last older document and the older move between bins: the bubble
+        // mailers, with their opening stock in A-10, then their move of 3 to A-2.
+        const mailers = writes.find(
+            w =>
+                w.op === 'create' &&
+                w.collection === 'books_products' &&
+                w.data.name === BUBBLE_MAILERS.name
+        )
+        expect(mailers).toBeDefined()
+        if (mailers === undefined) return
+        expect({
+            type: mailers.data.type,
+            code: mailers.data.code,
+            reorder_point: mailers.data.reorder_point,
+            opening_quantity: mailers.data.opening_quantity,
+            opening_value: mailers.data.opening_value,
+            opening_date: mailers.data.opening_date,
+            default_bin: mailers.data.default_bin,
+            preferred_vendor: mailers.data.preferred_vendor,
+        }).toEqual({
+            type: 'inventory',
+            code: BUBBLE_MAILERS.code,
+            reorder_point: BUBBLE_MAILERS.reorder_point,
+            opening_quantity: BUBBLE_MAILERS.opening_quantity,
+            opening_value: BUBBLE_MAILERS.opening_value,
+            opening_date: BUBBLE_MAILERS.opening_date,
+            default_bin: binIdOf(BUBBLE_MAILERS.default_bin),
+            preferred_vendor: BUBBLE_MAILERS.preferred_vendor,
+        })
+        const olderTransfer = transfers.find(w => w.data.product !== mailers.id)
+        const mailersTransfer = transfers.find(w => w.data.product === mailers.id)
+        expect(at(mailers)).toBeGreaterThan(at(olderTransfer))
+        for (const adjustment of adjustments) {
+            expect(at(mailers)).toBeGreaterThan(at(adjustment))
+        }
+        for (const bill of writes.filter(w => w.collection === 'books_bills')) {
+            expect(at(mailers)).toBeGreaterThan(at(bill))
+        }
+        expect([
+            mailersTransfer?.data.from_bin,
+            mailersTransfer?.data.to_bin,
+            mailersTransfer?.data.quantity,
+        ]).toEqual([
+            binIdOf(SEED_MAILERS_TRANSFER.from_bin),
+            binIdOf(SEED_MAILERS_TRANSFER.to_bin),
+            SEED_MAILERS_TRANSFER.quantity,
+        ])
+        expect(at(mailersTransfer)).toBeGreaterThan(at(mailers))
+        expect(at(mailersTransfer)).toBe(writes.length - 2)
 
         // Last, Back room becomes inactive.
         const backRoom = binCreates.find(

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import * as binList from '../tinycld/books/lib/bin-list'
 import {
     BIN_COLUMNS,
     BIN_ROW_MENU_LABELS,
     BIN_TABLE_MIN_WIDTH,
     binDialogState,
     binRowMenuItems,
-    stockInBinParams,
+    countSheetParams,
     transferText,
 } from '../tinycld/books/lib/bin-list'
 import {
@@ -15,7 +16,6 @@ import {
     INVENTORY_USER_NAMES,
     NO_BIN,
 } from '../tinycld/books/lib/inventory-adjust-fixture'
-import { STOCK_BY_BIN_BINS_PARAM } from '../tinycld/books/lib/shipped-reports'
 
 // The bin list's rules (inventory-adjust spec §3.7) and the Recent moves line of the item
 // page's Bins tab (§3.8).
@@ -29,49 +29,53 @@ function binOf(id: string) {
 const ACTIVE = binOf(BIN_IDS.aisle3)
 const INACTIVE = binOf(BIN_IDS.backRoom)
 
-// The menu as the row shows it: each item's label (spec §3.7 "Row menu: Edit, Stock in
-// this bin, Make inactive / Make active, Delete").
+// The menu as the row shows it: each item's label (inventory-adjust spec §3.7 "Row menu:
+// Edit, Stock in this bin, Make inactive / Make active, Delete"; inventory-reports spec
+// §3.4 renames Stock in this bin "Count sheet").
 function menuLabels(bin: Pick<typeof ACTIVE, 'inactive'>, canWrite: boolean): string[] {
     return binRowMenuItems(bin, canWrite).map(item => BIN_ROW_MENU_LABELS[item])
 }
 
 describe('binRowMenuItems', () => {
-    it('gives a writer Edit, Stock in this bin, Make inactive and Delete on an active bin', () => {
+    it('gives a writer Edit, Count sheet, Make inactive and Delete on an active bin', () => {
         expect(ACTIVE.inactive).toBe(false)
-        expect(menuLabels(ACTIVE, true)).toEqual([
-            'Edit',
-            'Stock in this bin',
-            'Make inactive',
-            'Delete',
-        ])
+        expect(menuLabels(ACTIVE, true)).toEqual(['Edit', 'Count sheet', 'Make inactive', 'Delete'])
     })
 
-    it('gives a writer Edit, Stock in this bin, Make active and Delete on an inactive bin', () => {
+    it('gives a writer Edit, Count sheet, Make active and Delete on an inactive bin', () => {
         expect(INACTIVE.inactive).toBe(true)
-        expect(menuLabels(INACTIVE, true)).toEqual([
-            'Edit',
-            'Stock in this bin',
-            'Make active',
-            'Delete',
-        ])
+        expect(menuLabels(INACTIVE, true)).toEqual(['Edit', 'Count sheet', 'Make active', 'Delete'])
     })
 
     it.each([
         ['an active', ACTIVE],
         ['an inactive', INACTIVE],
-    ])('gives a reader only Stock in this bin on %s bin', (_label, bin) => {
-        // Stock in this bin only reads (spec §3.7 marks no "(writers)"; §3.9 shares the
-        // report with every Books reader), so a reader keeps it and no write item.
-        expect(menuLabels(bin, false)).toEqual(['Stock in this bin'])
+    ])('gives a reader only Count sheet on %s bin', (_label, bin) => {
+        // Count sheet only reads (Stock Status is shared with every Books reader), so a
+        // reader keeps it and no write item.
+        expect(menuLabels(bin, false)).toEqual(['Count sheet'])
     })
 })
 
-// Spec §3.7 "Stock in this bin (opens the report of §3.9 with this bin picked)": the
-// report's Bin param is a multi-pick, so the bin goes in as a list of one.
-describe('stockInBinParams', () => {
-    it("picks the bin in the Stock by Bin report's Bin param, as a list", () => {
-        expect(STOCK_BY_BIN_BINS_PARAM).toBe('bins')
-        expect(stockInBinParams(ACTIVE.id)).toEqual({ [STOCK_BY_BIN_BINS_PARAM]: [ACTIVE.id] })
+// Inventory-reports spec §3.4 "Bin locations tab": "Count sheet" opens Stock Status with
+// view = Count sheet and order = Bin; a bin row's link adds bins = that bin, a list of one
+// (the Bin param is a multi-pick).
+describe('countSheetParams', () => {
+    it('opens the Count sheet view in the Bin order', () => {
+        expect(countSheetParams()).toEqual({ view: 'count', order: 'bin' })
+    })
+
+    it("picks a row's bin in the Bin param, as a list", () => {
+        expect(countSheetParams('b1')).toEqual({ view: 'count', order: 'bin', bins: ['b1'] })
+        expect(countSheetParams(ACTIVE.id)).toEqual({
+            view: 'count',
+            order: 'bin',
+            bins: [ACTIVE.id],
+        })
+    })
+
+    it('replaces stockInBinParams', () => {
+        expect(Object.keys(binList)).not.toContain('stockInBinParams')
     })
 })
 

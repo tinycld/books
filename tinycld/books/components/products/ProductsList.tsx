@@ -1,5 +1,6 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useState } from 'react'
+import { useUrl } from '@tinycld/core/lib/use-url'
+import { router } from 'expo-router'
 import { Text, View } from 'react-native'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useFitsTable } from '../../hooks/useFitsTable'
@@ -12,6 +13,7 @@ import { useRecordRowMenus } from '../../hooks/useRecordRowMenus'
 import { useShippedReportHref } from '../../hooks/useShippedReportHref'
 import { type ListLayout, RECORD_LIST_WIDTH } from '../../lib/detail-surface'
 import { INVENTORY_TEXTS } from '../../lib/inventory-adjust-fixture'
+import { STOCK_STATUS_TITLE, VALUATION_SUMMARY_TITLE } from '../../lib/inventory-reports-fixture'
 import { productListCopy } from '../../lib/product-display'
 import {
     PRODUCT_COLUMNS,
@@ -21,19 +23,29 @@ import {
     productCardHeight,
 } from '../../lib/product-list'
 import { PRODUCT_LOAD_ERROR } from '../../lib/product-messages'
-import { PRODUCTS_PATH } from '../../lib/product-route'
+import {
+    isLowStockParam,
+    PRODUCTS_LOW_ON,
+    PRODUCTS_LOW_PARAM,
+    PRODUCTS_PATH,
+} from '../../lib/product-route'
 import {
     RECORD_MENU_LABELS,
     type RecordMenuItem,
     recordMenuItems,
     recordMenuTestIds,
 } from '../../lib/record-menu'
-import { SALES_BY_PRODUCT_SHIPPED_KEY } from '../../lib/shipped-reports'
+import { SALES_BY_PRODUCT_TITLE } from '../../lib/sales-reports-fixture'
+import {
+    INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY,
+    SALES_BY_PRODUCT_SHIPPED_KEY,
+    STOCK_STATUS_SHIPPED_KEY,
+} from '../../lib/shipped-reports'
 import { useProductFormStore } from '../../stores/product-form-store'
 import { ListCards } from '../ListCards'
 import { ListHeaderCell, ListHeaderRow, ListTable } from '../ListTable'
 import { RecordListFrame } from '../RecordListFrame'
-import { ShippedReportButton } from '../reports/ShippedReportButton'
+import { ShippedReportsMenu } from '../reports/ShippedReportsMenu'
 import { DeleteProductDialog } from './DeleteProductDialog'
 import { InventoryTabStrip } from './InventoryTabStrip'
 import { ProductCard } from './ProductCard'
@@ -114,10 +126,13 @@ export function ProductsList({ openId, layout }: { openId: string; layout: ListL
     // A name-only row draws no menu, so it asks for none.
     const menuOf = (product: ProductRecord) => (isNameOnly ? null : menus.menuFor(product))
     const filters = useListFilters()
-    // The Low stock chip. Local to the list, which its layout keeps mounted while products
-    // open and close.
-    const [lowOnly, setLowOnly] = useState(false)
-    const toggleLowOnly = () => setLowOnly(on => !on)
+    // The Low stock chip is the route param `low` (spec §3.6). The layout draws the list, so
+    // the URL is the list's or the open product's; useProductNavigation carries the param
+    // when a product opens and closes.
+    const { params } = useUrl()
+    const lowOnly = isLowStockParam(params[PRODUCTS_LOW_PARAM])
+    const toggleLowOnly = () =>
+        router.setParams({ [PRODUCTS_LOW_PARAM]: lowOnly ? undefined : PRODUCTS_LOW_ON })
     const source = useProductsQuery(filters.listFilters, lowOnly)
     // The chip is part of the query, so a change of it keeps the last rows until the new
     // query settles (keepLastSettled reads `view`).
@@ -147,18 +162,37 @@ export function ProductsList({ openId, layout }: { openId: string; layout: ListL
             onDeleted={menus.deleteDialog.onDeleted}
         />
     )
-    // Null while the report loads, when its read fails and when the reader has none: the
-    // list then shows no button and stays usable; the live query shows it once it loads.
+    // Null while the report loads, when its read fails and when the reader has none:
+    // then that item is not drawn (ShippedReportsMenu keeps only items with an href),
+    // the list stays usable, and the live query shows the item once the report loads.
     const salesHref = useShippedReportHref(SALES_BY_PRODUCT_SHIPPED_KEY)
-    // Undefined, not a button that renders null, so the header draws no empty button group.
-    const salesButton =
-        salesHref === null ? undefined : (
-            <ShippedReportButton
-                href={salesHref}
-                label="Sales report"
-                testID="products-sales-report"
-            />
-        )
+    const valuationHref = useShippedReportHref(INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY)
+    const stockStatusHref = useShippedReportHref(STOCK_STATUS_SHIPPED_KEY)
+    const reportItems = [
+        {
+            key: SALES_BY_PRODUCT_SHIPPED_KEY,
+            label: SALES_BY_PRODUCT_TITLE,
+            href: salesHref,
+            testID: 'products-report-sales',
+        },
+        {
+            key: INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY,
+            label: VALUATION_SUMMARY_TITLE,
+            href: valuationHref,
+            testID: 'products-report-valuation',
+        },
+        {
+            key: STOCK_STATUS_SHIPPED_KEY,
+            label: STOCK_STATUS_TITLE,
+            href: stockStatusHref,
+            testID: 'products-report-stock-status',
+        },
+    ]
+    // Undefined, not a menu that renders null, so the header draws no empty button group.
+    const hasReport = reportItems.some(item => item.href !== null)
+    const reportsMenu = hasReport ? (
+        <ShippedReportsMenu items={reportItems} testID="products-reports-menu" />
+    ) : undefined
     // Unwrapped, the press event would reach `openNew(type?)` as the type.
     const openChooser = () => navigation.openNew()
     const fits = useFitsTable(PRODUCT_TABLE_MIN_WIDTH)
@@ -233,7 +267,7 @@ export function ProductsList({ openId, layout }: { openId: string; layout: ListL
             renderTable={renderTable}
             renderCards={renderCards}
             dialog={dialog}
-            headerAction={salesButton}
+            headerAction={reportsMenu}
             tabs={<InventoryTabStrip selected="products" />}
             toolbar={toolbar}
             filteredEmpty={noLow}

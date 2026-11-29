@@ -20,6 +20,8 @@ interface ProductsToolbarProps {
 /**
  * The Products and services toolbar: the search, the chip Low stock (inventory-adjust spec
  * §3.10: the items the server marks low) and Show inactive, laid out by ChipToolbarLayout.
+ * The Low stock chip's state is the list's route param `low` (ProductsList reads it and
+ * sets it on a press), so the chip draws `lowOnly` and reports the press only.
  */
 export function ProductsToolbar({
     list,

@@ -1,0 +1,121 @@
+{
+    "key": "books.stock_status",
+    "title": "Stock Status",
+    "description": "On hand, on purchase order and reorder point of each item, by the bin it is in. Also a count sheet.",
+    "emptyText": "No inventory items to show",
+    "lowStockWords": "Low stock",
+    "params": [
+        {
+            "id": "view",
+            "type": "choice",
+            "label": "View",
+            "options": [
+                { "value": "status", "label": "Stock status" },
+                { "value": "count", "label": "Count sheet" }
+            ],
+            "default": "status"
+        },
+        {
+            "id": "show",
+            "type": "choice",
+            "label": "Show",
+            "options": [
+                { "value": "all", "label": "All items" },
+                { "value": "low", "label": "Low stock only" }
+            ],
+            "default": "all"
+        },
+        {
+            "id": "bins",
+            "type": "choice",
+            "label": "Bin",
+            "header": "Bin: {label}"
+        },
+        {
+            "id": "vendors",
+            "type": "choice",
+            "label": "Vendor",
+            "header": "Vendor: {label}"
+        },
+        {
+            "id": "order",
+            "type": "choice",
+            "label": "Order",
+            "options": [
+                { "value": "name", "label": "Item name" },
+                { "value": "code", "label": "Item code" },
+                { "value": "bin", "label": "Bin" }
+            ],
+            "default": "name"
+        }
+    ],
+    "columns": [
+        { "id": "name", "label": "Item" },
+        { "id": "bin", "label": "Bin" },
+        { "id": "in_bin", "label": "In bin" },
+        { "id": "on_hand", "label": "On hand" },
+        { "id": "on_po", "label": "On PO" },
+        { "id": "reorder_point", "label": "Reorder point" },
+        { "id": "status", "label": "Status" },
+        { "id": "vendor", "label": "Preferred vendor" }
+    ],
+    "countSheetColumns": [
+        { "id": "name", "label": "Item" },
+        { "id": "bin", "label": "Bin" },
+        { "id": "in_bin", "label": "In bin" },
+        { "id": "counted", "label": "Counted" }
+    ],
+    "display": {
+        "oneLine": { "minWidth": "900px" },
+        "columns": {
+            "name": {
+                "whiteSpace": "normal",
+                "lineClamp": 3,
+                "minWidth": "200px",
+                "maxWidth": "322px",
+                "flexGrow": 2
+            },
+            "bin": { "whiteSpace": "normal", "lineClamp": 2 },
+            "in_bin": { "minWidth": "max-content" },
+            "on_hand": { "minWidth": "max-content" },
+            "on_po": { "minWidth": "max-content" },
+            "reorder_point": { "minWidth": "max-content" },
+            "status": { "maxWidth": "77px" },
+            "counted": { "minWidth": "120px" },
+            "vendor": { "whiteSpace": "normal", "lineClamp": 2 }
+        },
+        "layouts": [
+            {
+                "width": "tablet",
+                "minWidth": "560px",
+                "tracks": 12,
+                "cells": [
+                    { "col": "name", "line": 1, "span": 6 },
+                    { "col": "bin", "line": 1, "span": 2, "maxWidth": "93px" },
+                    { "col": "vendor", "line": 1, "span": 4, "maxWidth": "209px" },
+                    { "col": "in_bin", "line": 2, "span": 2 },
+                    { "col": "on_hand", "line": 2, "span": 2 },
+                    { "col": "on_po", "line": 2, "span": 2 },
+                    { "col": "reorder_point", "line": 2, "span": 3 },
+                    { "col": "status", "line": 2, "span": 3 },
+                    { "col": "counted", "line": 3, "span": 4 }
+                ]
+            },
+            {
+                "width": "mobile",
+                "tracks": 6,
+                "cells": [
+                    { "col": "name", "line": 1, "span": 6 },
+                    { "col": "bin", "line": 2, "span": 3 },
+                    { "col": "status", "line": 2, "span": 3 },
+                    { "col": "in_bin", "line": 3, "span": 2 },
+                    { "col": "on_hand", "line": 3, "span": 2 },
+                    { "col": "on_po", "line": 3, "span": 2 },
+                    { "col": "reorder_point", "line": 4, "span": 2 },
+                    { "col": "vendor", "line": 4, "span": 4 },
+                    { "col": "counted", "line": 5, "span": 3 }
+                ]
+            }
+        ]
+    }
+}
