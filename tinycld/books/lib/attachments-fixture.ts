@@ -16,6 +16,11 @@
 // a custom File field on the bill or expense form (spec §3.8).
 
 import type { BooksAttachments } from '../types'
+import {
+    type AttachmentUploadState,
+    MAX_ATTACHMENT_BYTES,
+    MAX_ATTACHMENTS_PER_DOCUMENT,
+} from './attachment-limits'
 import { BILL_IDS } from './bill-form-fixture'
 import { EXPENSE_IDS } from './expense-form-fixture'
 import { INVOICE_USER_IDS, INVOICE_USER_NAMES } from './invoice-form-fixture'
@@ -23,9 +28,6 @@ import { INVOICE_USER_IDS, INVOICE_USER_NAMES } from './invoice-form-fixture'
 export type AttachmentRecord = BooksAttachments
 
 export type AttachmentFixtureRow = AttachmentRecord & { mime_type: string }
-
-export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
-export const MAX_ATTACHMENTS_PER_DOCUMENT = 25
 
 // The users the rows name as uploader ("1.2 MB · Ana Ruiz, Nov 13").
 export const ATTACHMENT_USER_IDS = INVOICE_USER_IDS
@@ -166,14 +168,6 @@ export function sectionAttachments(parent: { bill?: string; expense?: string }) 
     ).sort((a, b) => a.created.localeCompare(b.created))
 }
 
-// Files a writer has picked or dropped that are not stored yet (the form's pending
-// files), and the in-flight and failed states of an upload. Only the reference route and
-// tests use these; they never reach the database.
-export type AttachmentUploadState =
-    | { kind: 'pending' }
-    | { kind: 'uploading'; percent: number }
-    | { kind: 'failed'; message: string }
-
 export interface AttachmentDraftRow {
     key: string
     name: string
@@ -251,3 +245,6 @@ export const SEED_ATTACHMENT_IDS = [
     IDS.expenseReceipt,
     IDS.expenseHeic,
 ] as const
+
+// These live in a production module; the fixture's readers get them here too.
+export { type AttachmentUploadState, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_DOCUMENT }
