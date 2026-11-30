@@ -10,17 +10,11 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 )
 
-// markReplacingPayment marks the posted payment a correction is replacing, so
-// its own update hook lets Books set it void with replaced_by while its entry
-// is already voided by the correction's post (voidReplaced). The returned
-// func clears the mark, which belongs to the posting transaction.
-func markReplacingPayment(tx core.App, paymentID string) func() {
-	return setTxMark(tx, "payment.replacing", paymentID)
-}
-
-func isReplacingPayment(tx core.App, paymentID string) bool {
-	return hasTxMark(tx, "payment.replacing", paymentID)
-}
+// paymentReplacingMark is set while a correction's post sets its original
+// void with replaced_by (voidReplacedRecord): the payment's own update hook
+// lets that change through, though the payment's entry is already voided by
+// the correction's post (voidReplaced).
+const paymentReplacingMark = "payment.replacing"
 
 // postPayment posts a draft payment while its update moves it from draft to
 // posted, inside the update's transaction: any refusal rolls back every row
@@ -214,16 +208,7 @@ func paymentCredits(tx core.App, receivables *chartSums, unapplied int64) ([]pos
 // replaced_by. Its entry is already void (the correction's entry replaced it)
 // and its applications were released before the correction's were checked.
 func voidReplacedPayment(tx core.App, original, correction *core.Record, actor string, now time.Time) error {
-	defer markReplacingPayment(tx, original.Id)()
-	fresh, err := tx.FindRecordById(paymentsCollection, original.Id)
-	if err != nil {
-		return err
-	}
-	fresh.Set("status", statusVoid)
-	fresh.Set("replaced_by", correction.Id)
-	fresh.Set("voided_by", actor)
-	fresh.Set("voided_at", now)
-	return tx.Save(fresh)
+	return voidReplacedRecord(tx, paymentsCollection, paymentReplacingMark, original, correction, actor, now)
 }
 
 // voidPayment voids a posted payment's entry while the payment moves from

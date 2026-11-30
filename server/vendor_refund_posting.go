@@ -207,16 +207,7 @@ func vendorCreditPayableOf(tx core.App, credit *core.Record) (chartAccount, erro
 // replaced_by. Its entry is already void (the correction's entry replaced it)
 // and its lines were released before the correction's were checked.
 func voidReplacedVendorRefund(tx core.App, original, correction *core.Record, actor string, now time.Time) error {
-	defer setTxMark(tx, vendorRefundReplacingMark, original.Id)()
-	fresh, err := tx.FindRecordById(vendorRefundsCollection, original.Id)
-	if err != nil {
-		return err
-	}
-	fresh.Set("status", statusVoid)
-	fresh.Set("replaced_by", correction.Id)
-	fresh.Set("voided_by", actor)
-	fresh.Set("voided_at", now)
-	return tx.Save(fresh)
+	return voidReplacedRecord(tx, vendorRefundsCollection, vendorRefundReplacingMark, original, correction, actor, now)
 }
 
 // voidVendorRefund voids a posted vendor refund's entry while the refund

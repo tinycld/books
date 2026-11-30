@@ -372,6 +372,25 @@ func grantOverride(t testing.TB, app core.App, user *core.Record, expires time.T
 	})
 }
 
+// requireReplaced checks what a posted correction leaves on its original: void,
+// replaced_by the correction, voided by the user who posted the correction, at
+// a time (voidReplacedRecord).
+func requireReplaced(t testing.TB, app core.App, collection, originalID, correctionID string) {
+	t.Helper()
+	original := reload(t, app, collection, originalID)
+	correction := reload(t, app, collection, correctionID)
+	if original.GetString("status") != statusVoid || original.GetString("replaced_by") != correction.Id {
+		t.Errorf("original status %q replaced_by %q, want void and the correction %s",
+			original.GetString("status"), original.GetString("replaced_by"), correction.Id)
+	}
+	if actor := correction.GetString("posted_by"); actor == "" || original.GetString("voided_by") != actor {
+		t.Errorf("original voided_by %q, want the correction's poster %q", original.GetString("voided_by"), actor)
+	}
+	if original.GetString("voided_at") == "" {
+		t.Error("the original has no voided_at")
+	}
+}
+
 // requireNoDrift fails when a month row disagrees with the ledger, a line's
 // posting stamp disagrees with its entry, a stored receivable or payable row
 // disagrees with the book, or a stored cash month disagrees with the cash-basis

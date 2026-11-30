@@ -290,6 +290,7 @@ func TestVendorRefundCorrection_TakesTheNumberAndMovesTheLines(t *testing.T) {
 	if got := nextRefundNumber(t, re.app); got != 1002 {
 		t.Errorf("vendor refund sequence next_number = %d after a correction, want 1002 (the number is kept)", got)
 	}
+	requireReplaced(t, re.app, refundsCol, original.Id, correction.Id)
 	old := reload(t, re.app, refundsCol, original.Id)
 	if old.GetString("status") != statusVoid || old.GetString("replaced_by") != correction.Id || old.GetString("number") != "1001" {
 		t.Errorf("original status %q replaced_by %q number %q, want void, the correction, 1001",

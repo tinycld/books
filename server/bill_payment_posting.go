@@ -232,16 +232,7 @@ func billPaymentMemo(bills []*core.Record) string {
 // replaced_by. Its entry is already void (the correction's entry replaced it)
 // and its lines were released before the correction's were checked.
 func voidReplacedBillPayment(tx core.App, original, correction *core.Record, actor string, now time.Time) error {
-	defer setTxMark(tx, billPaymentReplacingMark, original.Id)()
-	fresh, err := tx.FindRecordById(billPaymentsCollection, original.Id)
-	if err != nil {
-		return err
-	}
-	fresh.Set("status", statusVoid)
-	fresh.Set("replaced_by", correction.Id)
-	fresh.Set("voided_by", actor)
-	fresh.Set("voided_at", now)
-	return tx.Save(fresh)
+	return voidReplacedRecord(tx, billPaymentsCollection, billPaymentReplacingMark, original, correction, actor, now)
 }
 
 // voidBillPayment voids a posted bill payment's entry while the payment moves
