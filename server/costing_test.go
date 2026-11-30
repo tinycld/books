@@ -2,7 +2,9 @@ package books
 
 import (
 	"errors"
+	"fmt"
 	"math"
+	"math/rand"
 	"reflect"
 	"testing"
 )
@@ -476,6 +478,70 @@ func TestRunCosting_ReturnsOfOneSale(t *testing.T) {
 					t.Errorf("return %s comes back for %d cents, want %d (all values %v)", id, got.Values[id], want, got.Values)
 				}
 			}
+		})
+	}
+}
+
+// The running totals of the stock on hand equal the sum over every open layer
+// and oversold part after each move: receipts, removals that oversell, the
+// receipts that fill them, returns and revaluations, under both methods.
+func TestCostRun_RunningTotalsEqualTheSumOfTheLayers(t *testing.T) {
+	for _, method := range []string{costingFIFO, costingAverage} {
+		t.Run(method, func(t *testing.T) {
+			m, err := costingMethodFor(method)
+			if err != nil {
+				t.Fatal(err)
+			}
+			run := newCostRun(m, 250)
+			rng := rand.New(rand.NewSource(7))
+			var sales []string
+			for i := range 4000 {
+				id := fmt.Sprintf("m%04d", i)
+				qty, value := run.sumOnHand()
+				var move costMove
+				switch pick := rng.Intn(100); {
+				case pick < 50:
+					move = in(id, int64(1+rng.Intn(9)), int64(rng.Intn(5000)))
+				case pick < 85:
+					// More than is on hand now and then, so the stock goes below zero.
+					move = outOf(id, int64(1+rng.Intn(12)), fmt.Sprintf("doc%d", i/3))
+					sales = append(sales, id)
+				case pick < 93 && len(sales) > 0:
+					move = back(id, int64(1+rng.Intn(4)), sales[rng.Intn(len(sales))])
+				case qty > 0 && len(run.deficits) == 0:
+					move = revalue(id, int64(rng.Intn(2000))-min(value, 1000))
+				default:
+					move = in(id, 1, 100)
+				}
+				if err := run.apply(move); err != nil {
+					t.Fatalf("move %d %+v: %v", i, move, err)
+				}
+				gotQty, gotValue := run.onHand()
+				wantQty, wantValue := run.sumOnHand()
+				if gotQty != wantQty || gotValue != wantValue {
+					t.Fatalf("after move %d %+v the running totals are %d for %d, the layers sum to %d for %d",
+						i, move, gotQty, gotValue, wantQty, wantValue)
+				}
+			}
+		})
+	}
+}
+
+// A replay of receipts that all stay on hand reads each layer once: the time
+// for one move does not grow with the number of open layers.
+func BenchmarkRunCosting_OpenLayers(b *testing.B) {
+	for _, n := range []int{1000, 4000, 16000} {
+		moves := make([]costMove, n)
+		for i := range moves {
+			moves[i] = in(fmt.Sprintf("r%d", i), 1, 100)
+		}
+		b.Run(fmt.Sprintf("%d", n), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := runCosting(costingFIFO, 0, moves); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/float64(n), "ns/move")
 		})
 	}
 }

@@ -184,7 +184,11 @@ type costRun struct {
 	docOf map[string]string
 	// What the returns before this one took back of each removal.
 	returned map[string]returnedPart
-	out      costResult
+	// The stock on hand, kept as each move changes it: the open layers less
+	// the oversold parts (sumOnHand). A sum of every layer after every move
+	// made a replay of n receipts that stay on hand read n*n/2 layers.
+	qty, value int64
+	out        costResult
 }
 
 // returnedPart is the quantity of a removal that returns brought back and the
@@ -210,42 +214,11 @@ func runCosting(method string, fallbackUnitCost int64, moves []costMove) (costRe
 	if fallbackUnitCost < 0 {
 		return costResult{}, fmt.Errorf("books: fallback unit cost %d is below zero", fallbackUnitCost)
 	}
-	run := &costRun{
-		method:    m,
-		lastValue: fallbackUnitCost,
-		lastQty:   100,
-		removed:   map[string]int64{},
-		sold:      map[string][]string{},
-		docOf:     map[string]string{},
-		returned:  map[string]returnedPart{},
-		out: costResult{
-			Values:     map[string]int64{},
-			QtyAfter:   map[string]int64{},
-			ValueAfter: map[string]int64{},
-		},
-	}
+	run := newCostRun(m, fallbackUnitCost)
 	for _, move := range moves {
-		// Bounded before it is added anywhere, so no sum below can wrap.
-		if move.Given && tooLarge(move.Value) {
-			return costResult{}, &costingError{MoveID: move.ID, Reason: costReasonValueTooLarge}
-		}
-		var err error
-		switch {
-		case move.Qty > 0:
-			err = run.stockIn(move)
-		case move.Qty < 0:
-			err = run.remove(move)
-		default:
-			err = run.revalue(move)
-		}
-		if err != nil {
+		if err := run.apply(move); err != nil {
 			return costResult{}, err
 		}
-		qty, value := run.onHand()
-		if tooLarge(run.out.Values[move.ID]) || tooLarge(value) {
-			return costResult{}, &costingError{MoveID: move.ID, Reason: costReasonValueTooLarge}
-		}
-		run.out.QtyAfter[move.ID] = qty
 	}
 	// After the replay, from the final values: a removal that a later stock-in
 	// priced again holds its new value only now.
@@ -262,8 +235,59 @@ func runCosting(method string, fallbackUnitCost int64, moves []costMove) (costRe
 	return run.out, nil
 }
 
-// onHand is the stock: the open layers less the oversold parts.
+// newCostRun is the state before the first move.
+func newCostRun(method costingMethod, fallbackUnitCost int64) *costRun {
+	return &costRun{
+		method:    method,
+		lastValue: fallbackUnitCost,
+		lastQty:   100,
+		removed:   map[string]int64{},
+		sold:      map[string][]string{},
+		docOf:     map[string]string{},
+		returned:  map[string]returnedPart{},
+		out: costResult{
+			Values:     map[string]int64{},
+			QtyAfter:   map[string]int64{},
+			ValueAfter: map[string]int64{},
+		},
+	}
+}
+
+// apply replays one move and records the quantity on hand after it.
+func (run *costRun) apply(move costMove) error {
+	// Bounded before it is added anywhere, so no sum below can wrap.
+	if move.Given && tooLarge(move.Value) {
+		return &costingError{MoveID: move.ID, Reason: costReasonValueTooLarge}
+	}
+	var err error
+	switch {
+	case move.Qty > 0:
+		err = run.stockIn(move)
+	case move.Qty < 0:
+		err = run.remove(move)
+	default:
+		err = run.revalue(move)
+	}
+	if err != nil {
+		return err
+	}
+	qty, value := run.onHand()
+	if tooLarge(run.out.Values[move.ID]) || tooLarge(value) {
+		return &costingError{MoveID: move.ID, Reason: costReasonValueTooLarge}
+	}
+	run.out.QtyAfter[move.ID] = qty
+	return nil
+}
+
+// onHand is the stock: the open layers less the oversold parts, from the
+// running totals.
 func (run *costRun) onHand() (qty, value int64) {
+	return run.qty, run.value
+}
+
+// sumOnHand adds the stock up from every open layer and oversold part. It is
+// what the running totals must equal after every move; the tests compare them.
+func (run *costRun) sumOnHand() (qty, value int64) {
 	for _, l := range run.layers {
 		qty += l.Qty
 		value += l.Value
@@ -318,12 +342,16 @@ func (run *costRun) stockIn(move costMove) error {
 		value -= cost
 		d.qty -= take
 		d.value -= was
+		run.qty += take
+		run.value += was
 		if d.qty == 0 {
 			run.deficits = run.deficits[1:]
 		}
 	}
 	if qty > 0 {
 		run.layers = run.method.receive(run.layers, costLayer{MoveID: move.ID, Qty: qty, Value: value})
+		run.qty += qty
+		run.value += value
 	}
 	return nil
 }
@@ -395,6 +423,8 @@ func (run *costRun) remove(move costMove) error {
 		}
 		l.Qty -= take
 		l.Value -= part
+		run.qty -= take
+		run.value -= part
 		cost += part
 		taken += take
 		need -= take
@@ -411,6 +441,8 @@ func (run *costRun) remove(move costMove) error {
 			return err
 		}
 		run.deficits = append(run.deficits, oversold{moveID: move.ID, qty: need, value: part})
+		run.qty -= need
+		run.value -= part
 		cost += part
 	}
 	run.out.Values[move.ID] = -cost
@@ -454,6 +486,7 @@ func (run *costRun) revalue(move costMove) error {
 			return err
 		}
 		l.Value += part
+		run.value += part
 		left -= part
 		weightLeft -= weight
 	}
