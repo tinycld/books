@@ -44,6 +44,7 @@ func Register(app *pocketbase.PocketBase) {
 	registerPartyBalances()
 	registerDashboardViews()
 	registerEstimateResponses(app)
+	registerDemoReset()
 	// Declare the public views' source tables so CheckViews and the change
 	// signals for signed-in clients know them. The signed-out customer page
 	// gets no signal; it re-reads on foreground, network back or reload.
