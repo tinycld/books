@@ -32,16 +32,19 @@ const stockReceipt stockRole = "receipt"
 const stockVendorReturn stockRole = "vendor_return"
 
 // stockCustomerReturn brings the line's quantity back in (a credit memo, a
-// refund receipt) at its original cost: the unit cost of the sale's move of
-// the same item on the document the return was made from (the kind's
-// ReturnOfField). A return made from no sale, or of an item that sale did not
-// move, comes back at the last known cost. The document's entry debits the
+// refund receipt) at its original cost: what the item cost on the document
+// the return was made from (the kind's ReturnOfField). The engine takes the
+// return from every move of that item on the sale, in their order, less what
+// earlier returns took (costRun.returnValue), so a full return gives back the
+// whole cost of the sale. A return made from no sale, or of an item that sale
+// did not move, comes back at the last known cost. The document's entry debits the
 // inventory asset account and credits cost of goods sold.
 const stockCustomerReturn stockRole = "customer_return"
 
-// soldMoves are the ids of the sale moves a return's lines come back at the
-// cost of, by product: the first move of each product on the sale that doc
-// names in the kind's ReturnOfField. A kind with no such field, and a document
+// soldMoves are the ids of the sale moves a return's lines name, by product:
+// the first move of each product on the sale that doc names in the kind's
+// ReturnOfField. One move stands for the sale: the engine prices the return
+// from all the moves of the product on that move's document. A kind with no such field, and a document
 // that names no sale, answer an empty map.
 func soldMoves(tx core.App, kind salesDocKind, doc *core.Record) (map[string]string, error) {
 	sold := map[string]string{}

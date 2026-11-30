@@ -40,7 +40,7 @@ These transactions change the quantity on hand when you post them:
 
 - A [bill](help://books:bills) or an [expense](help://books:expenses) with the item on a product line adds to it, at the rate of the line. The line debits the inventory asset account, not an expense account.
 - An [invoice](help://books:invoices) or a [sales receipt](help://books:sales-receipts) takes from it. Its journal entry also moves the cost of the goods from the inventory asset account to the cost of goods sold account.
-- A [credit memo](help://books:credit-memos) or a [refund receipt](help://books:refund-receipts) puts the returned goods back. A return that comes from a sale line comes back at the cost of that sale; another return comes back at the last known cost of the item.
+- A [credit memo](help://books:credit-memos) or a [refund receipt](help://books:refund-receipts) puts the returned goods back. A return that comes from a sale comes back at the cost of that sale: when you return all the units of the sale, your inventory gets back the full cost that the sale took out. Another return comes back at the last known cost of the item.
 - A [vendor credit](help://books:vendor-credits) takes out the goods you return to the vendor.
 - An [inventory adjustment](help://books:inventory-adjustments) adds to it or takes from it, for example after a stock count.
 

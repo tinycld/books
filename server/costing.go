@@ -25,9 +25,11 @@ const (
 // above zero comes in, below zero goes out, zero is a revaluation. A Given
 // move carries its Value, the signed change of the stock value in cents (a
 // receipt's amount, a revaluation's change). The engine prices every other
-// move: a removal at the method's cost, a stock-in at the unit cost of the
-// removal ReturnOf names (a return at original cost), or at the last known
-// unit cost when ReturnOf is empty or names no earlier removal. The last known
+// move: a removal at the method's cost, a stock-in at the cost of the sale
+// ReturnOf names (a return at original cost, returnValue), or at the last
+// known unit cost when ReturnOf is empty or names no earlier removal. Document
+// is the id of the document the move belongs to ("" for none): the removals
+// of one document are one sale to its returns. The last known
 // unit cost is that of the last move the engine priced before it: a stock-in,
 // the part of a removal the layers held, or after a revaluation the average of
 // the stock on hand; before any, the product's purchase cost.
@@ -37,6 +39,7 @@ type costMove struct {
 	Given    bool
 	Value    int64
 	ReturnOf string
+	Document string
 }
 
 // costLayer is stock still on hand: Qty hundredths that cost Value cents.
@@ -175,7 +178,19 @@ type costRun struct {
 	lastValue, lastQty int64
 	// The quantity each removal took, for the returns that name it.
 	removed map[string]int64
-	out     costResult
+	// The removals of each document, in their order, and the document of each
+	// removal: a return of a sale takes from every removal of its document.
+	sold  map[string][]string
+	docOf map[string]string
+	// What the returns before this one took back of each removal.
+	returned map[string]returnedPart
+	out      costResult
+}
+
+// returnedPart is the quantity of a removal that returns brought back and the
+// cost they came back at.
+type returnedPart struct {
+	qty, cost int64
 }
 
 // runCosting replays moves, which must be in their order (date, then seq),
@@ -200,6 +215,9 @@ func runCosting(method string, fallbackUnitCost int64, moves []costMove) (costRe
 		lastValue: fallbackUnitCost,
 		lastQty:   100,
 		removed:   map[string]int64{},
+		sold:      map[string][]string{},
+		docOf:     map[string]string{},
+		returned:  map[string]returnedPart{},
 		out: costResult{
 			Values:     map[string]int64{},
 			QtyAfter:   map[string]int64{},
@@ -267,8 +285,7 @@ func (run *costRun) stockIn(move costMove) error {
 		return &costingError{MoveID: move.ID, Reason: costReasonGivenStockIn}
 	case move.Given:
 	case run.removed[move.ReturnOf] > 0:
-		// A return at original cost: the unit cost of the removal as it stands.
-		value, err = mulDiv(move.ID, -run.out.Values[move.ReturnOf], move.Qty, run.removed[move.ReturnOf])
+		value, err = run.returnValue(move)
 	default:
 		value, err = mulDiv(move.ID, run.lastValue, move.Qty, run.lastQty)
 	}
@@ -311,6 +328,51 @@ func (run *costRun) stockIn(move costMove) error {
 	return nil
 }
 
+// returnValue prices a return at original cost. The return names one removal
+// of the sale; it takes from every removal of that sale's document, in their
+// order, what the returns before it left: a part of a removal at that
+// removal's unit cost as it stands, and the last part of a removal at the
+// cents that are left of it, so the returns of a whole sale add up to its
+// cost. What the return holds above the sale comes back at the last known
+// cost.
+func (run *costRun) returnValue(move costMove) (int64, error) {
+	sales := []string{move.ReturnOf}
+	if doc := run.docOf[move.ReturnOf]; doc != "" {
+		sales = run.sold[doc]
+	}
+	left := move.Qty
+	var value int64
+	for _, sale := range sales {
+		back := run.returned[sale]
+		open := run.removed[sale] - back.qty
+		if left == 0 || open <= 0 {
+			continue
+		}
+		take := min(left, open)
+		cost := -run.out.Values[sale]
+		part := cost - back.cost
+		if take < open {
+			var err error
+			if part, err = mulDiv(move.ID, cost, take, run.removed[sale]); err != nil {
+				return 0, err
+			}
+		}
+		// A removal priced down since its earlier returns has no cost left.
+		part = max(part, 0)
+		run.returned[sale] = returnedPart{qty: back.qty + take, cost: back.cost + part}
+		value += part
+		left -= take
+	}
+	if left > 0 {
+		part, err := mulDiv(move.ID, run.lastValue, left, run.lastQty)
+		if err != nil {
+			return 0, err
+		}
+		value += part
+	}
+	return value, nil
+}
+
 // remove takes the quantity from the front of the layers. What the layers do
 // not hold leaves at the last known cost and stays oversold.
 func (run *costRun) remove(move costMove) error {
@@ -319,6 +381,10 @@ func (run *costRun) remove(move costMove) error {
 	}
 	need := -move.Qty
 	run.removed[move.ID] = need
+	if move.Document != "" {
+		run.docOf[move.ID] = move.Document
+		run.sold[move.Document] = append(run.sold[move.Document], move.ID)
+	}
 	var cost, taken int64
 	for need > 0 && len(run.layers) > 0 {
 		l := &run.layers[0]
