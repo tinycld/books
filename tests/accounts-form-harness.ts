@@ -803,6 +803,7 @@ function journalLine(account: string, position: number): BooksJournalLines {
         memo: '',
         customer: '',
         vendor: '',
+        settles: '',
         position,
         posted: true,
         date: '2026-09-01',

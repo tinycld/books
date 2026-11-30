@@ -4,8 +4,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,18 +39,27 @@ func TestSettlesMigration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find books_journal_lines: %v", err)
 	}
-	field, ok := col.Fields.GetByName("settles").(*core.RelationField)
+	field, ok := col.Fields.GetByName("settles").(*core.TextField)
 	if !ok {
-		t.Fatalf("books_journal_lines.settles is %T, want *core.RelationField", col.Fields.GetByName("settles"))
+		t.Fatalf("books_journal_lines.settles is %T, want *core.TextField", col.Fields.GetByName("settles"))
 	}
-	if field.CollectionId != col.Id || field.MaxSelect != 1 || field.CascadeDelete {
-		t.Errorf("settles = collection %s, max %d, cascade %v; want the lines (%s), max 1, no cascade",
-			field.CollectionId, field.MaxSelect, field.CascadeDelete, col.Id)
+	if field.Required || field.Max != 15 || field.Pattern != "^[a-z0-9]{15}$" {
+		t.Errorf("settles = required %v, max %d, pattern %q; want optional, max 15, pattern ^[a-z0-9]{15}$",
+			field.Required, field.Max, field.Pattern)
 	}
-	var name string
-	err = app.DB().NewQuery("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_books_jlines_settles'").Row(&name)
-	if err != nil || name != "idx_books_jlines_settles" {
-		t.Errorf("index idx_books_jlines_settles: name %q, err %v; want it present", name, err)
+	for value, valid := range map[string]bool{"": true, "booksettlelin02": true, "Booksettlelin02": false, "short": false} {
+		if err := field.ValidatePlainValue(value); (err == nil) != valid {
+			t.Errorf("settles %q: validation error %v, want valid %v", value, err, valid)
+		}
+	}
+	var sqlText string
+	err = app.DB().NewQuery("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_books_jlines_settles'").Row(&sqlText)
+	if err != nil {
+		t.Fatalf("index idx_books_jlines_settles: %v; want it present", err)
+	}
+	want := "CREATE INDEX idx_books_jlines_settles ON books_journal_lines (settles) WHERE settles != ''"
+	if normalized := strings.Join(strings.Fields(strings.ReplaceAll(sqlText, "`", "")), " "); normalized != want {
+		t.Errorf("index idx_books_jlines_settles = %q, want %q", normalized, want)
 	}
 }
 
@@ -246,6 +257,12 @@ func TestCheckSettles_Refusals(t *testing.T) {
 			jnLine{account: s.receivable, debit: 17500, position: 0, customer: s.c.Id, settles: s.tLine.Id},
 			jnLine{account: s.income, credit: 17500, position: 1})
 		s.wantRefused(t, draft, fmt.Sprintf(wantSettlesSide, 1))
+	})
+	// settles is a text field: the save keeps an id of no record, and the post
+	// refuses it.
+	t.Run("target missing at post", func(t *testing.T) {
+		s := newSettleBook(t)
+		s.wantRefused(t, s.settler(t, s.c.Id, "booksnosuchlin1"), fmt.Sprintf(wantSettlesMissing, 1))
 	})
 }
 
@@ -477,26 +494,56 @@ func TestSettledByQueryUsesItsIndex(t *testing.T) {
 	}
 }
 
-// PocketBase runs this lookup for each deleted line, because `settles` is a
-// relation to books_journal_lines (third_party/pocketbase/core/record_model.go,
-// cascadeRecordDelete). The query below has that lookup's shape, so the plan
-// is the one PocketBase gets. A scan here makes each line delete cost the whole ledger.
-func TestSettlesDeleteLookupUsesItsIndex(t *testing.T) {
+// A relation to books_journal_lines makes PocketBase look up `settles = ?` for
+// each deleted line (third_party/pocketbase/core/record_model.go,
+// cascadeRecordDelete), and no index serves that lookup under statistics.
+// settles is a text field so that a line delete looks nothing up.
+func TestSettles_ALineDeleteNamesNoSettles(t *testing.T) {
+	env := newLedgerEnv(t)
+	entry := env.sale(t, "2026-05-10", 100)
+	line := mustLines(t, env.app, entry.Id)[0]
+	_, statements := statementsOf(t, env.app, apiReq{
+		method: http.MethodDelete, url: "/api/collections/books_journal_lines/records/" + line.Id,
+		token: tokenFor(t, env.users.bookkeeper), want: http.StatusNoContent,
+	})
+	if len(statements) == 0 {
+		t.Fatal("the delete ran no statements; the recorder saw nothing")
+	}
+	for _, statement := range statements {
+		if strings.Contains(statement, "settles") {
+			t.Errorf("a line delete ran a statement that names settles: %s", statement)
+		}
+	}
+}
+
+// PocketBase's daily cron runs PRAGMA optimize (third_party/pocketbase/core/
+// base.go, __pbDBOptimize__), which can write sqlite_stat1 in production. The
+// recorded L statistics have no row for the partial index (it holds only the
+// settling lines), so settledByQuery must still seek it.
+func TestSettlesLookupsUseTheirIndexUnderLStatistics(t *testing.T) {
 	app := newBooksApp(t)
-	plan := planOf(t, app,
-		"SELECT id FROM books_journal_lines WHERE settles = {:id} AND NOT id = {:id2} LIMIT 1",
-		dbx.Params{"id": "booksnosuchlin1", "id2": "booksnosuchlin1"})
+	reading := arReading{name: "L statistics", stats: arLStats(t, "ap_aging_stat1.json")}
+	// explainReading binds no values, so the statement carries a constant id.
+	statements := []string{strings.ReplaceAll(settledByQuery, "{:entry}", "'booksnosuchent1'")}
+	steps, _ := explainReading(t, app, reading, statements)
+	plan := arStepsOf(steps, 0)
+	var details []string
+	for _, step := range plan {
+		details = append(details, step.Detail)
+	}
+	t.Logf("settledByQuery: plan %q", details)
 	seeks := false
 	for _, step := range plan {
-		if strings.HasPrefix(step, "SEARCH") && strings.Contains(step, "idx_books_jlines_settles") {
+		verb, _ := stepVerb(step.Detail)
+		if verb == "SEARCH" && strings.Contains(step.Detail, "idx_books_jlines_settles") {
 			seeks = true
 		}
-		if strings.HasPrefix(step, "SCAN books_journal_lines") {
-			t.Errorf("plan step %q scans books_journal_lines; plan %q", step, plan)
+		if verb == "SCAN" && slices.Contains(step.Tables, "books_journal_lines") {
+			t.Errorf("step %q scans books_journal_lines; plan %q", step.Detail, details)
 		}
 	}
 	if !seeks {
-		t.Errorf("no SEARCH step uses idx_books_jlines_settles; plan %q", plan)
+		t.Errorf("no SEARCH step uses idx_books_jlines_settles; plan %q", details)
 	}
 }
 

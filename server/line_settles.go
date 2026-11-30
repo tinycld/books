@@ -30,13 +30,14 @@ const (
 )
 
 // settledByQuery selects the number of the first posted entry with a line
-// that settles a line of {:entry}. SQLite seeks idx_books_jlines_settles
-// with s.settles = t.id; a line id is never empty, so no other condition is
-// needed.
+// that settles a line of {:entry}. It repeats the partial index's own
+// condition (s.settles != ”), because SQLite uses a partial index only when
+// the query's WHERE implies it; then it seeks idx_books_jlines_settles with
+// s.settles = t.id.
 const settledByQuery = `SELECT se.number FROM books_journal_lines t
 JOIN books_journal_lines s ON s.settles = t.id
 JOIN books_journal_entries se ON se.id = s.entry
-WHERE t.entry = {:entry} AND se.status = 'posted'
+WHERE t.entry = {:entry} AND s.settles != '' AND se.status = 'posted'
 ORDER BY se.sequence LIMIT 1`
 
 // The open amount of one item: the net of its stored rows. A settling line

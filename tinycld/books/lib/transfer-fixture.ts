@@ -242,6 +242,7 @@ function lines(
         memo: '',
         customer: '',
         vendor: '',
+        settles: '',
         posted: isPosted,
         date: isPosted ? entry.date : '',
         currency: TRANSFER_CURRENCY,

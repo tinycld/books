@@ -141,11 +141,8 @@ const (
 	// relation fields that point at books_journal_lines (books_bank_match_lines.line
 	// and books_bank_matches.lines) add one cascade lookup each to a line delete;
 	// measured again 2026-11-21 at 19: books_deposit_items.line, a relation to
-	// books_journal_lines, adds one more; measured again 2026-11-30 at 20:
-	// books_journal_lines.settles, a relation of the lines to themselves, adds
-	// one PocketBase reference lookup for each deleted line (a SEARCH of
-	// idx_books_jlines_settles, see TestSettlesDeleteLookupUsesItsIndex).
-	draftReplaceStatementsPerLine = 20
+	// books_journal_lines, adds one more.
+	draftReplaceStatementsPerLine = 19
 )
 
 func TestBatchCost_Create1000LineDraft(t *testing.T) {

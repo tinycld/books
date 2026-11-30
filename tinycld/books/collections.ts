@@ -134,6 +134,8 @@ export function registerCollections(
             'currency',
             'card_payment',
             'doc_type',
+            // Only an import names the line a line settles; a form never does.
+            'settles',
         ] as const,
         ...onDemand,
         relations: lineRelations,
