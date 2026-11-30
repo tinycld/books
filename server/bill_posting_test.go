@@ -427,3 +427,20 @@ func TestBillPost_IgnoresTheBillLinesSetting(t *testing.T) {
 		t.Errorf("bill status %q number %q, want posted 1001", posted.GetString("status"), posted.GetString("number"))
 	}
 }
+
+// A correction stays on the payable account its original is open on.
+func TestBillCorrection_KeepsThePayableOfItsOriginal(t *testing.T) {
+	pe := newBillPostingEnv(t)
+	actor := pe.users.bookkeeper.Id
+	original := mustPostBill(t, pe.app, pe.officeSupplyBill(t).Id, actor)
+	mkNumberedAccount(t, pe.app, "Trade payables", "1999", "accounts_payable", "accounts_payable")
+
+	draft := mkBill(t, pe.app, pe.officeSupply, map[string]any{"replaces": original.Id})
+	mkBillLine(t, pe.app, draft, 0, accountLine(pe.designTools, 20000))
+	corrected := mustPostBill(t, pe.app, draft.Id, actor)
+
+	if line := entryLineOn(t, pe.app, corrected.GetString("entry"), pe.payable); line.GetInt("credit") != 20000 {
+		t.Errorf("the correction credits %d on the original's payable, want 20000", line.GetInt("credit"))
+	}
+	requireNoDrift(t, pe.app)
+}

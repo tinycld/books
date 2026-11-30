@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/pocketbase/dbx"
@@ -122,6 +123,52 @@ func boolRank(b bool) int {
 	return 0
 }
 
+// chartAccount is an account as chart order needs it: the control account an
+// open document's entry posted to.
+type chartAccount struct {
+	ID     string `db:"id"`
+	Number string `db:"number"`
+}
+
+// chartSums adds amounts per account and gives the accounts back in chart
+// order: a payment of documents open on several control accounts posts one
+// line per account.
+type chartSums struct {
+	sums     map[string]int64
+	accounts []chartAccount
+}
+
+func (s *chartSums) add(a chartAccount, amount int64) {
+	if s.sums == nil {
+		s.sums = map[string]int64{}
+	}
+	if _, seen := s.sums[a.ID]; !seen {
+		s.accounts = append(s.accounts, a)
+	}
+	s.sums[a.ID] += amount
+}
+
+// lines is one posting line per account, in chart order, built by line from
+// the account's id and its sum.
+func (s *chartSums) lines(line func(account string, amount int64) postingLine) []postingLine {
+	slices.SortFunc(s.accounts, func(a, b chartAccount) int {
+		return compareChartOrder(a.Number, a.ID, b.Number, b.ID)
+	})
+	out := make([]postingLine, len(s.accounts))
+	for i, a := range s.accounts {
+		out[i] = line(a.ID, s.sums[a.ID])
+	}
+	return out
+}
+
+func debitLine(account string, amount int64) postingLine {
+	return postingLine{Account: account, Debit: amount}
+}
+
+func creditLine(account string, amount int64) postingLine {
+	return postingLine{Account: account, Credit: amount}
+}
+
 // ensureReceivables returns the active Accounts receivable account a document
 // posts to: the first in chart order (by number, unnumbered last; accounts
 // have no sort key). A chart with none (a skipped starter chart,
@@ -146,6 +193,26 @@ func ensurePayables(tx core.App) (*core.Record, error) {
 		match: dbx.HashExp{"type": "accounts_payable"},
 		name:  "Accounts payable", typ: "accounts_payable", detailType: "accounts_payable", number: "2000",
 	})
+}
+
+// correctionControlAccount is the control account a correction posts to: the
+// one its original's entry posted to (of), so the payments and credits the
+// correction takes over stay on the account they posted to. It is "" for a
+// document that replaces none.
+func correctionControlAccount(tx core.App, collection string, doc *core.Record, of func(core.App, *core.Record) (chartAccount, error)) (string, error) {
+	id := doc.GetString("replaces")
+	if id == "" {
+		return "", nil
+	}
+	original, err := tx.FindRecordById(collection, id)
+	if err != nil {
+		return "", fmt.Errorf("books: read the document being edited: %w", err)
+	}
+	account, err := of(tx, original)
+	if err != nil {
+		return "", err
+	}
+	return account.ID, nil
 }
 
 // controlAccount is an account Books creates when a posting needs it and the
