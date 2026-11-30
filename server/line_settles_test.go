@@ -520,7 +520,7 @@ func TestSettles_ALineDeleteNamesNoSettles(t *testing.T) {
 // base.go, __pbDBOptimize__), which can write sqlite_stat1 in production. The
 // recorded L statistics have no row for the partial index (it holds only the
 // settling lines), so settledByQuery must still seek it.
-func TestSettlesLookupsUseTheirIndexUnderLStatistics(t *testing.T) {
+func TestSettledByQueryUsesItsIndexUnderLStatistics(t *testing.T) {
 	app := newBooksApp(t)
 	reading := arReading{name: "L statistics", stats: arLStats(t, "ap_aging_stat1.json")}
 	// explainReading binds no values, so the statement carries a constant id.

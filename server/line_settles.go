@@ -31,7 +31,7 @@ const (
 
 // settledByQuery selects the number of the first posted entry with a line
 // that settles a line of {:entry}. It repeats the partial index's own
-// condition (s.settles != ”), because SQLite uses a partial index only when
+// condition (settles is not empty), because SQLite uses a partial index only when
 // the query's WHERE implies it; then it seeks idx_books_jlines_settles with
 // s.settles = t.id.
 const settledByQuery = `SELECT se.number FROM books_journal_lines t
