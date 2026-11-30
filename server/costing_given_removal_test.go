@@ -98,6 +98,67 @@ func TestRunCosting_AGivenRemovalLeavesAtItsValue(t *testing.T) {
 	}
 }
 
+// The difference between the method's cost and the given value spreads over
+// the open layers: an increase by layer quantity, a decrease by layer value,
+// and the last layer takes the rest. The expected layers are worked by hand.
+func TestRunCosting_AGivenRemovalSpreadsPerLayer(t *testing.T) {
+	// Three layers of 10 units: 10.00, 20.00 and 40.00. A removal of 5 units
+	// takes 5.00 from the first layer under FIFO and 11.67 under average cost
+	// (7000 x 500 / 3000).
+	receipts := []costMove{in("r1", 10, 1000), in("r2", 10, 2000), in("r3", 10, 4000)}
+	cases := []struct {
+		name    string
+		given   int64
+		fifo    []costLayer
+		average []costLayer
+	}{
+		{
+			// FIFO: +199 over quantities 500, 1000, 1000: 40 (39.8), 80 (79.5), 79.
+			// Average: 5833 + (1167 - 301).
+			name:  "a smaller cost spreads the difference up by quantity",
+			given: 301,
+			fifo: []costLayer{
+				{MoveID: "r1", Qty: 500, Value: 540},
+				{MoveID: "r2", Qty: 1000, Value: 2080},
+				{MoveID: "r3", Qty: 1000, Value: 4079},
+			},
+			average: []costLayer{{Qty: 2500, Value: 6699}},
+		},
+		{
+			// FIFO: -200 over values 500, 2000, 4000: -15 (15.38), -62 (61.67), -123.
+			// Average: 5833 + (1167 - 700).
+			name:  "a larger cost spreads the difference down by value",
+			given: 700,
+			fifo: []costLayer{
+				{MoveID: "r1", Qty: 500, Value: 485},
+				{MoveID: "r2", Qty: 1000, Value: 1938},
+				{MoveID: "r3", Qty: 1000, Value: 3877},
+			},
+			average: []costLayer{{Qty: 2500, Value: 6300}},
+		},
+	}
+	for _, tc := range cases {
+		moves := append(append([]costMove{}, receipts...), givenOut("s1", 5, tc.given))
+		for method, want := range map[string][]costLayer{costingFIFO: tc.fifo, costingAverage: tc.average} {
+			t.Run(tc.name+"/"+method, func(t *testing.T) {
+				got, err := runCosting(method, 0, moves)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(got.Layers, want) {
+					t.Errorf("layers = %v, want %v", got.Layers, want)
+				}
+				if got.Value != 7000-tc.given || got.Qty != 2500 {
+					t.Errorf("on hand = %d for %d, want 2500 for %d", got.Qty, got.Value, 7000-tc.given)
+				}
+				if got.Values["s1"] != -tc.given {
+					t.Errorf("s1 = %d, want %d", got.Values["s1"], -tc.given)
+				}
+			})
+		}
+	}
+}
+
 // A replay with a later, back-dated receipt does not price a given removal
 // again: its value is the move's own.
 func TestRunCosting_AReplayKeepsAGivenRemovalsValue(t *testing.T) {
