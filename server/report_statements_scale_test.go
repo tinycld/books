@@ -67,7 +67,43 @@ FROM books_cash_basis_lines WHERE posted IS true GROUP BY account, substr(date, 
 	if err != nil {
 		t.Fatalf("write the stored cash months: %v", err)
 	}
+	stSmallIncomeFirst(t, &b)
 	return b
+}
+
+// stSmallIncomeFirst puts first in b.incomes (the small account of the runs)
+// the income account with the fewest posted lines, one or more, in the month
+// of the runs. writeGLScaleBook gives an income line to an account by its row
+// number, so which accounts have a line in one month is chance: in the 10k
+// book the first income account has none in the last month, and a run of it
+// would measure an empty report. A book with no income line in that month
+// keeps its order.
+func stSmallIncomeFirst(t *testing.T, b *glScaleBook) {
+	t.Helper()
+	var counts []struct {
+		Account string `db:"account"`
+		N       int    `db:"n"`
+	}
+	if err := b.app.DB().NewQuery("SELECT account, count(*) AS n FROM books_journal_lines WHERE posted IS true AND date >= {:from} AND date <= {:to} GROUP BY account").
+		Bind(map[string]any{"from": b.lastDay[:8] + "01", "to": b.lastDay}).All(&counts); err != nil {
+		t.Fatalf("count the lines of the month: %v", err)
+	}
+	inMonth := map[string]int{}
+	for _, c := range counts {
+		inMonth[c.Account] = c.N
+	}
+	small := -1
+	for i, a := range b.incomes {
+		n := inMonth[a.Id]
+		if n > 0 && (small < 0 || n < inMonth[b.incomes[small].Id]) {
+			small = i
+		}
+	}
+	if small < 0 {
+		return
+	}
+	t.Logf("small account: %s with %d lines in the month (the first income account had %d)", b.incomes[small].GetString("name"), inMonth[b.incomes[small].Id], inMonth[b.incomes[0].Id])
+	b.incomes[0], b.incomes[small] = b.incomes[small], b.incomes[0]
 }
 
 // stScaleRun is one run of one of the three reports.
