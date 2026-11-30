@@ -105,6 +105,9 @@ const AFTER_AUDIT_FIELDS: string[] = [
     // A reversal line names its root line: one field on the journal lines, which the view
     // already reads, and no new collection.
     '2100000050_add_books_journal_line_reverses_line.js',
+    // One more value of the stock moves' kind, for the rows of a re-cost that posts on a
+    // later day than its document. No new collection.
+    '2100000051_add_books_stock_move_recost_kind.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

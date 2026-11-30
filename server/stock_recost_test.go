@@ -431,3 +431,141 @@ func TestRecost_AfterThePaymentCountsOnItsOwnDay(t *testing.T) {
 	}
 	requireNoCashDrift(t, e.app)
 }
+
+// stockValueThrough is the sum of the values of the widget's stock moves dated
+// on or before day: what Inventory Valuation reads as of that day.
+func stockValueThrough(t testing.TB, se *stockEnv, day string) int {
+	t.Helper()
+	var row struct {
+		Value int `db:"value"`
+	}
+	err := se.app.DB().NewQuery(`SELECT CAST(COALESCE(SUM(value), 0) AS INTEGER) AS value
+		FROM books_stock_moves WHERE product = {:p} AND date <= {:d}`).
+		Bind(dbx.Params{"p": se.widget.Id, "d": day}).One(&row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return row.Value
+}
+
+// ledgerThrough is the asset account's balance (debit − credit) over the
+// posted lines dated on or before day.
+func ledgerThrough(t testing.TB, se *stockEnv, day string) int {
+	t.Helper()
+	var row struct {
+		Net int `db:"net"`
+	}
+	err := se.app.DB().NewQuery(`SELECT CAST(COALESCE(SUM(debit - credit), 0) AS INTEGER) AS net
+		FROM books_journal_lines WHERE posted = 1 AND account = {:a} AND date <= {:d}`).
+		Bind(dbx.Params{"a": se.asset.Id, "d": day}).One(&row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return row.Net
+}
+
+// A re-cost that posts on a later day than its document (the document's day
+// is closed) changes the ledger on that later day. The stock moves say the
+// same: two re-cost rows of quantity 0 name the re-cost, one on the document's
+// day that takes the change out and one on the re-cost's day that puts it in.
+// So the stock value through any day is the ledger's, and the closed month
+// keeps its value.
+func TestRecost_OnALaterDayKeepsTheStockValueOfTheClosedMonth(t *testing.T) {
+	eachCostingMethod(t, func(t *testing.T, se *stockEnv, _ string) {
+		out := se.mustAdjust(t, "2026-07-01", se.stockOut(4))
+		setCloseDate(t, se.app, "2026-07-31")
+		if got := stockValueThrough(t, se, "2026-07-31"); got != -2000 || ledgerThrough(t, se, "2026-07-31") != -2000 {
+			t.Fatalf("July before the receipt: stock moves %d, ledger %d, want -2000 both", got, ledgerThrough(t, se, "2026-07-31"))
+		}
+		receipt := se.mustAdjust(t, "2026-08-01", se.stockIn(10, 7000))
+
+		for _, day := range []string{"2026-07-01", "2026-07-31", "2026-08-01", "2026-12-31"} {
+			if moves, ledger := stockValueThrough(t, se, day), ledgerThrough(t, se, day); moves != ledger {
+				t.Errorf("through %s the stock moves add up to %d, the ledger to %d", day, moves, ledger)
+			}
+		}
+		if got := stockValueThrough(t, se, "2026-07-31"); got != -2000 {
+			t.Errorf("July 31 stock value = %d after the August receipt, want -2000", got)
+		}
+		if got := stockValueThrough(t, se, "2026-08-01"); got != 4200 {
+			t.Errorf("August 1 stock value = %d, want 4200 for the 6 units left", got)
+		}
+		requireOnHand(t, se.app, se.widget, 6, 4200)
+
+		recosts := recostsOf(t, se.app, out)
+		if len(recosts) != 1 {
+			t.Fatalf("%d re-costs of the removal, want 1", len(recosts))
+		}
+		rows, err := documentStockMoves(se.app, inventoryAdjustmentsCollection, recosts[0].Id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		type timing struct {
+			kind, date, number string
+			quantity           float64
+			value, after       int
+		}
+		var got []timing
+		for _, r := range rows {
+			got = append(got, timing{
+				r.GetString("kind"), r.GetString("date"), r.GetString("document_number"),
+				r.GetFloat("quantity"), r.GetInt("value"), r.GetInt("value_after"),
+			})
+		}
+		number := recosts[0].GetString("number")
+		want := []timing{
+			{stockKindRecost, "2026-07-01", number, 0, 800, -2000},
+			{stockKindRecost, "2026-08-01", number, 0, -800, 4200},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("the re-cost's rows =\n%+v\nwant\n%+v", got, want)
+		}
+		drifted, err := driftedStockMoves(se.app, []string{se.widget.Id})
+		if err != nil || len(drifted) != 0 {
+			t.Errorf("%d moves differ from the ledger (err %v), want none", len(drifted), err)
+		}
+		requireNoDrift(t, se.app)
+
+		// The void of the receipt gives the removal its first cost back: a second
+		// re-cost, on the void's day, with rows that take the first one's back.
+		err = se.app.RunInTransaction(func(tx core.App) error {
+			fresh, err := tx.FindRecordById(inventoryAdjustmentsCollection, receipt.Id)
+			if err != nil {
+				return err
+			}
+			return voidSystemAdjustment(tx, fresh, se.users.bookkeeper.Id, fresh.GetDateTime("posted_at").Time())
+		})
+		if err != nil {
+			t.Fatalf("void the receipt: %v", err)
+		}
+		if n := len(recostsOf(t, se.app, out)); n != 2 {
+			t.Errorf("%d re-costs of the removal after the void, want 2", n)
+		}
+		for _, day := range []string{"2026-07-31", "2026-12-31"} {
+			if moves, ledger := stockValueThrough(t, se, day), ledgerThrough(t, se, day); moves != ledger || moves != -2000 {
+				t.Errorf("after the void, through %s: stock moves %d, ledger %d, want -2000 both", day, moves, ledger)
+			}
+		}
+		requireOnHand(t, se.app, se.widget, -4, -2000)
+		requireNoDrift(t, se.app)
+	})
+}
+
+// A re-cost on its document's own day needs no rows: the ledger and the stock
+// moves change on the same day.
+func TestRecost_OnTheDocumentsDayWritesNoRows(t *testing.T) {
+	se := newStockEnv(t)
+	out := se.mustAdjust(t, "2026-07-01", se.stockOut(4))
+	se.mustAdjust(t, "2026-08-01", se.stockIn(10, 7000))
+	recosts := recostsOf(t, se.app, out)
+	if len(recosts) != 1 || recosts[0].GetString("date") != "2026-07-01" {
+		t.Fatalf("re-costs = %d, want 1 on the removal's day", len(recosts))
+	}
+	rows, err := documentStockMoves(se.app, inventoryAdjustmentsCollection, recosts[0].Id)
+	if err != nil || len(rows) != 0 {
+		t.Errorf("%d rows of the re-cost (err %v), want none", len(rows), err)
+	}
+	if moves, ledger := stockValueThrough(t, se, "2026-07-31"), ledgerThrough(t, se, "2026-07-31"); moves != ledger {
+		t.Errorf("through July the stock moves add up to %d, the ledger to %d", moves, ledger)
+	}
+}

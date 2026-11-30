@@ -87,4 +87,6 @@ If you post, change or void a transaction with a date before other transactions 
 
 Books posts the difference on the date of the sale. If the sale is in a closed period (its date is on or before the close date), Books posts the difference on the date of the transaction that changed the cost. A change of the item's cost posts it on today's date. So a sale in a closed period never stops you from receiving more of the item.
 
+In that case the stock movements of the item show two rows with a quantity of 0 that name the inventory adjustment of the re-cost. The first row, on the date of the earlier transaction, takes the change of the cost out. The second row, on the later date, puts it in. Thus the Inventory Valuation of a closed month does not change, and it agrees with your books on each date.
+
 If that date is in the closed period too, Books does not post the transaction. The message names the transaction and the item whose cost would change, for example "The books are closed through 2026-06-30, so Books cannot re-cost Invoice 1001 for Widget on 2026-06-15." Post the transaction on a later date, or ask a Books admin for a close-date override.

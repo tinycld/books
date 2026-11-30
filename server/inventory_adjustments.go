@@ -477,7 +477,7 @@ func voidInventoryAdjustment(tx core.App, r *core.Record, now time.Time) error {
 	}
 	r.Set("voided_at", now)
 	if r.GetString("kind") == adjustmentKindRecost {
-		return nil
+		return removeRecostTiming(tx, r)
 	}
 	return withdrawDocumentStock(tx, actor, inventoryAdjustmentsCollection, r.Id)
 }
