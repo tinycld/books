@@ -328,6 +328,42 @@ func TestReceivableLinesInvoice(t *testing.T) {
 	}
 }
 
+// A payment of invoices on two receivable accounts has one credit line per
+// account: only the last one carries the payment's credited, so the payment's
+// item is its unapplied part once.
+func TestReceivableLinesPaymentAcrossTwoAccounts(t *testing.T) {
+	b := newARBook(t)
+	c := b.docs.customer
+	onOld := arInvoice(t, b, c, "2026-08-04", "2026-09-03", 10000)
+	mkNumberedAccount(t, b.app, "Trade receivables", "1001", "accounts_receivable", "accounts_receivable")
+	onNew := arInvoice(t, b, c, "2026-08-05", "2026-09-04", 15000)
+	p := arPayment(t, b, c, "2026-09-10", 30000, map[string]int{onOld.Id: 10000, onNew.Id: 15000})
+
+	rows := arRows(t, b.app, receivableSourceLine)
+	own := ofEntry(rows, p.GetString("entry"))
+	if len(own) != 2 {
+		t.Fatalf("the payment's entry gives %d lines rows, want 2: %+v", len(own), own)
+	}
+	credit := 0
+	for _, r := range own {
+		if r.item != p.Id || r.debit != 0 {
+			t.Errorf("row %+v, want a credit on the payment's item", r)
+		}
+		credit += r.credit
+	}
+	if credit != 5000 {
+		t.Errorf("the payment's lines rows credit %d, want its credited 5000 once", credit)
+	}
+	nets := map[string]int{}
+	for _, r := range append(rows, arRows(t, b.app, receivableSourceApplication)...) {
+		nets[r.item] += r.net()
+	}
+	if nets[onOld.Id] != 0 || nets[onNew.Id] != 0 || nets[p.Id] != -5000 {
+		t.Errorf("open items: old invoice %d, new invoice %d, payment %d; want 0, 0 and -5000", nets[onOld.Id], nets[onNew.Id], nets[p.Id])
+	}
+	requireNoDrift(t, b.app)
+}
+
 func TestReceivableLinesPayment(t *testing.T) {
 	b := newARBook(t)
 	c := b.docs.customer
@@ -761,4 +797,50 @@ func TestReceivableItemsEngine(t *testing.T) {
 			t.Errorf("a user with Books level none sees group row %q", r.Label)
 		}
 	}
+}
+
+// A correction stays on the receivable account its original is open on: the
+// payments it takes over credited that account.
+func TestInvoiceCorrection_KeepsTheReceivableOfItsOriginal(t *testing.T) {
+	b := newARBook(t)
+	c := b.docs.customer
+	original := arInvoice(t, b, c, "2026-08-04", "2026-09-03", 10000)
+	arPayment(t, b, c, "2026-08-10", 10000, map[string]int{original.Id: 10000})
+	mkNumberedAccount(t, b.app, "Trade receivables", "1001", "accounts_receivable", "accounts_receivable")
+
+	draft, err := newInvoice(b.app, c, map[string]any{"date": "2026-08-04", "due_date": "2026-09-03", "replaces": original.Id})
+	if err != nil {
+		t.Fatalf("save the correction draft: %v", err)
+	}
+	mkInvoiceLine(t, b.app, draft, 0, item(b.docs.service, 1, 10000, false))
+	corrected := mustPostInvoice(t, b.app, draft.Id, b.docs.users.bookkeeper.Id)
+
+	if line := entryLineOn(t, b.app, corrected.GetString("entry"), b.receivable); line.GetInt("debit") != 10000 {
+		t.Errorf("the correction debits %d on the original's receivable, want 10000", line.GetInt("debit"))
+	}
+	requireInvoiceBalance(t, b.app, corrected, 0)
+	requireNoDrift(t, b.app)
+}
+
+// A credit memo that names an invoice credits the receivable account that
+// invoice is open on, so applying it leaves no balance on either account.
+func TestCreditMemo_CreditsTheReceivableOfItsInvoice(t *testing.T) {
+	b := newARBook(t)
+	c := b.docs.customer
+	inv := arInvoice(t, b, c, "2026-08-04", "2026-09-03", 10000)
+	mkNumberedAccount(t, b.app, "Trade receivables", "1001", "accounts_receivable", "accounts_receivable")
+
+	memo, err := saveNew(b.app, "books_credit_memos", map[string]any{
+		"customer": c.Id, "status": "draft", "date": "2026-08-06", "invoice": inv.Id,
+	})
+	if err != nil {
+		t.Fatalf("save a draft credit memo: %v", err)
+	}
+	mkCreditMemoLine(t, b.app, memo, 0, item(b.docs.service, 1, 10000, false))
+	posted := mustPostCreditMemo(t, b.app, memo.Id, b.docs.users.bookkeeper.Id)
+
+	if line := entryLineOn(t, b.app, posted.GetString("entry"), b.receivable); line.GetInt("credit") != 10000 {
+		t.Errorf("the memo credits %d on its invoice's receivable, want 10000", line.GetInt("credit"))
+	}
+	requireNoDrift(t, b.app)
 }

@@ -32,16 +32,23 @@ const (
 		" WHEN e.reverses != '' THEN COALESCE((SELECT rl.id FROM books_journal_lines rl WHERE rl.entry = e.reverses AND rl.position = l.position), l.id) ELSE l.id END"
 )
 
+// receivableLastCreditPosition is the position of the last A/R credit line of
+// l's entry: the line that holds a payment's unapplied part (paymentCredits).
+const receivableLastCreditPosition = "(SELECT MAX(pl.position) FROM books_journal_lines pl JOIN books_accounts pa ON pa.id = pl.account " +
+	"WHERE pl.entry = l.entry AND pa.type = 'accounts_receivable' AND pl.credit > 0)"
+
 // receivableLinesSQL is one row per posted journal line on an
 // accounts-receivable account. A reversal's line belongs to the item of the
 // entry it reverses and ages from that item's due day. A write-off's line and
 // its void reversal's belong to the invoice it writes off, with that invoice's
-// number and due day, so the write-off settles the invoice. On the A/R line of
-// a posted payment's own entry, credit is the payment's credited (its
-// unapplied part); its applications are the other query's rows. It ends in its
-// WHERE, so a refresh adds " AND l.entry = {:entry}".
+// number and due day, so the write-off settles the invoice. On the last A/R
+// line of a posted payment's own entry, credit is the payment's credited (its
+// unapplied part, 0 when it has none); its other A/R lines, one per other
+// receivable account of the invoices it pays, give 0: its applications are the
+// other query's rows. It ends in its WHERE, so a refresh adds
+// " AND l.entry = {:entry}".
 const receivableLinesSQL = "SELECT l.id AS id, '" + receivableSourceLine + "' AS source, l.customer AS customer, l.entry AS entry, l.date AS date, l.currency AS currency, l.debit AS debit, " +
-	"CAST(CASE WHEN p.id IS NOT NULL AND l.credit > 0 THEN p.credited ELSE l.credit END AS INTEGER) AS credit, " +
+	"CAST(CASE WHEN p.id IS NULL OR l.credit = 0 THEN l.credit WHEN l.position = " + receivableLastCreditPosition + " THEN p.credited ELSE 0 END AS INTEGER) AS credit, " +
 	"CAST(" + receivableLineItem + " AS TEXT) AS item, " +
 	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN 'invoice' WHEN " + receivableIsDoc + " THEN e.doc_type ELSE 'entry' END AS TEXT) AS item_kind, " +
 	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wie.number ELSE COALESCE(r.number, e.number) END AS TEXT) AS item_number, " +

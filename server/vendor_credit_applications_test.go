@@ -710,3 +710,18 @@ func TestBillCorrection_RefusesAnotherVendorWhileACreditIsApplied(t *testing.T) 
 	ae.requireOpen(t, 2000, 3000, 7000)
 	requireNoDocumentDrift(t, ae.app)
 }
+
+// A correction stays on the payable account its original is open on.
+func TestVendorCreditCorrection_KeepsThePayableOfItsOriginal(t *testing.T) {
+	bp := newApplyBook(t)
+	original := bp.postedCredit(t, bp.pacificPower, vendorCreditDay, billAmount{bp.rent, 5000})
+	mkNumberedAccount(t, bp.app, "Trade payables", "1999", "accounts_payable", "accounts_payable")
+
+	draft := bp.creditCorrectionOf(t, original, bp.pacificPower, billAmount{bp.rent, 4000})
+	corrected := mustPostVendorCredit(t, bp.app, draft.Id, bp.users.bookkeeper.Id)
+
+	if line := entryLineOn(t, bp.app, corrected.GetString("entry"), bp.payable); line.GetInt("debit") != 4000 {
+		t.Errorf("the correction debits %d on the original's payable, want 4000", line.GetInt("debit"))
+	}
+	requireNoDrift(t, bp.app)
+}

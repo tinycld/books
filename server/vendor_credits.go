@@ -99,7 +99,10 @@ var vendorCreditKind = salesDocKind{
 		RevisionConflict: msgVendorCreditRevisionConflict,
 	},
 	CheckHeader: checkVendorCreditHeader,
-	DebitAccount: func(tx core.App, _ *core.Record) (string, error) {
+	DebitAccount: func(tx core.App, doc *core.Record) (string, error) {
+		if kept, err := correctionControlAccount(tx, vendorCreditsCollection, doc, vendorCreditPayableOf); err != nil || kept != "" {
+			return kept, err
+		}
 		payable, err := ensurePayables(tx)
 		if err != nil {
 			return "", err
