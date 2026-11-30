@@ -69,6 +69,12 @@ const (
 	costReasonGivenRemoval     = "given_removal"
 	costReasonGivenStockIn     = "given_stock_in_below_zero"
 	costReasonValueTooLarge    = "value_too_large"
+	// A Given removal of more than the stock on hand: no layer holds the part
+	// that a later receipt would price again.
+	costReasonGivenRemovalNoStock = "given_removal_no_stock"
+	// A Given removal that takes the last stock at a cost other than the
+	// stock's value: no stock is left to hold the difference.
+	costReasonGivenRemovalValue = "given_removal_value"
 )
 
 // maxCostValue is the largest value in cents a move or the stock may hold:
@@ -182,9 +188,10 @@ type costRun struct {
 // under method. fallbackUnitCost is the cost in cents of one unit to use
 // before the product has any cost of its own (its purchase cost; 0 for none).
 // It refuses, with a *costingError, a revaluation with no stock on hand or one
-// that takes the stock value below zero, a Given removal, a Given stock-in with
-// a value below zero, and a move whose value or stock value is beyond what the
-// schema stores (maxCostValue).
+// that takes the stock value below zero, a Given removal with a value above
+// zero, of more than the stock on hand, or that leaves a value with no stock, a
+// Given stock-in with a value below zero, and a move whose value or stock
+// value is beyond what the schema stores (maxCostValue).
 func runCosting(method string, fallbackUnitCost int64, moves []costMove) (costResult, error) {
 	m, err := costingMethodFor(method)
 	if err != nil {
@@ -312,9 +319,10 @@ func (run *costRun) stockIn(move costMove) error {
 }
 
 // remove takes the quantity from the front of the layers. What the layers do
-// not hold leaves at the last known cost and stays oversold.
+// not hold leaves at the last known cost and stays oversold. A Given removal
+// leaves at its own value (leaveAtGiven).
 func (run *costRun) remove(move costMove) error {
-	if move.Given {
+	if move.Given && move.Value > 0 {
 		return &costingError{MoveID: move.ID, Reason: costReasonGivenRemoval}
 	}
 	need := -move.Qty
@@ -336,6 +344,9 @@ func (run *costRun) remove(move costMove) error {
 			run.layers = run.layers[1:]
 		}
 	}
+	if move.Given {
+		return run.leaveAtGiven(move, need, cost, taken)
+	}
 	if taken > 0 {
 		run.lastValue, run.lastQty = cost, taken
 	}
@@ -351,30 +362,70 @@ func (run *costRun) remove(move costMove) error {
 	return nil
 }
 
-// revalue spreads the change over the open layers: an increase by their
-// quantity, a decrease by their value. The last layer takes the rest, so the
-// layers change by exactly the move's value. By value, a layer gives at most
-// what it holds, so no layer goes below zero unless the stock does, and the
-// outcome is the same under both methods.
+// leaveAtGiven ends a Given removal whose quantity the layers gave up at cost
+// cents for taken hundredths; short is the part they did not hold. The move
+// leaves at its own value, and the stock that stays takes the difference from
+// the method's cost (spread), so the stock value changes by exactly the given
+// value and no later replay prices the move again. A removal of more than the
+// stock on hand is refused: its oversold part would be priced by the next
+// receipt. One that takes the last stock must take the stock's whole value.
+func (run *costRun) leaveAtGiven(move costMove, short, cost, taken int64) error {
+	if short > 0 {
+		return &costingError{MoveID: move.ID, Reason: costReasonGivenRemovalNoStock}
+	}
+	given := -move.Value
+	if rest := cost - given; rest != 0 {
+		if len(run.layers) == 0 {
+			return &costingError{MoveID: move.ID, Reason: costReasonGivenRemovalValue}
+		}
+		if err := run.spread(move.ID, rest); err != nil {
+			return err
+		}
+	}
+	run.lastValue, run.lastQty = given, taken
+	run.out.Values[move.ID] = move.Value
+	return nil
+}
+
+// revalue changes the value of the stock on hand by the move's value (spread).
 func (run *costRun) revalue(move costMove) error {
+	var qty int64
+	for _, l := range run.layers {
+		qty += l.Qty
+	}
+	if qty == 0 || len(run.deficits) > 0 {
+		return &costingError{MoveID: move.ID, Reason: costReasonNoStockToRevalue}
+	}
+	if err := run.spread(move.ID, move.Value); err != nil {
+		return err
+	}
+	run.out.Values[move.ID] = move.Value
+	_, value := run.onHand()
+	run.lastValue, run.lastQty = value, qty
+	return nil
+}
+
+// spread spreads change cents over the open layers: an increase by their
+// quantity, a decrease by their value. The last layer takes the rest, so the
+// layers change by exactly change. By value, a layer gives at most what it
+// holds, so no layer goes below zero unless the stock does, and the outcome is
+// the same under both methods. The layers must hold a quantity.
+func (run *costRun) spread(id string, change int64) error {
 	var qty, total int64
 	for _, l := range run.layers {
 		qty += l.Qty
 		total += l.Value
 	}
-	if qty == 0 || len(run.deficits) > 0 {
-		return &costingError{MoveID: move.ID, Reason: costReasonNoStockToRevalue}
-	}
-	if total+move.Value < 0 {
-		return &costingError{MoveID: move.ID, Reason: costReasonValueBelowZero}
+	if total+change < 0 {
+		return &costingError{MoveID: id, Reason: costReasonValueBelowZero}
 	}
 	weightOf := func(l costLayer) int64 { return l.Qty }
 	weightLeft := qty
-	if move.Value < 0 {
+	if change < 0 {
 		weightOf = func(l costLayer) int64 { return l.Value }
 		weightLeft = total
 	}
-	left := move.Value
+	left := change
 	for i := range run.layers {
 		l := &run.layers[i]
 		weight := weightOf(*l)
@@ -383,7 +434,7 @@ func (run *costRun) revalue(move costMove) error {
 		if weight == 0 {
 			continue
 		}
-		part, err := mulDiv(move.ID, left, weight, weightLeft)
+		part, err := mulDiv(id, left, weight, weightLeft)
 		if err != nil {
 			return err
 		}
@@ -391,8 +442,5 @@ func (run *costRun) revalue(move costMove) error {
 		left -= part
 		weightLeft -= weight
 	}
-	run.out.Values[move.ID] = move.Value
-	_, value := run.onHand()
-	run.lastValue, run.lastQty = value, qty
 	return nil
 }

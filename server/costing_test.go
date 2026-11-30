@@ -322,7 +322,8 @@ func TestRunCosting_Refusals(t *testing.T) {
 			[]costMove{in("r1", 10, 1000), in("r2", 10, 2000), revalue("v1", -5000)},
 			"v1", costReasonValueBelowZero,
 		},
-		{"a removal with a given value", []costMove{{ID: "x1", Qty: -100, Given: true, Value: -5}}, "x1", costReasonGivenRemoval},
+		{"a given removal with no stock", []costMove{{ID: "x1", Qty: -100, Given: true, Value: -5}}, "x1", costReasonGivenRemovalNoStock},
+		{"a removal with a given value above zero", []costMove{{ID: "x1", Qty: -100, Given: true, Value: 5}}, "x1", costReasonGivenRemoval},
 		{"a stock-in with a value below zero", []costMove{{ID: "x1", Qty: 100, Given: true, Value: -5}}, "x1", costReasonGivenStockIn},
 		{
 			// 9,000,000,000,000 cents for 0.01 unit, times 100,000 units, is
