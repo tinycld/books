@@ -14,8 +14,8 @@ import {
     type WriteOffReady,
 } from '../../hooks/useWriteOff'
 import { rootErrorOnly } from '../../lib/root-errors'
-import { WRITE_OFF_TEXTS } from '../../lib/write-off-fixture'
 import { WRITE_OFF_MESSAGES } from '../../lib/write-off-schema'
+import { WRITE_OFF_TEXTS } from '../../lib/write-off-texts'
 import { useWriteOffStore } from '../../stores/write-off-store'
 import { DocumentInlineNotice } from '../documents/DocumentInlineNotice'
 import { FieldError } from '../payments/PaymentMoneyField'

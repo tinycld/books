@@ -12,8 +12,7 @@ import { useRecordList } from '../../hooks/useRecordList'
 import { useRecordRowMenus } from '../../hooks/useRecordRowMenus'
 import { useShippedReportHref } from '../../hooks/useShippedReportHref'
 import { type ListLayout, RECORD_LIST_WIDTH } from '../../lib/detail-surface'
-import { INVENTORY_TEXTS } from '../../lib/inventory-adjust-fixture'
-import { STOCK_STATUS_TITLE, VALUATION_SUMMARY_TITLE } from '../../lib/inventory-reports-fixture'
+import { INVENTORY_TEXTS } from '../../lib/inventory-texts'
 import { productListCopy } from '../../lib/product-display'
 import {
     PRODUCT_COLUMNS,
@@ -35,11 +34,13 @@ import {
     recordMenuItems,
     recordMenuTestIds,
 } from '../../lib/record-menu'
-import { SALES_BY_PRODUCT_TITLE } from '../../lib/sales-reports-fixture'
 import {
     INVENTORY_VALUATION_SUMMARY_SHIPPED_KEY,
     SALES_BY_PRODUCT_SHIPPED_KEY,
+    SALES_BY_PRODUCT_TITLE,
     STOCK_STATUS_SHIPPED_KEY,
+    STOCK_STATUS_TITLE,
+    VALUATION_SUMMARY_TITLE,
 } from '../../lib/shipped-reports'
 import { useProductFormStore } from '../../stores/product-form-store'
 import { ListCards } from '../ListCards'

@@ -1,7 +1,7 @@
 import type { BooksInventoryAdjustments } from '../types'
 import { DELETED_ITEM_TEXT, READ_DASH } from './adjustment-list'
 import { itemAmountText } from './deposit'
-import { INVENTORY_TEXTS, NO_BIN_LABEL } from './inventory-adjust-fixture'
+import { INVENTORY_TEXTS, NO_BIN_LABEL } from './inventory-texts'
 import { MINUS } from './money'
 import { productPath } from './product-route'
 import type { RecordRoute } from './record-route'
