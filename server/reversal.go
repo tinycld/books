@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -108,7 +109,10 @@ func reversalTarget(tx core.App, entry *core.Record) (*core.Record, error) {
 }
 
 // writeReversalLines copies the target's lines with debit and credit swapped.
-// Each copy keeps the line's customer or vendor, even an inactive one.
+// Each copy keeps the line's customer or vendor, even an inactive one, and
+// names in reverses_line the line it reverses: the target's own, or the root
+// line the target's names when the target is itself a reversal. The
+// receivable and payable items of a reversal's lines are those root lines'.
 func writeReversalLines(tx core.App, reversal, target *core.Record) error {
 	existing, err := tx.CountRecords("books_journal_lines", dbx.HashExp{"entry": reversal.Id})
 	if err != nil {
@@ -135,6 +139,7 @@ func writeReversalLines(tx core.App, reversal, target *core.Record) error {
 		l.Set("position", src.GetInt("position"))
 		l.Set("customer", src.GetString("customer"))
 		l.Set("vendor", src.GetString("vendor"))
+		l.Set("reverses_line", cmp.Or(src.GetString("reverses_line"), src.Id))
 		if err := tx.Save(l); err != nil {
 			return fmt.Errorf("books: write reversal line: %w", err)
 		}

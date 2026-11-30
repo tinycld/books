@@ -134,6 +134,7 @@ export function registerCollections(
             'currency',
             'card_payment',
             'doc_type',
+            'reverses_line',
         ] as const,
         ...onDemand,
         relations: lineRelations,

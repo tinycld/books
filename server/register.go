@@ -114,6 +114,7 @@ func Register(app *pocketbase.PocketBase) {
 	quota.RegisterSources(quotaSources()...)
 	registerOffboard()
 	registerAutoReverseSweep(app)
+	registerReversalItemRepair(app)
 	registerStatementGuards(app)
 	registerReconcile(app)
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {

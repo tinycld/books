@@ -102,6 +102,9 @@ const AFTER_AUDIT_FIELDS: string[] = [
     // Inventory-adjust spec §4: the bins, their stock and the moves between bins run
     // after the view; the audit view reads none of them as a line collection.
     BINS,
+    // A reversal line names its root line: one field on the journal lines, which the view
+    // already reads, and no new collection.
+    '2100000050_add_books_journal_line_reverses_line.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.
