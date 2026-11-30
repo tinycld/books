@@ -150,6 +150,9 @@ describe('help/journal-entries.md', () => {
             expect(voidSection).not.toBe('')
             expect(voidSection).toMatch(/settles a line of this entry[^\n]*refuses the void/)
             expect(voidSection).toContain(
+                'While a line of a posted entry settles a line of this entry, Books refuses the void'
+            )
+            expect(voidSection).toContain(
                 '"Journal entry JE-1046 has a line that entry JE-1050 settles. Void entry JE-1050 first."'
             )
         })
@@ -157,6 +160,9 @@ describe('help/journal-entries.md', () => {
         it('says what to do, and that an edit is refused and Reverse is not', () => {
             expect(voidSection).toContain('Void the entry that the message names')
             expect(voidSection).toMatch(/edit[^\n]*same message/)
+            expect(voidSection).toContain(
+                'Books refuses the post of an edit of such an entry with the same message, because the edit voids the original.'
+            )
             expect(voidSection).toContain('Reverse is not refused')
         })
     })
