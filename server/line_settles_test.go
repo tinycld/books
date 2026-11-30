@@ -519,7 +519,9 @@ func TestSettles_ALineDeleteNamesNoSettles(t *testing.T) {
 // PocketBase's daily cron runs PRAGMA optimize (third_party/pocketbase/core/
 // base.go, __pbDBOptimize__), which can write sqlite_stat1 in production, so
 // settledByQuery is read under the recorded L statistics and under a book with
-// many settled lines.
+// many settled lines. A stale "0 0" row gives the reading-(a) plan in a book
+// with many settled lines, and its cost depends only on the number of settled
+// lines.
 func TestSettledByQueryUsesItsIndexUnderLStatistics(t *testing.T) {
 	app := newBooksApp(t)
 	var indexSQL string

@@ -32,8 +32,13 @@ const (
 // settledByQuery selects the number of the first posted entry with a line
 // that settles a line of {:entry}. It repeats the partial index's own
 // condition (settles is not empty), because SQLite uses a partial index only when
-// the query's WHERE implies it; then it seeks idx_books_jlines_settles with
-// s.settles = t.id.
+// the query's WHERE implies it. SQLite picks one of two plans. With statistics
+// that show few or no settled lines, it scans the partial index (it holds only
+// settled lines), then reads t by its id. With many settled lines, it reads t
+// by idx_books_jlines_entry, then searches the settles index. With stale
+// statistics ("0 0" written before a book imported its settled history; PRAGMA
+// optimize re-analyzes a table only after a large change in its row count),
+// each void scans the settled lines only, never the whole lines table.
 const settledByQuery = `SELECT se.number FROM books_journal_lines t
 JOIN books_journal_lines s ON s.settles = t.id
 JOIN books_journal_entries se ON se.id = s.entry
