@@ -105,7 +105,10 @@ var invoiceKind = salesDocKind{
 		}
 		return moveCreditMemoLinks(tx, original, correction)
 	},
-	DebitAccount: func(tx core.App, _ *core.Record) (string, error) {
+	DebitAccount: func(tx core.App, doc *core.Record) (string, error) {
+		if kept, err := correctionControlAccount(tx, "books_invoices", doc, invoiceReceivable); err != nil || kept != "" {
+			return kept, err
+		}
 		receivable, err := ensureReceivables(tx)
 		if err != nil {
 			return "", err

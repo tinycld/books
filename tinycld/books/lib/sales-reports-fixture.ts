@@ -28,9 +28,9 @@ import type {
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
 import { INVOICE_PRODUCTS } from './invoice-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
+import { SALES_BY_PRODUCT_TITLE } from './shipped-reports'
 
 export const SALES_BY_CUSTOMER_TITLE = 'Sales by Customer'
-export const SALES_BY_PRODUCT_TITLE = 'Sales by Product/Service'
 // The shipped reports' descriptions (server/report_sales.go).
 export const SALES_BY_CUSTOMER_DESCRIPTION =
     'What each customer bought in a period, from posted invoices and sales receipts, less posted credit memos, before sales tax.'
@@ -1059,3 +1059,6 @@ check(
     ),
     0
 )
+
+// The title lives in a production module; the fixture's readers get it here too.
+export { SALES_BY_PRODUCT_TITLE }

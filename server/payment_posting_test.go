@@ -498,3 +498,62 @@ func TestCreate_PaymentEntryOverRESTIsRefused(t *testing.T) {
 		},
 	}.run(t, pe.app)
 }
+
+// A payment credits the Accounts receivable account each invoice it pays is
+// open on, not the first one of the chart.
+func TestPaymentPost_CreditsTheReceivableOfTheInvoice(t *testing.T) {
+	pe := newPaymentEnv(t)
+	inv := pe.postedInvoice(t, pe.customer, 10000)
+	mkNumberedAccount(t, pe.app, "Trade receivables", "1001", "accounts_receivable", "accounts_receivable")
+	p := pe.mkPayment(t, map[string]any{"amount": 10000, "deposit_to": pe.checking.Id})
+	mkApplication(t, pe.app, p, inv, 0, 10000)
+	posted := mustPostPayment(t, pe.app, p.Id, pe.users.bookkeeper.Id)
+
+	c := pe.customer.Id
+	want := []entryLine{
+		{account: pe.checking.Id, debit: 10000, customer: c},
+		{account: pe.receivable.Id, credit: 10000, customer: c},
+	}
+	if got := entryLinesOf(t, pe.app, posted.GetString("entry")); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("entry lines =\n%v\nwant\n%v", got, want)
+	}
+	requireInvoiceBalance(t, pe.app, inv, 0)
+	requireNoDrift(t, pe.app)
+}
+
+// One payment of invoices on two receivable accounts credits each account its
+// share, and the line of the first receivable of the chart, which also takes
+// the unapplied part, is the last one.
+func TestPaymentPost_SplitsTheCreditByReceivableAccount(t *testing.T) {
+	pe := newPaymentEnv(t)
+	onOld := pe.postedInvoice(t, pe.customer, 10000)
+	trade := mkNumberedAccount(t, pe.app, "Trade receivables", "1001", "accounts_receivable", "accounts_receivable")
+	onNew := pe.postedInvoice(t, pe.customer, 15000)
+	second := pe.postedInvoice(t, pe.customer, 2000)
+	p := pe.mkPayment(t, map[string]any{"amount": 32000, "deposit_to": pe.checking.Id})
+	mkApplication(t, pe.app, p, onOld, 0, 10000)
+	mkApplication(t, pe.app, p, onNew, 1, 15000)
+	mkApplication(t, pe.app, p, second, 2, 2000)
+	posted := mustPostPayment(t, pe.app, p.Id, pe.users.bookkeeper.Id)
+
+	c := pe.customer.Id
+	want := []entryLine{
+		{account: pe.checking.Id, debit: 32000, customer: c},
+		{account: pe.receivable.Id, credit: 10000, customer: c},
+		{account: trade.Id, credit: 22000, customer: c},
+	}
+	if got := entryLinesOf(t, pe.app, posted.GetString("entry")); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("entry lines =\n%v\nwant\n%v", got, want)
+	}
+	if posted.GetInt("applied") != 27000 || posted.GetInt("credited") != 5000 {
+		t.Errorf("payment applied %d credited %d, want 27000 and 5000", posted.GetInt("applied"), posted.GetInt("credited"))
+	}
+	requireNoDrift(t, pe.app)
+
+	if err := voidPaymentAs(pe.app, p.Id, pe.users.bookkeeper.Id); err != nil {
+		t.Fatalf("void the payment: %v", err)
+	}
+	requireInvoiceBalance(t, pe.app, onOld, 10000)
+	requireInvoiceBalance(t, pe.app, onNew, 15000)
+	requireNoDrift(t, pe.app)
+}

@@ -48,6 +48,13 @@ import {
     STOCK_MOVES,
     type StockMoveRecord,
 } from './inventory-adjust-fixture'
+import {
+    LOW_STOCK_ROW_LIMIT,
+    LOW_STOCK_TEXTS,
+    type LowStockModel,
+    type LowStockRow,
+} from './low-stock'
+import { STOCK_STATUS_TITLE, VALUATION_SUMMARY_TITLE } from './shipped-reports'
 
 const CURRENCY = INVENTORY_CURRENCY
 const STAMP = '2026-11-27 09:00:00.000Z'
@@ -452,7 +459,6 @@ const WHOLE_FIGURE = { minWidth: 'max-content' } as const
 
 // ---- Inventory Valuation Summary (spec §3.2) ----
 
-export const VALUATION_SUMMARY_TITLE = 'Inventory Valuation Summary'
 export const VALUATION_SUMMARY_DESCRIPTION =
     'Quantity and value of the stock of each item, as of a day.'
 export const VALUATION_SUMMARY_EMPTY = 'No stock on this day'
@@ -841,7 +847,6 @@ export function emptyValuationDetailResult(): RunResult {
 
 // ---- Stock Status (spec §3.4) ----
 
-export const STOCK_STATUS_TITLE = 'Stock Status'
 export const STOCK_STATUS_DESCRIPTION =
     'On hand, on purchase order and reorder point of each item, by the bin it is in. Also a count sheet.'
 export const STOCK_STATUS_EMPTY = 'No inventory items to show'
@@ -1122,12 +1127,6 @@ export function emptyStockStatusResult(): RunResult {
 
 // ---- The Low stock widget (spec §3.5) ----
 
-// The columns the widget's live query reads of a low, active item.
-export type LowStockRow = Pick<
-    BooksProducts,
-    'id' | 'name' | 'quantity_on_hand' | 'reorder_point' | 'quantity_on_po'
->
-
 function lowRowOf(item: ReportItemRecord): LowStockRow {
     const { id, name, quantity_on_hand, reorder_point, quantity_on_po } = item
     return { id, name, quantity_on_hand, reorder_point, quantity_on_po }
@@ -1161,17 +1160,6 @@ export const LOW_STOCK_SEVEN: LowStockRow[] = [
     },
 ]
 
-export const LOW_STOCK_ROW_LIMIT = 5
-
-// What `lowStockModel(rows)` (lib/dashboard-figures.ts, a later checkpoint) gives: the
-// count, the rows furthest below their reorder point first (on hand − reorder point, lowest
-// first; then name), cut to 5, and how many are left.
-export interface LowStockModel {
-    count: number
-    rows: LowStockRow[]
-    moreCount: number
-}
-
 function expectedModel(rows: LowStockRow[], order: string[]): LowStockModel {
     const shown = order.map(id => {
         const row = rows.find(item => item.id === id)
@@ -1196,18 +1184,12 @@ export const LOW_STOCK_MODELS = {
     ]),
 } as const
 
-export const LOW_STOCK_TEXTS = {
-    title: 'Low stock',
-    figureOne: 'item at or below its reorder point',
-    figureMany: 'items at or below their reorder point',
-    noneLow: 'No items are low on stock.',
-    reportLink: 'Stock Status report',
-    listLink: 'View low stock items',
-    customizeNote: 'Shows when you have Inventory items.',
-    // The words of a row and of the more row; `dashboard-figures.ts` puts the numbers in.
-    moreOne: 'more item',
-    moreMany: 'more items',
-    onHand: 'on hand',
-    reorderAt: 'Reorder at',
-    onPo: 'on PO',
-} as const
+// These live in production modules; the fixture's readers get them here too.
+export {
+    LOW_STOCK_ROW_LIMIT,
+    LOW_STOCK_TEXTS,
+    type LowStockModel,
+    type LowStockRow,
+    STOCK_STATUS_TITLE,
+    VALUATION_SUMMARY_TITLE,
+}

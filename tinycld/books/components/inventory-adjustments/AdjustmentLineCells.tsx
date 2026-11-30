@@ -13,7 +13,7 @@ import {
     quantityText,
     valueMode,
 } from '../../lib/adjustment-values'
-import { INVENTORY_TEXTS } from '../../lib/inventory-adjust-fixture'
+import { INVENTORY_TEXTS } from '../../lib/inventory-texts'
 import { INVENTORY_ITEM_PICKER_TEXTS, INVENTORY_ITEM_TYPES } from '../../lib/product-picker-types'
 import { BinPicker } from '../bins/BinPicker'
 import { MoneyTextField } from '../MoneyTextField'

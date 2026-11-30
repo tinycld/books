@@ -20,7 +20,7 @@ import {
     countSheetParams,
 } from '../../lib/bin-list'
 import { BINS_PATH } from '../../lib/bin-route'
-import { INVENTORY_TEXTS } from '../../lib/inventory-adjust-fixture'
+import { INVENTORY_TEXTS } from '../../lib/inventory-texts'
 import type { PartyListCopy } from '../../lib/party-list'
 import { recordMenuTestIds } from '../../lib/record-menu'
 import { STOCK_STATUS_SHIPPED_KEY } from '../../lib/shipped-reports'
