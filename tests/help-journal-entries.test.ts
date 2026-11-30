@@ -142,6 +142,29 @@ describe('help/journal-entries.md', () => {
         expect(reverse).not.toBe('')
         expect(reverse).toMatch(/transfer[^\n]*cannot be reversed/i)
     })
+
+    describe('under "Void an entry"', () => {
+        const voidSection = /## Void an entry([\s\S]*?)(\n## |$)/.exec(body)?.[1] ?? ''
+
+        it('says Books refuses the void of an entry while a posted line settles one of its lines', () => {
+            expect(voidSection).not.toBe('')
+            expect(voidSection).toMatch(/settles a line of this entry[^\n]*refuses the void/)
+            expect(voidSection).toContain(
+                '"Journal entry JE-1046 has a line that entry JE-1050 settles. Void entry JE-1050 first."'
+            )
+        })
+
+        it('says what to do, and that an edit is refused and Reverse is not', () => {
+            expect(voidSection).toContain('Void the entry that the message names')
+            expect(voidSection).toMatch(/edit[^\n]*same message/)
+            expect(voidSection).toContain('Reverse is not refused')
+        })
+    })
+
+    it('names no QuickBooks', () => {
+        expect(body).not.toBe('')
+        expect(body).not.toMatch(/quickbooks/i)
+    })
 })
 
 // The body of the first `## …` section whose heading names the keyboard.
