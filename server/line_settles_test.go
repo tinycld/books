@@ -428,11 +428,20 @@ func TestVoidOfASettledEntry(t *testing.T) {
 			t.Errorf("edit refusal = %q, want %q", got, want)
 		}
 		requireStillPosted(t, s.app, s.t.Id)
+		requireNoReceivableDrift(t, s.app)
 	})
 	t.Run("the settler", func(t *testing.T) {
 		s := newSettleBook(t)
 		settler := mustPost(t, s.app, s.settler(t, s.c.Id, s.tLine.Id).Id, "")
 		voidEntryAs(t, s.app, settler.Id, "")
+		rows := ofItem(arRows(t, s.app, receivableSourceLine), s.tLine.Id)
+		if got := netOf(rows); got != 17500 {
+			t.Errorf("the item's rows add up to %d, want 17500: %+v", got, rows)
+		}
+		if day := settledOf(t, s.app, s.tLine.Id); day != receivableOpen {
+			t.Errorf("the item has settled %q, want open %s", day, receivableOpen)
+		}
+		requireNoReceivableDrift(t, s.app)
 	})
 	t.Run("A/P", func(t *testing.T) {
 		b, v, target := apSettlePair(t)
@@ -452,10 +461,10 @@ func TestVoidOfASettledEntry(t *testing.T) {
 func TestSettledByQueryUsesItsIndex(t *testing.T) {
 	app := newBooksApp(t)
 	plan := planOf(t, app, settledByQuery, dbx.Params{"entry": "booksnosuchent1"})
-	usesIndex := false
+	seeks := false
 	for _, step := range plan {
-		if strings.Contains(step, "idx_books_jlines_settles") {
-			usesIndex = true
+		if strings.HasPrefix(step, "SEARCH") && strings.Contains(step, "idx_books_jlines_settles") {
+			seeks = true
 		}
 		for _, alias := range []string{"SCAN t", "SCAN s", "SCAN books_journal_lines"} {
 			if (step == alias || strings.HasPrefix(step, alias+" ")) && !strings.Contains(step, "INDEX") {
@@ -463,8 +472,8 @@ func TestSettledByQueryUsesItsIndex(t *testing.T) {
 			}
 		}
 	}
-	if !usesIndex {
-		t.Errorf("no plan step names idx_books_jlines_settles; plan %q", plan)
+	if !seeks {
+		t.Errorf("no SEARCH step uses idx_books_jlines_settles (the index is on books_journal_lines only); plan %q", plan)
 	}
 }
 
