@@ -477,6 +477,28 @@ func TestSettledByQueryUsesItsIndex(t *testing.T) {
 	}
 }
 
+// PocketBase runs this lookup for each deleted line, because `settles` is a
+// relation to books_journal_lines (core/record_model.go cascadeRecordDelete).
+// A scan here makes each line delete cost the whole ledger.
+func TestSettlesDeleteLookupUsesItsIndex(t *testing.T) {
+	app := newBooksApp(t)
+	plan := planOf(t, app,
+		"SELECT id FROM books_journal_lines WHERE settles = {:id} AND NOT id = {:id2} LIMIT 1",
+		dbx.Params{"id": "booksnosuchlin1", "id2": "booksnosuchlin1"})
+	seeks := false
+	for _, step := range plan {
+		if strings.HasPrefix(step, "SEARCH") && strings.Contains(step, "idx_books_jlines_settles") {
+			seeks = true
+		}
+		if strings.HasPrefix(step, "SCAN books_journal_lines") {
+			t.Errorf("plan step %q scans books_journal_lines; plan %q", step, plan)
+		}
+	}
+	if !seeks {
+		t.Errorf("no SEARCH step uses idx_books_jlines_settles; plan %q", plan)
+	}
+}
+
 func TestSettles_AReversalOfASettledEntryIsAllowed(t *testing.T) {
 	s := newSettleBook(t)
 	mustPost(t, s.app, s.settler(t, s.c.Id, s.tLine.Id).Id, "")

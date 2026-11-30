@@ -102,6 +102,9 @@ const AFTER_AUDIT_FIELDS: string[] = [
     // Inventory-adjust spec §4: the bins, their stock and the moves between bins run
     // after the view; the audit view reads none of them as a line collection.
     BINS,
+    // Open items: the settles field and its index on the journal lines create no
+    // collection, so they run after the view.
+    '2100000050_add_books_journal_line_settles.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

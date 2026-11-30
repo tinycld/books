@@ -4,8 +4,11 @@
 // the field and the index that finds the lines that settle a given line.
 // cascadeDelete is off: a delete never removes the settling line. The id of a
 // record that does not exist is refused by PocketBase's relation validation.
-const SETTLES_INDEX =
-    "CREATE INDEX idx_books_jlines_settles ON books_journal_lines (settles) WHERE settles != ''"
+// The index is full, not partial: PocketBase looks up `settles = ?` for each
+// deleted line (its relation reference check), and SQLite cannot prove that
+// a bound parameter is not empty, so a partial index would leave that lookup
+// a scan of every line.
+const SETTLES_INDEX = 'CREATE INDEX idx_books_jlines_settles ON books_journal_lines (settles)'
 
 migrate(
     app => {
