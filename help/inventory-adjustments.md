@@ -33,7 +33,7 @@ Type the new count in **New quantity**, or the difference in **Change**: Books f
 
 To take stock out (damage, loss, a count that is lower), give the line a Change below 0, or type the lower count in New quantity. Value change then shows "At cost": Books takes the cost from the costing method of the book (FIFO or average cost), as a sale does.
 
-An adjustment that an import made can show a value on a decrease. That value is the cost the other system recorded for the stock that left; Books keeps it and does not cost that line again. The form does not take a value on a decrease that you type.
+An adjustment that an import made can show a value on a decrease. That value is the cost the other system recorded for the stock that left; Books keeps it and does not cost that line again. A copy or a correction of such an adjustment costs that line by the costing method. The form does not take a value on a decrease that you type.
 
 ## Add stock at a cost
 
