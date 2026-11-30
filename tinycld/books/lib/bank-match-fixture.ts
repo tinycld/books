@@ -1,4 +1,4 @@
-// Synthetic data for the helix reference route of bank matching (the seed and the e2e book
+// Synthetic data of bank matching for tests (the seed and the e2e book
 // get their matches from a real import and real posted entries, not from this file). Plain
 // data, and it imports only types and other plain data, because the seed graph runs in plain
 // node (tests/seed-node.test.ts). Amounts are integer minor units (cents); a bank amount is

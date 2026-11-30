@@ -1,5 +1,5 @@
-// Synthetic Customer Balance for the helix reference route. The customers are the
-// seeded ones (customer-form-fixture.ts), so their names, parents and inactive marks
+// Synthetic Customer Balance for the seed (seed.ts) and the e2e specs. The customers are
+// the seeded ones (customer-form-fixture.ts), so their names, parents and inactive marks
 // are typed against the generated `BooksCustomers`. The run results are typed against
 // core's report contract, so tsc checks every field. Money is integer cents.
 import type { ParamDef, ReportSpec } from '@tinycld/core/reports/lib/spec'

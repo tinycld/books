@@ -1,5 +1,4 @@
-// Synthetic 1099 data for the seed (seed.ts) and the helix reference route,
-// which reads these names.
+// Synthetic 1099 data for the seed (seed.ts) and tests.
 //
 // The rows are typed with `satisfies` against the generated `BooksVendors`,
 // `BooksAccounts` and `BooksSettings` (../types), so tsc checks every 1099

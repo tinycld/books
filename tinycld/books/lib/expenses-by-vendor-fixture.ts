@@ -1,4 +1,4 @@
-// Synthetic Expenses by Vendor for the helix reference route
+// Synthetic Expenses by Vendor for the seed (seed.ts) and tests
 // (the Expenses by Vendor design spec). The vendors are the seeded ones
 // (vendor-form-fixture.ts), so their names and inactive marks are typed against the
 // generated `BooksVendors`. The run results are typed against core's report contract, so
@@ -126,8 +126,7 @@ export const EXPENSES_BY_VENDOR_PHONE_LAYOUT: DisplayLayout = {
 
 // The display block of the shipped spec (spec §4): a long name and an opened line's label
 // wrap to three lines and a figure is never cut. `oneLine.minWidth` is the row width
-// phase 3 pass 2 measured with this fixture's rows (the helix ledger, Phase notes, has
-// the figures).
+// measured with this fixture's rows.
 export const EXPENSES_BY_VENDOR_DISPLAY: NonNullable<ReportSpec['display']> = {
     oneLine: { minWidth: '640px' },
     columns: {

@@ -1,6 +1,6 @@
-// Synthetic Sales by Customer and Sales by Product/Service for the helix reference
-// route. The customers are the seeded ones (customer-form-fixture.ts), the products the
-// seeded ones (products-services-fixture.ts, and the Discount product of
+// Synthetic Sales by Customer and Sales by Product/Service for the seed (seed.ts)
+// and the e2e spec. The customers are the seeded ones (customer-form-fixture.ts), the
+// products the seeded ones (products-services-fixture.ts, and the Discount product of
 // invoice-form-fixture.ts), so names, parents, types and inactive marks are typed against
 // the generated records. The run results are typed against core's report contract, so
 // tsc checks every field. Money is integer cents.

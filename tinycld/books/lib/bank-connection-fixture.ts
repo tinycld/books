@@ -1,4 +1,4 @@
-// Synthetic bank connections and bank files for the helix reference route, the seed and tests.
+// Synthetic bank connections and bank files for the seed and tests.
 // Plain data, and it imports only types, because the seed graph runs in plain node
 // (tests/seed-node.test.ts). Amounts are integer minor units (cents); sizes are bytes.
 // Accounts are the seeded e2e book's (lib/seed-accounts.ts), by number.

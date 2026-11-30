@@ -1,4 +1,4 @@
-// Synthetic Profit and Loss (both shipped reports) for the helix reference route and
+// Synthetic Profit and Loss (both shipped reports) for
 // the e2e spec's constants. The run results are typed against core's report contract,
 // so tsc checks every field. Money is integer cents; a percent cell is already a
 // percent (12.5 = 12.5%).

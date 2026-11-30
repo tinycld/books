@@ -1,5 +1,5 @@
-// Synthetic Audit Log for the helix reference route and the drift test of the Go
-// spec (tests/audit-log-fixture.test.ts); the seed does not import it. The
+// Synthetic Audit Log for tests and the drift test of the Go spec
+// (tests/audit-log-fixture.test.ts); the seed does not import it. The
 // rows are what the `books_audit_log` view (spec §5) lists over core's audit_logs:
 // one per create, update or delete of a Books record, newest first, over three days
 // and four people (System and an offboarded person included), every event, long

@@ -1,4 +1,4 @@
-// Synthetic transfers for the helix reference route, the seed (TRANSFER_SEED) and tests.
+// Synthetic transfers for the seed (TRANSFER_SEED) and tests.
 // Plain data: typed against the generated record types so tsc checks every field.
 // It imports only types, because the seed graph runs in plain node (tests/seed-node.test.ts).
 // Amounts are integer minor units (cents). A transfer is a journal entry with two

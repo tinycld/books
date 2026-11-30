@@ -1,7 +1,6 @@
-// Synthetic data for the customer page (the customer pages design spec): the
-// helix reference route reads it directly, and seed.ts creates CUSTOMER_PAGE_CONTACTS
-// (seedPartyContacts). Customers come from customer-form-fixture.ts (fixture ids; the
-// seed maps them to the server's ids).
+// Synthetic data for the customer page (the customer pages design spec): seed.ts
+// creates CUSTOMER_PAGE_CONTACTS (seedPartyContacts). Customers come from
+// customer-form-fixture.ts (fixture ids; the seed maps them to the server's ids).
 //
 // Every row is typed with `satisfies` against the generated row types, so tsc checks
 // every column the page reads.

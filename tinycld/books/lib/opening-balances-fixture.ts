@@ -1,4 +1,4 @@
-// Synthetic balance-sheet chart and opening amounts for the helix reference route and, later, the seed.
+// Synthetic balance-sheet chart and opening amounts for tests.
 // Accounts are typed against the generated record types so tsc checks every field.
 // Amounts are integer cents in the account's natural sign: an asset is a positive
 // debit balance, a liability a positive credit balance, and a negative number is

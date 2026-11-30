@@ -1,4 +1,4 @@
-// Synthetic vendors for the seed (seed.ts) and the helix reference route,
+// Synthetic vendors for the seed (seed.ts) and tests,
 // typed against the generated `BooksVendors`, as customer-form-fixture.ts
 // does, so tsc checks every column against the schema.
 //

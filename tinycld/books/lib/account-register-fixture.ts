@@ -1,4 +1,4 @@
-// Synthetic ledger for the account register helix reference route and, later, the seed.
+// Synthetic ledger of the account register for tests.
 // Typed against the generated record types so tsc checks every field.
 // Amounts are integer minor units (cents).
 import type {

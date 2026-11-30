@@ -1,7 +1,8 @@
-// Synthetic Vendor Balance for the helix reference route (the Vendor Balance design spec).
-// The vendors are the seeded ones (vendor-form-fixture.ts), so their names and inactive
-// marks are typed against the generated `BooksVendors`. The run results are typed against
-// core's report contract, so tsc checks every field. Money is integer cents.
+// Synthetic Vendor Balance for the seed (seed.ts) and tests (the Vendor Balance design
+// spec). The vendors are the seeded ones (vendor-form-fixture.ts), so their names and
+// inactive marks are typed against the generated `BooksVendors`. The run results are
+// typed against core's report contract, so tsc checks every field. Money is integer
+// cents.
 import type { ParamDef, ReportSpec } from '@tinycld/core/reports/lib/spec'
 import type {
     ResolvedParam,
@@ -108,8 +109,8 @@ export const VENDOR_BALANCE_PARAMS: ParamDef[] = [
 export const VENDOR_BALANCE_GROUPS: { subtotals?: boolean; open: boolean }[] = [{ open: false }]
 
 // The display block of the shipped spec (`balanceDisplay()`, spec §4): a long name wraps
-// to three lines and a figure is never cut. Phase 3 pass 2 measured it with this
-// fixture's rows (the helix ledger, Phase notes, has the widths).
+// to three lines and a figure is never cut. It is measured with this
+// fixture's rows.
 export const VENDOR_BALANCE_DISPLAY: NonNullable<ReportSpec['display']> = {
     columns: {
         name: { whiteSpace: 'normal', lineClamp: 3 },

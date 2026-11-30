@@ -1,4 +1,4 @@
-// Synthetic open bills and bill payments for the helix reference route, the seed (seed.ts)
+// Synthetic open bills and bill payments for the seed (seed.ts)
 // and tests (pay-bills spec §4.5).
 // Plain data: it imports other fixtures and types only, because the seed graph runs in
 // plain node (tests/seed-node.test.ts).

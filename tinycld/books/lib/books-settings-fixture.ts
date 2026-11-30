@@ -1,4 +1,4 @@
-// Synthetic data for the settings helix reference route and, later, the seed.
+// Synthetic settings data for the seed (seed.ts) and tests.
 // Typed against the generated record types so tsc checks every field.
 
 import type { BooksCloseOverrides, BooksDocSequences, BooksSettings } from '../types'

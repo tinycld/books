@@ -108,8 +108,8 @@ interface AppliedDocumentLinkProps {
 }
 
 // The read view's link to a paid invoice or bill: back to its screen when it is below the
-// payment (the payment was made from it), so the stack keeps one copy of it (helix lesson
-// 15); else pushed.
+// payment (the payment was made from it), so the stack keeps one copy of it; else
+// pushed.
 export function AppliedDocumentLink({ doc, documentId, label, testID }: AppliedDocumentLinkProps) {
     const open = useOpenDocument(doc.openKind, documentId)
     return <DocumentLinkText label={label} testID={testID} onPress={open} />

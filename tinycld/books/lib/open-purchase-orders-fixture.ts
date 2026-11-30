@@ -1,7 +1,7 @@
 // The Open Purchase Orders report (purchase-orders spec §3.10) as static core types: the
 // params and the display block as the shipped spec declares them, and run results built
-// from the purchase-order fixture's open lines. The helix reference draws it; an e2e
-// spec reads its labels and figures.
+// from the purchase-order fixture's open lines. An e2e spec reads its labels
+// and figures.
 
 import type { ParamDef, ReportSpec } from '@tinycld/core/reports/lib/spec'
 import type {

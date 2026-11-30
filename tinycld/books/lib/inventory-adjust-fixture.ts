@@ -1,5 +1,5 @@
 // Synthetic bins, Inventory items, stock moves, inventory adjustments and moves between
-// bins for the helix reference route, the seed (seed.ts) and tests (inventory-adjust spec
+// bins for the seed (seed.ts) and tests (inventory-adjust spec
 // §4 Seed). Plain data: it imports other fixtures and types only, because the seed graph
 // runs in plain node (tests/seed-node.test.ts).
 //

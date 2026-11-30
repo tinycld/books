@@ -1,4 +1,4 @@
-// Synthetic data for the helix reference route and the shell's gate-2 captures.
+// Synthetic data of the shell for tests.
 // Full columns, so the three-column layout and long labels are exercised even
 // though phase 1 ships only the Other column's journal entry.
 import type { NewAction } from './new-actions'

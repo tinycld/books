@@ -1,6 +1,6 @@
-// Synthetic data for the vendor page (the vendor pages design spec): the helix
-// reference route reads it directly, and seed.ts creates VENDOR_PAGE_CONTACTS. Vendors
-// come from vendor-form-fixture.ts (fixture ids; the seed keeps them).
+// Synthetic data for the vendor page (the vendor pages design spec): seed.ts
+// creates VENDOR_PAGE_CONTACTS. Vendors come from vendor-form-fixture.ts (fixture ids;
+// the seed keeps them).
 //
 // Every document row is typed with `satisfies` against the generated row types, so tsc
 // checks every column the page reads. The documents are for the reference only: the seed

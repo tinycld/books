@@ -434,7 +434,7 @@ test.describe('vendor-form: side panel', () => {
         // The seeded vendor is edited but never saved: Cancel discards below. The save bar
         // (the page's footer while the form is dirty) stays at the bottom while the form
         // scrolls, on the record width and on the page.
-        await field(page, 'website').fill('https://example.com/helix')
+        await field(page, 'website').fill('https://example.com/harlow')
         for (const [size, surfaceId] of [
             [{ width: 1600, height: 700 }, 'vendor-panel'],
             [{ width: 1280, height: 700 }, 'vendor-page'],
