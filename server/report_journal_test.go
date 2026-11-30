@@ -57,6 +57,8 @@ type jnLine struct {
 	debit, credit          int
 	position               int
 	memo, customer, vendor string
+	// settles is the id of the line this line settles ('' for none).
+	settles string
 }
 
 // saveJournalDraft saves a manual draft entry with the id given (blank: a new
@@ -83,6 +85,9 @@ func saveJournalDraft(t *testing.T, app core.App, id, date, memo string, lines .
 		}
 		if l.vendor != "" {
 			line["vendor"] = l.vendor
+		}
+		if l.settles != "" {
+			line["settles"] = l.settles
 		}
 		saveRecord(t, app, "books_journal_lines", line)
 	}
