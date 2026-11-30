@@ -478,8 +478,9 @@ func TestSettledByQueryUsesItsIndex(t *testing.T) {
 }
 
 // PocketBase runs this lookup for each deleted line, because `settles` is a
-// relation to books_journal_lines (core/record_model.go cascadeRecordDelete).
-// A scan here makes each line delete cost the whole ledger.
+// relation to books_journal_lines (third_party/pocketbase/core/record_model.go,
+// cascadeRecordDelete). The query below has that lookup's shape, so the plan
+// is the one PocketBase gets. A scan here makes each line delete cost the whole ledger.
 func TestSettlesDeleteLookupUsesItsIndex(t *testing.T) {
 	app := newBooksApp(t)
 	plan := planOf(t, app,
