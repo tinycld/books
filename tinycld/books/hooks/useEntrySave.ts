@@ -1,7 +1,10 @@
+import { eq } from '@tanstack/db'
+import { useLiveQuery } from '@tanstack/react-db'
 import { atomic, performMutations, useMutation } from '@tinycld/core/lib/mutations'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { useRecord } from '@tinycld/core/lib/use-record'
 import { newRecordId } from 'pbtsdb/core'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import {
     dropBlankLines,
     type EntryFormLine,
@@ -80,6 +83,21 @@ export function useEntrySave({
         created: new Map(),
     })
     const inFlight = useRef<{ mode: SaveVariables['mode']; promise: Promise<string> } | null>(null)
+    // The draft this form writes to: the entry it opened, or the one its first save
+    // created. The store keeps a row only while a live query holds it, and a new entry's
+    // form has no query of its draft: without these two, the rows a save created leave
+    // the store a few seconds later, and the next save's `update` of them throws (a post
+    // the server refused, then a second Post). State, not the baseline ref: the queries
+    // must start when the draft is created.
+    const [heldId, setHeldId] = useState(entryId)
+    useRecord(entriesCollection, heldId)
+    useLiveQuery({
+        queryKey: ['books', 'entry-save-lines', heldId ?? ''],
+        query: query =>
+            heldId
+                ? query.from({ line: linesCollection }).where(({ line }) => eq(line.entry, heldId))
+                : null,
+    })
 
     const mutation = useMutation({
         mutationFn: async ({ values, mode }: SaveVariables) => {
@@ -154,6 +172,7 @@ export function useEntrySave({
                 }
             })
             baseline.current = { entryId: id, revision: sent, saved: lines, created }
+            setHeldId(id)
             onDraftSaved?.(
                 withWrittenIds(
                     values,
