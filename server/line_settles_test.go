@@ -1,10 +1,16 @@
 package books
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
+
+	"tinycld.org/core/coreserver"
 )
 
 // The refusal texts of the settles check. They are written out here, not read
@@ -39,6 +45,44 @@ func TestSettlesMigration(t *testing.T) {
 	err = app.DB().NewQuery("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_books_jlines_settles'").Row(&name)
 	if err != nil || name != "idx_books_jlines_settles" {
 		t.Errorf("index idx_books_jlines_settles: name %q, err %v; want it present", name, err)
+	}
+}
+
+func TestSettlesMigration_DownRemovesFieldAndIndex(t *testing.T) {
+	const file = "2100000050_add_books_journal_line_settles.js"
+	dir := t.TempDir()
+	raw, err := os.ReadFile(filepath.Join("..", "pb-migrations", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, file), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	incoming, err := coreserver.LoadIncomingMigrations(dir, false, nil)
+	if err != nil {
+		t.Fatalf("load the migration: %v", err)
+	}
+	m, ok := incoming.Resolve(file)
+	if !ok || m.Down == nil {
+		t.Fatalf("migration %s: found %v, has down %v", file, ok, m != nil && m.Down != nil)
+	}
+
+	app := newBooksApp(t)
+	if err := m.Down(app); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+
+	col, err := app.FindCollectionByNameOrId("books_journal_lines")
+	if err != nil {
+		t.Fatalf("find books_journal_lines: %v", err)
+	}
+	if col.Fields.GetByName("settles") != nil {
+		t.Error("the settles field is still on books_journal_lines after the down migration")
+	}
+	var name string
+	err = app.DB().NewQuery("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_books_jlines_settles'").Row(&name)
+	if !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("index idx_books_jlines_settles: name %q, err %v; want it gone", name, err)
 	}
 }
 
