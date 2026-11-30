@@ -517,34 +517,91 @@ func TestSettles_ALineDeleteNamesNoSettles(t *testing.T) {
 }
 
 // PocketBase's daily cron runs PRAGMA optimize (third_party/pocketbase/core/
-// base.go, __pbDBOptimize__), which can write sqlite_stat1 in production. The
-// recorded L statistics have no row for the partial index (it holds only the
-// settling lines), so settledByQuery must still seek it.
+// base.go, __pbDBOptimize__), which can write sqlite_stat1 in production, so
+// settledByQuery is read under the recorded L statistics and under a book with
+// many settled lines.
 func TestSettledByQueryUsesItsIndexUnderLStatistics(t *testing.T) {
 	app := newBooksApp(t)
-	reading := arReading{name: "L statistics", stats: arLStats(t, "ap_aging_stat1.json")}
+	var indexSQL string
+	if err := app.DB().NewQuery("SELECT sql FROM sqlite_master WHERE name = 'idx_books_jlines_settles'").Row(&indexSQL); err != nil {
+		t.Fatalf("read idx_books_jlines_settles: %v", err)
+	}
+	if !strings.Contains(indexSQL, "WHERE settles != ''") {
+		t.Fatalf("idx_books_jlines_settles is not partial on settles != '': %s", indexSQL)
+	}
+	t.Logf("index: %s", indexSQL)
+	recorded := arLStats(t, "ap_aging_stat1.json")
 	// explainReading binds no values, so the statement carries a constant id.
 	statements := []string{strings.ReplaceAll(settledByQuery, "{:entry}", "'booksnosuchent1'")}
-	steps, _ := explainReading(t, app, reading, statements)
-	plan := arStepsOf(steps, 0)
-	var details []string
-	for _, step := range plan {
-		details = append(details, step.Detail)
-	}
-	t.Logf("settledByQuery: plan %q", details)
-	seeks := false
-	for _, step := range plan {
-		verb, _ := stepVerb(step.Detail)
-		if verb == "SEARCH" && strings.Contains(step.Detail, "idx_books_jlines_settles") {
-			seeks = true
+	planUnder := func(reading arReading) ([]planStep, []string) {
+		t.Helper()
+		steps, _ := explainReading(t, app, reading, statements)
+		plan := arStepsOf(steps, 0)
+		var details []string
+		for _, step := range plan {
+			details = append(details, step.Detail)
 		}
-		if verb == "SCAN" && slices.Contains(step.Tables, "books_journal_lines") {
-			t.Errorf("step %q scans books_journal_lines; plan %q", step.Detail, details)
+		t.Logf("%s: settledByQuery plan %q", reading.name, details)
+		return plan, details
+	}
+
+	t.Run("recorded L statistics", func(t *testing.T) {
+		plan, details := planUnder(arReading{name: "L statistics", stats: recorded})
+		// The recorded book has no settled line ("0 0"). The index is partial
+		// (settles != ''), so a SCAN of it reads only the settled lines, never
+		// the whole of books_journal_lines; any other scan of the table fails.
+		usesIndex := false
+		for _, step := range plan {
+			verb, alias := stepVerb(step.Detail)
+			viaSettles := strings.Contains(step.Detail, "USING INDEX idx_books_jlines_settles")
+			if alias == "s" && viaSettles && (verb == "SEARCH" || verb == "SCAN") {
+				usesIndex = true
+				continue
+			}
+			if verb == "SCAN" && slices.Contains(step.Tables, "books_journal_lines") {
+				t.Errorf("step %q scans books_journal_lines without idx_books_jlines_settles; plan %q", step.Detail, details)
+			}
 		}
-	}
-	if !seeks {
-		t.Errorf("no SEARCH step uses idx_books_jlines_settles; plan %q", details)
-	}
+		if !usesIndex {
+			t.Errorf("s is not read through idx_books_jlines_settles; plan %q", details)
+		}
+	})
+
+	t.Run("many settled lines", func(t *testing.T) {
+		stats := slices.Clone(recorded)
+		found := false
+		for i, s := range stats {
+			if s.Idx != nil && *s.Idx == "idx_books_jlines_settles" {
+				// A book where every settled line settles its own item: the
+				// partial index holds 500000 lines, one per settles value.
+				stats[i].Stat = "500000 1"
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("the recorded statistics have no idx_books_jlines_settles row")
+		}
+		plan, details := planUnder(arReading{name: "many settled lines", stats: stats})
+		seeksS, seeksT := false, false
+		for _, step := range plan {
+			verb, alias := stepVerb(step.Detail)
+			if verb == "SEARCH" && alias == "s" && strings.Contains(step.Detail, "idx_books_jlines_settles") {
+				seeksS = true
+			}
+			if verb == "SEARCH" && alias == "t" && strings.Contains(step.Detail, "idx_books_jlines_entry") {
+				seeksT = true
+			}
+			if verb == "SCAN" && slices.Contains(step.Tables, "books_journal_lines") {
+				t.Errorf("step %q scans books_journal_lines; plan %q", step.Detail, details)
+			}
+		}
+		if !seeksS {
+			t.Errorf("no SEARCH of s uses idx_books_jlines_settles; plan %q", details)
+		}
+		if !seeksT {
+			t.Errorf("no SEARCH of t uses idx_books_jlines_entry; plan %q", details)
+		}
+	})
 }
 
 func TestSettles_AReversalOfASettledEntryIsAllowed(t *testing.T) {
