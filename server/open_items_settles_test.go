@@ -193,25 +193,28 @@ func TestARAgingHidesASettledPair(t *testing.T) {
 	_, settler, line := arSettlePair(t, b, c)
 	settlingLine := arLineOf(t, b, settler.Id)
 
-	closed := b.run(t, map[string]any{"asOf": "2026-08-09"})
-	if row, ok := cbGroupRow(closed, 2, c.Id); ok {
-		res, opened := b.openCustomer(t, map[string]any{"asOf": "2026-08-09"}, c)
-		if v, _ := agedCell(t, opened, "total"); v != 0 {
-			t.Errorf("as of 2026-08-09 the customer row %q has %d open, want none", row.Label, v)
-		}
-		for _, id := range []string{line.Id, settlingLine.Id} {
-			if r, ok := arItemRow(res, id); ok {
-				t.Errorf("as of 2026-08-09 there is an item row %q for %s", r.Label, id)
-			}
-		}
-	}
-
-	res, _ := b.openCustomer(t, map[string]any{"asOf": "2026-08-01"}, c)
+	res, openRow := b.openCustomer(t, map[string]any{"asOf": "2026-08-01"}, c)
 	if v, _ := agedCell(t, requireItemRow(t, res, line.Id), "total"); v != 17500 {
 		t.Errorf("as of 2026-08-01 T's item has %d, want 17500", v)
 	}
 	if r, ok := arItemRow(res, settlingLine.Id); ok {
 		t.Errorf("as of 2026-08-01 there is an item row %q for the settling line", r.Label)
+	}
+	if n := len(arItemsOf(t, res, openRow)); n != 1 {
+		t.Errorf("as of 2026-08-01 the customer has %d item rows, want 1", n)
+	}
+
+	// A party with nothing open has no row (see the paid-in-full customer of
+	// the A/R Aging tests). The customer's key from the open run is opened on
+	// the later day, so an item row that leaked there would show.
+	closed := b.runOpen(t, map[string]any{"asOf": "2026-08-09"}, openRow.GroupKey)
+	if r, ok := cbGroupRow(closed, 2, c.Id); ok {
+		t.Errorf("as of 2026-08-09 the customer has a row %q, want none", r.Label)
+	}
+	for _, id := range []string{line.Id, settlingLine.Id} {
+		if r, ok := arItemRow(closed, id); ok {
+			t.Errorf("as of 2026-08-09 there is an item row %q for %s", r.Label, id)
+		}
 	}
 }
 
@@ -225,25 +228,27 @@ func TestAPAgingHidesASettledPair(t *testing.T) {
 		jnLine{account: b.expense, credit: 8000, position: 1})
 	settlingLine := apLineOf(t, b, settler.Id)
 
-	closed := runAP(t, b.app, b.reader, map[string]any{"asOf": "2026-08-09"})
-	if row, ok := cbGroupRow(closed, 1, v.Id); ok {
-		res, opened := apOpenVendor(t, b, map[string]any{"asOf": "2026-08-09"}, v)
-		if owed, _ := agedCell(t, opened, "total"); owed != 0 {
-			t.Errorf("as of 2026-08-09 the vendor row %q has %d open, want none", row.Label, owed)
-		}
-		for _, id := range []string{line.Id, settlingLine.Id} {
-			if r, ok := apItemRow(res, id); ok {
-				t.Errorf("as of 2026-08-09 there is an item row %q for %s", r.Label, id)
-			}
-		}
-	}
-
-	res, _ := apOpenVendor(t, b, map[string]any{"asOf": "2026-08-01"}, v)
+	res, openRow := apOpenVendor(t, b, map[string]any{"asOf": "2026-08-01"}, v)
 	if owed, _ := agedCell(t, apRequireItemRow(t, res, line.Id), "total"); owed != 8000 {
 		t.Errorf("as of 2026-08-01 T's item has %d, want 8000", owed)
 	}
 	if r, ok := apItemRow(res, settlingLine.Id); ok {
 		t.Errorf("as of 2026-08-01 there is an item row %q for the settling line", r.Label)
+	}
+	if n := len(apItemsOf(t, res, openRow)); n != 1 {
+		t.Errorf("as of 2026-08-01 the vendor has %d item rows, want 1", n)
+	}
+
+	// A party with nothing open has no row. The vendor's key from the open run
+	// is opened on the later day, so an item row that leaked there would show.
+	closed := apRunOpen(t, b, map[string]any{"asOf": "2026-08-09"}, openRow.GroupKey)
+	if r, ok := cbGroupRow(closed, 1, v.Id); ok {
+		t.Errorf("as of 2026-08-09 the vendor has a row %q, want none", r.Label)
+	}
+	for _, id := range []string{line.Id, settlingLine.Id} {
+		if r, ok := apItemRow(closed, id); ok {
+			t.Errorf("as of 2026-08-09 there is an item row %q for %s", r.Label, id)
+		}
 	}
 }
 

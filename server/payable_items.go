@@ -31,7 +31,7 @@ const (
 	payableIsDoc    = "COALESCE(e.doc_type, '') IN ('bill', 'vendor_credit') AND COALESCE(NULLIF(e.document, ''), NULLIF(r.document, '')) IS NOT NULL"
 	payableDocID    = "COALESCE(NULLIF(e.document, ''), r.document)"
 	payableLineItem = "CASE WHEN " + payableIsDoc + " THEN " + payableDocID +
-		" WHEN " + settledLineID + " IS NOT NULL THEN " + settledLineID +
+		" WHEN tl.id IS NOT NULL THEN tl.id" +
 		" WHEN e.reverses != '' THEN COALESCE((SELECT rl.id FROM books_journal_lines rl WHERE rl.entry = e.reverses AND rl.position = l.position), l.id) ELSE l.id END"
 )
 
@@ -42,7 +42,7 @@ const (
 // document's item; a bill's ages from its due day, every other item from the
 // date of its first entry, so a reversal ages with what it reverses. A line
 // that settles another line, and its void reversal's line, belong to the
-// settled line's item and age from the date of its entry. It ends
+// settled line's item and age from the date of the settled line's entry. It ends
 // in its WHERE, so a refresh adds " AND l.entry = {:entry}".
 const payableLinesSQL = "SELECT l.id AS id, '" + payableSourceLine + "' AS source, l.vendor AS vendor, l.entry AS entry, l.date AS date, l.currency AS currency, l.debit AS debit, l.credit AS credit, " +
 	"CAST(" + payableLineItem + " AS TEXT) AS item, " +

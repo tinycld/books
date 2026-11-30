@@ -30,7 +30,7 @@ const (
 	// manual line's item is the line itself; a reversal's line is the item
 	// of the reversed line at the same position.
 	receivableLineItem = "CASE WHEN " + receivableIsWriteOff + " THEN w.invoice WHEN " + receivableIsDoc + " THEN " + receivableDocID +
-		" WHEN " + settledLineID + " IS NOT NULL THEN " + settledLineID +
+		" WHEN tl.id IS NOT NULL THEN tl.id" +
 		" WHEN e.reverses != '' THEN COALESCE((SELECT rl.id FROM books_journal_lines rl WHERE rl.entry = e.reverses AND rl.position = l.position), l.id) ELSE l.id END"
 )
 
@@ -38,7 +38,8 @@ const (
 // settles, or, on a reversal's line, the settles of the reversed line at the
 // same position (a reversal does not copy settles). Both line queries join
 // that line (tl) and its entry (te) with settledLineJoins, so a settling line
-// takes the number, sequence and date of the entry it settles.
+// takes the number, sequence and date of the entry it settles. The expression
+// (with its subquery) is written once, in the join; the item reads tl.id.
 const (
 	settledLineID = "(CASE WHEN l.settles != '' THEN l.settles WHEN e.reverses != '' THEN " +
 		"(SELECT NULLIF(rl.settles, '') FROM books_journal_lines rl WHERE rl.entry = e.reverses AND rl.position = l.position) END)"
