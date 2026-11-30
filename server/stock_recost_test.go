@@ -1,6 +1,7 @@
 package books
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/pocketbase/dbx"
@@ -332,4 +333,101 @@ func TestStockDocumentName_NamesASalesDocumentWithNoEntry(t *testing.T) {
 	if want := "This invoice"; got != want {
 		t.Errorf("name of a draft invoice = %q, want %q", got, want)
 	}
+}
+
+// recostCashEnv is a return stock env that can also receive payments.
+func newRecostCashEnv(t *testing.T) *returnStockEnv {
+	t.Helper()
+	e := newReturnStockEnv(t, costingFIFO)
+	registerPaymentGuards(e.app)
+	return e
+}
+
+// paid posts a payment of cents dated date, all applied to invoice.
+func (e *returnStockEnv) paid(t testing.TB, date string, invoice *core.Record, cents int64) *core.Record {
+	t.Helper()
+	p, err := saveNew(e.app, "books_payments", map[string]any{
+		"customer": e.customer.Id, "status": "draft", "date": date, "amount": cents,
+	})
+	if err != nil {
+		t.Fatalf("save a draft payment: %v", err)
+	}
+	mkApplication(t, e.app, p, invoice, 0, cents)
+	return mustPostPayment(t, e.app, p.Id, e.users.bookkeeper.Id)
+}
+
+// The re-cost of an invoice's stock is part of the invoice on the cash basis:
+// it counts as the invoice is paid, not on the day it posts. One unit sold
+// with none on hand leaves at the 5.00 fallback; the 7.00 receipt of the next
+// day re-costs the sale by 2.00.
+func TestRecost_FollowsItsInvoiceOnTheCashBasis(t *testing.T) {
+	e := newRecostCashEnv(t)
+	cogs := e.stock.cogs.Id
+	inv := e.soldOn(t, "2026-07-01", 1, nil)
+	if got := cashNet(t, e.app)[cogs]; got != 0 {
+		t.Fatalf("cash-basis cost of goods sold of the unpaid invoice = %d, want 0", got)
+	}
+	e.stock.mustAdjust(t, "2026-07-02", e.stock.stockIn(1, 700))
+	if n := len(recostsOfDoc(t, e.app, "books_invoices", inv)); n != 1 {
+		t.Fatalf("%d re-costs of the invoice, want 1", n)
+	}
+	if got := cashNet(t, e.app)[cogs]; got != 0 {
+		t.Errorf("unpaid and re-costed: cash-basis cost of goods sold = %d, want 0", got)
+	}
+	requireNoCashDrift(t, e.app)
+
+	half := e.paid(t, "2026-07-10", inv, 1000)
+	if got := cashNet(t, e.app)[cogs]; got != 350 {
+		t.Errorf("half paid: cash-basis cost of goods sold = %d, want 350", got)
+	}
+	e.paid(t, "2026-07-11", inv, 1000)
+	if got := cashNet(t, e.app)[cogs]; got != 700 {
+		t.Errorf("paid in full: cash-basis cost of goods sold = %d, want 700", got)
+	}
+	requireNoCashDrift(t, e.app)
+
+	if err := voidPaymentAs(e.app, half.Id, e.users.bookkeeper.Id); err != nil {
+		t.Fatalf("void the first payment: %v", err)
+	}
+	if got := cashNet(t, e.app)[cogs]; got != 350 {
+		t.Errorf("after the void of one payment: cash-basis cost of goods sold = %d, want 350", got)
+	}
+	requireNoCashDrift(t, e.app)
+	requireNoDrift(t, e.app)
+}
+
+// A re-cost that posts after the payment counts on its own day, not on the
+// payment's: the cost was not known when the money came in.
+func TestRecost_AfterThePaymentCountsOnItsOwnDay(t *testing.T) {
+	e := newRecostCashEnv(t)
+	cogs := e.stock.cogs.Id
+	inv := e.soldOn(t, "2026-06-20", 1, nil)
+	e.paid(t, "2026-06-25", inv, 2000)
+	setCloseDate(t, e.app, "2026-06-30")
+	e.stock.mustAdjust(t, "2026-08-01", e.stock.stockIn(1, 700))
+
+	byDate := map[string]int{}
+	var lines []struct {
+		Date string `db:"date"`
+		Net  int    `db:"net"`
+	}
+	err := e.app.DB().NewQuery(`
+		SELECT date, CAST(SUM(net) AS INTEGER) AS net FROM (
+			SELECT date, debit - credit AS net FROM books_journal_lines WHERE posted = 1 AND account = {:a}
+			UNION ALL
+			SELECT date, debit - credit AS net FROM books_cash_basis_lines WHERE account = {:a}
+		) GROUP BY date`).Bind(dbx.Params{"a": cogs}).All(&lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range lines {
+		if l.Net != 0 {
+			byDate[l.Date] = l.Net
+		}
+	}
+	want := map[string]int{"2026-06-25": 500, "2026-08-01": 200}
+	if !reflect.DeepEqual(byDate, want) {
+		t.Errorf("cash-basis cost of goods sold by day = %v, want %v", byDate, want)
+	}
+	requireNoCashDrift(t, e.app)
 }
