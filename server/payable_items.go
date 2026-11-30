@@ -23,13 +23,15 @@ const (
 const payableColumns = "id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date"
 
 // A line's entry names its document (e), or the entry it reverses names it
-// (r); a reversal carries the doc_type of what it reverses. A manual line's
-// item is the line itself; a reversal's line is the item of the reversed line
-// at the same position.
+// (r); a reversal carries the doc_type of what it reverses. A line that
+// settles another line is a row of that line's item (settledLineID); a manual
+// line's item is the line itself; a reversal's line is the item of the
+// reversed line at the same position.
 const (
 	payableIsDoc    = "COALESCE(e.doc_type, '') IN ('bill', 'vendor_credit') AND COALESCE(NULLIF(e.document, ''), NULLIF(r.document, '')) IS NOT NULL"
 	payableDocID    = "COALESCE(NULLIF(e.document, ''), r.document)"
 	payableLineItem = "CASE WHEN " + payableIsDoc + " THEN " + payableDocID +
+		" WHEN " + settledLineID + " IS NOT NULL THEN " + settledLineID +
 		" WHEN e.reverses != '' THEN COALESCE((SELECT rl.id FROM books_journal_lines rl WHERE rl.entry = e.reverses AND rl.position = l.position), l.id) ELSE l.id END"
 )
 
@@ -38,19 +40,22 @@ const (
 // and of their reversals (their parts are the payment and refund lines). A
 // bill's or a vendor credit's line, and its reversal's, belong to that
 // document's item; a bill's ages from its due day, every other item from the
-// date of its first entry, so a reversal ages with what it reverses. It ends
+// date of its first entry, so a reversal ages with what it reverses. A line
+// that settles another line, and its void reversal's line, belong to the
+// settled line's item and age from the date of its entry. It ends
 // in its WHERE, so a refresh adds " AND l.entry = {:entry}".
 const payableLinesSQL = "SELECT l.id AS id, '" + payableSourceLine + "' AS source, l.vendor AS vendor, l.entry AS entry, l.date AS date, l.currency AS currency, l.debit AS debit, l.credit AS credit, " +
 	"CAST(" + payableLineItem + " AS TEXT) AS item, " +
 	"CAST(CASE WHEN " + payableIsDoc + " THEN e.doc_type ELSE 'entry' END AS TEXT) AS item_kind, " +
-	"CAST(COALESCE(r.number, e.number) AS TEXT) AS item_number, " +
-	"CAST(COALESCE(r.sequence, e.sequence) AS INTEGER) AS item_seq, " +
-	"CAST(CASE WHEN " + payableIsDoc + " AND e.doc_type = 'bill' THEN b.due_date ELSE COALESCE(r.date, e.date) END AS TEXT) AS due_date " +
+	"CAST(COALESCE(te.number, r.number, e.number) AS TEXT) AS item_number, " +
+	"CAST(COALESCE(te.sequence, r.sequence, e.sequence) AS INTEGER) AS item_seq, " +
+	"CAST(CASE WHEN " + payableIsDoc + " AND e.doc_type = 'bill' THEN b.due_date ELSE COALESCE(te.date, r.date, e.date) END AS TEXT) AS due_date " +
 	"FROM books_journal_lines l " +
 	"JOIN books_accounts a ON a.id = l.account " +
 	"JOIN books_journal_entries e ON e.id = l.entry " +
 	"LEFT JOIN books_journal_entries r ON r.id = e.reverses " +
 	"LEFT JOIN books_bills b ON e.doc_type = 'bill' AND b.id = " + payableDocID + " " +
+	settledLineJoins +
 	"WHERE l.posted = TRUE AND a.type = 'accounts_payable' AND COALESCE(e.doc_type, '') NOT IN ('bill_payment', 'vendor_refund')"
 
 // payablePaymentLinesSQL is one row per line of a posted bill payment, at the
