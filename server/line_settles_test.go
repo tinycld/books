@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 
 	"tinycld.org/core/coreserver"
@@ -25,6 +27,8 @@ const (
 	wantSettlesTargetKind = "Line %d: the line it settles must be a line of a journal entry that settles no other line."
 	wantSettlesParty      = "Line %d: it must be on the same kind of account and name the same customer or vendor as the line it settles."
 	wantSettlesSide       = "Line %d: a debit settles a credit, and a credit settles a debit."
+	wantSettlesOver       = "Line %d: the lines of this entry settle %s of entry %s, and only %s is open."
+	wantVoidSettled       = "%s has a line that entry %s settles. Void entry %s first."
 )
 
 func TestSettlesMigration(t *testing.T) {
@@ -291,4 +295,192 @@ func TestCheckSettles_DirectCases(t *testing.T) {
 			}
 		})
 	}
+}
+
+// payDraft saves an A/R draft dated 2026-08-09 with one A/R credit for C per
+// amount, each settling target, and one income debit of their sum.
+func (s settleBook) payDraft(t *testing.T, target string, cents ...int) *core.Record {
+	t.Helper()
+	lines := make([]jnLine, 0, len(cents)+1)
+	sum := 0
+	for i, c := range cents {
+		lines = append(lines, jnLine{account: s.receivable, credit: c, position: i, customer: s.c.Id, settles: target})
+		sum += c
+	}
+	lines = append(lines, jnLine{account: s.income, debit: sum, position: len(cents)})
+	return saveJournalDraft(t, s.app, "", "2026-08-09", "Payment", lines...)
+}
+
+// overText is the over-bound refusal for line n that settles sum of the entry
+// of record target, with open cents open.
+func overText(t *testing.T, app core.App, target *core.Record, n, sum, open int) string {
+	t.Helper()
+	number := reload(t, app, "books_journal_entries", target.Id).GetString("number")
+	return fmt.Sprintf(wantSettlesOver, n, formatMinor(sum), number, formatMinor(open))
+}
+
+// voidSettledText is the refusal of the void of target, whose line the entry
+// settler settles.
+func voidSettledText(t *testing.T, app core.App, target, settler *core.Record) string {
+	t.Helper()
+	number := reload(t, app, "books_journal_entries", settler.Id).GetString("number")
+	return fmt.Sprintf(wantVoidSettled, entryName(reload(t, app, "books_journal_entries", target.Id)), number, number)
+}
+
+// apSettlePair is an A/P book with the posted target (2026-07-19: line
+// settleTarget A/P credit 8000 for a vendor) and that vendor.
+func apSettlePair(t *testing.T) (apBook, *core.Record, *core.Record) {
+	t.Helper()
+	b := newAPBook(t)
+	v := apVendor(t, b, "Supplier")
+	target := postJournal(t, b.app, "", "2026-07-19", "Bill",
+		jnLine{id: settleTarget, account: b.payable, credit: 8000, position: 0, vendor: v.Id},
+		jnLine{account: b.expense, debit: 8000, position: 1})
+	return b, v, target
+}
+
+func TestCheckSettles_Over(t *testing.T) {
+	t.Run("one line", func(t *testing.T) {
+		s := newSettleBook(t)
+		s.wantRefused(t, s.payDraft(t, s.tLine.Id, 20000), overText(t, s.app, s.t, 1, 20000, 17500))
+	})
+	t.Run("a second entry", func(t *testing.T) {
+		s := newSettleBook(t)
+		mustPost(t, s.app, s.payDraft(t, s.tLine.Id, 10000).Id, "")
+		s.wantRefused(t, s.payDraft(t, s.tLine.Id, 10000), overText(t, s.app, s.t, 1, 10000, 7500))
+		mustPost(t, s.app, s.payDraft(t, s.tLine.Id, 7500).Id, "")
+	})
+	t.Run("two lines of one entry", func(t *testing.T) {
+		s := newSettleBook(t)
+		s.wantRefused(t, s.payDraft(t, s.tLine.Id, 10000, 10000), overText(t, s.app, s.t, 1, 20000, 17500))
+		mustPost(t, s.app, s.payDraft(t, s.tLine.Id, 10000, 7500).Id, "")
+	})
+	t.Run("after a void", func(t *testing.T) {
+		s := newSettleBook(t)
+		first := mustPost(t, s.app, s.payDraft(t, s.tLine.Id, 17500).Id, "")
+		voidEntryAs(t, s.app, first.Id, "")
+		mustPost(t, s.app, s.payDraft(t, s.tLine.Id, 17500).Id, "")
+		requireNoReceivableDrift(t, s.app)
+	})
+	t.Run("after a reversal of the target", func(t *testing.T) {
+		s := newSettleBook(t)
+		mustPost(t, s.app, reversalDraft(t, s.app, s.t, "2026-08-01").Id, "")
+		s.wantRefused(t, s.payDraft(t, s.tLine.Id, 17500), overText(t, s.app, s.t, 1, 17500, 0))
+	})
+	t.Run("A/P", func(t *testing.T) {
+		b, v, target := apSettlePair(t)
+		draft := saveJournalDraft(t, b.app, "", "2026-08-09", "Pay",
+			jnLine{account: b.payable, debit: 9000, position: 0, vendor: v.Id, settles: settleTarget},
+			jnLine{account: b.expense, credit: 9000, position: 1})
+		err := setStatus(b.app, draft.Id, statusPosted, "")
+		want := overText(t, b.app, target, 1, 9000, 8000)
+		if got := apiErrorOf(t, err).Message; !sameText(got, want) {
+			t.Errorf("post refusal = %q, want %q", got, want)
+		}
+	})
+}
+
+func TestVoidOfASettledEntry(t *testing.T) {
+	t.Run("refused", func(t *testing.T) {
+		s := newSettleBook(t)
+		settler := mustPost(t, s.app, s.settler(t, s.c.Id, s.tLine.Id).Id, "")
+		err := setStatus(s.app, s.t.Id, statusVoid, "")
+		want := voidSettledText(t, s.app, s.t, settler)
+		if got := apiErrorOf(t, err).Message; !sameText(got, want) {
+			t.Errorf("void refusal = %q, want %q", got, want)
+		}
+		requireStillPosted(t, s.app, s.t.Id)
+		requireNoReceivableDrift(t, s.app)
+	})
+	t.Run("after the settler's void", func(t *testing.T) {
+		s := newSettleBook(t)
+		settler := mustPost(t, s.app, s.settler(t, s.c.Id, s.tLine.Id).Id, "")
+		voidEntryAs(t, s.app, settler.Id, "")
+		voidEntryAs(t, s.app, s.t.Id, "")
+		rows := ofItem(arRows(t, s.app, receivableSourceLine), s.tLine.Id)
+		if got := netOf(rows); got != 0 {
+			t.Errorf("the item's rows add up to %d, want 0: %+v", got, rows)
+		}
+		requireNoReceivableDrift(t, s.app)
+	})
+	t.Run("a draft does not hold it", func(t *testing.T) {
+		s := newSettleBook(t)
+		draft := s.settler(t, s.c.Id, s.tLine.Id)
+		voidEntryAs(t, s.app, s.t.Id, "")
+		s.wantRefused(t, draft, fmt.Sprintf(wantSettlesNotPosted, 1))
+	})
+	t.Run("an edit", func(t *testing.T) {
+		s := newSettleBook(t)
+		settler := mustPost(t, s.app, s.settler(t, s.c.Id, s.tLine.Id).Id, "")
+		correction := saveRecord(t, s.app, "books_journal_entries", map[string]any{
+			"date": "2026-07-19", "status": "draft", "doc_type": "journal", "origin": "manual",
+			"currency": "USD", "replaces": s.t.Id,
+		})
+		saveRecord(t, s.app, "books_journal_lines", map[string]any{
+			"entry": correction.Id, "account": s.receivable.Id, "debit": 18000, "position": 0, "customer": s.c.Id, "currency": "USD",
+		})
+		saveRecord(t, s.app, "books_journal_lines", map[string]any{
+			"entry": correction.Id, "account": s.income.Id, "credit": 18000, "position": 1, "currency": "USD",
+		})
+		err := setStatus(s.app, correction.Id, statusPosted, "")
+		want := voidSettledText(t, s.app, s.t, settler)
+		if got := apiErrorOf(t, err).Message; !sameText(got, want) {
+			t.Errorf("edit refusal = %q, want %q", got, want)
+		}
+		requireStillPosted(t, s.app, s.t.Id)
+	})
+	t.Run("the settler", func(t *testing.T) {
+		s := newSettleBook(t)
+		settler := mustPost(t, s.app, s.settler(t, s.c.Id, s.tLine.Id).Id, "")
+		voidEntryAs(t, s.app, settler.Id, "")
+	})
+	t.Run("A/P", func(t *testing.T) {
+		b, v, target := apSettlePair(t)
+		settler := postJournal(t, b.app, "", "2026-08-09", "Pay",
+			jnLine{account: b.payable, debit: 8000, position: 0, vendor: v.Id, settles: settleTarget},
+			jnLine{account: b.expense, credit: 8000, position: 1})
+		err := setStatus(b.app, target.Id, statusVoid, "")
+		want := voidSettledText(t, b.app, target, settler)
+		if got := apiErrorOf(t, err).Message; !sameText(got, want) {
+			t.Errorf("void refusal = %q, want %q", got, want)
+		}
+		requireStillPosted(t, b.app, target.Id)
+		requireNoPayableDrift(t, b.app)
+	})
+}
+
+func TestSettledByQueryUsesItsIndex(t *testing.T) {
+	app := newBooksApp(t)
+	plan := planOf(t, app, settledByQuery, dbx.Params{"entry": "booksnosuchent1"})
+	usesIndex := false
+	for _, step := range plan {
+		if strings.Contains(step, "idx_books_jlines_settles") {
+			usesIndex = true
+		}
+		for _, alias := range []string{"SCAN t", "SCAN s", "SCAN books_journal_lines"} {
+			if (step == alias || strings.HasPrefix(step, alias+" ")) && !strings.Contains(step, "INDEX") {
+				t.Errorf("plan step %q scans books_journal_lines with no index; plan %q", step, plan)
+			}
+		}
+	}
+	if !usesIndex {
+		t.Errorf("no plan step names idx_books_jlines_settles; plan %q", plan)
+	}
+}
+
+func TestSettles_AReversalOfASettledEntryIsAllowed(t *testing.T) {
+	s := newSettleBook(t)
+	mustPost(t, s.app, s.settler(t, s.c.Id, s.tLine.Id).Id, "")
+	mustPost(t, s.app, reversalDraft(t, s.app, s.t, "2026-08-20").Id, "")
+	rows := ofItem(arRows(t, s.app, receivableSourceLine), s.tLine.Id)
+	if len(rows) != 3 {
+		t.Errorf("the item has %d rows, want 3 (T, S and the reversal's line): %+v", len(rows), rows)
+	}
+	if got := netOf(rows); got != -17500 {
+		t.Errorf("the item's rows add up to %d, want -17500: %+v", got, rows)
+	}
+	if day := settledOf(t, s.app, s.tLine.Id); day != receivableOpen {
+		t.Errorf("the item has settled %q, want open %s", day, receivableOpen)
+	}
+	requireNoReceivableDrift(t, s.app)
 }

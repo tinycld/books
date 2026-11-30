@@ -189,6 +189,9 @@ func voidEntry(tx core.App, entry *core.Record, now time.Time) error {
 	if existing != nil {
 		return refuse("%s is reversed by entry %s. Void that reversal first.", entryName(entry), existing.GetString("number"))
 	}
+	if err := refuseVoidOfSettled(tx, entry); err != nil {
+		return err
+	}
 	defer markVoiding(tx, entry.Id)()
 	actor := entry.GetString("voided_by")
 	rev, err := newReversalDraft(tx, entry, originVoidReversal, entry.GetString("date"), "Void of "+entry.GetString("number"), actor)
