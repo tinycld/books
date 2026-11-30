@@ -14,7 +14,7 @@ import {
 } from '../../lib/dashboard-figures'
 import { type MonthRange, periodLabel, periodRange } from '../../lib/dashboard-periods'
 import { PERIOD_LABELS, type PeriodId } from '../../lib/dashboard-prefs'
-import { PROFIT_AND_LOSS_SHIPPED_KEY } from '../../lib/profit-and-loss-fixture'
+import { PROFIT_AND_LOSS_SHIPPED_KEY } from '../../lib/shipped-reports'
 import { PeriodMenu } from './PeriodMenu'
 import {
     BarRow,

@@ -10,11 +10,7 @@ import {
     lowStockOnHandText,
     lowStockRowNote,
 } from '../../lib/dashboard-figures'
-import {
-    LOW_STOCK_TEXTS,
-    type LowStockModel,
-    type LowStockRow,
-} from '../../lib/inventory-reports-fixture'
+import { LOW_STOCK_TEXTS, type LowStockModel, type LowStockRow } from '../../lib/low-stock'
 import { PRODUCTS_LOW_ON, PRODUCTS_LOW_PARAM, PRODUCTS_PATH } from '../../lib/product-route'
 import { STOCK_STATUS_SHIPPED_KEY } from '../../lib/shipped-reports'
 import {
