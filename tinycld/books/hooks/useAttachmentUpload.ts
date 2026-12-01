@@ -7,6 +7,7 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { acceptServerRow } from '@tinycld/core/lib/server-rows'
 import { newRecordId } from 'pbtsdb/core'
 import { useEffect } from 'react'
+import type { AttachmentUploadState } from '../lib/attachment-limits'
 import {
     ATTACHMENTS_COLLECTION,
     attachmentCount,
@@ -15,7 +16,6 @@ import {
     attachmentParentColumn,
     isAttachmentRow,
 } from '../lib/attachments'
-import type { AttachmentUploadState } from '../lib/attachments-fixture'
 import { writeRefusalText } from '../lib/refusal'
 import type { SalesDocumentKind } from '../lib/sales-document-kinds'
 import { uploadErrorText } from '../lib/upload-errors'
