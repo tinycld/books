@@ -42,6 +42,7 @@ export function registerLine(
         memo: '',
         customer: '',
         vendor: '',
+        reverses_line: '',
         position: 0,
         posted: true,
         date: '2026-10-12',

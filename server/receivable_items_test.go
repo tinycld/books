@@ -844,3 +844,55 @@ func TestCreditMemo_CreditsTheReceivableOfItsInvoice(t *testing.T) {
 	}
 	requireNoDrift(t, b.app)
 }
+
+// Voiding the reversal of an entry reopens the entry's own item, with its
+// number and its age, not an item of the reversal.
+func TestReceivableLinesVoidedReversalReopensTheOriginalItem(t *testing.T) {
+	b := newARBook(t)
+	original := arCharge(t, b, "2026-06-01", b.docs.customer, 10000)
+	rev := mustPost(t, b.app, reversalDraft(t, b.app, original, "2026-08-01").Id, "")
+	if err := setStatus(b.app, rev.Id, statusVoid, ""); err != nil {
+		t.Fatalf("void the reversal: %v", err)
+	}
+
+	item := arLineOf(t, b, original.Id).Id
+	rows := arRows(t, b.app, receivableSourceLine)
+	nets := map[string]int{}
+	for _, r := range rows {
+		nets[r.item] += r.net()
+		if r.item != item || r.number != original.GetString("number") || r.due != "2026-06-01" {
+			t.Errorf("row %+v, want the original's item %s, number %s and due day 2026-06-01", r, item, original.GetString("number"))
+		}
+	}
+	if len(rows) != 3 || nets[item] != 10000 {
+		t.Errorf("%d rows, the original item at %d cents; want 3 rows and 10000: %v", len(rows), nets[item], nets)
+	}
+	requireNoDrift(t, b.app)
+}
+
+// Two lines of one entry at the same position are two items: the void of the
+// entry closes each of them.
+func TestReceivableLinesVoidClosesLinesAtTheSamePosition(t *testing.T) {
+	b := newARBook(t)
+	c := b.docs.customer.Id
+	entry := postJournal(t, b.app, "", "2026-09-01", "manual adjustment",
+		jnLine{account: b.receivable, debit: 5000, position: 0, customer: c},
+		jnLine{account: b.receivable, debit: 7000, position: 0, customer: c},
+		jnLine{account: b.income, credit: 12000, position: 1})
+	if err := setStatus(b.app, entry.Id, statusVoid, b.docs.users.admin.Id); err != nil {
+		t.Fatalf("void the entry: %v", err)
+	}
+	nets := map[string]int{}
+	for _, row := range arRows(t, b.app, receivableSourceLine) {
+		nets[row.item] += row.net()
+	}
+	if len(nets) != 2 {
+		t.Errorf("%d items, want the 2 lines: %v", len(nets), nets)
+	}
+	for id, net := range nets {
+		if net != 0 {
+			t.Errorf("the voided entry leaves item %s open at %d cents", id, net)
+		}
+	}
+	requireNoDrift(t, b.app)
+}

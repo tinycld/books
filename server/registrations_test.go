@@ -1066,6 +1066,7 @@ func TestRegister_BindsEachPartOnce(t *testing.T) {
 	registerAudit(&pocketbase.PocketBase{App: parts})
 	registerSearchIndex(&pocketbase.PocketBase{App: parts})
 	registerAutoReverseSweep(parts)
+	registerReversalItemRepair(parts)
 	registerStatementGuards(parts)
 	registerReconcile(parts)
 	registerReportShares(parts)

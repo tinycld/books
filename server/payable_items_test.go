@@ -1075,3 +1075,54 @@ func TestPayableItemsEngine(t *testing.T) {
 		}
 	}
 }
+
+// Voiding the reversal of an entry reopens the entry's own item, with its
+// number and its age, not an item of the reversal.
+func TestPayableLinesVoidedReversalReopensTheOriginalItem(t *testing.T) {
+	b := newAPBook(t)
+	v := apVendor(t, b, "Harbor Freight Logistics")
+	original := apJournal(t, b, "2026-06-01", v, 0, 10000)
+	rev := mustPost(t, b.app, reversalDraft(t, b.app, original, "2026-08-01").Id, "")
+	if err := setStatus(b.app, rev.Id, statusVoid, ""); err != nil {
+		t.Fatalf("void the reversal: %v", err)
+	}
+
+	item := apLineOf(t, b, original.Id).Id
+	rows := apRows(t, b.app, payableSourceLine)
+	for _, r := range rows {
+		if r.item != item || r.number != original.GetString("number") || r.due != "2026-06-01" {
+			t.Errorf("row %+v, want the original's item %s, number %s and due day 2026-06-01", r, item, original.GetString("number"))
+		}
+	}
+	if len(rows) != 3 || apOwed(rows) != 10000 {
+		t.Errorf("%d rows that owe %d cents, want 3 rows and 10000", len(rows), apOwed(rows))
+	}
+	requireNoPayableDrift(t, b.app)
+}
+
+// Two lines of one entry at the same position are two items: the void of the
+// entry closes each of them.
+func TestPayableLinesVoidClosesLinesAtTheSamePosition(t *testing.T) {
+	b := newAPBook(t)
+	v := apVendor(t, b, "Harbor Freight Logistics")
+	entry := postJournal(t, b.app, "", "2026-09-01", "manual adjustment",
+		jnLine{account: b.payable, credit: 5000, position: 0, vendor: v.Id},
+		jnLine{account: b.payable, credit: 7000, position: 0, vendor: v.Id},
+		jnLine{account: b.expense, debit: 12000, position: 1})
+	if err := setStatus(b.app, entry.Id, statusVoid, b.users.admin.Id); err != nil {
+		t.Fatalf("void the entry: %v", err)
+	}
+	owed := map[string]int{}
+	for _, row := range apRows(t, b.app, payableSourceLine) {
+		owed[row.item] += row.owed()
+	}
+	if len(owed) != 2 {
+		t.Errorf("%d items, want the 2 lines: %v", len(owed), owed)
+	}
+	for id, net := range owed {
+		if net != 0 {
+			t.Errorf("the voided entry leaves item %s open at %d cents", id, net)
+		}
+	}
+	requireNoPayableDrift(t, b.app)
+}
