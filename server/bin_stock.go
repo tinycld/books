@@ -3,8 +3,8 @@ package books
 import (
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // books_bin_stock holds the quantity of each item in each bin location ('' is

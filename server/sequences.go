@@ -3,8 +3,8 @@ package books
 import (
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // msgSequenceDocTypeFixed refuses a change of a sequence's document type: the

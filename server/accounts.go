@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // maxAccountDepth bounds sub-account nesting, counting the top account.

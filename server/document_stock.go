@@ -3,7 +3,7 @@ package books
 import (
 	"fmt"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // stockRole is how the item lines of a document kind move the stock of an
