@@ -409,3 +409,73 @@ func TestMulDivRound(t *testing.T) {
 		}
 	}
 }
+
+func outOf(id string, units int64, document string) costMove {
+	return costMove{ID: id, Qty: -units * 100, Document: document}
+}
+
+// A return names one removal of the sale it returns. The engine takes it from
+// every removal of that sale's document, in order, and gives the last returned
+// unit of a removal the cents that are left, so a full return gives back the
+// whole cost of the sale. Each case answers the same under FIFO.
+func TestRunCosting_ReturnsOfOneSale(t *testing.T) {
+	cases := []struct {
+		name  string
+		moves []costMove
+		want  map[string]int64
+	}{
+		{
+			name: "a return of both lines of a sale takes each line's own cost",
+			moves: []costMove{
+				in("r1", 1, 100), in("r2", 1, 300),
+				outOf("s1", 1, "inv"), outOf("s2", 1, "inv"), back("c1", 2, "s1"),
+			},
+			want: map[string]int64{"c1": 400},
+		},
+		{
+			name: "returns one unit at a time add up to the cost of the sale",
+			moves: []costMove{
+				in("r1", 3, 100), outOf("s1", 3, "inv"),
+				back("c1", 1, "s1"), back("c2", 1, "s1"), back("c3", 1, "s1"),
+			},
+			want: map[string]int64{"c1": 33, "c2": 33, "c3": 34},
+		},
+		{
+			name: "two returns of a sale of two lines go on from where the first stopped",
+			moves: []costMove{
+				in("r1", 2, 200), in("r2", 2, 600),
+				outOf("s1", 2, "inv"), outOf("s2", 2, "inv"),
+				back("c1", 3, "s1"), back("c2", 1, "s1"),
+			},
+			want: map[string]int64{"c1": 500, "c2": 300},
+		},
+		{
+			name: "what a return holds above the sale comes back at the last known cost",
+			moves: []costMove{
+				in("r1", 2, 200), outOf("s1", 2, "inv"), back("c1", 3, "s1"),
+			},
+			want: map[string]int64{"c1": 300},
+		},
+		{
+			name: "the removals of another document give a return nothing",
+			moves: []costMove{
+				in("r1", 1, 100), in("r2", 1, 300),
+				outOf("s1", 1, "inv"), outOf("s2", 1, "other"), back("c1", 1, "s1"), back("c2", 1, "s1"),
+			},
+			want: map[string]int64{"c1": 100, "c2": 100},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := runCosting(costingFIFO, 0, tc.moves)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for id, want := range tc.want {
+				if got.Values[id] != want {
+					t.Errorf("return %s comes back for %d cents, want %d (all values %v)", id, got.Values[id], want, got.Values)
+				}
+			}
+		})
+	}
+}

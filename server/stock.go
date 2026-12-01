@@ -53,8 +53,8 @@ const (
 // stockMoveInput is a move a document asks for. Qty is in hundredths of a
 // unit, signed (costMove). Source is the document's collection, Document its
 // id and Line its line's id. A Given move carries Value; the engine prices
-// every other one, a return at the cost of the removal ReturnOf names (a stock
-// move's id). AssetAccount is the product's inventory asset account and
+// every other one, a return at the cost of the sale ReturnOf names (the id of
+// one stock move of that sale). AssetAccount is the product's inventory asset account and
 // OffsetAccount the other side of the move's value (cost of goods sold, or an
 // adjustment's account), both as they are when the document posts. Bin is the
 // bin location the quantity goes to or comes from when BinNamed is set ("" is
@@ -334,6 +334,7 @@ func recomputeProductStock(tx core.App, method, currency, productID string) erro
 			Given:    r.GetBool("given"),
 			Value:    int64(r.GetInt("given_value")),
 			ReturnOf: r.GetString("return_of"),
+			Document: r.GetString("document"),
 		}
 	}
 	result, err := runCosting(method, int64(product.GetInt("cost")), moves)
