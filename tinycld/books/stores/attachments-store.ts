@@ -1,6 +1,6 @@
 import type { PickedFile } from '@tinycld/core/file-viewer/picked-file'
 import { create } from '@tinycld/core/lib/store'
-import type { AttachmentUploadState } from '../lib/attachments-fixture'
+import type { AttachmentUploadState } from '../lib/attachment-limits'
 
 // A picked or dropped file that is not stored yet: pending (a form's), uploading, or
 // failed with the text its row shows.

@@ -16,10 +16,10 @@ import type {
     RunResult,
 } from '@tinycld/core/reports/lib/types'
 import type { BooksAccounts } from '../types'
+import { PROFIT_AND_LOSS_SHIPPED_KEY } from './shipped-reports'
 
 export const PROFIT_AND_LOSS_TITLE = 'Profit and Loss'
 export const PROFIT_AND_LOSS_DESCRIPTION = 'Income and expenses for a period, and what is left.'
-export const PROFIT_AND_LOSS_SHIPPED_KEY = 'books.profit_and_loss'
 export const PROFIT_AND_LOSS_BY_MONTH_TITLE = 'Profit and Loss by Month'
 export const PROFIT_AND_LOSS_BY_MONTH_DESCRIPTION =
     'Income and expenses month by month for a period.'
@@ -577,3 +577,6 @@ export function profitAndLossResult(input: ProfitAndLossInput = {}): RunResult {
 export function plCell(result: RunResult, rowId: string, col = 'amount'): CellValue {
     return result.rows.find(row => row.id === rowId)?.cells[col] ?? null
 }
+
+// The key lives in a production module; the fixture's readers get it here too.
+export { PROFIT_AND_LOSS_SHIPPED_KEY }
