@@ -1,6 +1,6 @@
 package books
 
-import "github.com/pocketbase/pocketbase/core"
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 // The invoice's customer link (email-share spec §3.5): every invoice has a
 // public_token from its create, as an estimate has (estimate_link.go), and no

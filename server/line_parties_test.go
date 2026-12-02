@@ -3,8 +3,8 @@ package books
 import (
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The refusal texts of the line party guards (plan P7). They are written out

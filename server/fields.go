@@ -1,6 +1,6 @@
 package books
 
-import "github.com/pocketbase/pocketbase/core"
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 // changedFields lists the fields whose stored and next values differ,
 // skipping `updated` and the names in allowed.

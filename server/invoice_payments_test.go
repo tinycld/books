@@ -3,8 +3,8 @@ package books
 import (
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // Invoice void and edit with payments (receive payment spec §3.9, Q5): a

@@ -211,7 +211,7 @@ async function expectListShown(page: Page) {
 
 test.describe('customer-form: customer page and form', () => {
     for (const [sizeName, size] of SIZES) {
-        test(`opens customers and lays out the form (${sizeName})`, async ({ page }) => {
+        test(`opens a new customer and lays out the form (${sizeName})`, async ({ page }) => {
             await login(page)
             await navigateToPackage(page, 'books')
             await page.setViewportSize(size)
@@ -378,6 +378,20 @@ test.describe('customer-form: customer page and form', () => {
             await page.keyboard.press('Escape')
             await expectListShown(page)
             await expect(page).toHaveURL(/\/books\/customers$/)
+        })
+
+        test(`a new customer survives a reload, limits an address part and reads ?parent (${sizeName})`, async ({
+            page,
+        }) => {
+            await login(page)
+            await navigateToPackage(page, 'books')
+            await page.setViewportSize(size)
+            const phone = isPhone(page)
+            const surface = page.getByTestId('customer-page')
+            const title = page.getByTestId('customer-title')
+            const back = page.getByTestId('customer-back')
+            const parent = page.getByTestId('customer-parent')
+            await openCustomersList(page)
 
             // (8) A reload of /new keeps the new customer on the page; ?parent is used only
             // when it names an active top-level customer.
@@ -440,127 +454,138 @@ test.describe('customer-form: customer page and form', () => {
             await expect(parent).toContainText('None (top level)')
             await cancel.click()
             await expectListShown(page)
-
-            // (9) Editing a seeded customer: its values, and the picker locked while it has
-            // sub-customers. Back keeps the list's search text.
-            await searchCustomers(page, HARBORVIEW)
-            const harborviewId = await customerIdOf(page, HARBORVIEW)
-            await openCustomer(page, HARBORVIEW)
-            await expect(page).toHaveURL(await customerPath(page, harborviewId))
-            await expect(title).toHaveText(HARBORVIEW)
-            await expect(field(page, 'display_name')).toHaveValue(HARBORVIEW)
-            // Notes live on the Notes tab only; the Details form never shows them.
-            await expect(page.getByTestId('form-field-notes')).toHaveCount(0)
-            await expect(page.getByTestId('form-input-billing_address-line1')).toHaveValue(
-                '1450 Waterfront Avenue'
-            )
-            await expect(same).toBeChecked()
-            await expect
-                .poll(() =>
-                    parent.evaluate(
-                        el =>
-                            el.getAttribute('aria-disabled') === 'true' ||
-                            el.hasAttribute('disabled')
-                    )
-                )
-                .toBe(true)
-            await parent.click({ force: true })
-            await expect(parentSearch).toBeHidden()
-            await expect(page.getByTestId('customer-parent-help')).toHaveText(
-                'A customer with sub-customers cannot be a sub-customer.'
-            )
-            await back.click()
-            await expectListShown(page)
-            await expect(page.getByTestId('customers-search')).toHaveValue(HARBORVIEW)
-
-            // A top-level customer with no sub-customers: the picker is enabled and leaves
-            // the customer itself out.
-            await searchCustomers(page, ASPEN)
-            const aspenId = await customerIdOf(page, ASPEN)
-            await openCustomer(page, ASPEN)
-            await expect(title).toHaveText(ASPEN)
-            await expect
-                .poll(() =>
-                    parent.evaluate(
-                        el =>
-                            el.getAttribute('aria-disabled') === 'true' ||
-                            el.hasAttribute('disabled')
-                    )
-                )
-                .toBe(false)
-            await parent.click()
-            await expect(parentSearch).toBeVisible()
-            // Northwind first: once its option shows, the search query is live, so the next
-            // term only changes the filter and cannot pass on a list still loading.
-            await parentSearch.fill('Northwind')
-            await expect(parentOption(page, NORTHWIND)).toHaveCount(1)
-            await parentSearch.fill('Aspen')
-            await expect(parentOption(page, NORTHWIND)).toHaveCount(0)
-            await expect(page.getByTestId(`customer-parent-option-${aspenId}`)).toHaveCount(0)
-            await expect(parentOption(page, ASPEN)).toHaveCount(0)
-            await page.keyboard.press('Escape')
-            await expect(parentSearch).toBeHidden()
-            await expect(surface).toBeVisible()
-            await back.click()
-            await expectListShown(page)
-
-            // (10) A reload of a customer's URL keeps it on the page, on the Details tab.
-            await openCustomer(page, ASPEN)
-            await page.reload()
-            await expect(surface).toBeVisible()
-            await expect(title).toHaveText(ASPEN)
-            await expect(page.getByTestId('customer-tab-details')).toHaveAttribute(
-                'aria-selected',
-                'true'
-            )
-            await expect(field(page, 'display_name')).toHaveValue(ASPEN)
-            await back.click()
-            await expectListShown(page)
-
-            // The picker stays locked while the has-sub-customers check loads. The check
-            // and the list's pages are held, so the form shows before either answers.
-            await openCustomer(page, HARBORVIEW)
-            const held = await holdSubCustomerLoads(page)
-            await page.reload()
-            await expect(field(page, 'display_name')).toHaveValue(HARBORVIEW)
-            await expect
-                .poll(() =>
-                    held.filters.some(f =>
-                        f.replace(/\s/g, '').includes(`parent="${harborviewId}"`)
-                    )
-                )
-                .toBe(true)
-            await expect(page.getByTestId('customer-parent-help')).toBeHidden()
-            await expect.poll(() => isDisabled(parent)).toBe(true)
-            await held.release()
-            await expect(page.getByTestId('customer-parent-help')).toBeVisible()
-            await expect.poll(() => isDisabled(parent)).toBe(true)
-            await back.click()
-            await expectListShown(page)
-
-            // A failed has-sub-customers check unlocks the picker: the server's parent rule
-            // is the guard. Aspen has no sub-customers, so enabled is the only right answer.
-            await openCustomer(page, ASPEN)
-            const failing = await failSubCustomerCheck(page, aspenId)
-            await page.reload()
-            await expect(field(page, 'display_name')).toHaveValue(ASPEN)
-            await expect.poll(() => failing.failed.length).toBeGreaterThan(0)
-            await expect.poll(() => isDisabled(parent)).toBe(false)
-            await expect(page.getByTestId('customer-parent-help')).toBeHidden()
-            await failing.release()
-            await back.click()
-            await expectListShown(page)
-
-            // (11) An unknown customer id.
-            await navigateInApp(page, `${customersBase(page)}/doesnotexist000`)
-            await expect(page.getByTestId('customer-not-found')).toContainText(
-                "This customer doesn't exist or was removed"
-            )
-            const notFoundBack = page.getByTestId('customer-not-found-back')
-            await expect(notFoundBack).toHaveText('Back to customers')
-            await notFoundBack.click()
-            await expect(page.getByTestId('customers-list')).toBeVisible()
-            await expect(page.getByTestId('customer-not-found')).toBeHidden()
         })
     }
+
+    // The edit page runs the same code at both sizes, so a phone run would be a duplicate
+    // (CLAUDE.md); desktop only.
+    test('edits a seeded customer: its values, the locked picker, a reload and an unknown id', async ({
+        page,
+    }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+        await page.setViewportSize(DESKTOP)
+        const surface = page.getByTestId('customer-page')
+        const title = page.getByTestId('customer-title')
+        const back = page.getByTestId('customer-back')
+        const parent = page.getByTestId('customer-parent')
+        const parentSearch = page.getByTestId('customer-parent-search')
+        const same = page.getByTestId('form-input-shipping_address-same')
+        await openCustomersList(page)
+
+        // (9) Editing a seeded customer: its values, and the picker locked while it has
+        // sub-customers. Back keeps the list's search text.
+        await searchCustomers(page, HARBORVIEW)
+        const harborviewId = await customerIdOf(page, HARBORVIEW)
+        await openCustomer(page, HARBORVIEW)
+        await expect(page).toHaveURL(await customerPath(page, harborviewId))
+        await expect(title).toHaveText(HARBORVIEW)
+        await expect(field(page, 'display_name')).toHaveValue(HARBORVIEW)
+        // Notes live on the Notes tab only; the Details form never shows them.
+        await expect(page.getByTestId('form-field-notes')).toHaveCount(0)
+        await expect(page.getByTestId('form-input-billing_address-line1')).toHaveValue(
+            '1450 Waterfront Avenue'
+        )
+        await expect(same).toBeChecked()
+        await expect
+            .poll(() =>
+                parent.evaluate(
+                    el => el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('disabled')
+                )
+            )
+            .toBe(true)
+        await parent.click({ force: true })
+        await expect(parentSearch).toBeHidden()
+        await expect(page.getByTestId('customer-parent-help')).toHaveText(
+            'A customer with sub-customers cannot be a sub-customer.'
+        )
+        await back.click()
+        await expectListShown(page)
+        await expect(page.getByTestId('customers-search')).toHaveValue(HARBORVIEW)
+
+        // A top-level customer with no sub-customers: the picker is enabled and leaves
+        // the customer itself out.
+        await searchCustomers(page, ASPEN)
+        const aspenId = await customerIdOf(page, ASPEN)
+        await openCustomer(page, ASPEN)
+        await expect(title).toHaveText(ASPEN)
+        await expect
+            .poll(() =>
+                parent.evaluate(
+                    el => el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('disabled')
+                )
+            )
+            .toBe(false)
+        await parent.click()
+        await expect(parentSearch).toBeVisible()
+        // Northwind first: once its option shows, the search query is live, so the next
+        // term only changes the filter and cannot pass on a list still loading.
+        await parentSearch.fill('Northwind')
+        await expect(parentOption(page, NORTHWIND)).toHaveCount(1)
+        await parentSearch.fill('Aspen')
+        await expect(parentOption(page, NORTHWIND)).toHaveCount(0)
+        await expect(page.getByTestId(`customer-parent-option-${aspenId}`)).toHaveCount(0)
+        await expect(parentOption(page, ASPEN)).toHaveCount(0)
+        await page.keyboard.press('Escape')
+        await expect(parentSearch).toBeHidden()
+        await expect(surface).toBeVisible()
+        await back.click()
+        await expectListShown(page)
+
+        // (10) A reload of a customer's URL keeps it on the page, on the Details tab.
+        await openCustomer(page, ASPEN)
+        await page.reload()
+        await expect(surface).toBeVisible()
+        await expect(title).toHaveText(ASPEN)
+        await expect(page.getByTestId('customer-tab-details')).toHaveAttribute(
+            'aria-selected',
+            'true'
+        )
+        await expect(field(page, 'display_name')).toHaveValue(ASPEN)
+        await back.click()
+        await expectListShown(page)
+
+        // The picker stays locked while the has-sub-customers check loads. The check
+        // and the list's pages are held, so the form shows before either answers.
+        await openCustomer(page, HARBORVIEW)
+        const held = await holdSubCustomerLoads(page)
+        await page.reload()
+        await expect(field(page, 'display_name')).toHaveValue(HARBORVIEW)
+        await expect
+            .poll(() =>
+                held.filters.some(f => f.replace(/\s/g, '').includes(`parent="${harborviewId}"`))
+            )
+            .toBe(true)
+        await expect(page.getByTestId('customer-parent-help')).toBeHidden()
+        await expect.poll(() => isDisabled(parent)).toBe(true)
+        await held.release()
+        await expect(page.getByTestId('customer-parent-help')).toBeVisible()
+        await expect.poll(() => isDisabled(parent)).toBe(true)
+        await back.click()
+        await expectListShown(page)
+
+        // A failed has-sub-customers check unlocks the picker: the server's parent rule
+        // is the guard. Aspen has no sub-customers, so enabled is the only right answer.
+        await openCustomer(page, ASPEN)
+        const failing = await failSubCustomerCheck(page, aspenId)
+        await page.reload()
+        await expect(field(page, 'display_name')).toHaveValue(ASPEN)
+        await expect.poll(() => failing.failed.length).toBeGreaterThan(0)
+        await expect.poll(() => isDisabled(parent)).toBe(false)
+        await expect(page.getByTestId('customer-parent-help')).toBeHidden()
+        await failing.release()
+        await back.click()
+        await expectListShown(page)
+
+        // (11) An unknown customer id.
+        await navigateInApp(page, `${customersBase(page)}/doesnotexist000`)
+        await expect(page.getByTestId('customer-not-found')).toContainText(
+            "This customer doesn't exist or was removed"
+        )
+        const notFoundBack = page.getByTestId('customer-not-found-back')
+        await expect(notFoundBack).toHaveText('Back to customers')
+        await notFoundBack.click()
+        await expect(page.getByTestId('customers-list')).toBeVisible()
+        await expect(page.getByTestId('customer-not-found')).toBeHidden()
+    })
 })

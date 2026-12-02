@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // saveConnection connects an account the way a Go caller does, and returns
