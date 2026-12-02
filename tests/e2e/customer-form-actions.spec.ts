@@ -137,15 +137,6 @@ test.describe('customer-form: inactive and delete', () => {
             await expect(parentOpen.getByRole('button', { name: 'Customer actions' })).toHaveCount(
                 0
             )
-            // Keyboard on web: Enter and Space open the customer, and Tab goes from the open
-            // button to that row's menu button. The phone has no keyboard path.
-            if (sizeName === 'desktop') {
-                await openWithKey(page, parentOpen, parentId, parentName, 'Enter')
-                await openWithKey(page, parentOpen, parentId, parentName, ' ')
-                await parentOpen.focus()
-                await page.keyboard.press('Tab')
-                await expect(parentMenu).toBeFocused()
-            }
             await openMenu(page, parentId)
             await expect(menuItem(page, 'edit')).toHaveText('Edit')
             await expect(menuItem(page, 'add-sub')).toHaveText('Add sub-customer')
@@ -270,43 +261,6 @@ test.describe('customer-form: inactive and delete', () => {
             await expect(parentEntry).toBeVisible()
             await expect(inactiveLabel(subEntry)).toBeVisible()
 
-            // Offline behavior runs the same code at both sizes, so a phone run would be a
-            // duplicate (CLAUDE.md); desktop only.
-            if (sizeName === 'desktop') {
-                // (6b) Offline, a write from the menu fails at once instead of pausing: the banner
-                // says why (a refusal, with Dismiss), and the write items are enabled again.
-                await page.context().setOffline(true)
-                await chooseFromMenu(page, parentId, 'toggle-inactive')
-                await expect(banner).toBeVisible()
-                await expect(banner).toContainText(
-                    "Your change wasn't saved: the server could not be reached."
-                )
-                await expect(banner).not.toContainText(ACTIVE_SUB_REFUSAL)
-                await expect(page.getByTestId('customers-banner-dismiss')).toBeVisible()
-                await expect(inactiveLabel(parentEntry)).toHaveCount(0)
-                await openMenu(page, parentId)
-                await expect(menuItem(page, 'toggle-inactive')).toHaveText('Make inactive')
-                await expect.poll(() => isDisabled(menuItem(page, 'toggle-inactive'))).toBe(false)
-                await expect.poll(() => isDisabled(menuItem(page, 'delete'))).toBe(false)
-                await closeMenu(page)
-                await page.getByTestId('customers-banner-dismiss').click()
-                await expect(banner).toHaveCount(0)
-                // The sub-customer check needs the server, so the dialog opens online. Offline,
-                // the dialog's Delete is disabled with the reason (core's offline gate), and Cancel
-                // still closes the dialog.
-                await page.context().setOffline(false)
-                dialog = await openDeleteDialog(page, subId)
-                await expect(dialog.confirm).toHaveText('Delete')
-                await page.context().setOffline(true)
-                await expect(dialog.root).toContainText("You're offline")
-                await expect.poll(() => isDisabled(dialog.confirm)).toBe(true)
-                await expect.poll(() => isDisabled(dialog.close)).toBe(false)
-                await dialog.close.click()
-                await expect(dialog.root).toBeHidden()
-                await expect(subEntry).toBeVisible()
-                await page.context().setOffline(false)
-            }
-
             // (7) A customer with no sub-customers: the server refuses the delete while a
             // journal line names it and the customer stays; once the other tab deletes that
             // draft entry, it goes.
@@ -329,13 +283,72 @@ test.describe('customer-form: inactive and delete', () => {
             await expect(dialog.root).toBeHidden()
             await expect(parentEntry).toHaveCount(0)
             await expect(page.getByTestId('customers-no-match')).toBeVisible()
-
-            // The failed check, the delete elsewhere and the not-found message run the same
-            // code at both sizes, and the phone's menu and dialog sheets are driven above, so
-            // a phone run would be a duplicate (CLAUDE.md); desktop only.
-            if (sizeName === 'desktop') await deleteOpenCustomerElsewhere(page, prefix)
         })
     }
+
+    // The keyboard path exists on web only, and the offline, failed-check, delete-elsewhere
+    // and not-found paths run the same code at both sizes, so a phone run would be a
+    // duplicate (CLAUDE.md); desktop only.
+    test('opens a customer from the keyboard, refuses writes offline, and handles a delete elsewhere', async ({
+        page,
+    }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+        await page.setViewportSize(DESKTOP)
+        const banner = page.getByTestId('customers-banner')
+        const prefix = uniqueName('Actions keys')
+        const name = `${prefix} one`
+        await openCustomersList(page)
+        await createCustomer(page, { name })
+        await openCustomersList(page)
+        await searchCustomers(page, prefix)
+        const id = await customerIdOf(page, name)
+        const open = openButton(page, name)
+        const menu = page.getByTestId(`customer-menu-${id}`)
+        const entry = customerEntry(page, name)
+
+        // Enter and Space open the customer, and Tab goes from the open button to that
+        // row's menu button.
+        await openWithKey(page, open, id, name, 'Enter')
+        await openWithKey(page, open, id, name, ' ')
+        await open.focus()
+        await page.keyboard.press('Tab')
+        await expect(menu).toBeFocused()
+
+        // Offline, a write from the menu fails at once instead of pausing: the banner says
+        // why (a refusal, with Dismiss), and the write items are enabled again.
+        await page.context().setOffline(true)
+        await chooseFromMenu(page, id, 'toggle-inactive')
+        await expect(banner).toBeVisible()
+        await expect(banner).toContainText(
+            "Your change wasn't saved: the server could not be reached."
+        )
+        await expect(page.getByTestId('customers-banner-dismiss')).toBeVisible()
+        await expect(inactiveLabel(entry)).toHaveCount(0)
+        await openMenu(page, id)
+        await expect(menuItem(page, 'toggle-inactive')).toHaveText('Make inactive')
+        await expect.poll(() => isDisabled(menuItem(page, 'toggle-inactive'))).toBe(false)
+        await expect.poll(() => isDisabled(menuItem(page, 'delete'))).toBe(false)
+        await closeMenu(page)
+        await page.getByTestId('customers-banner-dismiss').click()
+        await expect(banner).toHaveCount(0)
+        // The sub-customer check needs the server, so the dialog opens online. Offline, the
+        // dialog's Delete is disabled with the reason (core's offline gate), and Cancel still
+        // closes the dialog.
+        await page.context().setOffline(false)
+        const dialog = await openDeleteDialog(page, id)
+        await expect(dialog.confirm).toHaveText('Delete')
+        await page.context().setOffline(true)
+        await expect(dialog.root).toContainText("You're offline")
+        await expect.poll(() => isDisabled(dialog.confirm)).toBe(true)
+        await expect.poll(() => isDisabled(dialog.close)).toBe(false)
+        await dialog.close.click()
+        await expect(dialog.root).toBeHidden()
+        await expect(entry).toBeVisible()
+        await page.context().setOffline(false)
+
+        await deleteOpenCustomerElsewhere(page, prefix)
+    })
 })
 
 // (8) The open, dirty customer is deleted in another tab: the not-found message replaces
