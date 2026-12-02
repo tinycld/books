@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // cashMonth is one stored cash month, or one month of the cash rows added up.

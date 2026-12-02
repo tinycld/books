@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The bank categorization (bank-categorize spec §4 Schema, §4 Server): a

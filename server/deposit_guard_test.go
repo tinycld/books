@@ -3,8 +3,8 @@ package books
 import (
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The deposited-item guard (bank deposit spec §3.7, Q5): the entry of a line

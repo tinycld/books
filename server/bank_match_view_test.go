@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The suggestion view (bank-match spec §3 Suggestions, §4 Schema): one row for

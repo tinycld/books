@@ -1,7 +1,7 @@
 package books
 
 import (
-	"github.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase"
 
 	"tinycld.org/core/fts"
 )

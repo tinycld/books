@@ -3,8 +3,8 @@ package books
 import (
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // invoiceOnly is the one field the link move changes on a credit memo.

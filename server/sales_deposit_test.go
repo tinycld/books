@@ -3,7 +3,7 @@ package books
 import (
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Deposit to (spec §3.3, §4.3): with "Sales deposited to" on Ask (the setting

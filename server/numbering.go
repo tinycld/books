@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // allocateNumber reserves the next number of a document type and returns it

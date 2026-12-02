@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // markReplacingPayment marks the posted payment a correction is replacing, so

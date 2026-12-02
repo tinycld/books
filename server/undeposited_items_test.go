@@ -3,7 +3,7 @@ package books
 import (
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // The undeposited items view (bank deposit spec §3.7, Q2): one row per posted

@@ -3,7 +3,7 @@ package books
 import (
 	"fmt"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Applying a credit memo to invoices (apply credit spec §3.4, §4.3): a
