@@ -9,6 +9,8 @@ import {
     TEST_USER_EMAIL,
     TEST_USER_NAME,
 } from '@tinycld/core/e2e-helpers'
+import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
+import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import {
     accessRow,
     chipOf,
@@ -20,6 +22,7 @@ import {
     setCollaboratorLevel,
     userIdOf,
 } from './books-access-helpers'
+import { openNewInvoice, pickInvoiceCustomer, pickLineProduct } from './invoice-helpers'
 import { openOtherBooksPage } from './journal-entries-helpers'
 import { openOpeningBalances } from './opening-balances-helpers'
 import { uniqueName } from './record-form-helpers'
@@ -402,6 +405,69 @@ test.describe('books-settings: Settings screens', () => {
             await revokeOverride(page, reason)
             hasOverride = false
             await expect(closed.first()).toBeVisible()
+        } finally {
+            await runRestores([
+                async () => {
+                    await formTab?.close()
+                },
+                async () => {
+                    if (hasOverride) await revokeOverride(page, reason)
+                },
+                async () => {
+                    if (hasCloseDate) await clearCloseDate(page)
+                },
+            ])
+        }
+    })
+
+    // The close date refuses an admin's post as it refuses any other. Under the refusal the
+    // admin states a reason for an override, then posts again: no post into a closed period
+    // goes through on one press. The server's rule has Go tests (posting_test.go,
+    // closed_cash_test.go); this covers the admin's way to the override from the form.
+    test('Accounting: an admin overrides the close date under a refused invoice post, then posts', async ({
+        page,
+    }) => {
+        const closeDate = '2026-06-30'
+        const reason = uniqueName('E2E post override')
+        const memo = uniqueName('Closed period invoice')
+        const customer = CUSTOMERS.find(c => c.id === CUSTOMER_IDS.harborview)?.display_name ?? ''
+        const service = PRODUCTS.find(p => p.id === PRODUCT_IDS.taxPrep)?.name ?? ''
+        await openAccounting(page)
+        let hasCloseDate = false
+        let hasOverride = false
+        let formTab: Page | undefined
+
+        try {
+            hasCloseDate = true
+            await setCloseDate(page, closeDate)
+
+            formTab = await openOtherBooksPage(page, ['entries'])
+            await openNewInvoice(formTab)
+            await pickInvoiceCustomer(formTab, customer)
+            await pickLineProduct(formTab, 0, service)
+            await formTab.getByTestId('form-input-date').fill('2026-06-15')
+            await formTab.getByTestId('form-input-memo').fill(memo)
+            await formTab.getByTestId('invoice-post').click()
+            await expect(formTab.getByTestId('invoice-error-summary')).toContainText(
+                'The books are closed through'
+            )
+            await expect(formTab.getByTestId('invoice-read-only')).toHaveCount(0)
+
+            hasOverride = true
+            await formTab.getByTestId('books-close-override-open').click()
+            await expect(formTab.getByTestId('books-settings-grant-dialog')).toBeVisible()
+            await formTab.getByTestId('books-settings-grant-reason').fill(reason)
+            await formTab.getByTestId('books-settings-grant-submit').click()
+            await expect(formTab.getByTestId('books-settings-grant-dialog')).toHaveCount(0)
+            await expect(formTab.getByTestId('books-close-override-note')).toContainText(
+                'You hold a close-date override'
+            )
+            await expect(formTab.getByTestId('books-close-override-open')).toHaveCount(0)
+
+            await formTab.getByTestId('invoice-post').click()
+            await expect(formTab.getByTestId('invoice-read-only')).toBeVisible()
+            // The override is in the Settings log, with the reason the admin gave.
+            await expect(overrideRow(page, reason)).toBeVisible()
         } finally {
             await runRestores([
                 async () => {
