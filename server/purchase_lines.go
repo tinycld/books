@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The line checks the purchase documents share (a bill, an expense, a vendor

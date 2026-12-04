@@ -3,8 +3,8 @@ package books
 import (
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // Customer statements (statements spec §3.1, §4.2, §4.8). A statement posts

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // maxLinesPerEntry keeps an entry's lines inside one back-relation expand,

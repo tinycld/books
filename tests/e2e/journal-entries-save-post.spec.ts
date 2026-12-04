@@ -266,6 +266,8 @@ test.describe('journal-entries: save and post (desktop)', () => {
         const refusal = inactiveRefusal(account)
         await makeAccountInactiveElsewhere(page, account)
 
+        // The page's timers run on a clock the test can move (see the jump below).
+        await page.clock.install()
         await page.getByTestId('entry-post').click()
 
         await expect(page.getByTestId('entry-error-summary')).toContainText(refusal)
@@ -283,6 +285,11 @@ test.describe('journal-entries: save and post (desktop)', () => {
         await expect(draft).toHaveCount(1)
         await expect(other.getByTestId(`entries-status-${await idOf(draft)}`)).toHaveText('Draft')
         await other.close()
+
+        // The store drops a written row that no live query holds, 5 seconds after the write
+        // (pbtsdb's subsetGcTime). A person reads the refusal for longer than that, so the
+        // clock jumps past it: the form must still hold its draft's rows for the next save.
+        await page.clock.fastForward(6000)
 
         // With an active account on line 2, the next Post updates that same draft.
         await fillLine(page, 1, { account: ACCOUNT_LABELS.equity })

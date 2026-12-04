@@ -4,9 +4,9 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { lowStockModel } from '../lib/dashboard-figures'
-import type { LowStockModel } from '../lib/inventory-reports-fixture'
 import { ID_ORDER } from '../lib/list-search'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import type { LowStockModel } from '../lib/low-stock'
 
 export type LowStockState = 'loading' | 'error' | 'hidden' | 'ready'
 
