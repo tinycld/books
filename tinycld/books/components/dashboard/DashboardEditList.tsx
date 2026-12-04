@@ -16,7 +16,7 @@ import {
     WIDGET_NAMES,
     type WidgetId,
 } from '../../lib/dashboard-prefs'
-import { LOW_STOCK_TEXTS } from '../../lib/inventory-reports-fixture'
+import { LOW_STOCK_TEXTS } from '../../lib/low-stock'
 import { DashboardIconButton } from './DashboardIconButton'
 
 // The name and its note take the row's room beside the controls.

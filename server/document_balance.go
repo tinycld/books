@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"slices"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // A document's balance is its open amount (receive payment spec §4.1, §4.3;

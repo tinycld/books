@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router'
 import { LoadErrorPage } from '../../components/documents/DocumentLoadError'
 import { WriteOffScreen } from '../../components/write-offs/WriteOffScreen'
 import { useDocumentRouteId } from '../../hooks/useRouteRecordId'
-import { WRITE_OFF_TEXTS } from '../../lib/write-off-fixture'
+import { WRITE_OFF_TEXTS } from '../../lib/write-off-texts'
 
 // A write-off is posted when it is made, so its route only shows it. A failed read of its
 // number shows the screen's load error with Retry.

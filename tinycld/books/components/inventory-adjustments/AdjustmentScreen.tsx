@@ -26,7 +26,7 @@ import {
     adjustmentValuesFrom,
     emptyAdjustmentLine,
 } from '../../lib/adjustment-values'
-import { INVENTORY_TEXTS } from '../../lib/inventory-adjust-fixture'
+import { INVENTORY_TEXTS } from '../../lib/inventory-texts'
 import { todayIso } from '../../lib/register-range'
 import {
     type AdjustmentRefusedSave,

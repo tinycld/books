@@ -224,15 +224,10 @@ test.describe('books-settings: Settings screens', () => {
         await expect(id(page, 'books-settings-fiscal-month')).toBeVisible()
     }
 
-    test('Accounting: fiscal year saves; close date validates, saves, asks before reopening, and clears', async ({
-        page,
-    }) => {
+    test('Accounting: fiscal year saves', async ({ page }) => {
         await openAccounting(page)
         const fiscalSave = id(page, 'books-settings-fiscal-save')
-        const dateInput = id(page, 'books-settings-close-date')
-        const closeSave = id(page, 'books-settings-close-save')
         await expect(fiscalSave).toBeDisabled()
-        let hasCloseDate = false
 
         try {
             await pickMenuItem(page, 'books-settings-fiscal-month', 'books-settings-fiscal-month-7')
@@ -240,7 +235,31 @@ test.describe('books-settings: Settings screens', () => {
             await fiscalSave.click()
             await expectSaved(page)
             await expect(fiscalSave).toBeDisabled()
+        } finally {
+            await runRestores([
+                async () => {
+                    await pickMenuItem(
+                        page,
+                        'books-settings-fiscal-month',
+                        'books-settings-fiscal-month-1'
+                    )
+                    await fiscalSave.click()
+                    await expectSaved(page)
+                    await expect(id(page, 'books-settings-fiscal-month')).toContainText('January')
+                },
+            ])
+        }
+    })
 
+    test('Accounting: close date validates, saves, asks before reopening, and clears', async ({
+        page,
+    }) => {
+        await openAccounting(page)
+        const dateInput = id(page, 'books-settings-close-date')
+        const closeSave = id(page, 'books-settings-close-save')
+        let hasCloseDate = false
+
+        try {
             await id(page, 'books-settings-close-toggle').click()
             await dateInput.fill('2026-02-30')
             await closeSave.click()
@@ -275,16 +294,6 @@ test.describe('books-settings: Settings screens', () => {
             await runRestores([
                 async () => {
                     if (hasCloseDate) await clearCloseDate(page)
-                },
-                async () => {
-                    await pickMenuItem(
-                        page,
-                        'books-settings-fiscal-month',
-                        'books-settings-fiscal-month-1'
-                    )
-                    await fiscalSave.click()
-                    await expectSaved(page)
-                    await expect(id(page, 'books-settings-fiscal-month')).toContainText('January')
                 },
             ])
         }

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The expense's guards (spec §3.5, §3.6, §4): the expense is the fifth kind of
