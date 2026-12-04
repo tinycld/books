@@ -40,6 +40,10 @@ type costMove struct {
 	Value    int64
 	ReturnOf string
 	Document string
+	// Timing marks a row that changes no stock and no cost: its Value counts
+	// in the stock value on its day and it prices nothing. The rows of one
+	// re-cost add up to zero (stockKindRecost).
+	Timing bool
 }
 
 // costLayer is stock still on hand: Qty hundredths that cost Value cents.
@@ -258,6 +262,11 @@ func (run *costRun) apply(move costMove) error {
 	// Bounded before it is added anywhere, so no sum below can wrap.
 	if move.Given && tooLarge(move.Value) {
 		return &costingError{MoveID: move.ID, Reason: costReasonValueTooLarge}
+	}
+	if move.Timing {
+		run.out.Values[move.ID] = move.Value
+		run.out.QtyAfter[move.ID] = run.qty
+		return nil
 	}
 	var err error
 	switch {

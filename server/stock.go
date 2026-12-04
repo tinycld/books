@@ -31,6 +31,11 @@ const (
 	stockKindCustomerReturn = "customer_return"
 	stockKindVendorReturn   = "vendor_return"
 	stockKindAdjustment     = "adjustment"
+	// stockKindRecost is a row of a re-cost that posted on a later day than
+	// the document it re-costs (addRecostTiming): quantity 0 and a given
+	// value. The replay prices nothing with it; it only moves a value from one
+	// day to another in the sums a report reads.
+	stockKindRecost = "recost"
 )
 
 // The tx marks of the two rows this file writes that have a guard of their
@@ -335,6 +340,7 @@ func recomputeProductStock(tx core.App, method, currency, productID string) erro
 			Value:    int64(r.GetInt("given_value")),
 			ReturnOf: r.GetString("return_of"),
 			Document: r.GetString("document"),
+			Timing:   r.GetString("kind") == stockKindRecost,
 		}
 	}
 	result, err := runCosting(method, int64(product.GetInt("cost")), moves)

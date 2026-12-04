@@ -37,7 +37,7 @@ func TestCLIInventory_DeclaredFieldsAreOnTheCollections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kinds := []string{"opening", "receipt", "sale", "customer_return", "vendor_return", "adjustment"}
+	kinds := []string{"opening", "receipt", "sale", "customer_return", "vendor_return", "adjustment", "recost"}
 	if sel, ok := col.Fields.GetByName("kind").(*core.SelectField); !ok || !slices.Equal(sel.Values, kinds) {
 		t.Errorf("books_stock_moves.kind: the CLI states %v, the collection has %v", kinds, sel)
 	}

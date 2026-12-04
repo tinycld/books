@@ -362,11 +362,14 @@ func recostDrifted(tx core.App, actor, cause string, products []string) error {
 				Value:   int64(m.GetInt("value")) - int64(m.GetInt("posted_value")),
 			}
 		}
-		_, err = newSystemAdjustment(tx, systemAdjustment{
+		recost, err := newSystemAdjustment(tx, systemAdjustment{
 			Kind: adjustmentKindRecost, Date: date, Actor: actor,
 			Source: source, Document: document, Memo: "Re-cost of " + name, Lines: lines,
 		})
 		if err != nil {
+			return err
+		}
+		if err := addRecostTiming(tx, recost, group, lines); err != nil {
 			return err
 		}
 		// The re-cost's entry is the document's on the cash basis.
@@ -375,6 +378,66 @@ func recostDrifted(tx core.App, actor, cause string, products []string) error {
 		}
 	}
 	return nil
+}
+
+// addRecostTiming writes the stock-move rows of a re-cost that posted on a
+// later day than the moves it re-costs (group, whose day is closed). The
+// replay has already given those moves their new value on their own day, but
+// the ledger takes the change on the re-cost's day. For each re-costed item
+// two rows of the kind recost, quantity 0, name the re-cost: one on the moves'
+// day that takes the change out and one on the re-cost's day that puts it in.
+// The sum of an item's move values through any day is then the ledger's, so
+// Inventory Valuation of a closed month does not change. A re-cost on the
+// moves' own day needs none. The rows never drift: their value is given and
+// recorded as posted here.
+func addRecostTiming(tx core.App, recost *core.Record, group []*core.Record, lines []adjustmentLineInput) error {
+	day, later := group[0].GetString("date"), recost.GetString("date")
+	if later == day {
+		return nil
+	}
+	var rows []stockMoveInput
+	for i, m := range group {
+		if lines[i].Value == 0 {
+			continue
+		}
+		row := stockMoveInput{
+			Product: m.GetString("product"), Kind: stockKindRecost,
+			Source: inventoryAdjustmentsCollection, Document: recost.Id, Given: true,
+			AssetAccount: m.GetString("asset_account"), OffsetAccount: m.GetString("offset_account"),
+		}
+		out, in := row, row
+		out.Date, out.Value = day, -lines[i].Value
+		in.Date, in.Value = later, lines[i].Value
+		rows = append(rows, out, in)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	if err := addStockMoves(tx, rows); err != nil {
+		return err
+	}
+	// The replay gives the rows their value and every move its value after.
+	if err := recomputeStock(tx, stockMoveProducts(group)); err != nil {
+		return err
+	}
+	written, err := documentStockMoves(tx, inventoryAdjustmentsCollection, recost.Id)
+	if err != nil {
+		return err
+	}
+	if err := markStockPosted(tx, written); err != nil {
+		return err
+	}
+	return stampStockMoveNumbers(tx, inventoryAdjustmentsCollection, recost.Id, recost.GetString("number"))
+}
+
+// removeRecostTiming deletes the rows of a voided re-cost (addRecostTiming)
+// and replays their items, so every move's value after is right again.
+func removeRecostTiming(tx core.App, recost *core.Record) error {
+	gone, err := removeStockMoves(tx, inventoryAdjustmentsCollection, recost.Id)
+	if err != nil || len(gone) == 0 {
+		return err
+	}
+	return recomputeStock(tx, stockMoveProducts(gone))
 }
 
 // recostDay is the day the re-cost of a document's moves (group, the
