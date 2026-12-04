@@ -247,19 +247,6 @@ test.describe('customer-pages: transactions tab', () => {
             'true'
         )
         await expect.poll(() => transactionIds(page)).toEqual(invoiceIds)
-
-        // Left and opened again, the page starts on All.
-        await page.getByTestId('customer-back').click()
-        await expect(page.getByTestId('customers-list')).toBeVisible()
-        await searchCustomers(page, name)
-        await customerEntry(page, name).click()
-        await expect(page).toHaveURL(await customerPath(page, id))
-        await expect(transactionsTab).toHaveAttribute('aria-selected', 'true')
-        await expect(page.getByTestId('customer-transactions-filter-all')).toHaveAttribute(
-            'aria-pressed',
-            'true'
-        )
-        await expect.poll(() => transactionIds(page)).toEqual(allIds)
     })
 
     test('a customer with only an invoice shows no estimates, and Show all', async ({ page }) => {

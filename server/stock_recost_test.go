@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // Every kind var is found by its collection; a kind missing from salesDocKinds

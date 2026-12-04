@@ -1,6 +1,6 @@
 package books
 
-import "github.com/pocketbase/pocketbase/core"
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 // bindSerializedGuard binds check on every create and update of collection,
 // inside serialized, so no other write can commit between the check and the

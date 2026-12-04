@@ -3,7 +3,7 @@ package books
 import (
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func draftTotal(t testing.TB, env *ledgerEnv, id string) int {

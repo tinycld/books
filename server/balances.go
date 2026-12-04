@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"sort"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // applyToBalances adds the posted debits and credits of one account (a line,
