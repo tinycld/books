@@ -3,7 +3,7 @@ package books
 import (
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // A mark says that Books itself writes a document's rows in this transaction.

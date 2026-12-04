@@ -1,7 +1,7 @@
 package books
 
 import (
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // The bill's forms host (tinycld/books/forms/hosts.ts) and its lines

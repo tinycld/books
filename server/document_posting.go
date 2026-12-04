@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // A document (an invoice; later a sales receipt, a bill) posts by writing a

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Go-only refusal texts of posting, voiding and correcting a sales document.

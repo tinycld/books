@@ -18,7 +18,7 @@ import {
     quantityOfText,
     valueCentsOfText,
 } from './adjustment-values'
-import { INVENTORY_TEXTS } from './inventory-adjust-fixture'
+import { INVENTORY_TEXTS } from './inventory-texts'
 import { MONEY_MALFORMED } from './product-messages'
 import { isIsoDay } from './register-range'
 

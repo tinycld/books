@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"math"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The stock rows (pb-migrations/2100000038_create_books_inventory.js). A stock move is one line of a

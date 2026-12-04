@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // cli/inventory.go declares the fields of its lists in Go, so

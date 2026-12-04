@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 )
 
 // These tests bind no ledger hooks: they post fixtures with raw saves, so they
@@ -271,4 +271,71 @@ func TestRebuildRoute_ACleanLedgerReportsAnEmptyList(t *testing.T) {
 		token: tokenFor(t, env.users.admin), want: http.StatusOK, before: bindBalanceRoutes,
 		content: []string{`"lineDrifts":[]`},
 	}.run(t, env.app)
+}
+
+func TestVerifyEntries_ACleanLedgerHasNone(t *testing.T) {
+	env := newLedgerEnv(t)
+	env.sale(t, "2026-05-01", 100)
+	posted := mustPost(t, env.app, env.sale(t, "2026-05-10", 200).Id, "")
+	if err := setStatus(env.app, posted.Id, statusVoid, ""); err != nil {
+		t.Fatal(err)
+	}
+	drifts, err := verifyEntries(env.app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(drifts) != 0 {
+		t.Errorf("entry drifts = %+v, want none on a clean ledger", drifts)
+	}
+}
+
+// A posted entry whose lines no longer balance (a damaged backup, a write
+// past the hooks). The rebuild makes the month rows equal the damaged lines,
+// so the balance and line checks are clean afterward: only the entry check
+// names the source, and it names it on every run until someone corrects it.
+func TestRebuildRoute_ReportsAnUnbalancedEntryOnEveryRun(t *testing.T) {
+	env := newLedgerEnv(t)
+	entry := mustPost(t, env.app, env.sale(t, "2026-05-10", 10000).Id, "")
+	lines := mustLines(t, env.app, entry.Id)
+	debit := lines[0]
+	if debit.GetInt("debit") == 0 {
+		debit = lines[1]
+	}
+	setLineRaw(t, env.app, debit.Id, "debit = 9999")
+
+	want := EntryDrift{Entry: entry.Id, Number: entry.GetString("number"), Status: statusPosted, Debits: 9999, Credits: 10000, Total: 10000}
+	for run := 1; run <= 2; run++ {
+		apiReq{
+			method: http.MethodPost, url: "/api/books/balances/rebuild",
+			token: tokenFor(t, env.users.admin), want: http.StatusOK, before: bindBalanceRoutes,
+			content: []string{
+				`"entryDrifts":[{"entry":"` + entry.Id + `"`, `"debits":9999`, `"credits":10000`, `"total":10000`, `"entryDriftCount":1`,
+			},
+		}.run(t, env.app)
+		drifts, err := verifyEntries(env.app)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(drifts) != 1 || drifts[0] != want {
+			t.Errorf("run %d: entry drifts = %+v, want %+v", run, drifts, want)
+		}
+	}
+}
+
+// A stored total that differs from both sums is reported too.
+func TestVerifyEntries_ReportsAWrongStoredTotal(t *testing.T) {
+	env := newLedgerEnv(t)
+	entry := mustPost(t, env.app, env.sale(t, "2026-05-10", 10000).Id, "")
+	// Raw SQL on purpose: the hooks refuse a change of a posted entry.
+	if _, err := env.app.DB().NewQuery("UPDATE books_journal_entries SET total = 500 WHERE id = {:id}").
+		Bind(dbx.Params{"id": entry.Id}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	drifts, err := verifyEntries(env.app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(drifts) != 1 || drifts[0].Debits != 10000 || drifts[0].Credits != 10000 || drifts[0].Total != 500 {
+		t.Errorf("entry drifts = %+v, want the entry with 10000, 10000 and a stored total of 500", drifts)
+	}
 }
