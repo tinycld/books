@@ -195,6 +195,12 @@ func TestReturnStock_ReturnFollowsTheRecostOfItsSale(t *testing.T) {
 		if err != nil || len(drifted) != 0 {
 			t.Errorf("%d moves still differ from the ledger (err %v), want none", len(drifted), err)
 		}
+		// Neither document is paid or applied, so on the cash basis neither
+		// its entry nor its re-cost counts yet.
+		if got := cashNet(t, e.app)[e.stock.cogs.Id]; got != 0 {
+			t.Errorf("cash-basis cost of goods sold of the unpaid invoice and the unapplied memo = %d, want 0", got)
+		}
+		requireNoCashDrift(t, e.app)
 	})
 }
 

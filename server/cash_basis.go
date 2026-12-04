@@ -186,8 +186,20 @@ type cashPayment struct {
 }
 
 // documentEntryLinesSQL selects the posted lines of one document's entries
-// and of their void reversals, in date order.
+// and of their void reversals, in date order. The entries of the re-costs of
+// the document's stock (inventory adjustments of the kind recost that name it)
+// are the document's too: a re-cost changes what the document's goods cost,
+// so it is deferred and brought back with the document.
 const documentEntryLinesSQL = `
+	WITH own AS (
+		SELECT id FROM books_journal_entries
+		WHERE document = {:doc} AND doc_type = {:type} AND origin = {:document}
+		UNION ALL
+		SELECT e.id FROM books_journal_entries e
+		JOIN books_inventory_adjustments r ON r.id = e.document
+		WHERE r.document = {:doc} AND r.source = {:collection} AND r.kind = {:recost}
+		  AND e.doc_type = {:adjustment} AND e.origin = {:document}
+	)
 	SELECT l.entry AS entry, e.status AS status, e.origin AS origin, e.number AS number,
 	       l.account AS account, CAST(l.debit AS INTEGER) AS debit, CAST(l.credit AS INTEGER) AS credit,
 	       l.date AS date, CAST(l.position AS INTEGER) AS position,
@@ -195,20 +207,20 @@ const documentEntryLinesSQL = `
 	       e.card_payment AS card_payment, e.doc_type AS doc_type
 	FROM books_journal_lines l
 	JOIN books_journal_entries e ON e.id = l.entry
-	WHERE l.posted = {:posted} AND e.doc_type = {:type} AND (
-		(e.origin = {:document} AND e.document = {:doc})
-		OR (e.origin = {:reversal} AND e.reverses != '' AND e.reverses IN (
-			SELECT id FROM books_journal_entries
-			WHERE document = {:doc} AND doc_type = {:type} AND origin = {:document})))
+	WHERE l.posted = {:posted} AND (
+		e.id IN (SELECT id FROM own)
+		OR (e.origin = {:reversal} AND e.reverses != '' AND e.reverses IN (SELECT id FROM own)))
 	ORDER BY l.date, e.sequence, e.origin, l.entry, l.position, l.id`
 
 // documentEntryLines reads the posted lines of the document's entries (origin
-// document, naming it) and of their void reversals, in date order.
+// document, naming it, and the entries of the re-costs of its stock) and of
+// their void reversals, in date order.
 func documentEntryLines(tx core.App, d cashDeferral, docID string) ([]cashSourceLine, error) {
 	var lines []cashSourceLine
 	err := tx.DB().NewQuery(documentEntryLinesSQL).Bind(dbx.Params{
 		"type": d.DocType, "doc": docID, "posted": true,
 		"document": originDocument, "reversal": originVoidReversal,
+		"collection": d.Balance.Collection, "recost": adjustmentKindRecost, "adjustment": docTypeInventoryAdjustment,
 	}).All(&lines)
 	if err != nil {
 		return nil, fmt.Errorf("books: read the entries of %s %s: %w", d.Kind, docID, err)
@@ -342,15 +354,29 @@ func wantCashRows(tx core.App, d cashDeferral, docID string) ([]cashLine, error)
 }
 
 // paymentShareRows are the rows the document's posted payments bring back over
-// its current entry's lines: the control line (the first by position, the A/P
-// or A/R line) takes each payment's amount; every other line its share, by
-// largest remainder over the cumulative amount paid.
+// its current entries' lines: the control line (the first by position of the
+// document's own entry, the A/P or A/R line) takes each payment's amount;
+// every other line its share, by largest remainder over the cumulative amount
+// paid. The lines of a re-cost's entry come after the document's own and add
+// up to zero, so they change no share of another line. A re-cost line's share
+// of a payment dated before the re-cost counts on the re-cost's day: the cost
+// was not known when the money came in, and the re-cost's day is one the
+// ledger let it post on (recostDay), so a re-cost never changes the cash basis
+// of a closed period.
 func paymentShareRows(tx core.App, d cashDeferral, docID string, current []cashSourceLine) ([]cashLine, error) {
-	if len(current) == 0 {
+	var own, recosts []cashSourceLine
+	for _, l := range current {
+		if l.DocType == d.DocType {
+			own = append(own, l)
+		} else {
+			recosts = append(recosts, l)
+		}
+	}
+	if len(own) == 0 {
 		return nil, nil
 	}
-	sort.SliceStable(current, func(i, j int) bool { return current[i].Position < current[j].Position })
-	control, others := current[0], current[1:]
+	sort.SliceStable(own, func(i, j int) bool { return own[i].Position < own[j].Position })
+	control, others := own[0], append(own[1:], recosts...)
 	// sign turns the lines' debit − credit into amounts that add up to the
 	// total: a bill credits its control line, an invoice debits it.
 	sign, total := int64(1), control.Credit
@@ -378,6 +404,9 @@ func paymentShareRows(tx core.App, d cashDeferral, docID string, current []cashS
 		r := cashLine{
 			Entry: p.Entry, PaymentEntry: p.Entry, Account: l.Account, Vendor: l.Vendor, Customer: l.Customer,
 			Date: p.Date, Memo: memoOf(p), Currency: l.Currency, CardPayment: p.CardPayment, DocType: p.DocType,
+		}
+		if l.DocType != d.DocType {
+			r.Date = max(p.Date, l.Date)
 		}
 		if signed > 0 {
 			r.Debit = signed

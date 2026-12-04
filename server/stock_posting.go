@@ -369,6 +369,10 @@ func recostDrifted(tx core.App, actor, cause string, products []string) error {
 		if err != nil {
 			return err
 		}
+		// The re-cost's entry is the document's on the cash basis.
+		if err := rebuildCashBasisOf(tx, source, document); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -414,7 +418,10 @@ func voidRecosts(tx core.App, actor, source, document string) error {
 			return err
 		}
 	}
-	return nil
+	if len(recosts) == 0 {
+		return nil
+	}
+	return rebuildCashBasisOf(tx, source, document)
 }
 
 // stockDocumentName is how a re-cost's memo names the document it re-costs:
