@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"errors"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 const partyContactsCollection = "books_party_contacts"

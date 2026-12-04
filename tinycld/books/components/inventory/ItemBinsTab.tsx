@@ -11,7 +11,7 @@ import {
 import { binLabel } from '../../lib/adjustment-read'
 import { transferText } from '../../lib/bin-list'
 import { BINS_PATH } from '../../lib/bin-route'
-import { NO_BIN } from '../../lib/inventory-adjust-fixture'
+import { NO_BIN } from '../../lib/inventory-texts'
 import { quantityText } from '../../lib/stock-display'
 import type { BooksProducts } from '../../types'
 import { TextLink } from '../payments/read-view-parts'

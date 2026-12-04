@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // docTypeDeposit is the doc type of a bank deposit's sequence and of the entry

@@ -3,7 +3,7 @@ package books
 import (
 	"context"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // documentKind is one kind of printed document, the {kind} in

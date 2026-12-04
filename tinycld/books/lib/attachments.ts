@@ -7,7 +7,7 @@
 import type { FilePreviewSource } from '@tinycld/core/file-viewer/types'
 import { formatBytes } from '@tinycld/core/lib/format-utils'
 import type { BooksAttachments } from '../types'
-import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_DOCUMENT } from './attachments-fixture'
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_DOCUMENT } from './attachment-limits'
 import type { SalesDocumentKind } from './sales-document-kinds'
 
 export const ATTACHMENTS_COLLECTION = 'books_attachments'

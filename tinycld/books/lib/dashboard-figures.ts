@@ -22,7 +22,7 @@ import {
     LOW_STOCK_TEXTS,
     type LowStockModel,
     type LowStockRow,
-} from './inventory-reports-fixture'
+} from './low-stock'
 import { amountText, formatMoney, TOO_LARGE_TEXT } from './money'
 import { monthStartOf } from './register-range'
 import { quantityText } from './stock-display'

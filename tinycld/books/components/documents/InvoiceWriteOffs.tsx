@@ -1,6 +1,6 @@
 import { useInvoiceWriteOffs } from '../../hooks/useInvoiceWriteOffs'
 import { lifecycleStatus } from '../../lib/party-transactions'
-import { WRITE_OFF_TEXTS } from '../../lib/write-off-fixture'
+import { WRITE_OFF_TEXTS } from '../../lib/write-off-texts'
 import type { DocumentReadBandRowProps } from './document-kinds'
 import {
     type LinkedDocumentRow,
