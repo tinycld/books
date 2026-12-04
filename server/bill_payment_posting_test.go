@@ -159,11 +159,7 @@ func TestBillPaymentCorrection_TakesTheNumberAndMovesTheLines(t *testing.T) {
 		[3]any{statusPosted, "1001", 40000}; got != want {
 		t.Errorf("correction status/number/total = %v, want %v", got, want)
 	}
-	old := reload(t, bp.app, billPaymentsCol, original.Id)
-	if old.GetString("status") != statusVoid || old.GetString("replaced_by") != correction.Id {
-		t.Errorf("original status %q replaced_by %q, want void and the correction %q",
-			old.GetString("status"), old.GetString("replaced_by"), correction.Id)
-	}
+	requireReplaced(t, bp.app, billPaymentsCol, original.Id, correction.Id)
 	if s := reload(t, bp.app, "books_journal_entries", original.GetString("entry")).GetString("status"); s != statusVoid {
 		t.Errorf("the original's entry status %q, want void", s)
 	}

@@ -202,14 +202,6 @@ func createDeposit(tx core.App, r *core.Record) error {
 	return checkDepositHeader(tx, nil, r)
 }
 
-// voidDepositEditable are the only fields a void changes on a posted deposit;
-// replaceDepositEditable the only fields a correction's post changes on the
-// deposit it replaces.
-var (
-	voidDepositEditable    = map[string]bool{"status": true, "voided_by": true, "voided_at": true}
-	replaceDepositEditable = map[string]bool{"status": true, "voided_by": true, "voided_at": true, "replaced_by": true}
-)
-
 // transitionDeposit is the deposit's lifecycle. stored is the row before the
 // update. A posted deposit changes only to void, and a void one never, except
 // for a link PocketBase clears because its row is gone.
@@ -230,12 +222,12 @@ func transitionDeposit(tx core.App, stored, r *core.Record, now time.Time) error
 		}
 		return postDeposit(tx, r, now)
 	case from == statusPosted && to == statusVoid && hasTxMark(tx, depositReplacingMark, r.Id):
-		if len(changedFields(stored, r, replaceDepositEditable)) > 0 {
+		if len(changedFields(stored, r, replaceEditable)) > 0 {
 			return refuse(msgDepositPostedFixed)
 		}
 		return nil
 	case from == statusPosted && to == statusVoid:
-		if len(changedFields(stored, r, voidDepositEditable)) > 0 {
+		if len(changedFields(stored, r, voidEditable)) > 0 {
 			return refuse(msgDepositPostedFixed)
 		}
 		return voidDeposit(tx, r, now)

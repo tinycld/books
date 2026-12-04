@@ -446,10 +446,8 @@ func TestDepositCorrection_VoidsTheOriginalAndKeepsItsNumber(t *testing.T) {
 	mkDepositItem(t, de.app, correction, c, 1)
 	correction = mustPostDeposit(t, de.app, correction.Id, actor)
 
+	requireReplaced(t, de.app, depositsCol, original.Id, correction.Id)
 	orig := reload(t, de.app, depositsCol, original.Id)
-	if orig.GetString("status") != statusVoid || orig.GetString("replaced_by") != correction.Id {
-		t.Errorf("original status %q replaced_by %q, want void and the correction", orig.GetString("status"), orig.GetString("replaced_by"))
-	}
 	if correction.GetString("number") != original.GetString("number") || correction.GetString("number") != "1002" {
 		t.Errorf("correction number %q, want the original's 1002", correction.GetString("number"))
 	}

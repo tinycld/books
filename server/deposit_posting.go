@@ -312,16 +312,7 @@ func refuseHeldByDeposit(tx core.App, entry *core.Record) error {
 // replaced_by. Its entry is already void (the correction's entry replaced it)
 // and its items were released before the correction's were checked.
 func voidReplacedDeposit(tx core.App, original, correction *core.Record, actor string, now time.Time) error {
-	defer setTxMark(tx, depositReplacingMark, original.Id)()
-	fresh, err := tx.FindRecordById(depositsCollection, original.Id)
-	if err != nil {
-		return err
-	}
-	fresh.Set("status", statusVoid)
-	fresh.Set("replaced_by", correction.Id)
-	fresh.Set("voided_by", actor)
-	fresh.Set("voided_at", now)
-	return tx.Save(fresh)
+	return voidReplacedRecord(tx, depositsCollection, depositReplacingMark, original, correction, actor, now)
 }
 
 // voidDeposit voids a posted deposit's entry while the deposit moves from

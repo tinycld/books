@@ -343,6 +343,7 @@ func TestPaymentCorrection_TakesTheNumberAndMovesTheApplications(t *testing.T) {
 	if corrected.GetInt("applied") != 70000 || corrected.GetInt("credited") != 0 {
 		t.Errorf("correction applied %d credited %d, want 70000 and 0", corrected.GetInt("applied"), corrected.GetInt("credited"))
 	}
+	requireReplaced(t, pe.app, "books_payments", original.Id, corrected.Id)
 	if got := nextPaymentNumber(t, pe.app); got != 1002 {
 		t.Errorf("payment sequence next_number = %d after a correction, want 1002 (no new number)", got)
 	}

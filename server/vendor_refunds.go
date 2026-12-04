@@ -198,14 +198,6 @@ func createVendorRefund(tx core.App, r *core.Record) error {
 	return checkVendorRefundHeader(tx, nil, r)
 }
 
-// replaceVendorRefundEditable are the only fields a correction's post changes
-// on the refund it replaces; voidVendorRefundEditable the only fields a void
-// changes.
-var (
-	voidVendorRefundEditable    = map[string]bool{"status": true, "voided_by": true, "voided_at": true}
-	replaceVendorRefundEditable = map[string]bool{"status": true, "voided_by": true, "voided_at": true, "replaced_by": true}
-)
-
 // transitionVendorRefund is the vendor refund's lifecycle. stored is the row
 // before the update. A posted refund changes only to void, and a void one
 // never, except for a link PocketBase clears because its row is gone.
@@ -226,12 +218,12 @@ func transitionVendorRefund(tx core.App, stored, r *core.Record, now time.Time) 
 		}
 		return postVendorRefund(tx, r, now)
 	case from == statusPosted && to == statusVoid && hasTxMark(tx, vendorRefundReplacingMark, r.Id):
-		if len(changedFields(stored, r, replaceVendorRefundEditable)) > 0 {
+		if len(changedFields(stored, r, replaceEditable)) > 0 {
 			return refuse(msgVendorRefundPostedFixed)
 		}
 		return nil
 	case from == statusPosted && to == statusVoid:
-		if len(changedFields(stored, r, voidVendorRefundEditable)) > 0 {
+		if len(changedFields(stored, r, voidEditable)) > 0 {
 			return refuse(msgVendorRefundPostedFixed)
 		}
 		return voidVendorRefund(tx, r, now)
