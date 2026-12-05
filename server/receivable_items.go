@@ -26,36 +26,64 @@ const (
 	// A write-off (w) and its void reversal change the invoice they name (wi,
 	// whose entry is wie): their line is a row of that invoice's item.
 	receivableIsWriteOff = "w.id IS NOT NULL"
-	// A manual line's item is the line itself; a reversal's line is the item
-	// of the reversed line at the same position.
+	// A line that settles another line is a row of that line's item; a
+	// manual line's item is the line itself; a reversal's line is the item
+	// of its root line (reverses_line), the line of the first entry of the
+	// reversal chain.
 	receivableLineItem = "CASE WHEN " + receivableIsWriteOff + " THEN w.invoice WHEN " + receivableIsDoc + " THEN " + receivableDocID +
-		" WHEN e.reverses != '' THEN COALESCE((SELECT rl.id FROM books_journal_lines rl WHERE rl.entry = e.reverses AND rl.position = l.position), l.id) ELSE l.id END"
+		" WHEN tl.id IS NOT NULL THEN tl.id" +
+		" WHEN l.reverses_line != '' THEN l.reverses_line ELSE l.id END"
+)
+
+// receivableLastCreditPosition is the position of the last A/R credit line of
+// l's entry: the line that holds a payment's unapplied part (paymentCredits).
+const receivableLastCreditPosition = "(SELECT MAX(pl.position) FROM books_journal_lines pl JOIN books_accounts pa ON pa.id = pl.account " +
+	"WHERE pl.entry = l.entry AND pa.type = 'accounts_receivable' AND pl.credit > 0)"
+
+// settledLineID is the id of the line that line l settles, or NULL: its own
+// settles, or, on a reversal's line, the settles of its root line (ol, joined
+// on reverses_line before settledLineJoins; a reversal does not copy settles).
+// Both line queries join that line (tl) and its entry (te) with
+// settledLineJoins, so a settling line takes the number, sequence and date of
+// the entry it settles. The item reads tl.id.
+const (
+	settledLineID    = "COALESCE(NULLIF(l.settles, ''), NULLIF(ol.settles, ''))"
+	settledLineJoins = "LEFT JOIN books_journal_lines tl ON tl.id = " + settledLineID + " " +
+		"LEFT JOIN books_journal_entries te ON te.id = tl.entry "
 )
 
 // receivableLinesSQL is one row per posted journal line on an
-// accounts-receivable account. A reversal's line belongs to the item of the
-// entry it reverses and ages from that item's due day. A write-off's line and
+// accounts-receivable account. A reversal's line belongs to the item of its
+// root line and takes the number and the due day of that line's entry (oe),
+// so the void of a reversal reopens the first entry's item at its own age. A write-off's line and
 // its void reversal's belong to the invoice it writes off, with that invoice's
-// number and due day, so the write-off settles the invoice. On the A/R line of
-// a posted payment's own entry, credit is the payment's credited (its
-// unapplied part); its applications are the other query's rows. It ends in its
-// WHERE, so a refresh adds " AND l.entry = {:entry}".
+// number and due day, so the write-off settles the invoice. A line that
+// settles another line, and its void reversal's line, belong to the settled
+// line's item, with the number of that line's entry (te) and its date as due
+// day. On the last A/R line of a posted payment's own entry, credit is the
+// payment's credited (its unapplied part, 0 when it has none); its other A/R
+// lines, one per other receivable account of the invoices it pays, give 0: its
+// applications are the other query's rows. It ends in its WHERE, so a refresh
+// adds " AND l.entry = {:entry}".
 const receivableLinesSQL = "SELECT l.id AS id, '" + receivableSourceLine + "' AS source, l.customer AS customer, l.entry AS entry, l.date AS date, l.currency AS currency, l.debit AS debit, " +
-	"CAST(CASE WHEN p.id IS NOT NULL AND l.credit > 0 THEN p.credited ELSE l.credit END AS INTEGER) AS credit, " +
+	"CAST(CASE WHEN p.id IS NULL OR l.credit = 0 THEN l.credit WHEN l.position = " + receivableLastCreditPosition + " THEN p.credited ELSE 0 END AS INTEGER) AS credit, " +
 	"CAST(" + receivableLineItem + " AS TEXT) AS item, " +
 	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN 'invoice' WHEN " + receivableIsDoc + " THEN e.doc_type ELSE 'entry' END AS TEXT) AS item_kind, " +
-	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wie.number ELSE COALESCE(r.number, e.number) END AS TEXT) AS item_number, " +
-	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wie.sequence ELSE COALESCE(r.sequence, e.sequence) END AS INTEGER) AS item_seq, " +
-	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wi.due_date WHEN " + receivableIsDoc + " AND e.doc_type = 'invoice' THEN i.due_date ELSE COALESCE(r.date, e.date) END AS TEXT) AS due_date " +
+	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wie.number ELSE COALESCE(te.number, oe.number, r.number, e.number) END AS TEXT) AS item_number, " +
+	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wie.sequence ELSE COALESCE(te.sequence, oe.sequence, r.sequence, e.sequence) END AS INTEGER) AS item_seq, " +
+	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wi.due_date WHEN " + receivableIsDoc + " AND e.doc_type = 'invoice' THEN i.due_date ELSE COALESCE(te.date, oe.date, r.date, e.date) END AS TEXT) AS due_date " +
 	"FROM books_journal_lines l " +
 	"JOIN books_accounts a ON a.id = l.account " +
 	"JOIN books_journal_entries e ON e.id = l.entry " +
 	"LEFT JOIN books_journal_entries r ON r.id = e.reverses " +
+	"LEFT JOIN books_journal_lines ol ON ol.id = l.reverses_line " +
+	"LEFT JOIN books_journal_entries oe ON oe.id = ol.entry " +
 	"LEFT JOIN books_payments p ON p.id = e.document AND e.doc_type = 'payment' AND p.entry = e.id AND p.status = 'posted' " +
 	"LEFT JOIN books_invoices i ON e.doc_type = 'invoice' AND i.id = " + receivableDocID + " " +
 	"LEFT JOIN books_write_offs w ON e.doc_type = 'write_off' AND w.id = " + receivableDocID + " " +
 	"LEFT JOIN books_invoices wi ON wi.id = w.invoice " +
 	"LEFT JOIN books_journal_entries wie ON wie.id = wi.entry " +
+	settledLineJoins +
 	"WHERE l.posted = TRUE AND a.type = 'accounts_receivable'"
 
 // receivableApplicationsSQL is one row per application of a posted payment, a

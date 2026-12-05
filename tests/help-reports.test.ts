@@ -30,6 +30,11 @@ function section(heading: string): string {
 }
 
 describe('help/reports.md', () => {
+    it('names no QuickBooks', () => {
+        expect(body).not.toBe('')
+        expect(body).not.toMatch(/quickbooks/i)
+    })
+
     it('has a title and a summary in its frontmatter', () => {
         expect(match).not.toBeNull()
         expect(frontmatter).toMatch(/^title:\s*\S+/m)
@@ -603,6 +608,23 @@ describe('help/reports.md', () => {
             expect(oneSentence(/\bphone\b/i, /\bTotal\b/, /\bfirst line of figures\b/i)).toBe(true)
         })
 
+        it('says a journal entry line can settle a line of another entry of the same customer, in one sentence', () => {
+            expect(oneSentence(/journal entry line/, /settle/, /same customer/)).toBe(true)
+        })
+
+        it('says the settled pair is one item that does not show when it adds up to 0', () => {
+            expect(aging).toMatch(/one item/)
+            expect(aging).toMatch(/does not show from the day the lines add up to 0/)
+        })
+
+        it('says the item is open again when the settling entry is voided', () => {
+            expect(oneSentence(/settling entry/, /voided/, /open again/)).toBe(true)
+        })
+
+        it('says no screen sets the link', () => {
+            expect(aging).toContain('No Books screen sets this link')
+        })
+
         it('has "a/r aging" in the frontmatter tags', () => {
             const tags = (/^tags:\s*\[(.*)\]\s*$/m.exec(frontmatter)?.[1] ?? '')
                 .split(',')
@@ -805,6 +827,25 @@ describe('help/reports.md', () => {
 
         it("names the Vendors list's Reports menu in one sentence", () => {
             expect(oneSentence(/\bReports\b/, /\bVendors list\b/, /\bA\/P Aging\b/)).toBe(true)
+        })
+
+        it('says a journal entry line can settle a line of another entry of the same vendor, in one sentence', () => {
+            expect(oneSentence(/journal entry line/, /settle/, /same vendor/, /bill line/)).toBe(
+                true
+            )
+        })
+
+        it('says the settled pair is one item that does not show when it adds up to 0', () => {
+            expect(payables).toMatch(/one item/)
+            expect(payables).toMatch(/does not show from the day the lines add up to 0/)
+        })
+
+        it('says the item is open again when the settling entry is voided', () => {
+            expect(oneSentence(/settling entry/, /voided/, /open again/)).toBe(true)
+        })
+
+        it('says no screen sets the link', () => {
+            expect(payables).toContain('No Books screen sets this link')
         })
     })
 

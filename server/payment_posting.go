@@ -4,22 +4,17 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-// markReplacingPayment marks the posted payment a correction is replacing, so
-// its own update hook lets Books set it void with replaced_by while its entry
-// is already voided by the correction's post (voidReplaced). The returned
-// func clears the mark, which belongs to the posting transaction.
-func markReplacingPayment(tx core.App, paymentID string) func() {
-	return setTxMark(tx, "payment.replacing", paymentID)
-}
-
-func isReplacingPayment(tx core.App, paymentID string) bool {
-	return hasTxMark(tx, "payment.replacing", paymentID)
-}
+// paymentReplacingMark is set while a correction's post sets its original
+// void with replaced_by (voidReplacedRecord): the payment's own update hook
+// lets that change through, though the payment's entry is already voided by
+// the correction's post (voidReplaced).
+const paymentReplacingMark = "payment.replacing"
 
 // postPayment posts a draft payment while its update moves it from draft to
 // posted, inside the update's transaction: any refusal rolls back every row
@@ -31,9 +26,10 @@ func isReplacingPayment(tx core.App, paymentID string) bool {
 // account; a correction releases its original's applications; each
 // application still names a posted invoice of the customer and is at most
 // that invoice's stored balance, read again now; the applications add up to
-// at most the amount. The entry (debit Deposit to, credit Accounts receivable,
-// both naming the customer, the payment's memo) posts through postDocument,
-// so postEntry runs every ledger rule; then the payment takes its number,
+// at most the amount. The entry (debit Deposit to, credit Accounts receivable
+// (paymentCredits), every line naming the customer, the payment's memo) posts
+// through postDocument, so postEntry runs every ledger rule; then the payment
+// takes its number,
 // applied and credited, its applications come off their invoices' balances,
 // a correction's original becomes void with replaced_by, and the cash-basis
 // rows of every invoice it or its original pays are rebuilt.
@@ -53,7 +49,7 @@ func postPayment(tx core.App, p *core.Record, now time.Time) error {
 			return err
 		}
 	}
-	applied, err := checkPaymentApplications(tx, p)
+	applied, receivables, err := checkPaymentApplications(tx, p)
 	if err != nil {
 		return err
 	}
@@ -62,7 +58,7 @@ func postPayment(tx core.App, p *core.Record, now time.Time) error {
 	if applied > amount {
 		return refuse(msgPaymentOverApplied, formatMoney(applied, currency), formatMoney(amount, currency))
 	}
-	receivable, err := ensureReceivables(tx)
+	credits, err := paymentCredits(tx, receivables, amount-applied)
 	if err != nil {
 		return err
 	}
@@ -74,10 +70,7 @@ func postPayment(tx core.App, p *core.Record, now time.Time) error {
 		Memo:       p.GetString("memo"),
 		Actor:      actor,
 		Customer:   p.GetString("customer"),
-		Lines: []postingLine{
-			{Account: p.GetString("deposit_to"), Debit: amount},
-			{Account: receivable.Id, Credit: amount},
-		},
+		Lines:      append([]postingLine{{Account: p.GetString("deposit_to"), Debit: amount}}, credits...),
 	}
 	if original != nil {
 		post.Replaces = original.GetString("entry")
@@ -152,46 +145,70 @@ func settlePaymentDeposit(tx core.App, p *core.Record) error {
 // checkPaymentApplications reads the payment's applications and each one's
 // invoice again, refuses an application whose invoice is no longer a posted
 // invoice of the payment's customer or whose amount is above that invoice's
-// stored balance (keyed applications.<position>), and returns their sum.
-func checkPaymentApplications(tx core.App, p *core.Record) (int64, error) {
+// stored balance (keyed applications.<position>), and returns their sum with
+// the amounts per Accounts receivable account the invoices are open on
+// (invoiceReceivable).
+func checkPaymentApplications(tx core.App, p *core.Record) (int64, *chartSums, error) {
 	apps, err := paymentLines(tx, invoiceBalanceKind, p.Id)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	currency := p.GetString("currency")
 	var applied int64
+	receivables := &chartSums{}
 	for _, a := range apps {
 		inv, err := tx.FindRecordById("books_invoices", a.GetString("invoice"))
 		if err != nil {
-			return 0, fmt.Errorf("books: read the invoice of a payment application: %w", err)
+			return 0, nil, fmt.Errorf("books: read the invoice of a payment application: %w", err)
 		}
 		field := applicationField(a)
 		if inv.GetString("status") != statusPosted || inv.GetString("customer") != p.GetString("customer") {
-			return 0, refuseNamedField(field, msgPaymentInvoiceNotOpen, invoiceRef(inv))
+			return 0, nil, refuseNamedField(field, msgPaymentInvoiceNotOpen, invoiceRef(inv))
 		}
 		amount, balance := int64(a.GetInt("amount")), int64(inv.GetInt("balance"))
 		if amount > balance {
-			return 0, refuseNamedField(field, msgPaymentAboveBalance, invoiceRef(inv), formatMoney(balance, currency))
+			return 0, nil, refuseNamedField(field, msgPaymentAboveBalance, invoiceRef(inv), formatMoney(balance, currency))
 		}
+		receivable, err := invoiceReceivable(tx, inv)
+		if err != nil {
+			return 0, nil, err
+		}
+		receivables.add(receivable, amount)
 		applied += amount
 	}
-	return applied, nil
+	return applied, receivables, nil
+}
+
+// paymentCredits builds the credits of a payment's entry: each application's
+// amount on the Accounts receivable account its invoice's entry debited,
+// summed per account, in chart order, as a bill payment's debits follow its
+// bills. The unapplied part names no invoice, so it goes on the first
+// receivable of the chart (created when the chart has none), added to that
+// account's line when an invoice is open on it. The line that holds it is
+// always the last one: the stored receivable rows read the payment's credited
+// from the last Accounts receivable line (receivableLinesSQL).
+func paymentCredits(tx core.App, receivables *chartSums, unapplied int64) ([]postingLine, error) {
+	credits := receivables.lines(creditLine)
+	if unapplied == 0 {
+		return credits, nil
+	}
+	receivable, err := ensureReceivables(tx)
+	if err != nil {
+		return nil, err
+	}
+	last := creditLine(receivable.Id, unapplied)
+	if i := slices.IndexFunc(credits, func(l postingLine) bool { return l.Account == receivable.Id }); i >= 0 {
+		last.Credit += credits[i].Credit
+		credits = slices.Delete(credits, i, i+1)
+	}
+	return append(credits, last), nil
 }
 
 // voidReplacedPayment sets the original of a posted correction void with
 // replaced_by. Its entry is already void (the correction's entry replaced it)
 // and its applications were released before the correction's were checked.
 func voidReplacedPayment(tx core.App, original, correction *core.Record, actor string, now time.Time) error {
-	defer markReplacingPayment(tx, original.Id)()
-	fresh, err := tx.FindRecordById(paymentsCollection, original.Id)
-	if err != nil {
-		return err
-	}
-	fresh.Set("status", statusVoid)
-	fresh.Set("replaced_by", correction.Id)
-	fresh.Set("voided_by", actor)
-	fresh.Set("voided_at", now)
-	return tx.Save(fresh)
+	return voidReplacedRecord(tx, paymentsCollection, paymentReplacingMark, original, correction, actor, now)
 }
 
 // voidPayment voids a posted payment's entry while the payment moves from

@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // A bill's balance (pay-bills spec §4.1, §4.3, Q22) and the rules a bill

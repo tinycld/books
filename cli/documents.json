@@ -83,7 +83,7 @@
                     "parent": "entry",
                     "sort": "position,id",
                     "max": 1000,
-                    "omit": ["entry", "position", "posted", "date", "currency", "card_payment", "doc_type"],
+                    "omit": ["entry", "position", "posted", "date", "currency", "card_payment", "doc_type", "settles", "reverses_line"],
                     "fields": [
                         { "name": "account", "type": "id", "ref": "accounts", "required": true, "help": "the account of the line" },
                         { "name": "debit", "type": "integer", "help": "the debit, in cents; a line has a debit or a credit" },
@@ -1118,7 +1118,7 @@
                     "parent": "entry",
                     "sort": "position,id",
                     "max": 2,
-                    "omit": ["entry", "position", "posted", "date", "currency", "card_payment", "doc_type", "customer", "vendor"],
+                    "omit": ["entry", "position", "posted", "date", "currency", "card_payment", "doc_type", "customer", "vendor", "settles", "reverses_line"],
                     "fields": [
                         { "name": "account", "type": "id", "ref": "accounts", "required": true, "help": "line 1: the account the money leaves; line 2: the account it goes to. A bank, credit card, asset, liability or equity account" },
                         { "name": "debit", "type": "integer", "help": "the amount, in cents, on line 2: the account the money goes to" },

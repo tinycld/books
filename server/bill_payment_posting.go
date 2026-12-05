@@ -4,12 +4,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // maxEntryMemo is the most characters a journal entry's memo holds (the
@@ -177,45 +176,28 @@ func checkBillPaymentLines(tx core.App, p *core.Record) ([]*core.Record, []*core
 	return lines, bills, nil
 }
 
-// billPayable is one Accounts payable account a paid bill credited.
-type billPayable struct {
-	ID     string `db:"id"`
-	Number string `db:"number"`
-}
-
 // billPaymentEntryLines builds the debits of a bill payment's entry: each
 // line's amount on the Accounts payable account its bill's entry credited,
 // summed per account, in chart order. It returns them with the payment's
 // total, the sum of the lines.
 func billPaymentEntryLines(tx core.App, lines, bills []*core.Record) ([]postingLine, int64, error) {
-	sums := map[string]int64{}
-	var payables []billPayable
+	var payables chartSums
 	var total int64
 	for i, l := range lines {
 		payable, err := billPayableOf(tx, bills[i])
 		if err != nil {
 			return nil, 0, err
 		}
-		if _, seen := sums[payable.ID]; !seen {
-			payables = append(payables, payable)
-		}
 		amount := int64(l.GetInt("amount"))
-		sums[payable.ID] += amount
+		payables.add(payable, amount)
 		total += amount
 	}
-	slices.SortFunc(payables, func(a, b billPayable) int {
-		return compareChartOrder(a.Number, a.ID, b.Number, b.ID)
-	})
-	debits := make([]postingLine, len(payables))
-	for i, a := range payables {
-		debits[i] = postingLine{Account: a.ID, Debit: sums[a.ID]}
-	}
-	return debits, total, nil
+	return payables.lines(debitLine), total, nil
 }
 
 // billPayableOf is the Accounts payable account the bill's entry credited.
-func billPayableOf(tx core.App, bill *core.Record) (billPayable, error) {
-	var payable billPayable
+func billPayableOf(tx core.App, bill *core.Record) (chartAccount, error) {
+	var payable chartAccount
 	err := tx.DB().NewQuery(`
 		SELECT a.id AS id, a.number AS number
 		FROM books_journal_lines l
@@ -250,16 +232,7 @@ func billPaymentMemo(bills []*core.Record) string {
 // replaced_by. Its entry is already void (the correction's entry replaced it)
 // and its lines were released before the correction's were checked.
 func voidReplacedBillPayment(tx core.App, original, correction *core.Record, actor string, now time.Time) error {
-	defer setTxMark(tx, billPaymentReplacingMark, original.Id)()
-	fresh, err := tx.FindRecordById(billPaymentsCollection, original.Id)
-	if err != nil {
-		return err
-	}
-	fresh.Set("status", statusVoid)
-	fresh.Set("replaced_by", correction.Id)
-	fresh.Set("voided_by", actor)
-	fresh.Set("voided_at", now)
-	return tx.Save(fresh)
+	return voidReplacedRecord(tx, billPaymentsCollection, billPaymentReplacingMark, original, correction, actor, now)
 }
 
 // voidBillPayment voids a posted bill payment's entry while the payment moves

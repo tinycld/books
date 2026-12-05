@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"tinycld.org/core/reports"
 )
@@ -57,8 +57,9 @@ type glScaleBook struct {
 }
 
 // writeGLScaleBook writes size's book, moves each income line to one of
-// glIncomeAccounts new income accounts (by its row number, so every month of
-// every account has lines), and stores the monthly balances as posting does.
+// glIncomeAccounts new income accounts (by its row number). A small book can
+// leave an account with no line in a month, so a run must pick its account
+// with stSmallIncomeFirst. The writer also stores the monthly balances as posting does.
 // The bulk writer writes no balance rows.
 func writeGLScaleBook(t *testing.T, size arSize) glScaleBook {
 	t.Helper()

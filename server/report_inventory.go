@@ -23,6 +23,7 @@ func stockMoveKindOptions() []reports.Option {
 		{Value: stockKindCustomerReturn, Label: "Customer return"},
 		{Value: stockKindVendorReturn, Label: "Vendor return"},
 		{Value: stockKindAdjustment, Label: "Adjustment"},
+		{Value: stockKindRecost, Label: "Re-cost"},
 	}
 }
 

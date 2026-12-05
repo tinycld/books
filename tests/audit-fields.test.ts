@@ -330,6 +330,13 @@ describe('the deposit fields', () => {
         expect(line?.description?.label).toBe('Description')
     })
 
+    it('labels the settled line of a journal line as an id, since it is shown as one', () => {
+        expect(AUDIT_FIELDS.books_journal_lines?.settles).toMatchObject({
+            label: 'Settles line (id)',
+            kind: 'text',
+        })
+    })
+
     it('reads an entry of type deposit as "Deposit"', () => {
         expect(DOC_TYPE).toContainEqual({ value: 'deposit', label: 'Deposit' })
         const options = AUDIT_FIELDS.books_journal_entries?.doc_type?.options ?? []

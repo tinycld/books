@@ -2,7 +2,7 @@ import type {
     AdjustmentDeleteDialogState,
     AdjustmentVoidDialogState,
 } from '../../hooks/useAdjustmentReadActions'
-import { INVENTORY_TEXTS } from '../../lib/inventory-adjust-fixture'
+import { INVENTORY_TEXTS } from '../../lib/inventory-texts'
 import { DeleteDraftDialog } from '../entries/DeleteDraftDialog'
 
 /**

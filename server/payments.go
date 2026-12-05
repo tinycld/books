@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // docTypePayment is the doc type of a received payment's sequence and of the
@@ -177,13 +177,6 @@ func createPayment(tx core.App, r *core.Record) error {
 	return checkPaymentHeader(tx, nil, r)
 }
 
-// replacePaymentEditable are the only fields a correction's post changes on
-// the payment it replaces; voidPaymentEditable the only fields a void changes.
-var (
-	voidPaymentEditable    = map[string]bool{"status": true, "voided_by": true, "voided_at": true}
-	replacePaymentEditable = map[string]bool{"status": true, "voided_by": true, "voided_at": true, "replaced_by": true}
-)
-
 // transitionPayment is the payment's lifecycle. stored is the row before the
 // update.
 func transitionPayment(tx core.App, stored, r *core.Record, now time.Time) error {
@@ -202,13 +195,13 @@ func transitionPayment(tx core.App, stored, r *core.Record, now time.Time) error
 			return err
 		}
 		return postPayment(tx, r, now)
-	case from == statusPosted && to == statusVoid && isReplacingPayment(tx, r.Id):
-		if len(changedFields(stored, r, replacePaymentEditable)) > 0 {
+	case from == statusPosted && to == statusVoid && hasTxMark(tx, paymentReplacingMark, r.Id):
+		if len(changedFields(stored, r, replaceEditable)) > 0 {
 			return refuse(msgPaymentNotDraft)
 		}
 		return nil
 	case from == statusPosted && to == statusVoid:
-		if len(changedFields(stored, r, voidPaymentEditable)) > 0 {
+		if len(changedFields(stored, r, voidEditable)) > 0 {
 			return refuse(msgPaymentNotDraft)
 		}
 		return voidPayment(tx, r, now)

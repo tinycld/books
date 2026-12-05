@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // The requests of `tinycld books reconcile` (cli/reconcile*.go), sent to the

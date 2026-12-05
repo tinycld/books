@@ -76,6 +76,8 @@ function lineRow(id: string, entry: string, position: number): BooksJournalLines
         memo: '',
         customer: '',
         vendor: '',
+        settles: '',
+        reverses_line: '',
         position,
         posted: false,
         date: '2026-10-12',

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Posted entries are immutable (spec, Ledger rules). Books refuses a change;

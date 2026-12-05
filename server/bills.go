@@ -1,7 +1,7 @@
 package books
 
 import (
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // The bill's forms host (tinycld/books/forms/hosts.ts) and its lines
@@ -92,7 +92,10 @@ var billKind = salesDocKind{
 	},
 	CheckHeader: checkBillHeader,
 	CheckLine:   checkBillLine,
-	CreditAccount: func(tx core.App, _ *core.Record) (string, error) {
+	CreditAccount: func(tx core.App, doc *core.Record) (string, error) {
+		if kept, err := correctionControlAccount(tx, billsCollection, doc, billPayableOf); err != nil || kept != "" {
+			return kept, err
+		}
 		payable, err := ensurePayables(tx)
 		if err != nil {
 			return "", err

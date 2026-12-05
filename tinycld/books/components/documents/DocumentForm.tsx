@@ -84,6 +84,7 @@ import { DeleteDraftDialog } from '../entries/DeleteDraftDialog'
 import { DiscardDialog } from '../entries/DiscardDialog'
 import { EntryBackLink } from '../entries/EntryHeader'
 import { EntryLeaveContext } from '../entries/EntryLeaveContext'
+import { CloseOverrideAction } from '../settings/CloseOverrideAction'
 import { AttachmentsSection } from './AttachmentsSection'
 import {
     DocumentActionBar,
@@ -646,14 +647,17 @@ function ErrorSummary({
     const message = formErrors.root?.server?.message ?? lineCountMessage
     const errors = rootErrorOnly({ root: { message } })
     return (
-        <FormErrorSummary
-            errors={errors}
-            isEnabled={message !== undefined}
-            variant="destructive"
-            title={null}
-            showFieldNames={false}
-            testID={testID}
-        />
+        <>
+            <FormErrorSummary
+                errors={errors}
+                isEnabled={message !== undefined}
+                variant="destructive"
+                title={null}
+                showFieldNames={false}
+                testID={testID}
+            />
+            <CloseOverrideAction message={message} />
+        </>
     )
 }
 

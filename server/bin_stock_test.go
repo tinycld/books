@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // Inventory-adjust spec §3.1 and §4: books_bin_stock holds the quantity of each

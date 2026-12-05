@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // maxLinesPerEntry keeps an entry's lines inside one back-relation expand,
@@ -70,6 +70,9 @@ func postEntry(tx core.App, entry *core.Record, now time.Time) error {
 	}
 	total, err := validateLines(tx, entry, lines, reversed != nil)
 	if err != nil {
+		return err
+	}
+	if err := checkSettles(tx, entry, lines); err != nil {
 		return err
 	}
 	if err := checkOpeningLines(tx, entry, lines); err != nil {

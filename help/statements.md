@@ -12,6 +12,8 @@ To send statements to your customers, open the New menu and choose **Statement**
 - **Balance forward** shows the customer's balance before the period as one line, then each charge, payment and credit of the period with the balance after it, then the amount due on the last day. Use it when the customer pays a running balance and wants to see what changed in the period.
 - **Open items** shows each invoice, payment or credit that is still open on the statement date, by due date, then the amount due and an aging line (Current, 1 - 30, 31 - 60, 61 - 90, 91 and over). Use it when the customer pays invoice by invoice and wants to see what is still open and how late it is.
 
+On an Open items statement, a journal entry line that another journal entry line settles in full does not show, and a line that is settled in part shows what is still open. See the A/R Aging in [Reports](help://books:reports).
+
 A sub-customer gets its own statement. A parent's statement shows the parent's own lines only.
 
 ## Set the dates
