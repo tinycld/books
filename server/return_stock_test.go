@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // returnStockEnv is the refund receipt environment (which holds the credit
@@ -195,6 +195,12 @@ func TestReturnStock_ReturnFollowsTheRecostOfItsSale(t *testing.T) {
 		if err != nil || len(drifted) != 0 {
 			t.Errorf("%d moves still differ from the ledger (err %v), want none", len(drifted), err)
 		}
+		// Neither document is paid or applied, so on the cash basis neither
+		// its entry nor its re-cost counts yet.
+		if got := cashNet(t, e.app)[e.stock.cogs.Id]; got != 0 {
+			t.Errorf("cash-basis cost of goods sold of the unpaid invoice and the unapplied memo = %d, want 0", got)
+		}
+		requireNoCashDrift(t, e.app)
 	})
 }
 
@@ -332,4 +338,45 @@ func TestReturnStock_RepointReadsTheReturnsOfAllGoneMovesOnce(t *testing.T) {
 	if sixGoneSelects != twoGoneSelects {
 		t.Errorf("%d SELECTs for 6 gone moves, %d for 2 gone moves: want the same count", sixGoneSelects, twoGoneSelects)
 	}
+}
+
+// A credit memo for both lines of an invoice gives back the cost of both: the
+// units of one product left on two invoice lines at two costs.
+func TestReturnStock_FullReturnOfTwoLinesRestoresTheWholeCost(t *testing.T) {
+	e := newReturnStockEnv(t, costingFIFO)
+	e.stock.mustAdjust(t, "2026-07-01", e.stock.stockIn(1, 100))
+	e.stock.mustAdjust(t, "2026-07-02", e.stock.stockIn(1, 300))
+	inv, err := newInvoice(e.app, e.customer, map[string]any{"date": "2026-07-03", "due_date": "2026-07-03"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mkInvoiceLine(t, e.app, inv, 0, item(e.stock.widget, 1, 2000, false))
+	mkInvoiceLine(t, e.app, inv, 1, item(e.stock.widget, 1, 2000, false))
+	inv = mustPostInvoice(t, e.app, inv.Id, e.users.bookkeeper.Id)
+
+	memo := e.returnedOn(t, "2026-07-04", 2, inv)
+	if got := returnMove(t, e.app, "books_credit_memos", memo).GetInt("value"); got != 400 {
+		t.Errorf("the full return restores %d cents, want 400", got)
+	}
+	requireOnHand(t, e.app, e.stock.widget, 2, 400)
+	requireNoDrift(t, e.app)
+}
+
+// Three credit memos of one unit each give back the whole cost of a sale of
+// three units: the last one takes the cents that are left.
+func TestReturnStock_SeparateReturnsAddUpToTheCostOfTheSale(t *testing.T) {
+	eachReturnMethod(t, func(t *testing.T, e *returnStockEnv, _ string) {
+		e.stock.mustAdjust(t, "2026-07-01", e.stock.stockIn(3, 100))
+		inv := e.soldOn(t, "2026-07-02", 3, nil)
+		got := 0
+		for range 3 {
+			memo := e.returnedOn(t, "2026-07-03", 1, inv)
+			got += returnMove(t, e.app, "books_credit_memos", memo).GetInt("value")
+		}
+		if got != 100 {
+			t.Errorf("three one-unit returns restore %d cents of the original 100", got)
+		}
+		requireOnHand(t, e.app, e.stock.widget, 3, 100)
+		requireNoDrift(t, e.app)
+	})
 }

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"math"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The stock rows (pb-migrations/2100000038_create_books_inventory.js). A stock move is one line of a
@@ -31,6 +31,11 @@ const (
 	stockKindCustomerReturn = "customer_return"
 	stockKindVendorReturn   = "vendor_return"
 	stockKindAdjustment     = "adjustment"
+	// stockKindRecost is a row of a re-cost that posted on a later day than
+	// the document it re-costs (addRecostTiming): quantity 0 and a given
+	// value. The replay prices nothing with it; it only moves a value from one
+	// day to another in the sums a report reads.
+	stockKindRecost = "recost"
 )
 
 // The tx marks of the two rows this file writes that have a guard of their
@@ -48,13 +53,17 @@ const (
 	msgStockValueBelowZero = "The value of %s cannot go below zero on %s."
 	msgStockValueTooLarge  = "The value of %s is too large to keep on %s."
 	msgStockNotInventory   = "%s is not an Inventory item."
+	// A decrease at a given cost (an imported one) that the stock cannot give.
+	msgGivenRemovalAbove   = "%s cannot leave stock at a given cost above zero on %s."
+	msgGivenRemovalNoStock = "%s has less stock on %s than the quantity that leaves at a given cost."
+	msgGivenRemovalValue   = "The last stock of %s leaves on %s at a cost other than the stock's value."
 )
 
 // stockMoveInput is a move a document asks for. Qty is in hundredths of a
 // unit, signed (costMove). Source is the document's collection, Document its
 // id and Line its line's id. A Given move carries Value; the engine prices
-// every other one, a return at the cost of the removal ReturnOf names (a stock
-// move's id). AssetAccount is the product's inventory asset account and
+// every other one, a return at the cost of the sale ReturnOf names (the id of
+// one stock move of that sale). AssetAccount is the product's inventory asset account and
 // OffsetAccount the other side of the move's value (cost of goods sold, or an
 // adjustment's account), both as they are when the document posts. Bin is the
 // bin location the quantity goes to or comes from when BinNamed is set ("" is
@@ -334,6 +343,8 @@ func recomputeProductStock(tx core.App, method, currency, productID string) erro
 			Given:    r.GetBool("given"),
 			Value:    int64(r.GetInt("given_value")),
 			ReturnOf: r.GetString("return_of"),
+			Document: r.GetString("document"),
+			Timing:   r.GetString("kind") == stockKindRecost,
 		}
 	}
 	result, err := runCosting(method, int64(product.GetInt("cost")), moves)
@@ -401,6 +412,12 @@ func stockRefusal(product, move *core.Record, refused *costingError) error {
 		return refuse(msgStockValueBelowZero, name, day)
 	case costReasonValueTooLarge:
 		return refuse(msgStockValueTooLarge, name, day)
+	case costReasonGivenRemoval:
+		return refuse(msgGivenRemovalAbove, name, day)
+	case costReasonGivenRemovalNoStock:
+		return refuse(msgGivenRemovalNoStock, name, day)
+	case costReasonGivenRemovalValue:
+		return refuse(msgGivenRemovalValue, name, day)
 	}
 	return refused
 }

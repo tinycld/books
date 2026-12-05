@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // postWriteOff posts a write-off while it is created, inside the create's
@@ -36,7 +36,7 @@ func postWriteOff(tx core.App, r, invoice *core.Record, now time.Time) error {
 		Customer:   customer,
 		Lines: []postingLine{
 			{Account: r.GetString("account"), Debit: amount},
-			{Account: receivable, Credit: amount},
+			{Account: receivable.ID, Credit: amount},
 		},
 	})
 	if err != nil {
@@ -54,23 +54,21 @@ func postWriteOff(tx core.App, r, invoice *core.Record, now time.Time) error {
 // invoiceReceivable is the Accounts receivable account the invoice's entry
 // debited: the write-off credits the receivable the invoice is open on, which
 // need not be the first one of the chart.
-func invoiceReceivable(tx core.App, invoice *core.Record) (string, error) {
-	var row struct {
-		Account string `db:"account"`
-	}
+func invoiceReceivable(tx core.App, invoice *core.Record) (chartAccount, error) {
+	var receivable chartAccount
 	err := tx.DB().NewQuery(`
-		SELECT l.account AS account FROM books_journal_lines l
+		SELECT a.id AS id, a.number AS number FROM books_journal_lines l
 		JOIN books_accounts a ON a.id = l.account
 		WHERE l.entry = {:entry} AND a.type = 'accounts_receivable' AND l.debit > 0
 		ORDER BY l.position, l.id LIMIT 1`).
-		Bind(dbx.Params{"entry": invoice.GetString("entry")}).One(&row)
+		Bind(dbx.Params{"entry": invoice.GetString("entry")}).One(&receivable)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("books: the entry of invoice %s debits no Accounts receivable account", invoice.Id)
+		return receivable, fmt.Errorf("books: the entry of invoice %s debits no Accounts receivable account", invoice.Id)
 	}
 	if err != nil {
-		return "", fmt.Errorf("books: read the receivable of invoice %s: %w", invoice.Id, err)
+		return receivable, fmt.Errorf("books: read the receivable of invoice %s: %w", invoice.Id, err)
 	}
-	return row.Account, nil
+	return receivable, nil
 }
 
 // voidWriteOff voids a posted write-off's entry while the write-off moves from

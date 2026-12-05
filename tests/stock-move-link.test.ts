@@ -120,8 +120,8 @@ describe('moveKindsOf', () => {
         expect(kindsOf('Returns')).toEqual(['customer_return', 'vendor_return'])
     })
 
-    it('keeps the adjustments and the opening stock under Adjustments', () => {
-        expect(kindsOf('Adjustments')).toEqual(['adjustment', 'opening'])
+    it('keeps the adjustments, the opening stock and the re-cost rows under Adjustments', () => {
+        expect(kindsOf('Adjustments')).toEqual(['adjustment', 'opening', 'recost'])
     })
 
     it('filters nothing under All', () => {
@@ -137,6 +137,7 @@ describe('moveKindsOf', () => {
             'customer_return',
             'opening',
             'receipt',
+            'recost',
             'sale',
             'vendor_return',
         ])

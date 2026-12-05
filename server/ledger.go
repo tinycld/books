@@ -1,6 +1,6 @@
 package books
 
-import "github.com/pocketbase/pocketbase/core"
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 // registerLedger binds every ledger rule the server enforces. Model hooks
 // (OnRecordCreate/Update/Delete), not request hooks, wherever the rule

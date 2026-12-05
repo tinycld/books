@@ -76,7 +76,7 @@ function escapeRegExp(text: string): string {
 }
 
 test.describe('email-share: public invoice page', () => {
-    test('Copy customer link opens the invoice; a paid one says so; a wrong link is refused', async ({
+    test('Copy customer link opens the invoice, which follows a payment and a write-off', async ({
         page,
         browser,
     }) => {
@@ -178,34 +178,6 @@ test.describe('email-share: public invoice page', () => {
         } finally {
             await broken.close()
         }
-
-        // The seeded invoice paid in full.
-        const paid = await seededPaidInvoice(page)
-        const paidPage = await openInvoicePublicPage(browser, invoiceLinkOf(page, paid.token))
-        try {
-            const q = paidPage.page
-            await expect(q.getByTestId('invoice-public-paid')).toHaveText('Paid in full')
-            await expect(q.getByTestId('invoice-public-total')).toHaveText(`Total ${paid.total}`)
-            await expect(q.getByTestId('invoice-public-balance')).toHaveCount(0)
-        } finally {
-            await paidPage.close()
-        }
-
-        // A token of 43 characters that no invoice has.
-        expect(UNKNOWN_INVOICE_TOKEN).toMatch(/^[A-Za-z0-9_-]{43}$/)
-        const wrong = await openInvoicePublicPage(
-            browser,
-            invoiceLinkOf(page, UNKNOWN_INVOICE_TOKEN)
-        )
-        try {
-            const q = wrong.page
-            const notFound = q.getByTestId('invoice-public-not-found')
-            await expect(notFound).toContainText('This link is not valid.')
-            await expect(notFound).toContainText('Ask the business that sent it for a new link.')
-            await expect(q.getByTestId('invoice-public')).toHaveCount(0)
-        } finally {
-            await wrong.close()
-        }
     })
 
     test('a void invoice and a replaced invoice', async ({ page, browser }) => {
@@ -273,6 +245,41 @@ test.describe('email-share: public invoice page', () => {
             await expect(q.getByTestId('invoice-public-balance')).toHaveText('$425.00')
         } finally {
             await oldPage.close()
+        }
+    })
+
+    test('a paid invoice says Paid in full, and a wrong link is refused', async ({
+        page,
+        browser,
+    }) => {
+        await openBooks(page, DESKTOP)
+
+        // The seeded invoice paid in full.
+        const paid = await seededPaidInvoice(page)
+        const paidPage = await openInvoicePublicPage(browser, invoiceLinkOf(page, paid.token))
+        try {
+            const q = paidPage.page
+            await expect(q.getByTestId('invoice-public-paid')).toHaveText('Paid in full')
+            await expect(q.getByTestId('invoice-public-total')).toHaveText(`Total ${paid.total}`)
+            await expect(q.getByTestId('invoice-public-balance')).toHaveCount(0)
+        } finally {
+            await paidPage.close()
+        }
+
+        // A token of 43 characters that no invoice has.
+        expect(UNKNOWN_INVOICE_TOKEN).toMatch(/^[A-Za-z0-9_-]{43}$/)
+        const wrong = await openInvoicePublicPage(
+            browser,
+            invoiceLinkOf(page, UNKNOWN_INVOICE_TOKEN)
+        )
+        try {
+            const q = wrong.page
+            const notFound = q.getByTestId('invoice-public-not-found')
+            await expect(notFound).toContainText('This link is not valid.')
+            await expect(notFound).toContainText('Ask the business that sent it for a new link.')
+            await expect(q.getByTestId('invoice-public')).toHaveCount(0)
+        } finally {
+            await wrong.close()
         }
     })
 

@@ -3,7 +3,7 @@ package books
 import (
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Posting writes each month row's first day, verify finds a row whose first

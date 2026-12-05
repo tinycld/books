@@ -104,6 +104,8 @@ function line(seed: LineSeed, parent: BooksJournalEntries): BooksJournalLines {
         memo: '',
         customer: '',
         vendor: '',
+        settles: '',
+        reverses_line: '',
         position: 0,
         posted: isPosted,
         date: isPosted ? parent.date : '',

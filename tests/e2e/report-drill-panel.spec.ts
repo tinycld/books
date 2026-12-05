@@ -111,7 +111,6 @@ async function openStatementTo(page: Page, account: string): Promise<void> {
 test.describe('report-drill-down: panel', () => {
     test('a figure opens its lines in the panel beside the statement, and a second figure replaces them', async ({
         page,
-        browser,
     }) => {
         await startBooks(page)
         const expense = accountName('TD P10 expense')
@@ -180,33 +179,6 @@ test.describe('report-drill-down: panel', () => {
             .toEqual({ leftOfPanel: true, wide: true })
         await expect(await cellOf(page, 'amount', expense)).toHaveAttribute('aria-selected', 'true')
 
-        // A second browser context signed in as the same user posts through its own
-        // session, so the line reaches the panel and the statement through the server.
-        const otherContext = await browser.newContext()
-        try {
-            const other = await otherContext.newPage()
-            await startBooks(other)
-            await openEntriesFromSidebar(other)
-            await postExpense(other, expense, '15.00')
-        } finally {
-            await otherContext.close()
-        }
-        // The statement (the Profit and Loss) is live: it shows the post with no press
-        // and has no band. Transaction Detail in the panel is not live: its own Refresh
-        // brings the line in.
-        await expect
-            .poll(async () => figureDigits(await figureText(page, 'amount', expense)))
-            .toBe('215.00')
-        await expect(manualBand(page).band).toHaveCount(0)
-        await refreshReport(page, 'report-drill')
-        const live = await snapshotWhen(
-            page,
-            p => tdSnapshot(p, drillPanel(p)),
-            s => tdLinesOf(s, expense).length === 3,
-            `${expense}'s third line in the panel after Refresh`
-        )
-        expect(figureDigits(tdSubtotalOf(live, expense)?.cells.amount)).toBe('215.00')
-
         // Total Expenses sits under every expense account of the shared DB: fold the
         // section so its total row is mounted.
         await rowOf(page, EXPENSES).click()
@@ -250,6 +222,54 @@ test.describe('report-drill-down: panel', () => {
             'aria-selected',
             'true'
         )
+    })
+
+    test('a post elsewhere shows in the live statement at once, and in the panel after Refresh', async ({
+        page,
+        browser,
+    }) => {
+        await startBooks(page)
+        const expense = accountName('TD P10 live')
+        await createExpenseAccount(page, expense)
+        await openEntriesFromSidebar(page)
+        await postExpense(page, expense, '120.00')
+
+        await openStatementTo(page, expense)
+        await pressFigure(page, 'amount', expense)
+        await expect(drillPanel(page)).toBeVisible()
+        await snapshotWhen(
+            page,
+            p => tdSnapshot(p, drillPanel(p)),
+            s => tdLinesOf(s, expense).length === 1,
+            `${expense}'s line in the panel`
+        )
+
+        // A second browser context signed in as the same user posts through its own
+        // session, so the line reaches the panel and the statement through the server.
+        const otherContext = await browser.newContext()
+        try {
+            const other = await otherContext.newPage()
+            await startBooks(other)
+            await openEntriesFromSidebar(other)
+            await postExpense(other, expense, '15.00')
+        } finally {
+            await otherContext.close()
+        }
+        // The statement (the Profit and Loss) is live: it shows the post with no press
+        // and has no band. Transaction Detail in the panel is not live: its own Refresh
+        // brings the line in.
+        await expect
+            .poll(async () => figureDigits(await figureText(page, 'amount', expense)))
+            .toBe('135.00')
+        await expect(manualBand(page).band).toHaveCount(0)
+        await refreshReport(page, 'report-drill')
+        const live = await snapshotWhen(
+            page,
+            p => tdSnapshot(p, drillPanel(p)),
+            s => tdLinesOf(s, expense).length === 2,
+            `${expense}'s second line in the panel after Refresh`
+        )
+        expect(figureDigits(tdSubtotalOf(live, expense)?.cells.amount)).toBe('135.00')
     })
 
     test('a line in the panel opens its entry, and Back returns with the panel open', async ({

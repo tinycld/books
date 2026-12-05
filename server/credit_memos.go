@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The credit memo's forms host (tinycld/books/forms/hosts.ts).
@@ -45,8 +45,8 @@ const docTypeCreditMemo = "credit_memo"
 
 // creditMemoKind is the credit memo as a sales document: it requires a
 // customer, checks its date and the invoice it names, and posts the mirror of
-// an invoice (Credit): Accounts receivable, which posting creates when the
-// chart has none (ensureReceivables), is credited for the total, the income
+// an invoice (Credit): Accounts receivable (creditMemoReceivable) is credited
+// for the total, the income
 // accounts and the tax liability accounts are debited. Its balance is the
 // credit not yet applied nor refunded (creditMemoBalanceKind): the total at
 // posting less its applications to invoices and the posted refund receipts
@@ -91,16 +91,37 @@ var creditMemoKind = salesDocKind{
 		RevisionConflict: msgCreditMemoRevisionConflict,
 		PartyInactive:    msgCustomerInactive,
 	},
-	CheckHeader: checkCreditMemoHeader,
-	CreditAccount: func(tx core.App, _ *core.Record) (string, error) {
-		receivable, err := ensureReceivables(tx)
+	CheckHeader:   checkCreditMemoHeader,
+	CreditAccount: creditMemoReceivable,
+	CheckVoid:     refuseCreditMemoVoid,
+	Replace:       replaceCreditMemo,
+}
+
+// creditMemoReceivable is the Accounts receivable account a credit memo
+// credits. A correction keeps its original's, which its applications and
+// payouts already lowered. A memo that names a posted invoice takes the
+// account that invoice is open on, so applying the memo to it (an application
+// posts no entry) leaves no balance on either account. Any other memo takes
+// the first receivable of the chart, created when the chart has none.
+func creditMemoReceivable(tx core.App, memo *core.Record) (string, error) {
+	if kept, err := correctionControlAccount(tx, "books_credit_memos", memo, memoReceivableAccount); err != nil || kept != "" {
+		return kept, err
+	}
+	if id := memo.GetString("invoice"); id != "" {
+		invoice, err := tx.FindRecordById("books_invoices", id)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("books: read the invoice of credit memo %s: %w", memo.Id, err)
 		}
-		return receivable.Id, nil
-	},
-	CheckVoid: refuseCreditMemoVoid,
-	Replace:   replaceCreditMemo,
+		if invoice.GetString("entry") != "" {
+			receivable, err := invoiceReceivable(tx, invoice)
+			return receivable.ID, err
+		}
+	}
+	receivable, err := ensureReceivables(tx)
+	if err != nil {
+		return "", err
+	}
+	return receivable.Id, nil
 }
 
 // Refusals of a credit memo that refund receipts name (refund receipt spec

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // A payout (refund receipt spec §3.3, §4.3) is a refund receipt that names a
@@ -122,7 +122,7 @@ func refundPayoutPostingLines(tx core.App, doc *core.Record, totals documentTota
 		return nil, false, err
 	}
 	return []postingLine{
-		{Account: receivable, Debit: totals.Total},
+		{Account: receivable.ID, Debit: totals.Total},
 		{Account: doc.GetString("refund_from"), Credit: totals.Total},
 	}, true, nil
 }
@@ -131,25 +131,23 @@ func refundPayoutPostingLines(tx core.App, doc *core.Record, totals documentTota
 // entry credited for its total: its first credit line on an accounts
 // receivable account. The payout debits the same account, so the customer's
 // receivable the memo lowered rises by what is paid out.
-func memoReceivableAccount(tx core.App, memo *core.Record) (string, error) {
-	var row struct {
-		Account string `db:"account"`
-	}
+func memoReceivableAccount(tx core.App, memo *core.Record) (chartAccount, error) {
+	var receivable chartAccount
 	err := tx.DB().NewQuery(`
-		SELECT l.account AS account
+		SELECT a.id AS id, a.number AS number
 		FROM books_journal_lines l
 		JOIN books_accounts a ON a.id = l.account
 		WHERE l.entry = {:entry} AND a.type = 'accounts_receivable' AND l.credit > 0
 		ORDER BY l.position, l.id
 		LIMIT 1`).
-		Bind(dbx.Params{"entry": memo.GetString("entry")}).One(&row)
+		Bind(dbx.Params{"entry": memo.GetString("entry")}).One(&receivable)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("books: credit memo %s has no Accounts receivable line in its entry", memo.Id)
+		return receivable, fmt.Errorf("books: credit memo %s has no Accounts receivable line in its entry", memo.Id)
 	}
 	if err != nil {
-		return "", fmt.Errorf("books: read the Accounts receivable line of credit memo %s: %w", memo.Id, err)
+		return receivable, fmt.Errorf("books: read the Accounts receivable line of credit memo %s: %w", memo.Id, err)
 	}
-	return row.Account, nil
+	return receivable, nil
 }
 
 // writePayoutCredit writes the payout's one credits row: the memo it pays out

@@ -1,7 +1,7 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { useContainerWidth } from '@tinycld/core/ui/forms/use-container-width'
-import { useFocusEffect } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useIsFocused } from 'expo-router'
+import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { AllHidden } from '../components/dashboard/AllHidden'
 import { CustomizeButton } from '../components/dashboard/CustomizeButton'
@@ -19,10 +19,22 @@ import { useFabClearanceStyle } from '../lib/fab-clearance'
 
 const PREFS_ERROR = 'Your dashboard settings could not load.'
 
+// The Books stack, and the app's package tabs, keep a covered screen mounted. A covered
+// dashboard draws nothing, so its live queries stop and do not load again on every write
+// of the screen in front (a QuickBooks import that creates many accounts); they load again
+// when the dashboard is shown. Unmounting also ends edit mode on leaving (spec §3
+// "Customize"). The empty screen node stays, as the root of the Books stack under the
+// screens pushed on it.
+export default function DashboardScreen() {
+    const isFocused = useIsFocused()
+    if (!isFocused) return <View testID="dashboard-screen" className="flex-1" />
+    return <Dashboard />
+}
+
 // The dashboard (the dashboard design spec): the page Books opens on. A failed
 // preference read keeps the default arrangement under a banner with Retry, and the
 // controls that save stay disabled until the read lands.
-export default function DashboardScreen() {
+function Dashboard() {
     const { prefs, isReady, isError, retry, save } = useDashboardPrefs()
     // Read once here: the grid, the Customize list and the widget share its state.
     const lowStock = useLowStock()
@@ -32,11 +44,8 @@ export default function DashboardScreen() {
     const fabClearanceStyle = useFabClearanceStyle()
     const { width: pageWidth, onLayout } = useContainerWidth()
     // Edit mode is local to this screen and never saved, so a reload ends it (spec §3
-    // "Customize"). The Books stack keeps a covered screen mounted, so losing focus ends it
-    // too.
+    // "Customize").
     const [isEditing, setIsEditing] = useState(false)
-    const endEditOnBlur = useCallback(() => () => setIsEditing(false), [])
-    useFocusEffect(endEditOnBlur)
 
     const isPrefsReady = isReady && !isError
     // Until the saved value is known, amounts draw masked: a user who saved Hide amounts on

@@ -5,7 +5,7 @@ tags: [payments, "receive payment", invoices, customers, credit, "undeposited fu
 order: 33
 ---
 
-To record money that a customer sent you for one or more invoices, receive a payment. You pick the customer, enter how much you received, and apply it to the customer's open invoices. When you post the payment, Books gives it a number and records it in your books: Accounts receivable goes down by the amount, and the deposit account (usually Undeposited funds) goes up. Each invoice you paid shows its new Balance due. To bill a customer, see [Invoices](help://books:invoices).
+To record money that a customer sent you for one or more invoices, receive a payment. You pick the customer, enter how much you received, and apply it to the customer's open invoices. When you post the payment, Books gives it a number and records it in your books: Accounts receivable goes down by the amount, and the deposit account (usually Undeposited funds) goes up. Each invoice you paid shows its new Balance due. If your chart has more than one Accounts receivable account, each amount comes off the account that its invoice is on. To bill a customer, see [Invoices](help://books:invoices).
 
 ## Receive a payment
 

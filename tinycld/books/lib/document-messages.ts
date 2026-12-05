@@ -100,6 +100,13 @@ const CORRECTION_CREDIT_MEMOS_REFUSAL =
 // about the document's date, never a line, so a line write's refusal keeps it unlabelled.
 const CLOSED_REFUSAL = /^The books are closed through\b/
 
+// Every refusal of the close date starts with these words (server/posting.go
+// msgClosedThrough, server/stock_posting.go msgRecostClosed, server/closed_cash.go
+// msgCorrectionClosedCash): a Books admin can lift each with an override.
+export function isClosedRefusal(message: string): boolean {
+    return CLOSED_REFUSAL.test(message)
+}
+
 // A bill's own fields: Due date and Vendor's bill no.; null for another text.
 function billRefusalTarget(message: string): DocumentRefusalTarget | null {
     if (DUPLICATE_REF_REFUSAL.test(message)) return 'ref_no'

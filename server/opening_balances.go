@@ -3,8 +3,8 @@ package books
 import (
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // checkOpeningEntry refuses a second live opening entry. The entry being

@@ -259,7 +259,7 @@ test.describe('apply-credit: from a credit memo', () => {
         await expect(shown(page, 'credit-memo-read-apply')).toBeVisible()
     })
 
-    test('an applied memo refuses a void and a correction below what is applied; a memo with no open invoice shows the empty dialog', async ({
+    test('an applied memo refuses a void and a correction below what is applied', async ({
         page,
     }) => {
         await openBooks(page)
@@ -282,46 +282,6 @@ test.describe('apply-credit: from a credit memo', () => {
         await expect(voidDialog).toHaveCount(0)
         await expect(shown(page, 'credit-memo-badge')).toHaveText('Partly applied')
 
-        // A second customer with no open invoice and its posted credit memo, on a fresh page
-        // of the same context: this page's stack holds the first customer's whole journey,
-        // and the Books helpers start from a shallow stack (the dashboard, the Lists hub, then Customers, then
-        // Journal Entries). Nothing is refused there; realtime stays on. A opens the dialog
-        // with the empty text and no Apply credit to press.
-        const fresh = await page.context().newPage()
-        await openBooks(fresh)
-        const lone = uniqueName('Apply empty')
-        await createCustomer(fresh, { name: lone })
-        const loneId = await recordIdFromUrl(fresh, 'customers')
-        await postCreditMemo(fresh, {
-            customer: lone,
-            product: nonTaxableService(),
-            rate: '120.00',
-            memo: uniqueMemo('Apply empty credit memo'),
-        })
-        await fresh.keyboard.press('a')
-        const dialog = applyDialogOf(fresh)
-        await expect(dialog).toBeVisible()
-        await expect(fresh.getByTestId('apply-credit-empty')).toContainText(
-            `${lone} has no open invoices. The credit stays on the customer until you post an invoice or refund it.`
-        )
-        await expect(dialog.getByTestId('apply-credit-submit')).toBeDisabled()
-
-        // New invoice closes the dialog and opens the invoice form with the customer filled.
-        await fresh.getByTestId('apply-credit-new-invoice').click()
-        await expect(dialog).toHaveCount(0)
-        await expect(fresh).toHaveURL(
-            new RegExp(`/books/invoices/new\\?(?:.*&)?customer=${loneId}(?:&.*)?$`)
-        )
-        await expect(shown(fresh, 'invoice-form')).toBeVisible()
-        await expect(shown(fresh, 'form-input-customer')).toContainText(lone)
-
-        // The `?customer=` prefill is the form's start value, not an edit: Escape leaves
-        // the new invoice with no Discard question.
-        await fresh.keyboard.press('Escape')
-        await expect(fresh.getByTestId('invoice-form')).toHaveCount(0)
-        await expect(fresh.getByTestId('discard-dialog')).toHaveCount(0)
-        await fresh.close()
-
         // A correction of the applied memo with a total below the $150.00 applied: refused
         // in the form's summary, and the form stays.
         await openCreditMemoBySearch(page, memo.memo)
@@ -337,6 +297,44 @@ test.describe('apply-credit: from a credit memo', () => {
         )
         await expect(page).toHaveURL(correctionUrl)
         await expect(page.getByTestId('credit-memo-form')).toBeVisible()
+    })
+
+    test('a memo with no open invoice shows the empty dialog, and New invoice opens a clean form', async ({
+        page,
+    }) => {
+        await openBooks(page)
+        // A opens the dialog with the empty text and no Apply credit to press.
+        const lone = uniqueName('Apply empty')
+        await createCustomer(page, { name: lone })
+        const loneId = await recordIdFromUrl(page, 'customers')
+        await postCreditMemo(page, {
+            customer: lone,
+            product: nonTaxableService(),
+            rate: '120.00',
+            memo: uniqueMemo('Apply empty credit memo'),
+        })
+        await page.keyboard.press('a')
+        const dialog = applyDialogOf(page)
+        await expect(dialog).toBeVisible()
+        await expect(page.getByTestId('apply-credit-empty')).toContainText(
+            `${lone} has no open invoices. The credit stays on the customer until you post an invoice or refund it.`
+        )
+        await expect(dialog.getByTestId('apply-credit-submit')).toBeDisabled()
+
+        // New invoice closes the dialog and opens the invoice form with the customer filled.
+        await page.getByTestId('apply-credit-new-invoice').click()
+        await expect(dialog).toHaveCount(0)
+        await expect(page).toHaveURL(
+            new RegExp(`/books/invoices/new\\?(?:.*&)?customer=${loneId}(?:&.*)?$`)
+        )
+        await expect(shown(page, 'invoice-form')).toBeVisible()
+        await expect(shown(page, 'form-input-customer')).toContainText(lone)
+
+        // The `?customer=` prefill is the form's start value, not an edit: Escape leaves
+        // the new invoice with no Discard question.
+        await page.keyboard.press('Escape')
+        await expect(page.getByTestId('invoice-form')).toHaveCount(0)
+        await expect(page.getByTestId('discard-dialog')).toHaveCount(0)
     })
 
     test('failed reads show Retry, and a refused Remove keeps the row', async ({ page }) => {

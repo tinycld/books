@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Go-only refusal texts of posting, voiding and correcting a sales document.
@@ -171,6 +171,11 @@ func postSalesDoc(tx core.App, kind salesDocKind, doc *core.Record, now time.Tim
 	}
 	doc.Set("posted_at", now)
 	doc.Set("sort_key", salesDocSortKey(doc))
+	// Before the Replace step moves the original's payments to the correction.
+	closedCash, err := guardClosedCash(tx, kind.Collection, original)
+	if err != nil {
+		return err
+	}
 	originalID := ""
 	if original != nil {
 		originalID = original.Id
@@ -187,6 +192,11 @@ func postSalesDoc(tx core.App, kind salesDocKind, doc *core.Record, now time.Tim
 	// documents' entries and payments have changed.
 	if err := rebuildCashBasisOf(tx, kind.Collection, doc.Id, originalID); err != nil {
 		return err
+	}
+	if original != nil {
+		if err := closedCash.check(tx, original, doc, actor, salesDocName(kind, original), now); err != nil {
+			return err
+		}
 	}
 	if !kind.TracksBalance {
 		return nil

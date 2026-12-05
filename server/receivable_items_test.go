@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 
 	"tinycld.org/core/changesignal"
 	"tinycld.org/core/reports"
@@ -326,6 +326,42 @@ func TestReceivableLinesInvoice(t *testing.T) {
 	if n := len(rowsWhere(rows, func(r arRow) bool { return r.id == income.Id })); n != 0 {
 		t.Errorf("the invoice's income line gives %d rows, want 0", n)
 	}
+}
+
+// A payment of invoices on two receivable accounts has one credit line per
+// account: only the last one carries the payment's credited, so the payment's
+// item is its unapplied part once.
+func TestReceivableLinesPaymentAcrossTwoAccounts(t *testing.T) {
+	b := newARBook(t)
+	c := b.docs.customer
+	onOld := arInvoice(t, b, c, "2026-08-04", "2026-09-03", 10000)
+	mkNumberedAccount(t, b.app, "Trade receivables", "1001", "accounts_receivable", "accounts_receivable")
+	onNew := arInvoice(t, b, c, "2026-08-05", "2026-09-04", 15000)
+	p := arPayment(t, b, c, "2026-09-10", 30000, map[string]int{onOld.Id: 10000, onNew.Id: 15000})
+
+	rows := arRows(t, b.app, receivableSourceLine)
+	own := ofEntry(rows, p.GetString("entry"))
+	if len(own) != 2 {
+		t.Fatalf("the payment's entry gives %d lines rows, want 2: %+v", len(own), own)
+	}
+	credit := 0
+	for _, r := range own {
+		if r.item != p.Id || r.debit != 0 {
+			t.Errorf("row %+v, want a credit on the payment's item", r)
+		}
+		credit += r.credit
+	}
+	if credit != 5000 {
+		t.Errorf("the payment's lines rows credit %d, want its credited 5000 once", credit)
+	}
+	nets := map[string]int{}
+	for _, r := range append(rows, arRows(t, b.app, receivableSourceApplication)...) {
+		nets[r.item] += r.net()
+	}
+	if nets[onOld.Id] != 0 || nets[onNew.Id] != 0 || nets[p.Id] != -5000 {
+		t.Errorf("open items: old invoice %d, new invoice %d, payment %d; want 0, 0 and -5000", nets[onOld.Id], nets[onNew.Id], nets[p.Id])
+	}
+	requireNoDrift(t, b.app)
 }
 
 func TestReceivableLinesPayment(t *testing.T) {
@@ -761,4 +797,102 @@ func TestReceivableItemsEngine(t *testing.T) {
 			t.Errorf("a user with Books level none sees group row %q", r.Label)
 		}
 	}
+}
+
+// A correction stays on the receivable account its original is open on: the
+// payments it takes over credited that account.
+func TestInvoiceCorrection_KeepsTheReceivableOfItsOriginal(t *testing.T) {
+	b := newARBook(t)
+	c := b.docs.customer
+	original := arInvoice(t, b, c, "2026-08-04", "2026-09-03", 10000)
+	arPayment(t, b, c, "2026-08-10", 10000, map[string]int{original.Id: 10000})
+	mkNumberedAccount(t, b.app, "Trade receivables", "1001", "accounts_receivable", "accounts_receivable")
+
+	draft, err := newInvoice(b.app, c, map[string]any{"date": "2026-08-04", "due_date": "2026-09-03", "replaces": original.Id})
+	if err != nil {
+		t.Fatalf("save the correction draft: %v", err)
+	}
+	mkInvoiceLine(t, b.app, draft, 0, item(b.docs.service, 1, 10000, false))
+	corrected := mustPostInvoice(t, b.app, draft.Id, b.docs.users.bookkeeper.Id)
+
+	if line := entryLineOn(t, b.app, corrected.GetString("entry"), b.receivable); line.GetInt("debit") != 10000 {
+		t.Errorf("the correction debits %d on the original's receivable, want 10000", line.GetInt("debit"))
+	}
+	requireInvoiceBalance(t, b.app, corrected, 0)
+	requireNoDrift(t, b.app)
+}
+
+// A credit memo that names an invoice credits the receivable account that
+// invoice is open on, so applying it leaves no balance on either account.
+func TestCreditMemo_CreditsTheReceivableOfItsInvoice(t *testing.T) {
+	b := newARBook(t)
+	c := b.docs.customer
+	inv := arInvoice(t, b, c, "2026-08-04", "2026-09-03", 10000)
+	mkNumberedAccount(t, b.app, "Trade receivables", "1001", "accounts_receivable", "accounts_receivable")
+
+	memo, err := saveNew(b.app, "books_credit_memos", map[string]any{
+		"customer": c.Id, "status": "draft", "date": "2026-08-06", "invoice": inv.Id,
+	})
+	if err != nil {
+		t.Fatalf("save a draft credit memo: %v", err)
+	}
+	mkCreditMemoLine(t, b.app, memo, 0, item(b.docs.service, 1, 10000, false))
+	posted := mustPostCreditMemo(t, b.app, memo.Id, b.docs.users.bookkeeper.Id)
+
+	if line := entryLineOn(t, b.app, posted.GetString("entry"), b.receivable); line.GetInt("credit") != 10000 {
+		t.Errorf("the memo credits %d on its invoice's receivable, want 10000", line.GetInt("credit"))
+	}
+	requireNoDrift(t, b.app)
+}
+
+// Voiding the reversal of an entry reopens the entry's own item, with its
+// number and its age, not an item of the reversal.
+func TestReceivableLinesVoidedReversalReopensTheOriginalItem(t *testing.T) {
+	b := newARBook(t)
+	original := arCharge(t, b, "2026-06-01", b.docs.customer, 10000)
+	rev := mustPost(t, b.app, reversalDraft(t, b.app, original, "2026-08-01").Id, "")
+	if err := setStatus(b.app, rev.Id, statusVoid, ""); err != nil {
+		t.Fatalf("void the reversal: %v", err)
+	}
+
+	item := arLineOf(t, b, original.Id).Id
+	rows := arRows(t, b.app, receivableSourceLine)
+	nets := map[string]int{}
+	for _, r := range rows {
+		nets[r.item] += r.net()
+		if r.item != item || r.number != original.GetString("number") || r.due != "2026-06-01" {
+			t.Errorf("row %+v, want the original's item %s, number %s and due day 2026-06-01", r, item, original.GetString("number"))
+		}
+	}
+	if len(rows) != 3 || nets[item] != 10000 {
+		t.Errorf("%d rows, the original item at %d cents; want 3 rows and 10000: %v", len(rows), nets[item], nets)
+	}
+	requireNoDrift(t, b.app)
+}
+
+// Two lines of one entry at the same position are two items: the void of the
+// entry closes each of them.
+func TestReceivableLinesVoidClosesLinesAtTheSamePosition(t *testing.T) {
+	b := newARBook(t)
+	c := b.docs.customer.Id
+	entry := postJournal(t, b.app, "", "2026-09-01", "manual adjustment",
+		jnLine{account: b.receivable, debit: 5000, position: 0, customer: c},
+		jnLine{account: b.receivable, debit: 7000, position: 0, customer: c},
+		jnLine{account: b.income, credit: 12000, position: 1})
+	if err := setStatus(b.app, entry.Id, statusVoid, b.docs.users.admin.Id); err != nil {
+		t.Fatalf("void the entry: %v", err)
+	}
+	nets := map[string]int{}
+	for _, row := range arRows(t, b.app, receivableSourceLine) {
+		nets[row.item] += row.net()
+	}
+	if len(nets) != 2 {
+		t.Errorf("%d items, want the 2 lines: %v", len(nets), nets)
+	}
+	for id, net := range nets {
+		if net != 0 {
+			t.Errorf("the voided entry leaves item %s open at %d cents", id, net)
+		}
+	}
+	requireNoDrift(t, b.app)
 }

@@ -1,8 +1,8 @@
 package books
 
 import (
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // documentSendsCollection holds one row for each email Books sends of a sales

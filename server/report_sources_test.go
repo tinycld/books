@@ -15,7 +15,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"tinycld.org/core/reports"
 )
@@ -744,7 +744,7 @@ func expectedCatalog(t *testing.T) []wantSource {
 				{key: "date", typ: reports.Date, textDay: true, aggs: reports.MinMax},
 				{key: "seq", typ: reports.Number},
 				{key: "kind", typ: reports.Select, optionValues: []string{
-					"opening", "receipt", "sale", "customer_return", "vendor_return", "adjustment",
+					"opening", "receipt", "sale", "customer_return", "vendor_return", "adjustment", "recost",
 				}},
 				{key: "source", typ: reports.Select, label: "Document type", options: []reports.Option{
 					{Value: "books_invoices", Label: "Invoice"}, {Value: "books_sales_receipts", Label: "Sales receipt"},
