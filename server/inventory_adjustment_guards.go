@@ -369,7 +369,7 @@ func validateInventoryAdjustmentLine(tx core.App, stored, r *core.Record) error 
 	if qtyFromHundredths(qtyHundredths(qty)) != qty {
 		return refuseField("quantity", msgAdjustmentLineDecimals)
 	}
-	if fault := adjustmentLineFault(qtyHundredths(r.GetFloat("quantity")), int64(r.GetInt("value"))); fault != "" {
+	if fault := adjustmentLineFault(qtyHundredths(r.GetFloat("quantity")), int64(r.GetInt("value")), r.GetBool("value_given")); fault != "" {
 		return refuseField("value", "%s", fault)
 	}
 	bin := r.GetString("bin")

@@ -53,6 +53,10 @@ const (
 	msgStockValueBelowZero = "The value of %s cannot go below zero on %s."
 	msgStockValueTooLarge  = "The value of %s is too large to keep on %s."
 	msgStockNotInventory   = "%s is not an Inventory item."
+	// A decrease at a given cost (an imported one) that the stock cannot give.
+	msgGivenRemovalAbove   = "%s cannot leave stock at a given cost above zero on %s."
+	msgGivenRemovalNoStock = "%s has less stock on %s than the quantity that leaves at a given cost."
+	msgGivenRemovalValue   = "The last stock of %s leaves on %s at a cost other than the stock's value."
 )
 
 // stockMoveInput is a move a document asks for. Qty is in hundredths of a
@@ -408,6 +412,12 @@ func stockRefusal(product, move *core.Record, refused *costingError) error {
 		return refuse(msgStockValueBelowZero, name, day)
 	case costReasonValueTooLarge:
 		return refuse(msgStockValueTooLarge, name, day)
+	case costReasonGivenRemoval:
+		return refuse(msgGivenRemovalAbove, name, day)
+	case costReasonGivenRemovalNoStock:
+		return refuse(msgGivenRemovalNoStock, name, day)
+	case costReasonGivenRemovalValue:
+		return refuse(msgGivenRemovalValue, name, day)
 	}
 	return refused
 }

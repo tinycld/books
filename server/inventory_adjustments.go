@@ -54,6 +54,7 @@ const (
 	msgAdjustmentLineEmpty     = "Enter a quantity change, a value change, or both."
 	msgAdjustmentDecreaseValue = "A quantity decrease takes its cost from the costing method. Enter the value change on a line of its own."
 	msgAdjustmentIncreaseValue = "A quantity increase cannot have a value below 0."
+	msgAdjustmentDecreaseAbove = "A quantity decrease cannot have a value above 0."
 	msgAdjustmentAccountLedger = "Choose an adjustment account other than Accounts receivable or Accounts payable."
 	msgAdjustmentAccountOff    = "%s is inactive. Choose an active adjustment account."
 	msgAdjustmentAccountAsset  = "Choose an adjustment account other than the inventory asset account of %s."
@@ -72,12 +73,19 @@ const (
 
 // adjustmentLineFault is why Books cannot cost a line with the quantity change
 // qty (hundredths) and the value change value (cents), or "" when it can: a
-// line with neither, a decrease with a value, an increase with a value below 0.
-func adjustmentLineFault(qty, value int64) string {
+// line with neither, a decrease with a value that the writer did not give
+// (given is the line's value_given), a given decrease with a value above 0, an
+// increase with a value below 0. A decrease with a given value leaves at that
+// value when it is below 0: an import writes it, with the cost its old books
+// recorded; the adjustment form never does (it sends value_given false on a
+// decrease). A decrease with value 0 takes the method's cost.
+func adjustmentLineFault(qty, value int64, given bool) string {
 	switch {
 	case qty == 0 && value == 0:
 		return msgAdjustmentLineEmpty
-	case qty < 0 && value != 0:
+	case qty < 0 && given && value > 0:
+		return msgAdjustmentDecreaseAbove
+	case qty < 0 && value != 0 && !given:
 		return msgAdjustmentDecreaseValue
 	case qty > 0 && value < 0:
 		return msgAdjustmentIncreaseValue
@@ -115,6 +123,9 @@ type adjustmentLineInput struct {
 	Quantity float64
 	Value    int64
 	Bin      string
+	// ValueGiven is the line's value_given: an increase comes in at Value, 0
+	// too, and a decrease leaves at Value.
+	ValueGiven bool
 }
 
 // systemAdjustment is an adjustment Books makes itself. Source and Document
@@ -168,6 +179,7 @@ func newSystemAdjustment(tx core.App, a systemAdjustment) (*core.Record, error) 
 		line.Set("product", l.Product)
 		line.Set("quantity", l.Quantity)
 		line.Set("value", l.Value)
+		line.Set("value_given", l.ValueGiven)
 		line.Set("bin", l.Bin)
 		line.Set("position", i)
 		if err := tx.Save(line); err != nil {
@@ -385,9 +397,9 @@ func adjustmentAccount(tx core.App, r *core.Record) (string, error) {
 // adjustmentStockInputs turns the lines of r into stock moves against account.
 // A quantity above 0 with a value above 0 comes in at that value, and with no
 // value at the last known cost. A quantity below 0 goes out at the costing
-// method's cost. A value with no quantity revalues the stock on hand. A line
-// with neither, a decrease with a value and an increase with a value below 0
-// are refused.
+// method's cost, or at its own value when the line gives one (value_given). A
+// value with no quantity revalues the stock on hand. A line that
+// adjustmentLineFault names is refused.
 func adjustmentStockInputs(tx core.App, r *core.Record, lines []*core.Record, account string) ([]stockMoveInput, error) {
 	kind := stockKindAdjustment
 	if r.GetString("kind") == adjustmentKindOpening {
@@ -438,7 +450,8 @@ func adjustmentStockInputs(tx core.App, r *core.Record, lines []*core.Record, ac
 			Date: r.GetString("date"), Qty: qty, AssetAccount: asset, OffsetAccount: account,
 			Bin: l.GetString("bin"), BinNamed: true,
 		}
-		if fault := adjustmentLineFault(qty, value); fault != "" {
+		given := l.GetBool("value_given")
+		if fault := adjustmentLineFault(qty, value, given); fault != "" {
 			return nil, refuse(msgAdjustmentLineFault, i+1, fault)
 		}
 		// Books chose the opening line's bin when the item named it its default
@@ -449,14 +462,17 @@ func adjustmentStockInputs(tx core.App, r *core.Record, lines []*core.Record, ac
 			}
 		}
 		// A negative opening quantity would be Given at 0 as a removal, which
-		// the costing cannot price.
+		// the costing refuses: a given removal leaves at a value below 0 only.
 		if kind == stockKindOpening && qty < 0 {
 			return nil, refuse(msgAdjustmentLineFault, i+1, msgAdjustmentOpeningNegative)
 		}
 		// An opening quantity comes in at the value the item gives, 0 too. An
 		// increase comes in at its value when the writer typed one (value_given,
-		// 0 too: free stock), else at the last cost.
-		if qty == 0 || value > 0 || (qty > 0 && l.GetBool("value_given")) || kind == stockKindOpening {
+		// 0 too: free stock), else at the last cost. A decrease leaves at its
+		// value only when the writer gave one below 0: a decrease with value 0
+		// takes the method's cost whatever value_given says, as it always did
+		// (the command line keeps a stored flag when a line is edited).
+		if qty == 0 || value > 0 || (given && (qty > 0 || value < 0)) || kind == stockKindOpening {
 			in.Given, in.Value = true, value
 		}
 		inputs = append(inputs, in)

@@ -40,7 +40,7 @@ func (se *stockEnv) draftAdjustment(t testing.TB, date string, lines ...adjustme
 func (se *stockEnv) adjustmentLine(adjustment *core.Record, position int, l adjustmentLineInput) (*core.Record, error) {
 	return saveNew(se.app, inventoryAdjustmentLinesCollection, map[string]any{
 		"adjustment": adjustment.Id, "product": l.Product, "quantity": l.Quantity, "value": l.Value, "position": position,
-		"bin": l.Bin,
+		"bin": l.Bin, "value_given": l.ValueGiven,
 	})
 }
 

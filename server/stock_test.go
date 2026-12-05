@@ -309,6 +309,20 @@ func TestStockRefusal_AMoveThatIsNotFoundIsAFault(t *testing.T) {
 	}
 }
 
+func TestRecomputeStock_RefusesAGivenRemovalWithAValueAboveZero(t *testing.T) {
+	se := newStockEnv(t)
+	receipt := stockMoveInput{
+		Product: se.widget.Id, Kind: stockKindReceipt, Source: "books_bills", Document: "bill00000000001", Date: "2026-07-01",
+		Qty: 200, Given: true, Value: 200, AssetAccount: se.asset.Id, OffsetAccount: se.cogs.Id,
+	}
+	removal := stockMoveInput{
+		Product: se.widget.Id, Kind: stockKindAdjustment, Source: "books_inventory_adjustments",
+		Document: "adjust000000001", Date: "2026-07-02", Qty: -100, Given: true, Value: 5,
+		AssetAccount: se.asset.Id, OffsetAccount: se.cogs.Id,
+	}
+	requireRefused(t, se.moveStock(t, receipt, removal), "Widget cannot leave stock at a given cost above zero on 2026-07-02.")
+}
+
 func TestRecomputeStock_RefusesARevaluationWithNoStock(t *testing.T) {
 	se := newStockEnv(t)
 	revaluation := stockMoveInput{
