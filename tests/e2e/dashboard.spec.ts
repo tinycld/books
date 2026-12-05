@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
-import { DESKTOP, PHONE } from './account-register-helpers'
+import { createAccount, DESKTOP, openChart, PHONE } from './account-register-helpers'
 import { openBanking } from './banking-helpers'
 import { browserToday, endOfLastMonth } from './books-report-helpers'
 import {
@@ -143,6 +143,29 @@ function escapeRegExp(text: string): string {
 
 function bankRows(page: Page): Locator {
     return widget(page, 'bankAccounts').locator('[data-testid^="dashboard-bank-row-"]')
+}
+
+// Every active Bank or Credit card account the Bank accounts widget counts: its rows and
+// the accounts its "N more accounts" link names.
+async function bankAccountCount(page: Page): Promise<number> {
+    await expect(bankRows(page).first()).toBeVisible()
+    const more = widget(page, 'bankAccounts').getByTestId('dashboard-bank-more')
+    const moreCount = (await more.count()) > 0 ? Number.parseInt(await more.innerText(), 10) : 0
+    return (await bankRows(page).count()) + moreCount
+}
+
+// A read only the dashboard makes: the Invoices and Sales widgets' views, the Bank
+// accounts widget's accounts, balances and bank connections.
+const DASHBOARD_READS = [
+    '/books_invoice_due_totals/',
+    '/books_payment_day_totals/',
+    '/books_accounts/',
+    '/books_account_balances/',
+    '/books_bank_connections/',
+]
+
+function isDashboardRead(url: string): boolean {
+    return DASHBOARD_READS.some(path => url.includes(path))
 }
 
 // The Expenses widget has drawn its figure or its empty text: it is not loading.
@@ -626,6 +649,49 @@ test.describe('dashboard: widgets', () => {
             .all()) {
             await expect(review).toHaveText(/^\d+ to review$/)
         }
+    })
+
+    test('a covered dashboard reads nothing, and shows the new figures when shown again', async ({
+        page,
+    }) => {
+        await openBooksDashboard(page)
+        const unpaid = invoicesPart(page, 'unpaid')
+        await expect(unpaid).toHaveText(MONEY)
+        const bankCount = await bankAccountCount(page)
+        const other = await openOtherBooksPage(page, ['customers'])
+
+        // Help covers Books, and the app's package tabs keep Books mounted behind it (as
+        // the QuickBooks import does). Another tab posts an invoice (the Invoices widget's
+        // view signals a change) and adds a Bank account; the covered dashboard must not
+        // read anything for them.
+        await navigateToPackage(page, 'help')
+        const reads: string[] = []
+        page.on('request', request => {
+            if (request.method() === 'GET') reads.push(decodeURIComponent(request.url()))
+        })
+        await customerWithInvoices(
+            other,
+            [{ rate: '137.00', dueDate: await localDay(other, 30) }],
+            'Covered payer'
+        )
+        await openChart(other)
+        await createAccount(other, `Covered dashboard ${Date.now()}`, {
+            type: 'Bank',
+            detailType: 'Checking',
+        })
+        await other.close()
+        expect(reads.filter(isDashboardRead)).toEqual([])
+
+        // Shown again, the dashboard reads again and shows both changes.
+        await navigateToPackage(page, 'books')
+        await expect(dashboardScreen(page)).toBeVisible()
+        await expect.poll(() => bankAccountCount(page)).toBeGreaterThan(bankCount)
+        await expect
+            .poll(async () => {
+                const sum = sumOfBalances(await readDueTotals(page))
+                return centsOf(await unpaid.innerText()) - sum
+            })
+            .toBe(0)
     })
 
     test('a read-only user in an empty book sees no create buttons', async ({ page }) => {
