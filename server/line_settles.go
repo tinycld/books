@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The refusals of a line that settles another line (a payment line that pays

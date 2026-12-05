@@ -40,7 +40,7 @@ These transactions change the quantity on hand when you post them:
 
 - A [bill](help://books:bills) or an [expense](help://books:expenses) with the item on a product line adds to it, at the rate of the line. The line debits the inventory asset account, not an expense account.
 - An [invoice](help://books:invoices) or a [sales receipt](help://books:sales-receipts) takes from it. Its journal entry also moves the cost of the goods from the inventory asset account to the cost of goods sold account.
-- A [credit memo](help://books:credit-memos) or a [refund receipt](help://books:refund-receipts) puts the returned goods back. A return that comes from a sale line comes back at the cost of that sale; another return comes back at the last known cost of the item.
+- A [credit memo](help://books:credit-memos) or a [refund receipt](help://books:refund-receipts) puts the returned goods back. A return that comes from a sale comes back at the cost of that sale: when you return all the units of the sale, your inventory gets back the full cost that the sale took out. Another return comes back at the last known cost of the item.
 - A [vendor credit](help://books:vendor-credits) takes out the goods you return to the vendor.
 - An [inventory adjustment](help://books:inventory-adjustments) adds to it or takes from it, for example after a stock count.
 
@@ -86,5 +86,7 @@ To see the quantity and the value of each item on a day, open the Inventory Valu
 If you post, change or void a transaction with a date before other transactions of the same item, the cost of the later sales can change. Books works those costs out again and posts the difference by itself, so the inventory asset account and the cost of goods sold stay right. A change of the item's cost does the same.
 
 Books posts the difference on the date of the sale. If the sale is in a closed period (its date is on or before the close date), Books posts the difference on the date of the transaction that changed the cost. A change of the item's cost posts it on today's date. So a sale in a closed period never stops you from receiving more of the item.
+
+In that case the stock movements of the item show two rows with a quantity of 0 that name the inventory adjustment of the re-cost. The first row, on the date of the earlier transaction, takes the change of the cost out. The second row, on the later date, puts it in. Thus the Inventory Valuation of a closed month does not change, and it agrees with your books on each date.
 
 If that date is in the closed period too, Books does not post the transaction. The message names the transaction and the item whose cost would change, for example "The books are closed through 2026-06-30, so Books cannot re-cost Invoice 1001 for Widget on 2026-06-15." Post the transaction on a later date, or ask a Books admin for a close-date override.

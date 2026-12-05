@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"sort"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // applyToBalances adds the posted debits and credits of one account (a line,
@@ -206,6 +206,53 @@ func verifyLines(app core.App) ([]LineDrift, error) {
 	return drifts, nil
 }
 
+// EntryDrift is one posted or void entry whose lines do not balance or whose
+// stored total is not their sum.
+type EntryDrift struct {
+	Entry   string `db:"entry" json:"entry"`
+	Number  string `db:"number" json:"number"`
+	Status  string `db:"status" json:"status"`
+	Debits  int64  `db:"debits" json:"debits"`
+	Credits int64  `db:"credits" json:"credits"`
+	Total   int64  `db:"total" json:"total"`
+}
+
+// verifyEntriesSQL selects every posted or void entry whose debits, credits
+// and stored total are not one amount. An entry with no line has sums of 0.
+const verifyEntriesSQL = `
+	SELECT e.id AS entry, e.number AS number, e.status AS status, e.total AS total,
+	       COALESCE(SUM(l.debit), 0) AS debits, COALESCE(SUM(l.credit), 0) AS credits
+	FROM books_journal_entries e
+	LEFT JOIN books_journal_lines l ON l.entry = e.id
+	WHERE e.status IN ({:posted}, {:void})
+	GROUP BY e.id
+	HAVING debits != credits OR debits != e.total
+	ORDER BY e.date, e.id`
+
+// verifyEntries reports every posted or void entry whose debit sum, credit
+// sum and stored total disagree. A post refuses such an entry (validateLines),
+// so a row here was written past the hooks: a damaged backup, a raw edit.
+// verifyBalances cannot see it: the month rows are sums of the same lines, so
+// after a rebuild they agree with the damaged lines. Nothing repairs it; it is
+// reported on every run until a person corrects the source.
+func verifyEntries(app core.App) ([]EntryDrift, error) {
+	drifts := []EntryDrift{}
+	err := app.DB().NewQuery(verifyEntriesSQL).Bind(dbx.Params{"posted": statusPosted, "void": statusVoid}).All(&drifts)
+	if err != nil {
+		return nil, fmt.Errorf("books: compare the entries with their lines: %w", err)
+	}
+	return drifts, nil
+}
+
+// entryDriftReport is the entry part of the rebuild route's answer: the first
+// maxLineDriftsReported entries that do not balance and the count of all.
+func entryDriftReport(drifts []EntryDrift) (listed []EntryDrift, count int) {
+	if len(drifts) > maxLineDriftsReported {
+		return drifts[:maxLineDriftsReported], len(drifts)
+	}
+	return drifts, len(drifts)
+}
+
 // maxLineDriftsReported bounds the lines the rebuild route lists: a large
 // drift (a bad import past the hooks) must not make one response of every line.
 const maxLineDriftsReported = 100
@@ -309,7 +356,8 @@ func rebuildBalances(app core.App) (int, error) {
 // bindBalanceRoutes mounts a Books route: a maintenance action, not a
 // data endpoint (the rows it fixes reach clients through their live queries).
 // Its answer lists the drifts it found, the stored receivable and payable rows
-// among them (receivableDrifts, payableDrifts, each with its count).
+// among them (receivableDrifts, payableDrifts, each with its count), and the
+// posted entries that do not balance (entryDrifts), which it cannot repair.
 // Session only: it is not in the OAuth registration, so a token cannot call it.
 func bindBalanceRoutes(e *core.ServeEvent) {
 	e.Router.POST("/api/books/balances/rebuild", func(re *core.RequestEvent) error {
@@ -356,6 +404,17 @@ func bindBalanceRoutes(e *core.ServeEvent) {
 			log.ErrorContext(re.Request.Context(), "document balances disagree with their payers",
 				"count", len(documentDrifts), "fields", documentDriftFields(documentDrifts))
 		}
+		// An entry that does not balance is a damaged source. The rebuild
+		// cannot repair it and would only copy it into the month rows, so each
+		// one is logged with its three amounts and listed in the answer.
+		entryDrifts, err := verifyEntries(re.App)
+		if err != nil {
+			return err
+		}
+		for _, d := range entryDrifts {
+			log.ErrorContext(re.Request.Context(), "a posted entry does not balance",
+				"entry", d.Entry, "number", d.Number, "debits", d.Debits, "credits", d.Credits, "total", d.Total)
+		}
 		fixed, err := rebuildBalances(re.App)
 		if err != nil {
 			return err
@@ -375,7 +434,9 @@ func bindBalanceRoutes(e *core.ServeEvent) {
 		receivableListed, receivableCount := itemDriftReport(receivableDrifts)
 		payableListed, payableCount := itemDriftReport(payableDrifts)
 		documentListed, documentCount := documentDriftReport(documentDrifts)
+		entryListed, entryCount := entryDriftReport(entryDrifts)
 		return re.JSON(http.StatusOK, map[string]any{
+			"entryDrifts": entryListed, "entryDriftCount": entryCount,
 			"fixed": fixed, "lineDrifts": listed, "lineDriftCount": count,
 			"cashDrifts": cashListed, "cashDriftCount": cashCount,
 			"receivableDrifts": receivableListed, "receivableDriftCount": receivableCount,

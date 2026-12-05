@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 
 	"tinycld.org/core/coreserver"
 )
@@ -64,7 +64,7 @@ func TestSettlesMigration(t *testing.T) {
 }
 
 func TestSettlesMigration_DownRemovesFieldAndIndex(t *testing.T) {
-	const file = "2100000050_add_books_journal_line_settles.js"
+	const file = "2100000052_add_books_journal_line_settles.js"
 	dir := t.TempDir()
 	raw, err := os.ReadFile(filepath.Join("..", "pb-migrations", file))
 	if err != nil {

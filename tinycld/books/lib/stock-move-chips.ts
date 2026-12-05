@@ -19,7 +19,8 @@ const CHIP_KINDS: Record<Exclude<MoveChip, 'all'>, readonly StockMoveKind[]> = {
     receipts: ['receipt'],
     sales: ['sale'],
     returns: ['customer_return', 'vendor_return'],
-    adjustments: ['adjustment', 'opening'],
+    // A re-cost row is Books' own adjustment of a value's day (server/stock_posting.go).
+    adjustments: ['adjustment', 'opening', 'recost'],
 }
 
 // The kinds a chip keeps, for the query's `where`; null for All (no filter).

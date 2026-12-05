@@ -804,6 +804,7 @@ function journalLine(account: string, position: number): BooksJournalLines {
         customer: '',
         vendor: '',
         settles: '',
+        reverses_line: '',
         position,
         posted: true,
         date: '2026-09-01',

@@ -7,8 +7,8 @@ import (
 	"math"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // maxAdjustmentLines is the most lines one inventory adjustment holds.

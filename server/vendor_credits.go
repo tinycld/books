@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // The vendor credit's forms host (tinycld/books/forms/hosts.ts), its
@@ -99,7 +99,10 @@ var vendorCreditKind = salesDocKind{
 		RevisionConflict: msgVendorCreditRevisionConflict,
 	},
 	CheckHeader: checkVendorCreditHeader,
-	DebitAccount: func(tx core.App, _ *core.Record) (string, error) {
+	DebitAccount: func(tx core.App, doc *core.Record) (string, error) {
+		if kept, err := correctionControlAccount(tx, vendorCreditsCollection, doc, vendorCreditPayableOf); err != nil || kept != "" {
+			return kept, err
+		}
 		payable, err := ensurePayables(tx)
 		if err != nil {
 			return "", err

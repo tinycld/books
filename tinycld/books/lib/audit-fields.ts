@@ -766,6 +766,8 @@ const AUDIT_FIELD_MAPS = {
         currency: text('Currency'),
         customer: relation('Customer', 'books_customers'),
         vendor: relation('Vendor', 'books_vendors'),
+        // On a reversal's line, the line of the first entry it stands for (server/reversal.go).
+        reverses_line: internal('Reversed line'),
         // Copies of the entry's card mark and type (server/lines.go).
         card_payment: bool('Card payment'),
         doc_type: select('Type', DOC_TYPE),

@@ -102,9 +102,15 @@ const AFTER_AUDIT_FIELDS: string[] = [
     // Inventory-adjust spec §4: the bins, their stock and the moves between bins run
     // after the view; the audit view reads none of them as a line collection.
     BINS,
+    // A reversal line names its root line: one field on the journal lines, which the view
+    // already reads, and no new collection.
+    '2100000050_add_books_journal_line_reverses_line.js',
+    // One more value of the stock moves' kind, for the rows of a re-cost that posts on a
+    // later day than its document. No new collection.
+    '2100000051_add_books_stock_move_recost_kind.js',
     // Open items: the settles field and its index on the journal lines create no
     // collection, so they run after the view.
-    '2100000050_add_books_journal_line_settles.js',
+    '2100000052_add_books_journal_line_settles.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

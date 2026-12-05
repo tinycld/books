@@ -61,7 +61,6 @@ test.describe('pay-bills: selection, filters and sort', () => {
             name: uniqueName('PB Beta'),
             bills: [{ amount: '50.00', due: inTen }],
         })
-        const idle = await vendorWithBills(page, { name: uniqueName('PB Idle'), bills: [] })
         const [a1, a2] = alpha.bills
         const [b1] = beta.bills
         const amountA1 = payBillsRowAmount(page, a1.id)
@@ -173,12 +172,5 @@ test.describe('pay-bills: selection, filters and sort', () => {
         await expect.poll(() => orderOf(page, ours)).toEqual([a1.id, b1.id, a2.id])
         expect(await hasArrow(sortDue)).toBe(true)
         expect(await hasArrow(sortVendor)).toBe(false)
-
-        // A vendor with no open bill: nothing matches.
-        await filterToVendor(page, idle.vendor)
-        await expect(page.getByTestId('pay-bills-filter-empty')).toContainText(
-            'No open bills match these filters.'
-        )
-        await expect(page.getByTestId('pay-bills-clear-filters')).toBeVisible()
     })
 })

@@ -35,6 +35,17 @@ export const STATEMENT_OPEN_ITEMS_SHIPPED_KEY = 'books.statement_open_items'
 // server/report_reconciliation.go: the finished reconciliation summary's View report.
 export const RECONCILIATION_REPORT_SHIPPED_KEY = 'books.reconciliation_report'
 
+// server/report_profit_and_loss.go registers the Profit and Loss, which the dashboard's
+// widget links.
+export const PROFIT_AND_LOSS_SHIPPED_KEY = 'books.profit_and_loss'
+
+// The titles of the shipped reports that the Products and services list's Reports menu
+// names (the servers' titles: server/report_inventory_valuation.go,
+// server/report_stock_status.go and server/report_sales.go).
+export const VALUATION_SUMMARY_TITLE = 'Inventory Valuation Summary'
+export const STOCK_STATUS_TITLE = 'Stock Status'
+export const SALES_BY_PRODUCT_TITLE = 'Sales by Product/Service'
+
 // A report link's params by param id: a string for a single value, a list for a
 // multi-pick param (as the Stock Status's Bin).
 export type ReportParams = Record<string, string | readonly string[]>

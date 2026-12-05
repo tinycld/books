@@ -32,13 +32,13 @@ var stockMovesResource = resource{
 	Columns:    []string{"date", "kind", "product", "quantity", "value", "quantity_after", "value_after"},
 	Filters: []filterFlag{
 		{Flag: "product", Field: "product", Help: "only the moves of this Inventory item: the id of a product"},
-		{Flag: "kind", Field: "kind", Help: "only the moves of this kind: opening, receipt, sale, customer_return, vendor_return or adjustment"},
+		{Flag: "kind", Field: "kind", Help: "only the moves of this kind: opening, receipt, sale, customer_return, vendor_return, adjustment or recost"},
 	},
 	Fields: []field{
 		{Name: "product", Type: typeID, ReadOnly: true, Ref: "products", Help: "the Inventory item"},
 		{Name: "date", Type: typeString, ReadOnly: true, Help: "the date of the transaction, YYYY-MM-DD"},
 		{Name: "seq", Type: typeInteger, ReadOnly: true, Help: "the order of the move among all the stock moves of the books; it orders the moves of one date"},
-		{Name: "kind", Type: typeString, ReadOnly: true, Enum: []string{"opening", "receipt", "sale", "customer_return", "vendor_return", "adjustment"}, Help: "what changed the stock"},
+		{Name: "kind", Type: typeString, ReadOnly: true, Enum: []string{"opening", "receipt", "sale", "customer_return", "vendor_return", "adjustment", "recost"}, Help: "what changed the stock; recost is a row of quantity 0 that moves a change of cost to the day its re-cost posted"},
 		{Name: "source", Type: typeString, ReadOnly: true, Help: "the collection of the transaction that made the move"},
 		{Name: "document", Type: typeString, ReadOnly: true, Help: "the id of that transaction"},
 		{Name: "line", Type: typeString, ReadOnly: true, Help: "the id of its line"},

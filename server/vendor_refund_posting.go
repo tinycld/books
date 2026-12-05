@@ -4,11 +4,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // postVendorRefund posts a draft vendor refund while its update moves it from
@@ -173,32 +172,21 @@ func checkVendorRefundLines(tx core.App, r *core.Record) ([]*core.Record, []*cor
 // debited (vendorCreditPayableOf), summed per account, in chart order, as a
 // bill payment's debits follow its bills (billPaymentEntryLines).
 func vendorRefundEntryCredits(tx core.App, lines, credits []*core.Record) ([]postingLine, error) {
-	sums := map[string]int64{}
-	var payables []billPayable
+	var payables chartSums
 	for i, l := range lines {
 		payable, err := vendorCreditPayableOf(tx, credits[i])
 		if err != nil {
 			return nil, err
 		}
-		if _, seen := sums[payable.ID]; !seen {
-			payables = append(payables, payable)
-		}
-		sums[payable.ID] += int64(l.GetInt("amount"))
+		payables.add(payable, int64(l.GetInt("amount")))
 	}
-	slices.SortFunc(payables, func(a, b billPayable) int {
-		return compareChartOrder(a.Number, a.ID, b.Number, b.ID)
-	})
-	out := make([]postingLine, len(payables))
-	for i, a := range payables {
-		out[i] = postingLine{Account: a.ID, Credit: sums[a.ID]}
-	}
-	return out, nil
+	return payables.lines(creditLine), nil
 }
 
 // vendorCreditPayableOf is the Accounts payable account the vendor credit's
 // posted entry debited: the mirror of billPayableOf.
-func vendorCreditPayableOf(tx core.App, credit *core.Record) (billPayable, error) {
-	var payable billPayable
+func vendorCreditPayableOf(tx core.App, credit *core.Record) (chartAccount, error) {
+	var payable chartAccount
 	err := tx.DB().NewQuery(`
 		SELECT a.id AS id, a.number AS number
 		FROM books_journal_lines l
@@ -219,16 +207,7 @@ func vendorCreditPayableOf(tx core.App, credit *core.Record) (billPayable, error
 // replaced_by. Its entry is already void (the correction's entry replaced it)
 // and its lines were released before the correction's were checked.
 func voidReplacedVendorRefund(tx core.App, original, correction *core.Record, actor string, now time.Time) error {
-	defer setTxMark(tx, vendorRefundReplacingMark, original.Id)()
-	fresh, err := tx.FindRecordById(vendorRefundsCollection, original.Id)
-	if err != nil {
-		return err
-	}
-	fresh.Set("status", statusVoid)
-	fresh.Set("replaced_by", correction.Id)
-	fresh.Set("voided_by", actor)
-	fresh.Set("voided_at", now)
-	return tx.Save(fresh)
+	return voidReplacedRecord(tx, vendorRefundsCollection, vendorRefundReplacingMark, original, correction, actor, now)
 }
 
 // voidVendorRefund voids a posted vendor refund's entry while the refund

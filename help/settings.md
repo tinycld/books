@@ -11,6 +11,10 @@ To close the books through a date, open Settings, choose Accounting, turn on Clo
 
 To let someone post into a closed period, open Settings, choose Accounting and press Grant an override under Close the books. Pick the person, give a reason of at least 3 characters and choose how long it lasts. Only a person with Bookkeeper or Admin access can receive an override. The override ends by itself when its time is over. To end it early, press Revoke on its row. Past overrides stay under Show past overrides, without actions. A person who holds an override sees it in Settings with the reason.
 
+A Books admin also needs an override to post into a closed period. When Books refuses the post of an invoice, a bill or another sales or purchase document because of the close date, an admin sees **Override the close date** below the message. Press it, give a reason and choose how long the override lasts, then post again. The override is in the same list in Settings.
+
+Books also refuses the edit of a posted invoice or bill that would change cash-basis amounts in a closed month. This occurs when a payment dated in the closed period pays a document dated after it, and the edit changes the accounts or the amounts that the payment counts. The message names the document and the first month that would change. With an override, the edit posts.
+
 ## Company details
 
 To change company details, open Settings and choose Company. Enter the legal business name, tax ID, address, phone, email and website, then press Save. Books uses one currency, US dollars. The logo and brand color are set in the organization settings. To see how documents print with these details, press Preview PDF. See [Printed documents](help://books:documents). If you only have read access, you see the details but cannot change them. To set up Books for the first time, see [Set up Books](help://books:setup-wizard).

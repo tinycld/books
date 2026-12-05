@@ -1,13 +1,15 @@
 package books
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
 
+	"tinycld.org/core/background"
 	"tinycld.org/core/changesignal"
 )
 
@@ -260,6 +262,47 @@ func (t openItemsTable) repair(tx core.App) error {
 		return err
 	}
 	return t.rebuild(tx)
+}
+
+// repairReversalItems rebuilds the stored rows of a book whose rows were
+// written before a reversal's line named its root line (reverses_line,
+// migration 2100000050): a row of such a line can still carry the item the
+// old lookup by position gave it. The migration fills reverses_line but cannot
+// run the rebuild, so Books runs this when the server starts. It reads one row
+// and writes nothing once the stored rows are right. It reports whether it
+// rebuilt.
+func (t openItemsTable) repairReversalItems(app core.App) (bool, error) {
+	var stale int
+	err := app.DB().NewQuery("SELECT COUNT(*) FROM (SELECT 1 FROM " + t.Collection + " i " +
+		"JOIN books_journal_lines l ON l.id = i.id " +
+		"WHERE i.source = 'line' AND i.item_kind = 'entry' AND l.reverses_line != '' AND i.item != l.reverses_line LIMIT 1)").Row(&stale)
+	if err != nil {
+		return false, fmt.Errorf("books: read the %s rows of reversal lines: %w", t.Noun, err)
+	}
+	if stale == 0 {
+		return false, nil
+	}
+	return true, app.RunInTransaction(t.rebuild)
+}
+
+// registerReversalItemRepair runs repairReversalItems for both tables when
+// the server starts, as a background job: the app's terminate waits for it.
+func registerReversalItemRepair(app core.App) {
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		background.For(app, "books").Run("books reversal items repair", func(ctx context.Context) {
+			for _, t := range []openItemsTable{receivableItems, payableItems} {
+				rebuilt, err := t.repairReversalItems(app)
+				if err != nil {
+					log.ErrorContext(ctx, "reversal items repair failed", "table", t.Collection, "err", err)
+					continue
+				}
+				if rebuilt {
+					log.InfoContext(ctx, "rebuilt the stored rows of reversal lines", "table", t.Collection)
+				}
+			}
+		})
+		return e.Next()
+	})
 }
 
 // bindItemRefresh binds refresh after each update of collection. Bind it

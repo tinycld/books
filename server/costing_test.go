@@ -2,7 +2,9 @@ package books
 
 import (
 	"errors"
+	"fmt"
 	"math"
+	"math/rand"
 	"reflect"
 	"testing"
 )
@@ -406,5 +408,139 @@ func TestMulDivRound(t *testing.T) {
 		if got, ok := mulDivRound(tc.a, tc.b, tc.c); ok {
 			t.Errorf("mulDivRound(%d, %d, %d) = %d, want an overflow", tc.a, tc.b, tc.c, got)
 		}
+	}
+}
+
+func outOf(id string, units int64, document string) costMove {
+	return costMove{ID: id, Qty: -units * 100, Document: document}
+}
+
+// A return names one removal of the sale it returns. The engine takes it from
+// every removal of that sale's document, in order, and gives the last returned
+// unit of a removal the cents that are left, so a full return gives back the
+// whole cost of the sale. Each case answers the same under FIFO.
+func TestRunCosting_ReturnsOfOneSale(t *testing.T) {
+	cases := []struct {
+		name  string
+		moves []costMove
+		want  map[string]int64
+	}{
+		{
+			name: "a return of both lines of a sale takes each line's own cost",
+			moves: []costMove{
+				in("r1", 1, 100), in("r2", 1, 300),
+				outOf("s1", 1, "inv"), outOf("s2", 1, "inv"), back("c1", 2, "s1"),
+			},
+			want: map[string]int64{"c1": 400},
+		},
+		{
+			name: "returns one unit at a time add up to the cost of the sale",
+			moves: []costMove{
+				in("r1", 3, 100), outOf("s1", 3, "inv"),
+				back("c1", 1, "s1"), back("c2", 1, "s1"), back("c3", 1, "s1"),
+			},
+			want: map[string]int64{"c1": 33, "c2": 33, "c3": 34},
+		},
+		{
+			name: "two returns of a sale of two lines go on from where the first stopped",
+			moves: []costMove{
+				in("r1", 2, 200), in("r2", 2, 600),
+				outOf("s1", 2, "inv"), outOf("s2", 2, "inv"),
+				back("c1", 3, "s1"), back("c2", 1, "s1"),
+			},
+			want: map[string]int64{"c1": 500, "c2": 300},
+		},
+		{
+			name: "what a return holds above the sale comes back at the last known cost",
+			moves: []costMove{
+				in("r1", 2, 200), outOf("s1", 2, "inv"), back("c1", 3, "s1"),
+			},
+			want: map[string]int64{"c1": 300},
+		},
+		{
+			name: "the removals of another document give a return nothing",
+			moves: []costMove{
+				in("r1", 1, 100), in("r2", 1, 300),
+				outOf("s1", 1, "inv"), outOf("s2", 1, "other"), back("c1", 1, "s1"), back("c2", 1, "s1"),
+			},
+			want: map[string]int64{"c1": 100, "c2": 100},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := runCosting(costingFIFO, 0, tc.moves)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for id, want := range tc.want {
+				if got.Values[id] != want {
+					t.Errorf("return %s comes back for %d cents, want %d (all values %v)", id, got.Values[id], want, got.Values)
+				}
+			}
+		})
+	}
+}
+
+// The running totals of the stock on hand equal the sum over every open layer
+// and oversold part after each move: receipts, removals that oversell, the
+// receipts that fill them, returns and revaluations, under both methods.
+func TestCostRun_RunningTotalsEqualTheSumOfTheLayers(t *testing.T) {
+	for _, method := range []string{costingFIFO, costingAverage} {
+		t.Run(method, func(t *testing.T) {
+			m, err := costingMethodFor(method)
+			if err != nil {
+				t.Fatal(err)
+			}
+			run := newCostRun(m, 250)
+			rng := rand.New(rand.NewSource(7))
+			var sales []string
+			for i := range 4000 {
+				id := fmt.Sprintf("m%04d", i)
+				qty, value := run.sumOnHand()
+				var move costMove
+				switch pick := rng.Intn(100); {
+				case pick < 50:
+					move = in(id, int64(1+rng.Intn(9)), int64(rng.Intn(5000)))
+				case pick < 85:
+					// More than is on hand now and then, so the stock goes below zero.
+					move = outOf(id, int64(1+rng.Intn(12)), fmt.Sprintf("doc%d", i/3))
+					sales = append(sales, id)
+				case pick < 93 && len(sales) > 0:
+					move = back(id, int64(1+rng.Intn(4)), sales[rng.Intn(len(sales))])
+				case qty > 0 && len(run.deficits) == 0:
+					move = revalue(id, int64(rng.Intn(2000))-min(value, 1000))
+				default:
+					move = in(id, 1, 100)
+				}
+				if err := run.apply(move); err != nil {
+					t.Fatalf("move %d %+v: %v", i, move, err)
+				}
+				gotQty, gotValue := run.onHand()
+				wantQty, wantValue := run.sumOnHand()
+				if gotQty != wantQty || gotValue != wantValue {
+					t.Fatalf("after move %d %+v the running totals are %d for %d, the layers sum to %d for %d",
+						i, move, gotQty, gotValue, wantQty, wantValue)
+				}
+			}
+		})
+	}
+}
+
+// A replay of receipts that all stay on hand reads each layer once: the time
+// for one move does not grow with the number of open layers.
+func BenchmarkRunCosting_OpenLayers(b *testing.B) {
+	for _, n := range []int{1000, 4000, 16000} {
+		moves := make([]costMove, n)
+		for i := range moves {
+			moves[i] = in(fmt.Sprintf("r%d", i), 1, 100)
+		}
+		b.Run(fmt.Sprintf("%d", n), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := runCosting(costingFIFO, 0, moves); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/float64(n), "ns/move")
+		})
 	}
 }

@@ -26,7 +26,7 @@ jobs:
       #    assemble step below doesn't depend on whatever ubuntu-latest ships.
       - uses: actions/setup-node@v5
         with:
-          node-version: '24'
+          node-version: '26'
       # 3. Assemble the workspace root: writes package.json + tinycld.packages.ts
       #    from bootstrap's embedded templates, clones the tinycld member (app
       #    shell + core + package-scripts) as a sibling. The PR's PACKAGE dir is
@@ -125,7 +125,7 @@ jobs:
       # assemble step below doesn't depend on whatever ubuntu-latest ships.
       - uses: actions/setup-node@v5
         with:
-          node-version: '24'
+          node-version: '26'
       - name: Resolve sibling refs
         id: sibling
         run: |
@@ -195,7 +195,7 @@ jobs:
       # assemble step below doesn't depend on whatever ubuntu-latest ships.
       - uses: actions/setup-node@v5
         with:
-          node-version: '24'
+          node-version: '26'
       - name: Resolve sibling refs
         id: sibling
         run: |

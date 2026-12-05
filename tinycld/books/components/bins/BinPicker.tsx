@@ -7,7 +7,7 @@ import { useMemo } from 'react'
 import type { PressableInstance } from 'react-native'
 import { useActiveBins } from '../../hooks/useActiveBins'
 import { pickerOptionsMatching } from '../../lib/bank-categorize'
-import { NO_BIN, NO_BIN_LABEL } from '../../lib/inventory-adjust-fixture'
+import { NO_BIN, NO_BIN_LABEL } from '../../lib/inventory-texts'
 import { SearchPicker, useSearchPicker } from '../SearchPicker'
 
 // The chosen bin by id, inactive ones too, with its load error (useRecord has none): the

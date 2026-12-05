@@ -1,8 +1,8 @@
 package books
 
 import (
-	"github.com/pocketbase/pocketbase"
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"tinycld.org/core/changesignal"
 	"tinycld.org/core/oauth"
@@ -114,6 +114,7 @@ func Register(app *pocketbase.PocketBase) {
 	quota.RegisterSources(quotaSources()...)
 	registerOffboard()
 	registerAutoReverseSweep(app)
+	registerReversalItemRepair(app)
 	registerStatementGuards(app)
 	registerReconcile(app)
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {

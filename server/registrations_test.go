@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase"
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 
 	"tinycld.org/core/background"
 	"tinycld.org/core/changesignal"
@@ -1066,6 +1066,7 @@ func TestRegister_BindsEachPartOnce(t *testing.T) {
 	registerAudit(&pocketbase.PocketBase{App: parts})
 	registerSearchIndex(&pocketbase.PocketBase{App: parts})
 	registerAutoReverseSweep(parts)
+	registerReversalItemRepair(parts)
 	registerStatementGuards(parts)
 	registerReconcile(parts)
 	registerReportShares(parts)

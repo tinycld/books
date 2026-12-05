@@ -243,6 +243,7 @@ function lines(
         customer: '',
         vendor: '',
         settles: '',
+        reverses_line: '',
         posted: isPosted,
         date: isPosted ? entry.date : '',
         currency: TRANSFER_CURRENCY,

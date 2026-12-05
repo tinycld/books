@@ -136,6 +136,7 @@ export function registerCollections(
             'doc_type',
             // Only an import names the line a line settles; a form never does.
             'settles',
+            'reverses_line',
         ] as const,
         ...onDemand,
         relations: lineRelations,

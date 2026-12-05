@@ -150,6 +150,7 @@ function line(seed: LineSeed, isPosted: boolean): BooksJournalLines {
         customer: '',
         vendor: '',
         settles: '',
+        reverses_line: '',
         posted: isPosted,
         date: isPosted ? '2026-09-30' : '',
         currency: ENTRIES_CURRENCY,

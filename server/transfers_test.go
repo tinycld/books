@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 const msgTransferAccountType = " cannot be used in a transfer. Choose a bank, credit card, asset, liability or equity account."
