@@ -23,10 +23,11 @@ const PREFS_ERROR = 'Your dashboard settings could not load.'
 // dashboard draws nothing, so its live queries stop and do not load again on every write
 // of the screen in front (a QuickBooks import that creates many accounts); they load again
 // when the dashboard is shown. Unmounting also ends edit mode on leaving (spec §3
-// "Customize").
+// "Customize"). The empty screen node stays, as the root of the Books stack under the
+// screens pushed on it.
 export default function DashboardScreen() {
     const isFocused = useIsFocused()
-    if (!isFocused) return null
+    if (!isFocused) return <View testID="dashboard-screen" className="flex-1" />
     return <Dashboard />
 }
 
