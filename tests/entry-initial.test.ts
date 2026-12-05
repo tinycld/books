@@ -21,6 +21,7 @@ function row(id: string, position: number, over: Partial<BooksJournalLines>): Bo
         memo: '',
         customer: '',
         vendor: '',
+        settles: '',
         reverses_line: '',
         position,
         posted: false,

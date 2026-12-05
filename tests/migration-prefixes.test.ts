@@ -108,6 +108,9 @@ const AFTER_AUDIT_FIELDS: string[] = [
     // One more value of the stock moves' kind, for the rows of a re-cost that posts on a
     // later day than its document. No new collection.
     '2100000051_add_books_stock_move_recost_kind.js',
+    // Open items: the settles field and its index on the journal lines create no
+    // collection, so they run after the view.
+    '2100000052_add_books_journal_line_settles.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

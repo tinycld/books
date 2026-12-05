@@ -149,6 +149,7 @@ function line(seed: LineSeed, isPosted: boolean): BooksJournalLines {
         memo: '',
         customer: '',
         vendor: '',
+        settles: '',
         reverses_line: '',
         posted: isPosted,
         date: isPosted ? '2026-09-30' : '',

@@ -318,6 +318,8 @@ The report lists the open items of each customer on the As of day. An open item 
 
 Only posted transactions dated on or before the As of day count. A draft does not count. A voided document and its void reversal cancel each other, and a voided payment no longer pays its invoices. An item that adds up to 0 on the day does not show.
 
+A journal entry line on Accounts receivable can settle a line of another journal entry of the same customer, for example a payment line that pays an invoice line. The two lines are then one item: the item has the number and the date of the entry of the settled line, it shows what is still open, and it does not show from the day the lines add up to 0. When the settling entry is voided, the item is open again. No Books screen sets this link: a program that writes to Books through the API sets it, for example an import. See [Journal entries](help://books:journal-entries).
+
 An item's age is the number of days from its due date to the As of day. An invoice ages from its due date. Every other item ages from its own date, and its Due date shows that date. The columns are Customer, Due date, Current, 1 - 30, 31 - 60, 61 - 90, 91 and over, and Total.
 
 - Current holds the items that are not yet due on the day: age 0 or less.
@@ -390,6 +392,8 @@ The report lists the open items of each vendor on the As of day. An open item is
 - A posted journal entry line on Accounts payable that comes from none of these documents.
 
 A bill payment and a vendor refund are never items of their own: each of their lines is a part of the bill or the vendor credit it names. Only posted transactions dated on or before the As of day count. A draft does not count. A voided document and its void reversal cancel each other, and a voided bill payment or vendor refund no longer applies. An item that adds up to 0 on the day does not show.
+
+A journal entry line on Accounts payable can settle a line of another journal entry of the same vendor, for example a payment line that pays a bill line. The two lines are then one item: the item has the number and the date of the entry of the settled line, it shows what is still open, and it does not show from the day the lines add up to 0. When the settling entry is voided, the item is open again. No Books screen sets this link: a program that writes to Books through the API sets it, for example an import. See [Journal entries](help://books:journal-entries).
 
 An item's age is the number of days from its due date to the As of day. A bill ages from its due date. Every other item ages from its own date, and its Due date shows that date. The columns are Vendor, Due date, Current, 1 - 30, 31 - 60, 61 - 90, 91 and over, and Total.
 

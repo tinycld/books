@@ -72,6 +72,9 @@ func postEntry(tx core.App, entry *core.Record, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	if err := checkSettles(tx, entry, lines); err != nil {
+		return err
+	}
 	if err := checkOpeningLines(tx, entry, lines); err != nil {
 		return err
 	}

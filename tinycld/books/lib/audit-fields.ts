@@ -771,6 +771,7 @@ const AUDIT_FIELD_MAPS = {
         // Copies of the entry's card mark and type (server/lines.go).
         card_payment: bool('Card payment'),
         doc_type: select('Type', DOC_TYPE),
+        settles: text('Settles line (id)'),
         ...STAMPS,
     },
     books_accounts: {

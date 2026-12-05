@@ -64,6 +64,8 @@ A transfer cannot be reversed. To correct a transfer, edit or void it.
 
 To void a posted entry, open it and choose Void, or choose Void in the menu of its row. Books posts a reversing entry in the original period and marks the entry as Void. The number is kept. Both entries stay in the registers, and both count in the balances.
 
+A line of a journal entry can settle a line of another entry, for example a payment line that pays an invoice line. No Books screen sets this link: a program that writes to Books through the API sets it, for example an import. While a line of a posted entry settles a line of this entry, Books refuses the void, for example "Journal entry JE-1046 has a line that entry JE-1050 settles. Void entry JE-1050 first." Void the entry that the message names, then void this entry. Books refuses the post of an edit of such an entry with the same message, because the edit voids the original. Reverse is not refused: after a reversal, the open items show the settling line as an open amount.
+
 ## Keyboard shortcuts
 
 On the journal entry form (a new entry, a draft, or an edit of a posted entry):

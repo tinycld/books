@@ -2,22 +2,22 @@
   {
     "tbl": "_collections",
     "idx": "idx__collections_type",
-    "stat": "110 37"
+    "stat": "137 46"
   },
   {
     "tbl": "_collections",
     "idx": "sqlite_autoindex__collections_1",
-    "stat": "110 1"
+    "stat": "137 1"
   },
   {
     "tbl": "_collections",
     "idx": "sqlite_autoindex__collections_2",
-    "stat": "110 1"
+    "stat": "137 1"
   },
   {
     "tbl": "_migrations",
     "idx": "sqlite_autoindex__migrations_1",
-    "stat": "120 1"
+    "stat": "139 1"
   },
   {
     "tbl": "_params",
@@ -85,6 +85,11 @@
     "stat": "1 1"
   },
   {
+    "tbl": "books_bank_categorizations",
+    "idx": "idx_books_bank_categorizations_entry",
+    "stat": "0 0"
+  },
+  {
     "tbl": "books_bill_payment_lines",
     "idx": "idx_books_bill_payment_lines_bill",
     "stat": "91000 1"
@@ -103,6 +108,11 @@
     "tbl": "books_bill_payments",
     "idx": "idx_books_bill_payments_check",
     "stat": "80000 80000 80000 80000"
+  },
+  {
+    "tbl": "books_bill_payments",
+    "idx": "idx_books_bill_payments_sequence",
+    "stat": "80000 1"
   },
   {
     "tbl": "books_bill_payments",
@@ -126,6 +136,16 @@
   },
   {
     "tbl": "books_bills",
+    "idx": "idx_books_bills_purchase_order",
+    "stat": "97000 97000"
+  },
+  {
+    "tbl": "books_bills",
+    "idx": "idx_books_bills_sequence",
+    "stat": "97000 1"
+  },
+  {
+    "tbl": "books_bills",
     "idx": "idx_books_bills_status_date",
     "stat": "97000 48500 38"
   },
@@ -145,14 +165,44 @@
     "stat": "97000 1"
   },
   {
+    "tbl": "books_credit_memos",
+    "idx": "idx_books_credit_memos_sequence",
+    "stat": "0 0"
+  },
+  {
+    "tbl": "books_deposit_items",
+    "idx": "idx_books_deposit_items_posted_line",
+    "stat": "0 0"
+  },
+  {
+    "tbl": "books_deposits",
+    "idx": "idx_books_deposits_sequence",
+    "stat": "0 0"
+  },
+  {
     "tbl": "books_doc_sequences",
     "idx": "idx_books_docseq_type",
-    "stat": "14 1"
+    "stat": "18 1"
   },
   {
     "tbl": "books_doc_sequences",
     "idx": "sqlite_autoindex_books_doc_sequences_1",
-    "stat": "14 1"
+    "stat": "18 1"
+  },
+  {
+    "tbl": "books_estimates",
+    "idx": "idx_books_estimates_sequence",
+    "stat": "0 0"
+  },
+  {
+    "tbl": "books_expenses",
+    "idx": "idx_books_expenses_sequence",
+    "stat": "0 0"
+  },
+  {
+    "tbl": "books_invoices",
+    "idx": "idx_books_invoices_sequence",
+    "stat": "0 0"
   },
   {
     "tbl": "books_journal_entries",
@@ -206,6 +256,16 @@
   },
   {
     "tbl": "books_journal_lines",
+    "idx": "idx_books_jlines_account_date_covering",
+    "stat": "500000 166667 92 92 2 2 2 1 1 1 1"
+  },
+  {
+    "tbl": "books_journal_lines",
+    "idx": "idx_books_jlines_account_posted_vendor_date",
+    "stat": "500000 166667 166667 84 2"
+  },
+  {
+    "tbl": "books_journal_lines",
     "idx": "idx_books_jlines_customer",
     "stat": "0 0"
   },
@@ -223,6 +283,11 @@
     "tbl": "books_journal_lines",
     "idx": "idx_books_jlines_match_debit",
     "stat": "500000 166667 3 2"
+  },
+  {
+    "tbl": "books_journal_lines",
+    "idx": "idx_books_jlines_settles",
+    "stat": "0 0"
   },
   {
     "tbl": "books_journal_lines",
@@ -270,14 +335,44 @@
     "stat": "194500 1"
   },
   {
+    "tbl": "books_payments",
+    "idx": "idx_books_payments_sequence",
+    "stat": "0 0"
+  },
+  {
+    "tbl": "books_products",
+    "idx": "idx_books_products_asset_account",
+    "stat": "3 3"
+  },
+  {
+    "tbl": "books_products",
+    "idx": "idx_books_products_code",
+    "stat": "3 1"
+  },
+  {
+    "tbl": "books_products",
+    "idx": "idx_books_products_default_bin",
+    "stat": "3 3"
+  },
+  {
     "tbl": "books_products",
     "idx": "idx_books_products_form",
     "stat": "3 3"
   },
   {
     "tbl": "books_products",
+    "idx": "idx_books_products_low_stock",
+    "stat": "3 3"
+  },
+  {
+    "tbl": "books_products",
     "idx": "idx_books_products_name",
     "stat": "3 1"
+  },
+  {
+    "tbl": "books_products",
+    "idx": "idx_books_products_preferred_vendor",
+    "stat": "3 3"
   },
   {
     "tbl": "books_products",
@@ -288,6 +383,26 @@
     "tbl": "books_products",
     "idx": "sqlite_autoindex_books_products_1",
     "stat": "3 1"
+  },
+  {
+    "tbl": "books_purchase_orders",
+    "idx": "idx_books_purchase_orders_sequence",
+    "stat": "0 0"
+  },
+  {
+    "tbl": "books_reconciliations",
+    "idx": "idx_books_reconciliations_open",
+    "stat": "0 0"
+  },
+  {
+    "tbl": "books_refund_receipts",
+    "idx": "idx_books_refund_receipts_sequence",
+    "stat": "0 0"
+  },
+  {
+    "tbl": "books_sales_receipts",
+    "idx": "idx_books_sales_receipts_sequence",
+    "stat": "0 0"
   },
   {
     "tbl": "books_settings",
@@ -318,6 +433,11 @@
     "tbl": "books_vendor_credits",
     "idx": "idx_books_vendor_credits_form",
     "stat": "2000 2000"
+  },
+  {
+    "tbl": "books_vendor_credits",
+    "idx": "idx_books_vendor_credits_sequence",
+    "stat": "2000 1"
   },
   {
     "tbl": "books_vendor_credits",
@@ -361,6 +481,11 @@
   },
   {
     "tbl": "books_vendor_refunds",
+    "idx": "idx_books_vendor_refunds_sequence",
+    "stat": "500 1"
+  },
+  {
+    "tbl": "books_vendor_refunds",
     "idx": "idx_books_vendor_refunds_vendor",
     "stat": "500 2 2"
   },
@@ -368,6 +493,11 @@
     "tbl": "books_vendor_refunds",
     "idx": "sqlite_autoindex_books_vendor_refunds_1",
     "stat": "500 1"
+  },
+  {
+    "tbl": "books_vendors",
+    "idx": "idx_books_vendors_code",
+    "stat": "2003 1"
   },
   {
     "tbl": "books_vendors",
@@ -388,6 +518,11 @@
     "tbl": "books_vendors",
     "idx": "sqlite_autoindex_books_vendors_1",
     "stat": "2003 1"
+  },
+  {
+    "tbl": "books_write_offs",
+    "idx": "idx_books_write_offs_sequence",
+    "stat": "0 0"
   },
   {
     "tbl": "fts_books_accounts_config",
@@ -440,6 +575,16 @@
     "stat": "2"
   },
   {
+    "tbl": "fts_books_deposits_config",
+    "idx": "fts_books_deposits_config",
+    "stat": "1 1"
+  },
+  {
+    "tbl": "fts_books_deposits_data",
+    "idx": null,
+    "stat": "2"
+  },
+  {
     "tbl": "fts_books_estimates_config",
     "idx": "fts_books_estimates_config",
     "stat": "1 1"
@@ -456,6 +601,16 @@
   },
   {
     "tbl": "fts_books_expenses_data",
+    "idx": null,
+    "stat": "2"
+  },
+  {
+    "tbl": "fts_books_inventory_adjustments_config",
+    "idx": "fts_books_inventory_adjustments_config",
+    "stat": "1 1"
+  },
+  {
+    "tbl": "fts_books_inventory_adjustments_data",
     "idx": null,
     "stat": "2"
   },
@@ -496,6 +651,16 @@
   },
   {
     "tbl": "fts_books_products_data",
+    "idx": null,
+    "stat": "2"
+  },
+  {
+    "tbl": "fts_books_purchase_orders_config",
+    "idx": "fts_books_purchase_orders_config",
+    "stat": "1 1"
+  },
+  {
+    "tbl": "fts_books_purchase_orders_data",
     "idx": null,
     "stat": "2"
   },

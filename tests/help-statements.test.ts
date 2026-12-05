@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readHelpTopic } from './help-topic'
+import { readHelpTopic, sectionOf } from './help-topic'
 
 // The statements help topic (statements spec §3.11): task-first prose that names the parts
 // a user sees, the keys with Mac glyphs only, and no hand-written hostname.
@@ -64,6 +64,18 @@ describe('help/statements.md', () => {
         expect(failSection, 'the "When a send fails" section').toBeDefined()
         expect(failSection).toContain('sends the same saved statement')
         expect(failSection).toContain('no new number')
+    })
+
+    it('says an Open items statement does not show a journal entry line that is settled in full', () => {
+        const pick = sectionOf(body, 'Pick the statement type')
+        expect(pick).not.toBe('')
+        expect(pick).toMatch(/journal entry line[^\n]*settles in full[^\n]*does not show/)
+        expect(pick).toMatch(/settled in part[^\n]*still open/)
+    })
+
+    it('names no QuickBooks', () => {
+        expect(body).not.toBe('')
+        expect(body).not.toMatch(/quickbooks/i)
     })
 
     it('hand-writes no hostname', () => {

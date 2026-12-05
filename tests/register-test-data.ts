@@ -42,6 +42,7 @@ export function registerLine(
         memo: '',
         customer: '',
         vendor: '',
+        settles: '',
         reverses_line: '',
         position: 0,
         posted: true,
