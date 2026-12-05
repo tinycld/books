@@ -1,0 +1,147 @@
+package books
+
+import (
+	"fmt"
+	"strings"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/dbx"
+
+	"tinycld.org/core/demoreset"
+)
+
+// The nightly demo reset seeds the book again, and the seed expects an empty
+// book: its accounts have unique numbers, and its documents take the first
+// numbers of each sequence. The reset script cannot empty the book through
+// the API: the rows have no owner, and posted entries refuse a delete. So
+// books registers a Reset that empties every books table in SQL, which runs
+// no record hook, and puts the two rows a new install has (the settings row
+// and the document sequences) back to their new-install values.
+//
+// Runs only on a demo deployment (demoreset).
+func registerDemoReset() {
+	demoreset.Register("books", resetBook)
+}
+
+// freshSettings is the books_settings row of a new install (migrations
+// 2100000001, 2100000011, 2100000038). demo_reset_test.go compares it with a
+// newly migrated database, so a migration that adds a field fails the test
+// until the field is added here.
+var freshSettings = dbx.Params{
+	"close_date":               "",
+	"fiscal_year_start_month":  1,
+	"currency":                 "USD",
+	"business_name":            "",
+	"tax_id":                   "",
+	"address":                  "",
+	"phone":                    "",
+	"email":                    "",
+	"website":                  "",
+	"ownership":                "",
+	"setup_started":            false,
+	"setup_completed":          false,
+	"threshold_1099":           200000,
+	"default_customer_message": "",
+	"purchase_lines":           "both",
+	"sales_deposit_account":    "",
+	"costing_method":           "fifo",
+	"costing_locked":           false,
+}
+
+type freshSequence struct {
+	prefix     string
+	nextNumber int
+}
+
+// freshSequences are the books_doc_sequences rows of a new install, by id.
+// Checked against a newly migrated database as freshSettings is.
+var freshSequences = map[string]freshSequence{
+	"booksseqjournal": {"", 1},
+	"booksseqtransfr": {"TR-", 1},
+	"booksseqinvoice": {"", 1001},
+	"booksseqsalesrc": {"", 1001},
+	"booksseqestimat": {"", 1001},
+	"booksseqbill000": {"", 1001},
+	"booksseqexpense": {"", 1001},
+	"booksseqpayment": {"", 1001},
+	"booksseqbillpay": {"", 1001},
+	"booksseqcreditm": {"", 1001},
+	"booksseqvcredit": {"", 1001},
+	"booksseqvrefund": {"", 1001},
+	"booksseqrefundr": {"", 1001},
+	"booksseqwriteof": {"", 1001},
+	"booksseqdeposit": {"", 1001},
+	"booksseqinvadjt": {"IA-", 1},
+	"booksseqstatemt": {"ST-", 1001},
+	"booksseqpurchor": {"", 1001},
+}
+
+// resetBook empties the book. A view needs nothing: it reads the tables.
+func resetBook(txApp core.App) error {
+	collections, err := txApp.FindAllCollections(core.CollectionTypeBase)
+	if err != nil {
+		return err
+	}
+	var names []any
+	for _, c := range collections {
+		if !strings.HasPrefix(c.Name, "books_") {
+			continue
+		}
+		names = append(names, c.Name)
+		if err := resetTable(txApp, c); err != nil {
+			return fmt.Errorf("%s: %w", c.Name, err)
+		}
+	}
+	// The books audit log is a view over core's audit rows of the books
+	// tables. Without this it would list changes to rows that are gone.
+	if _, err := txApp.DB().Delete("audit_logs", dbx.In("resource_type", names...)).Execute(); err != nil {
+		return fmt.Errorf("audit_logs: %w", err)
+	}
+	return nil
+}
+
+func resetTable(txApp core.App, c *core.Collection) error {
+	switch c.Name {
+	case "books_settings":
+		_, err := txApp.DB().Update(c.Name, freshSettings, dbx.HashExp{"id": settingsID}).Execute()
+		return err
+	case "books_doc_sequences":
+		for id, seq := range freshSequences {
+			params := dbx.Params{"prefix": seq.prefix, "next_number": seq.nextNumber}
+			if _, err := txApp.DB().Update(c.Name, params, dbx.HashExp{"id": id}).Execute(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if _, err := txApp.DB().Delete(c.Name, nil).Execute(); err != nil {
+		return err
+	}
+	return deleteFiles(txApp, c)
+}
+
+// deleteFiles removes the stored files of a collection with a file field. The
+// rows are gone, so nothing else would ever delete them.
+func deleteFiles(txApp core.App, c *core.Collection) error {
+	if !hasFileField(c) {
+		return nil
+	}
+	fsys, err := txApp.NewFilesystem()
+	if err != nil {
+		return err
+	}
+	defer fsys.Close()
+	if errs := fsys.DeletePrefix(c.BaseFilesPath()); len(errs) > 0 {
+		return errs[0]
+	}
+	return nil
+}
+
+func hasFileField(c *core.Collection) bool {
+	for _, f := range c.Fields {
+		if f.Type() == core.FieldTypeFile {
+			return true
+		}
+	}
+	return false
+}

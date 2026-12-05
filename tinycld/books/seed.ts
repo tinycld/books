@@ -156,8 +156,11 @@ import type { BooksInvoices, BooksPartyContacts } from './types'
 // so the server's posting hook validates them, numbers them and fills the
 // balance rows. The superuser may attribute them to the seeded user.
 
+// Structural mirror of core's SeedContext (core/lib/packages/config-types.ts).
+// mode is optional so the seed still runs on a core that does not pass it.
 interface SeedContext {
     user: { id: string; email: string; name: string }
+    mode?: 'test' | 'demo'
 }
 
 // The one settings row, made by migration 2100000001.
@@ -435,6 +438,15 @@ export default async function seed(pb: PocketBase, ctx: SeedContext): Promise<vo
         const id = ids.get(account.key)
         if (id === undefined) throw new Error(`seed: account ${account.key} was not created`)
         await pb.collection('books_accounts').update(id, { inactive: true })
+    }
+    // The hosted demo opens on a finished book, so its visitors skip the setup
+    // wizard; e2e keeps it unfinished, because the setup specs start there. Last,
+    // because completing setup adds a retained-earnings account when the chart
+    // has none, and the seeded chart must be in place first.
+    if (ctx.mode === 'demo') {
+        await pb
+            .collection('books_settings')
+            .update(SETTINGS_ROW_ID, { setup_started: true, setup_completed: true })
     }
 }
 
