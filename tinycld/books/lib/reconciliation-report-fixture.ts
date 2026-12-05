@@ -1,8 +1,9 @@
-// Synthetic data for the helix reference route of the reconciliation history, the undo and
-// the Reconciliation Report (the Reconciliation Report design spec). Plain data, and
-// it imports only types and other plain data, because the seed graph runs in plain node
-// (tests/seed-node.test.ts). Amounts are integer minor units (cents). Accounts are the
-// seeded e2e book's, by number, and 1020, the long-named account of reconcile-fixture.ts.
+// Synthetic data of the reconciliation history, the undo and the Reconciliation Report
+// (the Reconciliation Report design spec), for the seed (seed.ts) and tests. Plain data,
+// and it imports only types and other plain data, because the seed graph runs in plain
+// node (tests/seed-node.test.ts). Amounts are integer minor units (cents). Accounts are
+// the seeded e2e book's, by number, and 1020, the long-named account of
+// reconcile-fixture.ts.
 //
 // Signs follow reconcile-fixture.ts: `statement_balance` and `beginning_balance` are in the
 // account's own sense (money in a bank account, owed on a card); `_out` is the credit side
@@ -418,12 +419,12 @@ export const RECONCILIATION_REPORT_GROUPS: { subtotals?: boolean; open: boolean 
 // line that holds only the section columns would be an empty line in each cleared row.
 // Each arrangement puts the section columns on a line the cleared rows use.
 //
-// A phone row (measured at 390 and 375 in phase 3 pass 2; the helix ledger has the
-// figures): date and transaction; payee, with the section row's Statement ending at the
-// end of that line; memo; the three figures. Line 1 is the label's line (a cell there cuts
-// the section's label) and the figures fill their line (three figures are all a 374 px
-// row holds), so the payee's line is the one with room. Reconciled on is not listed, so a
-// phone does not show it (the section row still names who reconciled the statement).
+// A phone row (measured at 390 and 375): date and transaction; payee, with the section
+// row's Statement ending at the end of that line; memo; the three figures. Line 1 is the
+// label's line (a cell there cuts the section's label) and the figures fill their line
+// (three figures are all a 374 px row holds), so the payee's line is the one with room.
+// Reconciled on is not listed, so a phone does not show it (the section row still names
+// who reconciled the statement).
 export const RECONCILIATION_REPORT_PHONE_LAYOUT: DisplayLayout = {
     width: 'mobile',
     tracks: 12,
@@ -458,8 +459,8 @@ export const RECONCILIATION_REPORT_TABLET_LAYOUT: DisplayLayout = {
     ],
 }
 
-// The display block of the shipped spec. `oneLine.minWidth` is the row width phase 3 pass
-// 2 measured with this fixture's rows (the helix ledger, Phase notes, has the figures).
+// The display block of the shipped spec. `oneLine.minWidth` is the row width
+// measured with this fixture's rows.
 // Payee and memo wrap to two lines where their cell is narrow.
 export const RECONCILIATION_REPORT_DISPLAY: NonNullable<ReportSpec['display']> = {
     oneLine: { minWidth: '1360px' },

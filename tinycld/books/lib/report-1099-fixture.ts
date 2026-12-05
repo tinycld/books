@@ -1,4 +1,4 @@
-// Synthetic 1099 Summary and Detail for the helix reference route
+// Synthetic 1099 Summary and Detail for the seed (seed.ts) and tests
 // (the 1099 report design spec). The vendors are the seeded ones with their 1099
 // columns (vendor-1099-fixture.ts), so names, legal names, tracking and inactive marks
 // are typed against the generated `BooksVendors`; the boxes are typed against
@@ -139,8 +139,7 @@ export const REPORT_1099_PHONE_LAYOUT: DisplayLayout = {
 
 // The display block of the shipped spec (spec §4): a long vendor label and a payment's
 // label wrap to three lines and a figure is never cut. `oneLine.minWidth` is the row
-// width phase 3 pass 2 measured with this fixture's rows (the helix ledger, Phase notes,
-// has the figures).
+// width measured with this fixture's rows.
 export const REPORT_1099_DISPLAY: NonNullable<ReportSpec['display']> = {
     oneLine: { minWidth: '760px' },
     columns: {

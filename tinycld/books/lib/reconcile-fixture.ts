@@ -1,4 +1,4 @@
-// Synthetic data for the helix reference route of Reconcile, and the seed plan of its
+// Synthetic data of Reconcile for tests, and the seed plan of its
 // migration checkpoint. Plain data, and it imports only types and other plain data, because
 // the seed graph runs in plain node (tests/seed-node.test.ts). Amounts are integer minor
 // units (cents). Accounts are the seeded e2e book's (lib/seed-accounts.ts), by number.

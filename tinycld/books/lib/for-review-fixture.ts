@@ -1,5 +1,5 @@
-// Synthetic bank transactions for the helix reference route of the For review queue (the
-// seed and the e2e book get their transactions from a real import, not from this file).
+// Synthetic bank transactions of the For review queue for tests (the seed and the e2e
+// book get their transactions from a real import, not from this file).
 // Plain data, and it imports only types and other plain data, because the seed graph runs
 // in plain node (tests/seed-node.test.ts). Amounts are signed integer minor units (cents):
 // money in is positive. Accounts are the seeded e2e book's (lib/seed-accounts.ts), by number.

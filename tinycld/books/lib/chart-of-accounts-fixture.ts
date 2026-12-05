@@ -1,4 +1,4 @@
-// Synthetic chart of accounts for the helix reference route and, later, the seed.
+// Synthetic chart of accounts for tests.
 // Typed against the generated record types so tsc checks every field.
 // Amounts are integer minor units (cents).
 import type { BooksAccountBalances, BooksAccounts } from '../types'

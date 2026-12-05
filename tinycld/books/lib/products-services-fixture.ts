@@ -1,5 +1,5 @@
-// Synthetic products and services for the seed (seed.ts) and the helix reference
-// route, typed against the generated `BooksProducts` and `BooksBundleItems`, as
+// Synthetic products and services for the seed (seed.ts) and tests,
+// typed against the generated `BooksProducts` and `BooksBundleItems`, as
 // vendor-form-fixture.ts is typed against `BooksVendors`, so tsc checks every
 // column against the schema (migration 2100000005).
 //

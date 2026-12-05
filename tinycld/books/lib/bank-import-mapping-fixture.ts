@@ -1,5 +1,5 @@
-// Synthetic bank files, their contents and their imports for the helix reference route of
-// the bank import page, the seed and tests. Plain data, and it imports only types and other
+// Synthetic bank files, their contents and their imports of the bank import page, for
+// the seed and tests. Plain data, and it imports only types and other
 // plain fixtures, because the seed graph runs in plain node (tests/seed-node.test.ts).
 // Amounts are integer minor units (cents). Contents rows are what the parser stores in
 // books_bank_file_contents.rows: one { line, cells } per non-blank line, counted from 1.

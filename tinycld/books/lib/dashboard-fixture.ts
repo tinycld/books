@@ -1,6 +1,6 @@
-// Synthetic data for the Books dashboard (the dashboard design spec): the
-// helix reference route reads it directly. It holds the widget models of each state
-// the spec names, and the rows of the two views those models are summed from.
+// Synthetic data for the Books dashboard (the dashboard design spec), for tests.
+// It holds the widget models of each state the spec names, and the rows of the two
+// views those models are summed from.
 //
 // Account numbers and names are the seeded book's (lib/seed-accounts.ts), except in
 // the `long` state, whose names exist only to exercise truncation.

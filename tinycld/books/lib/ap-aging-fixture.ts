@@ -1,4 +1,4 @@
-// Synthetic A/P Aging for the helix reference route (the A/P Aging design spec).
+// Synthetic A/P Aging for the seed (seed.ts) and tests (the A/P Aging design spec).
 // The vendors are the seeded ones (vendor-form-fixture.ts), so their names and inactive
 // marks are typed against the generated `BooksVendors`. The run results are typed against
 // core's report contract, so tsc checks every field. Money is integer cents. No client
@@ -171,13 +171,12 @@ export const AP_AGING_COLUMNS: ResultColumn[] = [
 const FIGURE_FIT = { minWidth: 'max-content' } as const
 
 // The display block of the shipped spec: the A/R Aging's (`agingDisplay()`, spec §4.4),
-// measured again with this report's rows in phase 3 pass 2 (the helix ledger, Phase
-// notes, has the widths). A long name wraps to three lines; no date and no figure is
-// cut. Below the one-line width a row wraps onto the tablet arrangement (label and
-// Total, then Due date and the five ages on one line) and, where that does not fit,
-// onto the phone arrangement (label and Due date; Current, 1 - 30, Total; the three
-// later ages). Total always has a value, so the second phone line is on every row and a
-// figure's place names its age.
+// measured again with this report's rows. A long name wraps to three lines; no date and
+// no figure is cut. Below the one-line width a row wraps onto the tablet arrangement
+// (label and Total, then Due date and the five ages on one line) and, where that does
+// not fit, onto the phone arrangement (label and Due date; Current, 1 - 30, Total; the
+// three later ages). Total always has a value, so the second phone line is on every row
+// and a figure's place names its age.
 export const AP_AGING_DISPLAY: NonNullable<ReportSpec['display']> = {
     oneLine: { minWidth: '940px' },
     columns: {

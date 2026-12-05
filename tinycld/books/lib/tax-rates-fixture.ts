@@ -1,5 +1,4 @@
-// Synthetic sales tax data for the seed (seed.ts) and the helix reference route,
-// which reads these names.
+// Synthetic sales tax data for the seed (seed.ts) and tests.
 //
 // The rows are typed against the generated `BooksTaxAgencies`, `BooksTaxRates`
 // and `BooksCustomers` (migration 2100000007), so tsc checks every column

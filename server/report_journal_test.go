@@ -248,8 +248,7 @@ func TestJournalSpecLoads(t *testing.T) {
 }
 
 // The Journal's authored fit (spec §3 Phone and Every width fits, §5 display),
-// written out here rather than read from lib/journal-report-fixture.ts, so a
-// drift on either side fails. Phone: date and account, then name and
+// written out here, so a drift of the shipped spec fails. Phone: date and account, then name and
 // description, then Debit and Credit on tracks 2 and 3 (Credit ends at the
 // right edge). No desktop layout: the one line draws from 880 px rows (spec
 // §5 oneLine.minWidth, measured in checkpoint 2: below it the Account column

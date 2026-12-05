@@ -1,4 +1,4 @@
-// Synthetic journal entries for the helix reference route.
+// Synthetic journal entries for the seed (seed.ts) and tests.
 // Typed against the generated record types so tsc checks every field.
 // Amounts are integer minor units (cents).
 import type { BooksJournalEntries, BooksJournalLines } from '../types'

@@ -109,14 +109,14 @@ test.describe('vendor-form: save and discard', () => {
         const digits = stampDigits()
         const phone = `(555) 010-${digits}`
         const mobile = `(555) 012-${digits}`
-        const website = 'https://helix.example'
+        const website = 'https://harlow.example'
         const accountNumber = `ACCT-${digits}`
-        const notes = `Helix notes ${digits}`
+        const notes = `Harlow notes ${digits}`
         await field(page, 'display_name').fill(name)
-        await field(page, 'company').fill('Helix Supply')
+        await field(page, 'company').fill('Harlow Supply')
         await field(page, 'first_name').fill('Ada')
-        await field(page, 'last_name').fill('Helix')
-        await field(page, 'email').fill(`helix.${digits}@example.com`)
+        await field(page, 'last_name').fill('Harlow')
+        await field(page, 'email').fill(`harlow.${digits}@example.com`)
         await field(page, 'phone').fill(phone)
         await field(page, 'mobile').fill(mobile)
         await field(page, 'website').fill(website)
@@ -161,7 +161,7 @@ test.describe('vendor-form: save and discard', () => {
         await openVendor(page, name)
         await expect(page).toHaveURL(await vendorPath(page, id))
         await expect(title).toHaveText(name)
-        await expect(field(page, 'company')).toHaveValue('Helix Supply')
+        await expect(field(page, 'company')).toHaveValue('Harlow Supply')
         await expect(field(page, 'phone')).toHaveValue(phone)
         await expect(field(page, 'mobile')).toHaveValue(mobile)
         await expect(field(page, 'website')).toHaveValue(website)
@@ -223,7 +223,7 @@ test.describe('vendor-form: save and discard', () => {
         await save.click()
         await expect(page.getByTestId('form-field-email')).toContainText(/valid email address/i)
         await expect(page).toHaveURL(/\/new$/)
-        await field(page, 'email').fill(`helix.${digits}.two@example.com`)
+        await field(page, 'email').fill(`harlow.${digits}.two@example.com`)
         await save.click()
         await expect(page).toHaveURL(vendorPageUrl)
         await expect(page.getByTestId('vendor-title')).toHaveText(secondName)

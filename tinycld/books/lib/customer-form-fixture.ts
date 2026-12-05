@@ -1,4 +1,4 @@
-// Synthetic customers for the seed (seed.ts) and the helix reference route,
+// Synthetic customers for the seed (seed.ts) and tests,
 // typed against the generated `BooksCustomers`. tsc checks each column's name
 // against the real schema, and the type of every column except the JSON ones
 // (billing_address, shipping_address, fields): the generated type holds those

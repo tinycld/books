@@ -1,4 +1,4 @@
-// Synthetic Trial Balance for the helix reference route and the e2e seed. The ledger
+// Synthetic Trial Balance for the e2e seed. The ledger
 // names its accounts by the seeded e2e book's keys (seed-accounts.ts), its
 // retained-earnings account included. The run results are typed
 // against core's report contract, so tsc checks every field. Money is integer cents.

@@ -129,10 +129,10 @@ test.describe('customer-form: save and discard', () => {
             const digits = stampDigits()
             const phone = `(555) 010-${digits}`
             await field(page, 'display_name').fill(name)
-            await field(page, 'company').fill('Helix Co')
+            await field(page, 'company').fill('Harlow Co')
             await field(page, 'first_name').fill('Ada')
-            await field(page, 'last_name').fill('Helix')
-            await field(page, 'email').fill(`helix.${digits}@example.com`)
+            await field(page, 'last_name').fill('Harlow')
+            await field(page, 'email').fill(`harlow.${digits}@example.com`)
             await field(page, 'phone').fill(phone)
             await page.getByTestId('form-input-billing_address-line1').fill('12 Harbor Way')
             await page.getByTestId('form-input-billing_address-city').fill('Portland')
@@ -156,7 +156,7 @@ test.describe('customer-form: save and discard', () => {
             await openCustomer(page, name)
             await expect(page).toHaveURL(await customerPath(page, id))
             await expect(title).toHaveText(name)
-            await expect(field(page, 'company')).toHaveValue('Helix Co')
+            await expect(field(page, 'company')).toHaveValue('Harlow Co')
             await expect(field(page, 'phone')).toHaveValue(phone)
             await expect(page.getByTestId('form-input-billing_address-city')).toHaveValue(
                 'Portland'
@@ -199,7 +199,7 @@ test.describe('customer-form: save and discard', () => {
             await save.click()
             await expect(page.getByTestId('form-field-email')).toContainText(/valid email address/i)
             await expect(page).toHaveURL(/\/new$/)
-            await field(page, 'email').fill(`helix.${digits}.two@example.com`)
+            await field(page, 'email').fill(`harlow.${digits}.two@example.com`)
             await save.click()
             // Save opens the new customer's page.
             await expect(page).toHaveURL(customerPageUrl)
@@ -469,14 +469,14 @@ test.describe('customer-form: save and discard', () => {
             const prefix = uniqueName(`Land ${viewportName(page)}`)
             const name = `${prefix} one`
             const digits = stampDigits()
-            const id = await createListedCustomer(page, { name, company: 'Helix Co' })
+            const id = await createListedCustomer(page, { name, company: 'Harlow Co' })
             const recordUrl = isRecordUrl(id)
             const passed = refusedPatches()
             await page.route(recordUrl, passed.handler)
 
             // An edit save that lands after the user went to another package does not pull
             // them back to Books; the page they left is saved and clean.
-            const movedCompany = `Helix Co ${digits}`
+            const movedCompany = `Harlow Co ${digits}`
             await openCustomer(page, name)
             await field(page, 'company').fill(movedCompany)
             passed.hold()

@@ -539,7 +539,7 @@ export function SearchPicker({
     })
     const placeholderColor = useThemeColor('field-placeholder')
     // A core Sheet keeps its content mounted while it slides out, so items render only
-    // while the menu is open (helix lesson 8), whatever the caller's query returns.
+    // while the menu is open, whatever the caller's query returns.
     const shown = picker.isOpen ? options : NO_OPTIONS
     const shownNone = picker.isOpen ? noneOption : undefined
     const state = picker.isOpen

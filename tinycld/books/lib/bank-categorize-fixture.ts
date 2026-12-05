@@ -1,6 +1,6 @@
-// Synthetic data for the helix reference route of categorize, split and transfer (the e2e
-// book gets its added transaction from seed.ts, through the real Go hook). Plain data, and
-// it imports only types and other plain data, because the seed graph runs in plain node
+// Synthetic data of categorize, split and transfer for tests (the e2e book gets its added
+// transaction from seed.ts, through the real Go hook). Plain data, and it imports only
+// types and other plain data, because the seed graph runs in plain node
 // (tests/seed-node.test.ts). Amounts are integer minor units (cents); a bank amount is
 // signed, money in is positive. Accounts are the seeded e2e book's (lib/seed-accounts.ts),
 // by number, and one account that only this file has (CAT_LONG_ACCOUNT_NUMBER). Every bank

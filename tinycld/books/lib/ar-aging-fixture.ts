@@ -1,4 +1,4 @@
-// Synthetic A/R Aging for the helix reference route (the A/R Aging design spec).
+// Synthetic A/R Aging for the seed (seed.ts) and tests (the A/R Aging design spec).
 // The customers are the seeded ones (customer-form-fixture.ts), so their names, parents
 // and inactive marks are typed against the generated `BooksCustomers`. The run results
 // are typed against core's report contract, so tsc checks every field. Money is integer
@@ -139,10 +139,9 @@ export const AR_AGING_COLUMNS: ResultColumn[] = [
 
 const FIGURE_FIT = { minWidth: 'max-content' } as const
 
-// The phone arrangement of the shipped spec (human, 2026-11-18, finding F1 of the helix
-// ledger): Total is on the first figures line. Core draws a group row with only the
-// lines it has a value on, and Total always has one, so that line is on every row and a
-// figure's place always names its age.
+// The phone arrangement of the shipped spec (human, 2026-11-18): Total is on the first
+// figures line. Core draws a group row with only the lines it has a value on, and Total
+// always has one, so that line is on every row and a figure's place always names its age.
 export const AR_AGING_ANCHORED_PHONE_LAYOUT: NonNullable<
     NonNullable<ReportSpec['display']>['layouts']
 >[number] = {
@@ -160,11 +159,11 @@ export const AR_AGING_ANCHORED_PHONE_LAYOUT: NonNullable<
     ],
 }
 
-// The display block of the shipped spec, measured in phase 3 pass 2 (the helix ledger,
-// Phase notes, has the widths). A long name wraps to three lines; no date and no figure
-// is cut. Below the one-line width a row wraps onto the tablet arrangement (label and
-// Total, then Due date and the five ages on one line) and, where that does not fit,
-// onto the phone arrangement (at most three figures a line).
+// The display block of the shipped spec, measured with this report's rows. A long name
+// wraps to three lines; no date and no figure is cut. Below the one-line width a row
+// wraps onto the tablet arrangement (label and Total, then Due date and the five ages on
+// one line) and, where that does not fit, onto the phone arrangement (at most three
+// figures a line).
 export const AR_AGING_DISPLAY: NonNullable<ReportSpec['display']> = {
     oneLine: { minWidth: '940px' },
     columns: {

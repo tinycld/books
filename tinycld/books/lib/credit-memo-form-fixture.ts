@@ -1,4 +1,4 @@
-// Synthetic credit memos for the helix reference route, the seed (seed.ts) and tests.
+// Synthetic credit memos for the seed (seed.ts) and tests.
 // Plain data: it imports other fixtures and types only, because the seed graph runs in
 // plain node (tests/seed-node.test.ts).
 //

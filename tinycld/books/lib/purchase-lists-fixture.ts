@@ -1,5 +1,5 @@
-// Synthetic data for the Expenses lists (the Purchase lists design spec): the
-// helix reference route reads it directly. Vendors come from vendor-form-fixture.ts,
+// Synthetic data for the Expenses lists (the Purchase lists design spec), for
+// the seed (seed.ts) and tests. Vendors come from vendor-form-fixture.ts,
 // accounts from the seed chart (by number) and products from products-services-fixture.ts.
 //
 // Every row is typed with `satisfies` against the generated row types, so tsc checks

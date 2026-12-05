@@ -1,4 +1,4 @@
-// Synthetic Balance Sheet for the helix reference route and the e2e spec's constants.
+// Synthetic Balance Sheet for the e2e spec's constants.
 // The run results are typed against core's report contract, so tsc checks every
 // field. Money is integer cents; a percent cell is already a percent (12.5 = 12.5%).
 import type { DisplayLayout, ParamDef, ReportSpec } from '@tinycld/core/reports/lib/spec'

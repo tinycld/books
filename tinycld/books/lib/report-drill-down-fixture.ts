@@ -1,5 +1,5 @@
 // Synthetic Transaction Detail by Account (the report a Profit and Loss figure opens)
-// for the helix reference route and the e2e specs' constants. The run results are
+// for the e2e specs' constants. The run results are
 // typed against core's report contract, so tsc checks every field. Money is integer
 // cents, by the account's normal side (an expense reads positive, a refund to it
 // negative).

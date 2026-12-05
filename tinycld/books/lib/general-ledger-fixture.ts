@@ -1,4 +1,4 @@
-// Synthetic General Ledger for the helix reference route and the e2e seed. The
+// Synthetic General Ledger for the e2e seed. The
 // accounts are the seeded e2e book's (seed-accounts.ts); the run results are typed
 // against core's report contract, so tsc checks every field. Money is integer cents.
 //

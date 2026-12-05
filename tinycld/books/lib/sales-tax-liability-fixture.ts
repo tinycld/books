@@ -1,4 +1,4 @@
-// Synthetic Sales Tax Liability for the helix reference route and the e2e seed. The
+// Synthetic Sales Tax Liability for the e2e seed. The
 // agencies and rates are the seeded ones (tax-rates-fixture.ts), the customers the
 // seeded customers (customer-form-fixture.ts). The run results are typed against core's
 // report contract, so tsc checks every field. Money is integer cents.

@@ -1,4 +1,4 @@
-// Synthetic customer statements for the seed (seed.ts) and the helix reference route
+// Synthetic customer statements for the seed (seed.ts) and tests
 // (statements spec §3, §4). A plain data module: no React, no PocketBase.
 //
 // `StatementRecord` is the generated `BooksStatements` row
