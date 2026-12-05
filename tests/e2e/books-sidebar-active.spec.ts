@@ -68,7 +68,12 @@ async function pressAndCheck(page: Page, errors: string[], testId: string) {
     const item = page.getByTestId(testId).filter({ visible: true })
     await item.click()
     await expect(item, `${testId} is active`).toHaveAttribute('aria-current', 'page')
-    const active = page.locator('[aria-current="page"]').filter({ visible: true })
+    // Only the sidebar counts: a screen may mark its own current item (the Settings rail).
+    const active = page
+        .getByTestId('package-sidebar-mounted')
+        .filter({ visible: true })
+        .locator('[aria-current="page"]')
+        .filter({ visible: true })
     await expect(active, `${testId} is the only active item`).toHaveCount(1)
     expect(errors, `console errors after ${testId}`).toEqual([])
 }
