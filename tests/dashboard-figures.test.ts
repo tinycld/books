@@ -730,6 +730,29 @@ describe('bankAccountsModel', () => {
         ])
     })
 
+    // A row read before its `number` field arrives (an import that created the account
+    // without one) has no field at all, not an empty string.
+    it('places a Bank account with no number field last, labelled by its name', () => {
+        const unnumbered = chartAccount({
+            id: 'imported',
+            name: 'Imported bank',
+            number: '',
+            type: 'bank',
+        })
+        Reflect.deleteProperty(unnumbered, 'number')
+        const model = bankAccountsModel(
+            [
+                unnumbered,
+                chartAccount({ id: 'checking', name: 'Checking', number: '900', type: 'bank' }),
+            ],
+            []
+        )
+        expect(model.rows.map(row => [row.accountId, row.label])).toEqual([
+            ['checking', '900 Checking'],
+            ['imported', 'Imported bank'],
+        ])
+    })
+
     it('shows six rows of eight accounts and counts two more', () => {
         const accounts = Array.from({ length: 8 }, (_, i) =>
             chartAccount({ id: `bank${i}`, name: `Bank ${i}`, number: `${1000 + i}`, type: 'bank' })

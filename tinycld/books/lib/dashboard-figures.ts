@@ -450,9 +450,11 @@ export function bankAccountsModel(
     accounts: readonly AccountRow[],
     connections: readonly BankConnectionRow[]
 ): BankAccountsModel {
-    const shownAccounts = accounts.filter(
-        account => !account.inactive && BANK_TYPES.includes(account.type)
-    )
+    // A row read before its `number` field arrives has no field at all; the chart order
+    // and the label treat it as an account with no number.
+    const shownAccounts = accounts
+        .filter(account => !account.inactive && BANK_TYPES.includes(account.type))
+        .map(account => ({ ...account, number: account.number ?? '' }))
     const ordered = inChartOrder(buildAccountTree(shownAccounts, defaultSort))
     const rows: BankRow[] = ordered.slice(0, BANK_ROW_LIMIT).map(node => {
         const connection = connections.find(row => row.account === node.account.id)
