@@ -172,3 +172,118 @@ func TestBookScope_CachedBooksFollowBookWrites(t *testing.T) {
 	}
 	requireRefusal(t, saveCustomerErr(app, map[string]any{"book": rolledBack, "display_name": "In C", "code": "INC"}), "does not exist")
 }
+
+// A load that reads the books before a book write commits, and decides to
+// store after the commit, must not cache the old set.
+func TestBookScope_LoadThatOverlapsABookCommitIsNotCached(t *testing.T) {
+	app := newScopedApp(t)
+	cache := bookSetCacheOf(app)
+	cache.mu.Lock()
+	cache.books = nil
+	cache.mu.Unlock()
+
+	col, err := app.FindCollectionByNameOrId("books_books")
+	if err != nil {
+		t.Fatal(err)
+	}
+	created := make(chan struct{})
+	commit := make(chan struct{})
+	txDone := make(chan error)
+	go func() {
+		txDone <- app.RunInTransaction(func(tx core.App) error {
+			r := core.NewRecord(col)
+			r.Load(map[string]any{"name": "Second", "slug": "second", "default_level": "none"})
+			err := tx.Save(r)
+			close(created)
+			if err != nil {
+				return err
+			}
+			<-commit
+			return nil
+		})
+	}()
+	<-created
+
+	var txErr error
+	cache.mu.Lock()
+	cache.afterLoad = func() {
+		close(commit)
+		txErr = <-txDone
+	}
+	cache.mu.Unlock()
+	books, err := bookSetOf(app)
+	cache.mu.Lock()
+	cache.afterLoad = nil
+	cache.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if txErr != nil {
+		t.Fatalf("create the second book: %v", txErr)
+	}
+	if len(books.ids) != 1 {
+		t.Fatalf("the load saw %d books, want the 1 committed before the write", len(books.ids))
+	}
+
+	books, err = bookSetOf(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(books.ids) != 2 || books.only != "" {
+		t.Fatalf("after the commit the set has %d books (only %q), want 2", len(books.ids), books.only)
+	}
+}
+
+// While any book write is in flight no load is cached, also when an earlier
+// overlapping write has already ended. A load inside the write's transaction
+// sees the uncommitted book, so it must not be cached either.
+func TestBookScope_OverlappingBookWritesKeepTheCacheEmpty(t *testing.T) {
+	app := newScopedApp(t)
+	cache := bookSetCacheOf(app)
+	col, err := app.FindCollectionByNameOrId("books_books")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := core.NewRecord(col), core.NewRecord(col)
+	cache.beginWrite(first)
+	cache.beginWrite(second)
+	cache.endWrite(first)
+	if _, err := bookSetOf(app); err != nil {
+		t.Fatal(err)
+	}
+	if books, _ := cache.cached(); books != nil {
+		t.Fatal("a load was cached while a book write was in flight")
+	}
+	cache.endWrite(second)
+	cache.endWrite(second) // an end with no start is ignored
+	if _, err := bookSetOf(app); err != nil {
+		t.Fatal(err)
+	}
+	if books, _ := cache.cached(); books == nil {
+		t.Fatal("a load was not cached after every book write ended")
+	}
+
+	inTxCount := 0
+	err = app.RunInTransaction(func(tx core.App) error {
+		mkBook(t, tx, "Phantom", "phantom", "none")
+		inTx, err := bookSetOf(tx)
+		if err != nil {
+			return err
+		}
+		inTxCount = len(inTx.ids)
+		if books, _ := cache.cached(); books != nil {
+			t.Fatal("a load inside a book write's transaction was cached")
+		}
+		return errors.New("roll back")
+	})
+	if err == nil || inTxCount != 2 {
+		t.Fatalf("the transaction saw %d books (err %v), want 2 and a rollback", inTxCount, err)
+	}
+	books, err := bookSetOf(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(books.ids) != 1 || books.only == "" {
+		t.Fatalf("after the rollback the set has %d books, want the 1 committed", len(books.ids))
+	}
+}

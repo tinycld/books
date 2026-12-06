@@ -79,11 +79,14 @@ func newARWriter(t testing.TB, tx core.App, columns map[string][]string, docType
 	}
 	// The writer writes past the book scope hook, so it files every row of a
 	// book-scoped table under the one book itself, as the hook would.
-	book, err := soleBook(tx)
+	books, err := bookSetOf(tx)
 	if err != nil {
 		t.Fatalf("the bulk writer's book: %v", err)
 	}
-	w.book = book
+	if books.only == "" {
+		t.Fatalf("the bulk writer needs exactly one book, found %d", len(books.ids))
+	}
+	w.book = books.only
 	for _, docType := range docTypes {
 		row, err := tx.FindFirstRecordByFilter("books_doc_sequences", "doc_type = {:type}", dbx.Params{"type": docType})
 		if err != nil {

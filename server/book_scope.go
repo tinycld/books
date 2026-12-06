@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -64,12 +65,9 @@ func registerBookScope(app core.App) {
 	bindBookSetReset(app)
 }
 
-// The app-store keys of the cached book ids, and of the mark that a write to
-// books_books has not yet committed or rolled back.
-const (
-	bookSetKey     = "books.bookSet"
-	bookSetDirtKey = "books.bookSetDirty"
-)
+// The app-store key of the book-set cache. The store is shared by the app and
+// each of its transaction apps.
+const bookSetCacheKey = "books.bookSetCache"
 
 // bookSet is the ids of every book. only is the id when there is exactly one.
 type bookSet struct {
@@ -77,30 +75,88 @@ type bookSet struct {
 	only string
 }
 
-// bindBookSetReset drops the cached book ids on each write to books_books. The
-// write marks the cache dirty before it runs, so a load inside its transaction
-// is not cached; the mark clears when the write commits or rolls back.
+// bookSetCache holds the cached book ids. A load is stored only when no write
+// to books_books started or ended while it ran (version is unchanged) and none
+// is in flight: a load that overlaps a write may hold a set that is about to
+// change, or an id that is not committed yet.
+//
+// inFlight counts each write by its record, from its OnRecord{Create,Update,
+// Delete} hook to its after-success or after-error hook (on commit or rollback
+// when it runs in a transaction). An end with no matching start is ignored, so
+// a write that failed before its start hook ran cannot unbalance the count.
+type bookSetCache struct {
+	mu       sync.Mutex
+	books    *bookSet
+	version  uint64
+	inFlight map[*core.Record]int
+
+	// afterLoad, when set, runs between the database read and the store
+	// decision. Only tests set it, to put a book write inside that window.
+	afterLoad func()
+}
+
+func bookSetCacheOf(app core.App) *bookSetCache {
+	c, _ := app.Store().GetOrSet(bookSetCacheKey, func() any {
+		return &bookSetCache{inFlight: map[*core.Record]int{}}
+	}).(*bookSetCache)
+	return c
+}
+
+func (c *bookSetCache) beginWrite(r *core.Record) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.inFlight[r]++
+	c.version++
+	c.books = nil
+}
+
+func (c *bookSetCache) endWrite(r *core.Record) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.inFlight[r] == 0 {
+		return
+	}
+	c.inFlight[r]--
+	if c.inFlight[r] == 0 {
+		delete(c.inFlight, r)
+	}
+	c.version++
+	c.books = nil
+}
+
+// cached returns the cached set, or nil and the version to give to store.
+func (c *bookSetCache) cached() (*bookSet, uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.books, c.version
+}
+
+func (c *bookSetCache) store(books *bookSet, version uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.version == version && len(c.inFlight) == 0 {
+		c.books = books
+	}
+}
+
+// bindBookSetReset tracks each write to books_books in the book-set cache, so
+// that no load which overlaps a write is cached.
 func bindBookSetReset(app core.App) {
-	markDirty := func(e *core.RecordEvent) error {
-		e.App.Store().Set(bookSetDirtKey, true)
-		e.App.Store().Remove(bookSetKey)
+	begin := func(e *core.RecordEvent) error {
+		bookSetCacheOf(e.App).beginWrite(e.Record)
 		return e.Next()
 	}
-	app.OnRecordCreate("books_books").BindFunc(markDirty)
-	app.OnRecordUpdate("books_books").BindFunc(markDirty)
-	app.OnRecordDelete("books_books").BindFunc(markDirty)
+	app.OnRecordCreate("books_books").BindFunc(begin)
+	app.OnRecordUpdate("books_books").BindFunc(begin)
+	app.OnRecordDelete("books_books").BindFunc(begin)
 
-	clear := func(a core.App) {
-		a.Store().Remove(bookSetDirtKey)
-		a.Store().Remove(bookSetKey)
-	}
 	for _, h := range []*hook.TaggedHook[*core.RecordEvent]{
 		app.OnRecordAfterCreateSuccess("books_books"),
 		app.OnRecordAfterUpdateSuccess("books_books"),
 		app.OnRecordAfterDeleteSuccess("books_books"),
 	} {
 		h.BindFunc(func(e *core.RecordEvent) error {
-			clear(e.App)
+			bookSetCacheOf(e.App).endWrite(e.Record)
 			return e.Next()
 		})
 	}
@@ -110,33 +166,37 @@ func bindBookSetReset(app core.App) {
 		app.OnRecordAfterDeleteError("books_books"),
 	} {
 		h.BindFunc(func(e *core.RecordErrorEvent) error {
-			clear(e.App)
+			bookSetCacheOf(e.App).endWrite(e.Record)
 			return e.Next()
 		})
 	}
 }
 
-// bookSetOf returns the ids of every book, from the app store when cached.
+// bookSetOf returns the ids of every book, from the cache when it holds them.
 func bookSetOf(app core.App) (*bookSet, error) {
-	if cached, ok := app.Store().GetOk(bookSetKey); ok {
-		if books, ok := cached.(*bookSet); ok {
-			return books, nil
-		}
+	cache := bookSetCacheOf(app)
+	books, version := cache.cached()
+	if books != nil {
+		return books, nil
 	}
 	var ids []string
 	if err := app.DB().NewQuery("SELECT id FROM books_books").Column(&ids); err != nil {
 		return nil, err
 	}
-	books := &bookSet{ids: make(map[string]struct{}, len(ids))}
+	books = &bookSet{ids: make(map[string]struct{}, len(ids))}
 	for _, id := range ids {
 		books.ids[id] = struct{}{}
 	}
 	if len(ids) == 1 {
 		books.only = ids[0]
 	}
-	if !app.Store().Has(bookSetDirtKey) {
-		app.Store().Set(bookSetKey, books)
+	cache.mu.Lock()
+	afterLoad := cache.afterLoad
+	cache.mu.Unlock()
+	if afterLoad != nil {
+		afterLoad()
 	}
+	cache.store(books, version)
 	return books, nil
 }
 
@@ -357,17 +417,4 @@ func storedBook(app core.App, r *core.Record) (string, error) {
 		return "", err
 	}
 	return stored.GetString(bookField), nil
-}
-
-// soleBook is the book a row with no book and no links goes to. It exists
-// only while there is one book: once there are two, the caller must choose.
-func soleBook(app core.App) (string, error) {
-	books, err := bookSetOf(app)
-	if err != nil {
-		return "", err
-	}
-	if books.only == "" {
-		return "", refuseField(bookField, "Choose a book.")
-	}
-	return books.only, nil
 }
