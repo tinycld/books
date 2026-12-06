@@ -59,6 +59,10 @@ var serverOnly = map[string]bool{
 	// The bin stock is written by every stock move and every move between bins,
 	// each of which is audited or a replay of one (inventory-adjust spec §4).
 	"books_bin_stock": true,
+	// Companies and their members are written by the server only until a later
+	// migration sets their rules and audits the screens that edit them.
+	"books_books":        true,
+	"books_book_members": true,
 }
 
 // personalOnly are the collections that hold one user's own screen arrangement.
@@ -535,7 +539,7 @@ func TestOAuth_ConfigurationIsReadOnly(t *testing.T) {
 	t.Cleanup(oauth.ResetRegistry)
 	oauth.RegisterPackage(oauthPackage())
 	both := []string{scopeRead, scopeWrite}
-	for _, c := range []string{"books_account_balances", "books_settings", "books_doc_sequences", "books_close_overrides", "books_admins", "books_access"} {
+	for _, c := range []string{"books_account_balances", "books_settings", "books_doc_sequences", "books_close_overrides", "books_admins", "books_access", "books_books", "books_book_members"} {
 		path := "/api/collections/" + c + "/records"
 		if !oauth.ScopeForRoute(http.MethodGet, path).SatisfiedBy([]string{scopeRead}) {
 			t.Errorf("GET %s: books:read must read", path)

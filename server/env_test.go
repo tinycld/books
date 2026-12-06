@@ -433,3 +433,23 @@ func requireNoDrift(t testing.TB, app core.App) {
 		t.Fatalf("stored cash months drifted from the cash-basis rows: %+v", cashMonths)
 	}
 }
+
+// defaultBookID is the one book the migration creates.
+func defaultBookID(t testing.TB, app core.App) string {
+	t.Helper()
+	b, err := app.FindFirstRecordByData("books_books", "slug", "main")
+	if err != nil {
+		t.Fatalf("find default book: %v", err)
+	}
+	return b.Id
+}
+
+func mkBook(t testing.TB, app core.App, name, slug, defaultLevel string) *core.Record {
+	t.Helper()
+	return saveRecord(t, app, "books_books", map[string]any{"name": name, "slug": slug, "default_level": defaultLevel})
+}
+
+func addMember(t testing.TB, app core.App, bookID string, user *core.Record, role string) {
+	t.Helper()
+	saveRecord(t, app, "books_book_members", map[string]any{"book": bookID, "user": user.Id, "role": role})
+}

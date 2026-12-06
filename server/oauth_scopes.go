@@ -133,6 +133,8 @@ func oauthPackage() oauth.Package {
 			"books_close_overrides":            ro,
 			"books_admins":                     ro,
 			"books_access":                     ro,
+			"books_books":                      ro,
+			"books_book_members":               ro,
 			statementsCollection:               rw,
 			documentSendsCollection:            ro,
 			"books_sidebar_shortcuts":          ro,
