@@ -17,9 +17,14 @@ import (
 // auditLogView is the view of core's audit_logs that Books reads (spec §5).
 const auditLogView = "books_audit_log"
 
-// booksReadRule is the READ constant every Books migration declares: a
-// signed-in, enabled user whose Books access row grants read.
-const booksReadRule = `@request.auth.id != "" && @request.auth.disabled != true && @collection.books_access:me.user ?= @request.auth.id && @collection.books_access:me.can_read ?= true`
+// booksReadRule is the READ rule of every Books collection: a signed-in,
+// enabled user whose Books access row in the row's book grants read
+// (2100000056 added the book).
+const booksReadRule = `@request.auth.id != "" && @request.auth.disabled != true && @collection.books_access:me.user ?= @request.auth.id && @collection.books_access:me.book ?= book && @collection.books_access:me.can_read ?= true`
+
+// booksAnyBookReadRule is the READ rule of an org-wide Books collection: read
+// access in any book.
+const booksAnyBookReadRule = `@request.auth.id != "" && @request.auth.disabled != true && @collection.books_access:me.user ?= @request.auth.id && @collection.books_access:me.can_read ?= true`
 
 // wantAuditParentFields are the twenty-one line collections and the field that
 // names each one's document (spec §5: the view reads a live line's parent
@@ -86,7 +91,8 @@ func readAuditGolden(t *testing.T) auditGolden {
 
 // Spec §5 "Visibility rule": a reader who can see a record can see its audit
 // rows. Every audited collection is readable by every Books reader, so the
-// view's rule is Books READ; this fails when either side narrows alone.
+// view's rule is Books READ; this fails when either side narrows alone. The
+// org-wide books_admins is read with read access in any book.
 func TestAuditLogRuleFollowsAudited(t *testing.T) {
 	app := newBooksApp(t)
 	names := append(slices.Sorted(maps.Keys(auditedCollections(app))), auditLogView)
@@ -96,13 +102,17 @@ func TestAuditLogRuleFollowsAudited(t *testing.T) {
 			t.Errorf("collection %s: %v", name, err)
 			continue
 		}
+		want := booksReadRule
+		if name == "books_admins" {
+			want = booksAnyBookReadRule
+		}
 		for rule, got := range map[string]*string{"list": col.ListRule, "view": col.ViewRule} {
 			if got == nil {
 				t.Errorf("%s %s rule = nil (superusers only), want Books READ", name, rule)
 				continue
 			}
-			if *got != booksReadRule {
-				t.Errorf("%s %s rule =\n%s\nwant Books READ\n%s", name, rule, *got, booksReadRule)
+			if *got != want {
+				t.Errorf("%s %s rule =\n%s\nwant Books READ\n%s", name, rule, *got, want)
 			}
 		}
 	}
@@ -146,8 +156,9 @@ func TestAuditRecordTypesCoverAudited(t *testing.T) {
 }
 
 // The view is live through core's change signal: its sources are audit_logs,
-// users (the actor's name) and the ten line collections it reads a parent
-// from (P10), and CheckViews accepts them on an app wired as production is.
+// users (the actor's name), the line collections it reads a parent from
+// (P10), and books_books and every scoped collection it reads a row's book
+// from, and CheckViews accepts them on an app wired as production is.
 func TestAuditLogViewIsLive(t *testing.T) {
 	changesignal.ResetForTesting()
 	app, _ := newRegisteredApp(t)
@@ -156,8 +167,10 @@ func TestAuditLogViewIsLive(t *testing.T) {
 		t.Errorf("auditParentFields = %v, want %v", auditParentFields, wantAuditParentFields)
 	}
 	// Core stores each view's sources sorted (changesignal.RegisterView).
-	want := append([]string{"audit_logs", "users"}, slices.Collect(maps.Keys(wantAuditParentFields))...)
+	want := append([]string{"audit_logs", "users", "books_books"}, slices.Collect(maps.Keys(wantAuditParentFields))...)
+	want = append(want, bookScopedCollections...)
 	slices.Sort(want)
+	want = slices.Compact(want)
 	got, ok := changesignal.RegisteredViews()[auditLogView]
 	if !ok {
 		t.Fatalf("Register did not register the %s view; registered views: %v", auditLogView, changesignal.RegisteredViews())
@@ -187,7 +200,7 @@ func TestAuditLogViewColumns(t *testing.T) {
 		types[f.GetName()] = f.Type()
 	}
 	want := []string{
-		"id", "created", "actor", "actor_name", "event", "event_shown", "record_type", "record_id", "record_label",
+		"id", "book", "created", "actor", "actor_name", "event", "event_shown", "record_type", "record_id", "record_label",
 		"changes", "snapshot", "parent_type", "parent_id", "history_type", "history_id",
 	}
 	if !reflect.DeepEqual(slices.Sorted(slices.Values(names)), slices.Sorted(slices.Values(want))) {

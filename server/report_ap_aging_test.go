@@ -1061,7 +1061,8 @@ func TestAPAgingTopics(t *testing.T) {
 			t.Errorf("the run's topics %v miss %s", res.Topics, topic)
 		}
 	}
-	allowed := append(slices.Clone(want), "collection/books_admins")
+	// books_access also reads each book and its members (2100000056).
+	allowed := append(slices.Clone(want), "collection/books_admins", "collection/books_books", "collection/books_book_members")
 	for _, topic := range res.Topics {
 		if strings.HasPrefix(topic, "collection/books_") && !slices.Contains(allowed, topic) {
 			t.Errorf("the run's topics %v hold %s, a Books table the report does not read", res.Topics, topic)

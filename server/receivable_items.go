@@ -16,7 +16,9 @@ const (
 )
 
 // receivableColumns are the columns the three queries give, in their order.
-const receivableColumns = "id, source, customer, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date"
+// The rows are written by SQL, past the book scope hook, so each query gives
+// the book of the row it reads.
+const receivableColumns = "id, source, customer, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date, book"
 
 // A line's entry names its document (e), or the entry it reverses names it
 // (r); a reversal carries the doc_type of what it reverses.
@@ -71,7 +73,7 @@ const receivableLinesSQL = "SELECT l.id AS id, '" + receivableSourceLine + "' AS
 	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN 'invoice' WHEN " + receivableIsDoc + " THEN e.doc_type ELSE 'entry' END AS TEXT) AS item_kind, " +
 	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wie.number ELSE COALESCE(te.number, oe.number, r.number, e.number) END AS TEXT) AS item_number, " +
 	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wie.sequence ELSE COALESCE(te.sequence, oe.sequence, r.sequence, e.sequence) END AS INTEGER) AS item_seq, " +
-	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wi.due_date WHEN " + receivableIsDoc + " AND e.doc_type = 'invoice' THEN i.due_date ELSE COALESCE(te.date, oe.date, r.date, e.date) END AS TEXT) AS due_date " +
+	"CAST(CASE WHEN " + receivableIsWriteOff + " THEN wi.due_date WHEN " + receivableIsDoc + " AND e.doc_type = 'invoice' THEN i.due_date ELSE COALESCE(te.date, oe.date, r.date, e.date) END AS TEXT) AS due_date, l.book AS book " +
 	"FROM books_journal_lines l " +
 	"JOIN books_accounts a ON a.id = l.account " +
 	"JOIN books_journal_entries e ON e.id = l.entry " +
@@ -95,7 +97,7 @@ const receivableApplicationsSQL = "SELECT pa.id AS id, '" + receivableSourceAppl
 	"CAST('invoice' AS TEXT) AS item_kind, " +
 	"CAST(ie.number AS TEXT) AS item_number, " +
 	"CAST(ie.sequence AS INTEGER) AS item_seq, " +
-	"i.due_date AS due_date " +
+	"i.due_date AS due_date, p.book AS book " +
 	"FROM books_payment_applications pa " +
 	"JOIN books_payments p ON p.id = pa.payment " +
 	"JOIN books_invoices i ON i.id = pa.invoice " +
@@ -115,13 +117,13 @@ const receivableApplicationsSQL = "SELECT pa.id AS id, '" + receivableSourceAppl
 const receivableCreditApplicationsSQL = "SELECT * FROM (" +
 	"SELECT ca.id AS id, '" + receivableSourceApplication + "' AS source, m.customer AS customer, m.entry AS entry, ca.date AS date, m.currency AS currency, " +
 	"CAST(0 AS INTEGER) AS debit, ca.amount AS credit, CAST(ca.invoice AS TEXT) AS item, CAST('invoice' AS TEXT) AS item_kind, " +
-	"CAST(ie.number AS TEXT) AS item_number, CAST(ie.sequence AS INTEGER) AS item_seq, CAST(i.due_date AS TEXT) AS due_date, ca.credit_memo AS credit_memo " +
+	"CAST(ie.number AS TEXT) AS item_number, CAST(ie.sequence AS INTEGER) AS item_seq, CAST(i.due_date AS TEXT) AS due_date, m.book AS book, ca.credit_memo AS credit_memo " +
 	"FROM " + creditMemoApplicationsCollection + " ca JOIN books_credit_memos m ON m.id = ca.credit_memo " +
 	"JOIN books_invoices i ON i.id = ca.invoice JOIN books_journal_entries ie ON ie.id = i.entry WHERE m.status = 'posted' " +
 	"UNION ALL " +
 	"SELECT UPPER(ca.id) AS id, '" + receivableSourceApplication + "' AS source, m.customer, m.entry, ca.date, m.currency, " +
 	"ca.amount AS debit, CAST(0 AS INTEGER) AS credit, CAST(ca.credit_memo AS TEXT), CAST('credit_memo' AS TEXT), " +
-	"CAST(me.number AS TEXT), CAST(me.sequence AS INTEGER), CAST(m.date AS TEXT), ca.credit_memo " +
+	"CAST(me.number AS TEXT), CAST(me.sequence AS INTEGER), CAST(m.date AS TEXT), m.book, ca.credit_memo " +
 	"FROM " + creditMemoApplicationsCollection + " ca JOIN books_credit_memos m ON m.id = ca.credit_memo " +
 	"JOIN books_journal_entries me ON me.id = m.entry WHERE m.status = 'posted'" +
 	") ca WHERE TRUE"

@@ -1,6 +1,8 @@
 package books
 
 import (
+	"slices"
+
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
@@ -53,15 +55,18 @@ func Register(app *pocketbase.PocketBase) {
 	// signals for signed-in clients know them. The signed-out customer page
 	// gets no signal; it re-reads on foreground, network back or reload.
 	changesignal.RegisterView("books_estimate_public", "books_estimates", "books_customers", "books_settings")
-	// The level view reads the user's org role, their core access and their
-	// Books admin grant, so an open app sees a changed level with no reload.
-	changesignal.RegisterView("books_access", "users", "org_pkg_access", "books_admins")
+	// The level view reads the user's org role, their core access, their
+	// Books admin grant, each book's default level and the user's membership
+	// of it, so an open app sees a changed level with no reload.
+	changesignal.RegisterView("books_access", "users", "org_pkg_access", "books_admins", "books_books",
+		"books_book_members")
 	changesignal.RegisterView(invoicePublicCollection, "books_invoices", "books_customers", "books_settings",
 		creditMemoApplicationsCollection)
-	// The audit log view reads core's audit rows, the actor's name from users
-	// and a line row's document from the live line, so a write to any of them
-	// can change its rows.
-	changesignal.RegisterView("books_audit_log", append([]string{"audit_logs", "users"}, auditLineCollections()...)...)
+	// The audit log view reads core's audit rows, the actor's name from users,
+	// a line row's document from the live line, and a row's book from the
+	// live record of any scoped collection (else the oldest book), so a write
+	// to any of them can change its rows.
+	changesignal.RegisterView("books_audit_log", auditLogSources()...)
 	// The sale-lines view reads the refund lines and, for the payout filter,
 	// their refund's credit_memo.
 	changesignal.RegisterView("books_refund_receipt_sale_lines", "books_refund_receipt_lines", "books_refund_receipts")
@@ -129,4 +134,13 @@ func Register(app *pocketbase.PocketBase) {
 		bindDocumentSendRoutes(e)
 		return e.Next()
 	})
+}
+
+// auditLogSources are the tables the books_audit_log view reads, sorted and
+// without repeats (every line collection is also a scoped one).
+func auditLogSources() []string {
+	sources := append([]string{"audit_logs", "users", "books_books"}, auditLineCollections()...)
+	sources = append(sources, bookScopedCollections...)
+	slices.Sort(sources)
+	return slices.Compact(sources)
 }

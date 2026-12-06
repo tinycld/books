@@ -948,7 +948,7 @@
                         { "flag": "doc-type", "field": "doc_type", "help": "only the money from this type of transaction: payment, sales_receipt, vendor_refund, refund_receipt, journal or transfer" },
                         { "flag": "payment-method", "field": "payment_method", "help": "only the money paid this way, for example check or cash" }
                     ],
-                    "omit": [],
+                    "omit": ["book"],
                     "timestamps": [],
                     "fields": [
                         { "name": "line", "type": "id", "ref": "journal-entries.lines", "readOnly": true, "help": "the id of the journal line that holds the money: the value for `line` of an item of a deposit" },

@@ -54,15 +54,15 @@ const stCashEvery = 4
 func writeStatementsScaleBook(t *testing.T, size arSize) glScaleBook {
 	t.Helper()
 	b := writeGLScaleBook(t, size)
-	_, err := b.app.DB().NewQuery(`INSERT INTO books_cash_basis_lines (id, document_kind, entry, account, customer, debit, credit, date, posted, memo, currency, position, created, updated)
-SELECT 'c' || substr(lower(hex(randomblob(8))), 1, 14), 'invoice', l.entry, l.account, l.customer, l.credit, l.debit, l.date, true, '', l.currency, l.position, '', ''
+	_, err := b.app.DB().NewQuery(`INSERT INTO books_cash_basis_lines (id, book, document_kind, entry, account, customer, debit, credit, date, posted, memo, currency, position, created, updated)
+SELECT 'c' || substr(lower(hex(randomblob(8))), 1, 14), l.book, 'invoice', l.entry, l.account, l.customer, l.credit, l.debit, l.date, true, '', l.currency, l.position, '', ''
 FROM books_journal_lines l JOIN books_journal_entries e ON e.id = l.entry
 WHERE l.posted IS true AND e.rowid % {:n} = 0`).Bind(map[string]any{"n": stCashEvery}).Execute()
 	if err != nil {
 		t.Fatalf("write the cash-basis rows: %v", err)
 	}
-	_, err = b.app.DB().NewQuery(`INSERT INTO books_cash_basis_balances (id, account, period, month_start, debit_total, credit_total, currency, created, updated)
-SELECT 'm' || substr(lower(hex(randomblob(8))), 1, 14), account, substr(date, 1, 7), substr(date, 1, 7) || '-01', SUM(debit), SUM(credit), MAX(currency), '', ''
+	_, err = b.app.DB().NewQuery(`INSERT INTO books_cash_basis_balances (id, book, account, period, month_start, debit_total, credit_total, currency, created, updated)
+SELECT 'm' || substr(lower(hex(randomblob(8))), 1, 14), MIN(book), account, substr(date, 1, 7), substr(date, 1, 7) || '-01', SUM(debit), SUM(credit), MAX(currency), '', ''
 FROM books_cash_basis_lines WHERE posted IS true GROUP BY account, substr(date, 1, 7)`).Execute()
 	if err != nil {
 		t.Fatalf("write the stored cash months: %v", err)

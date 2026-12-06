@@ -21,10 +21,21 @@ import (
 )
 
 // newBooksApp returns a database migrated with core's and Books' shipped
-// migrations and no hooks bound, so a rule test measures the rules alone.
-// Tests that need the ledger hooks call registerLedger on it. The migrated
-// template is built once per test binary; each test gets a private copy.
+// migrations and only the book scope bound, so a rule test measures the rules
+// alone. The scope is bound because every create rule reads book, and in
+// production it fills book on a request before the rule runs. Tests that need
+// the ledger hooks call registerLedger on it.
 func newBooksApp(t testing.TB) *tests.TestApp {
+	t.Helper()
+	app := newBareBooksApp(t)
+	registerBookScope(app)
+	return app
+}
+
+// newBareBooksApp is newBooksApp with no hooks bound, for a test that binds
+// Register or counts what each part binds. The migrated template is built
+// once per test binary; each test gets a private copy.
+func newBareBooksApp(t testing.TB) *tests.TestApp {
 	t.Helper()
 	app := rlstest.NewAssembledApp(t, rlstest.MigrationsDir(t, "../pb-migrations"))
 	installStatementLog(t, app)

@@ -1274,8 +1274,10 @@ func TestInventoryReportRulesSharedCases(t *testing.T) {
 	move := func(product, kind, source, document, number string) {
 		t.Helper()
 		seq++
+		// Past the hooks, so the move names its item's book itself.
+		book := reload(t, b.app, "books_products", product).GetString("book")
 		if _, err := b.app.DB().Insert(stockMovesCollection, dbx.Params{
-			"id": fmt.Sprintf("ivrule%09d", seq), "product": product, "date": "2026-11-03", "seq": seq,
+			"id": fmt.Sprintf("ivrule%09d", seq), "book": book, "product": product, "date": "2026-11-03", "seq": seq,
 			"kind": kind, "source": source, "document": document, "document_number": number,
 			"quantity": 1, "value": 240, "quantity_after": 1, "value_after": 240,
 		}).Execute(); err != nil {

@@ -9,9 +9,7 @@ import (
 
 func newScopedApp(t *testing.T) core.App {
 	t.Helper()
-	app := newBooksApp(t)
-	registerBookScope(app)
-	return app
+	return newBooksApp(t)
 }
 
 func scopeAccount(t *testing.T, app core.App, book string) *core.Record {

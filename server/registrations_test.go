@@ -103,7 +103,7 @@ func resetRegistries(t testing.TB) {
 func newRegisteredApp(t testing.TB) (*tests.TestApp, *pocketbase.PocketBase) {
 	t.Helper()
 	resetRegistries(t)
-	app := newBooksApp(t)
+	app := newBareBooksApp(t)
 	pb := &pocketbase.PocketBase{App: app}
 	Register(pb)
 	return app, pb
@@ -998,7 +998,7 @@ func TestOffboard_KeepsTheLedgerAndDropsGrants(t *testing.T) {
 
 func TestRegister_WiresEverything(t *testing.T) {
 	resetRegistries(t)
-	app := newBooksApp(t)
+	app := newBareBooksApp(t)
 	pb := &pocketbase.PocketBase{App: app}
 	before := rlstest.HookHandlerCounts(t, pb)
 	Register(pb)
@@ -1046,7 +1046,7 @@ func TestRegister_WiresEverything(t *testing.T) {
 func TestRegister_BindsEachPartOnce(t *testing.T) {
 	_, registered := newRegisteredApp(t)
 
-	parts := newBooksApp(t)
+	parts := newBareBooksApp(t)
 	registerBookScope(parts)
 	registerLedger(parts)
 	registerSalesDocGuards(parts, invoiceKind)
@@ -1102,7 +1102,7 @@ func TestRegister_BindsEachPartOnce(t *testing.T) {
 // app), and nothing else. Counted on a bare app, because core audit adds
 // request hooks of its own on a fully registered one.
 func TestRegister_AttachmentsBindTheirHooks(t *testing.T) {
-	parts := newBooksApp(t)
+	parts := newBareBooksApp(t)
 	pb := &pocketbase.PocketBase{App: parts}
 	before := rlstest.HookHandlerCounts(t, pb)
 	registerAttachments(parts)

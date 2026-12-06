@@ -36,7 +36,7 @@ const (
 // The columns of books_estimate_public (spec §4.2), and the record keys
 // PocketBase adds. Nothing else may reach a signed-out reader.
 var publicViewKeys = []string{
-	"accepted_by", "accepted_date", "business_email", "business_name", "business_phone",
+	"accepted_by", "accepted_date", "book", "business_email", "business_name", "business_phone",
 	"collectionId", "collectionName", "currency", "customer_name", "date", "expiration_date",
 	"id", "message", "number", "status", "token", "total",
 }

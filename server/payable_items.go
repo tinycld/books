@@ -20,7 +20,9 @@ const (
 )
 
 // payableColumns are the columns the four queries give, in their order.
-const payableColumns = "id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date"
+// The rows are written by SQL, past the book scope hook, so each query gives
+// the book of the row it reads.
+const payableColumns = "id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date, book"
 
 // A line's entry names its document (e), or the entry it reverses names it
 // (r); a reversal carries the doc_type of what it reverses. A line that
@@ -50,7 +52,7 @@ const payableLinesSQL = "SELECT l.id AS id, '" + payableSourceLine + "' AS sourc
 	"CAST(CASE WHEN " + payableIsDoc + " THEN e.doc_type ELSE 'entry' END AS TEXT) AS item_kind, " +
 	"CAST(COALESCE(te.number, oe.number, r.number, e.number) AS TEXT) AS item_number, " +
 	"CAST(COALESCE(te.sequence, oe.sequence, r.sequence, e.sequence) AS INTEGER) AS item_seq, " +
-	"CAST(CASE WHEN " + payableIsDoc + " AND e.doc_type = 'bill' THEN b.due_date ELSE COALESCE(te.date, oe.date, r.date, e.date) END AS TEXT) AS due_date " +
+	"CAST(CASE WHEN " + payableIsDoc + " AND e.doc_type = 'bill' THEN b.due_date ELSE COALESCE(te.date, oe.date, r.date, e.date) END AS TEXT) AS due_date, l.book AS book " +
 	"FROM books_journal_lines l " +
 	"JOIN books_accounts a ON a.id = l.account " +
 	"JOIN books_journal_entries e ON e.id = l.entry " +
@@ -69,7 +71,7 @@ const payableLinesSQL = "SELECT l.id AS id, '" + payableSourceLine + "' AS sourc
 // " AND bpl.bill = {:bill}" or " AND bpl.id = {:line}".
 const payablePaymentLinesSQL = "SELECT bpl.id AS id, '" + payableSourcePaymentLine + "' AS source, bp.vendor AS vendor, bp.entry AS entry, bp.date AS date, bp.currency AS currency, " +
 	"bpl.amount AS debit, CAST(0 AS INTEGER) AS credit, CAST(bpl.bill AS TEXT) AS item, CAST('bill' AS TEXT) AS item_kind, " +
-	"CAST(be.number AS TEXT) AS item_number, CAST(be.sequence AS INTEGER) AS item_seq, b.due_date AS due_date " +
+	"CAST(be.number AS TEXT) AS item_number, CAST(be.sequence AS INTEGER) AS item_seq, b.due_date AS due_date, bp.book AS book " +
 	"FROM books_bill_payment_lines bpl JOIN books_bill_payments bp ON bp.id = bpl.payment " +
 	"JOIN books_bills b ON b.id = bpl.bill JOIN books_journal_entries be ON be.id = b.entry " +
 	"WHERE bp.status = 'posted' AND bp.entry != ''"
@@ -83,7 +85,7 @@ const payablePaymentLinesSQL = "SELECT bpl.id AS id, '" + payableSourcePaymentLi
 // " AND rl.id = {:line}".
 const payableRefundLinesSQL = "SELECT rl.id AS id, '" + payableSourceRefundLine + "' AS source, vr.vendor AS vendor, vr.entry AS entry, vr.date AS date, vr.currency AS currency, " +
 	"CAST(0 AS INTEGER) AS debit, rl.amount AS credit, CAST(rl.vendor_credit AS TEXT) AS item, CAST('vendor_credit' AS TEXT) AS item_kind, " +
-	"CAST(ce.number AS TEXT) AS item_number, CAST(ce.sequence AS INTEGER) AS item_seq, CAST(vc.date AS TEXT) AS due_date " +
+	"CAST(ce.number AS TEXT) AS item_number, CAST(ce.sequence AS INTEGER) AS item_seq, CAST(vc.date AS TEXT) AS due_date, vr.book AS book " +
 	"FROM books_vendor_refund_lines rl JOIN books_vendor_refunds vr ON vr.id = rl.refund " +
 	"JOIN books_vendor_credits vc ON vc.id = rl.vendor_credit JOIN books_journal_entries ce ON ce.id = vc.entry " +
 	"WHERE vr.status = 'posted' AND vr.entry != ''"
@@ -102,14 +104,14 @@ const payableRefundLinesSQL = "SELECT rl.id AS id, '" + payableSourceRefundLine 
 const payableApplicationsSQL = "SELECT * FROM (" +
 	"SELECT ca.id AS id, '" + payableSourceApplicationBill + "' AS source, vc.vendor AS vendor, vc.entry AS entry, ca.date AS date, vc.currency AS currency, " +
 	"ca.amount AS debit, CAST(0 AS INTEGER) AS credit, CAST(ca.bill AS TEXT) AS item, CAST('bill' AS TEXT) AS item_kind, " +
-	"CAST(be.number AS TEXT) AS item_number, CAST(be.sequence AS INTEGER) AS item_seq, CAST(b.due_date AS TEXT) AS due_date, " +
+	"CAST(be.number AS TEXT) AS item_number, CAST(be.sequence AS INTEGER) AS item_seq, CAST(b.due_date AS TEXT) AS due_date, vc.book AS book, " +
 	"ca.id AS application, ca.bill AS bill, ca.vendor_credit AS vendor_credit " +
 	"FROM " + vendorCreditApplicationsCollection + " ca JOIN books_vendor_credits vc ON vc.id = ca.vendor_credit JOIN books_journal_entries ce ON ce.id = vc.entry " +
 	"JOIN books_bills b ON b.id = ca.bill JOIN books_journal_entries be ON be.id = b.entry WHERE vc.status = 'posted' " +
 	"UNION ALL " +
 	"SELECT ca.id || 'c' AS id, '" + payableSourceApplicationCredit + "' AS source, vc.vendor, b.entry, ca.date, vc.currency, " +
 	"CAST(0 AS INTEGER) AS debit, ca.amount AS credit, CAST(ca.vendor_credit AS TEXT), CAST('vendor_credit' AS TEXT), " +
-	"CAST(ce.number AS TEXT), CAST(ce.sequence AS INTEGER), CAST(vc.date AS TEXT), " +
+	"CAST(ce.number AS TEXT), CAST(ce.sequence AS INTEGER), CAST(vc.date AS TEXT), vc.book, " +
 	"ca.id, ca.bill, ca.vendor_credit " +
 	"FROM " + vendorCreditApplicationsCollection + " ca JOIN books_vendor_credits vc ON vc.id = ca.vendor_credit JOIN books_journal_entries ce ON ce.id = vc.entry " +
 	"JOIN books_bills b ON b.id = ca.bill JOIN books_journal_entries be ON be.id = b.entry WHERE vc.status = 'posted'" +

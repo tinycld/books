@@ -20,7 +20,7 @@ import (
 func TestBooksAccess_IsLive(t *testing.T) {
 	changesignal.ResetForTesting()
 	app, _ := newRegisteredApp(t)
-	want := []string{"books_admins", "org_pkg_access", "users"}
+	want := []string{"books_admins", "books_book_members", "books_books", "org_pkg_access", "users"}
 	got, ok := changesignal.RegisteredViews()["books_access"]
 	if !ok {
 		t.Fatalf("Register did not register the books_access view; registered views: %v",
@@ -83,10 +83,7 @@ func TestBooksAccess_MatchesCorePackageAccess(t *testing.T) {
 			if tc.booksAdmin {
 				makeBooksAdmin(t, app, user)
 			}
-			got, err := levelForUser(app, user.Id)
-			if err != nil {
-				t.Fatalf("levelForUser: %v", err)
-			}
+			got := levelIn(t, app, user, defaultBookID(t, app))
 			if got != tc.want {
 				t.Fatalf("level = %q, want %q", got, tc.want)
 			}
@@ -108,10 +105,12 @@ func TestBooksAccess_ViewFieldTypes(t *testing.T) {
 		t.Fatalf("find books_access: %v", err)
 	}
 	want := map[string]string{
-		"level":     core.FieldTypeText,
-		"can_read":  core.FieldTypeBool,
-		"can_write": core.FieldTypeBool,
-		"is_admin":  core.FieldTypeBool,
+		"level":          core.FieldTypeText,
+		"can_read":       core.FieldTypeBool,
+		"can_write":      core.FieldTypeBool,
+		"is_admin":       core.FieldTypeBool,
+		"is_books_admin": core.FieldTypeBool,
+		"book":           core.FieldTypeRelation,
 	}
 	for name, typ := range want {
 		f := col.Fields.GetByName(name)
