@@ -1,6 +1,9 @@
 // Package cli contributes the `tinycld books` command group.
 //
-// Every command is an HTTP client of the PocketBase record API. Books has no
+// Every command is an HTTP client of the PocketBase record API (an add or an
+// edit of a record with its lines goes through PocketBase's /api/batch route)
+// or, for `reports run` and `reports export`, of core's /api/reports routes.
+// Books has no
 // CLI-only endpoint and must not grow one: the collection rules and the Go
 // guards in server/ are the whole authorization and validation, so a write
 // from here is checked exactly as a write from the app.

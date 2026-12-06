@@ -128,8 +128,8 @@ const statementAmountDueHeader = "X-Books-Statement-Amount-Due"
 
 // writePDF renders kind's document of record (nil for a kind printed from no
 // record) and sends it as a download. A kind with BuildAs is built as the
-// signed-in reader; the public estimate route has no reader and never reaches
-// such a kind.
+// signed-in reader; the public estimate and invoice routes have no reader and
+// never reach such a kind.
 func writePDF(re *core.RequestEvent, kind documentKind, record *core.Record) error {
 	var doc pdfDocument
 	var err error

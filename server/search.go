@@ -14,9 +14,10 @@ import (
 )
 
 // searchSource contributes accounts, journal entries, customers, vendors,
-// products, invoices, sales receipts, estimates, bills, expenses, payments and
-// bill payments to core's
-// federated /api/search. Each kind is read from its FTS5 index
+// products, invoices, sales receipts, credit memos, refund receipts,
+// estimates, bills, purchase orders, expenses, vendor credits, payments, bill
+// payments, vendor refunds, write-offs, deposits and inventory adjustments to
+// core's federated /api/search. Each kind is read from its FTS5 index
 // (server/search_index.go). Rows are shaped here so the palette and the
 // CLI show the same thing; the client adapter
 // (tinycld/books/search-adapter.ts) only navigates.

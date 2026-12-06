@@ -13,13 +13,15 @@ import (
 
 // Register wires the Books server. Core's generator calls it once from
 // server/package_extensions.go; it is the only place the parts below are
-// bound, so each hook and the route exist once (registrations_test.go pins
+// bound, so each hook and each route exist once (registrations_test.go pins
 // that against the parts bound by hand).
 //
 // Authorization is rule-first: the collection rules (pb-migrations) decide
 // who may read and write, by Books access level. The Go here adds what a rule
 // cannot express: posting validation, immutability, numbering, balance rows
-// and reversals, and the PDF routes (pdf_routes.go). Core learns what Books
+// and reversals, and the custom routes: the balance rebuild (balances.go), the
+// PDF routes (pdf_routes.go), the statement preview and send
+// (statement_routes.go), and the document send (document_send.go). Core learns what Books
 // provides through its registries and never names Books.
 func Register(app *pocketbase.PocketBase) {
 	registerLedger(app)

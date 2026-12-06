@@ -5,7 +5,8 @@ const manifest = {
     description: 'Double-entry bookkeeping and accounting.',
     terms: { file: 'TERMS.md', version: '2026-11-24' },
     routes: { directory: 'screens' },
-    // The customer's estimate page (/p/books/estimates/<token>), outside the auth gate.
+    // The customer's estimate and invoice pages (/p/books/estimates/<token> and
+    // /p/books/invoices/<token>), outside the auth gate.
     publicRoutes: { directory: 'public-screens' },
     nav: {
         label: 'Books',

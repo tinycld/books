@@ -17,15 +17,15 @@ type documentKind struct {
 	Build func(app core.App, record *core.Record) (pdfDocument, error)
 	// BuildAs makes the document as the reader who asks, for a kind whose
 	// content is a report run under the reader's rules (a statement). writePDF
-	// calls it, when set, with the request's auth; the public estimate route
-	// never reaches a kind that sets it.
+	// calls it, when set, with the request's auth; the public estimate and
+	// invoice routes never reach a kind that sets it.
 	BuildAs func(ctx context.Context, app core.App, auth *core.Record, record *core.Record) (pdfDocument, error)
 	// FileName names the download, without ".pdf"; the route sanitizes it.
 	FileName func(doc pdfDocument) string
 }
 
 // documentKinds are the documents Books prints. A unit that prints a record
-// (invoice, estimate, statement, report export) adds its kind here.
+// (invoice, estimate, statement) adds its kind here.
 var documentKinds = map[string]documentKind{
 	"sample": {
 		Build:    buildSampleDocument,
