@@ -44,14 +44,12 @@ func isVoiding(app core.App, entryID string) bool {
 
 // postedReversalQuery selects the posted reversal of an entry. It repeats
 // the partial index's own conditions (reverses is not empty, status is
-// posted), and names the whole key of idx_books_je_one_reversal (reverses,
-// book): a reversal is in the book of the entry it reverses. With the whole
-// key SQLite seeks that index instead of reading every posted entry.
+// posted), so SQLite seeks idx_books_je_one_reversal instead of reading
+// every posted entry.
 func postedReversalQuery(app core.App, entryID string) *dbx.SelectQuery {
 	return app.RecordQuery("books_journal_entries").
 		AndWhere(dbx.NewExp(`[[books_journal_entries.reverses]] != ''
 			AND [[books_journal_entries.reverses]] = {:id}
-			AND [[books_journal_entries.book]] = (SELECT [[target.book]] FROM [[books_journal_entries]] [[target]] WHERE [[target.id]] = {:id})
 			AND [[books_journal_entries.status]] = 'posted'`, dbx.Params{"id": entryID})).
 		Limit(1)
 }

@@ -1,6 +1,7 @@
 package books
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -78,11 +79,39 @@ func TestBookSchema_EveryBaseCollectionHasBook(t *testing.T) {
 	}
 }
 
-// A unique key that left out book would make two books collide (two books
+// globalUniqueKeys are the unique indexes keyed only by record ids of Books
+// rows or by a public token. Those values are unique in the whole install, so
+// these keys stay without book (GLOBAL_KEYS in migration 2100000054).
+var globalUniqueKeys = []string{
+	"idx_books_bank_categorizations_entry",
+	"idx_books_bank_categorizations_txn",
+	"idx_books_bank_connections_account",
+	"idx_books_bank_file_contents_file",
+	"idx_books_bank_match_lines_line",
+	"idx_books_bank_matches_txn",
+	"idx_books_bill_payment_lines_payment_bill",
+	"idx_books_bin_stock_product_bin",
+	"idx_books_deposit_items_deposit_line",
+	"idx_books_deposit_items_posted_line",
+	"idx_books_estimates_public_token",
+	"idx_books_invoices_public_token",
+	"idx_books_je_one_reversal",
+	"idx_books_payment_applications_payment_invoice",
+	"idx_books_reconciliation_lines_line",
+	"idx_books_reconciliations_open",
+	"idx_books_refund_receipt_credits_refund",
+	"idx_books_vendor_refund_lines_refund_credit",
+}
+
+var indexNamePattern = regexp.MustCompile("(?i)\\bINDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?[`\"]?(\\w+)")
+
+// A business key that left out book would make two books collide (two books
 // may both have invoice 1001 or account 1000). book is the last key column,
-// so a lookup by the old columns alone still seeks the index.
+// so a lookup by the old columns alone still seeks the index. A key of ids or
+// a token is unique in the whole install and stays as it was.
 func TestBookSchema_UniqueIndexesIncludeBook(t *testing.T) {
 	app := newBooksApp(t)
+	seen := map[string]bool{}
 	for _, name := range bookScopedCollections {
 		c, err := app.FindCollectionByNameOrId(name)
 		if err != nil {
@@ -93,15 +122,48 @@ func TestBookSchema_UniqueIndexesIncludeBook(t *testing.T) {
 				continue
 			}
 			cols := indexColumns(idx)
-			if len(cols) == 0 || cols[len(cols)-1] != "book" {
-				t.Errorf("%s: book is not the last key column of the unique index %s", name, idx)
+			if len(cols) == 0 {
+				t.Errorf("%s: no key columns in %s", name, idx)
+				continue
 			}
+			idxName := indexNamePattern.FindStringSubmatch(idx)[1]
+			if !slices.Contains(globalUniqueKeys, idxName) {
+				if cols[len(cols)-1] != "book" {
+					t.Errorf("%s: book is not the last key column of the business key %s", name, idx)
+				}
+				continue
+			}
+			seen[idxName] = true
+			for _, col := range cols {
+				if !isGlobalKeyColumn(app, c, col) {
+					t.Errorf("%s: %s is not a record id or a token, so %s needs book", name, col, idx)
+				}
+			}
+		}
+	}
+	for _, name := range globalUniqueKeys {
+		if !seen[name] {
+			t.Errorf("globalUniqueKeys names %s, which is no unique index", name)
 		}
 	}
 	settings, _ := app.FindCollectionByNameOrId("books_settings")
 	if !slices.Contains(settings.Indexes, "CREATE UNIQUE INDEX idx_books_settings_book ON books_settings (book)") {
 		t.Errorf("books_settings indexes %q, want one settings row per book", settings.Indexes)
 	}
+}
+
+// isGlobalKeyColumn reports a column whose values are unique in the whole
+// install: a relation to a Books row, a text field that holds a record id, or
+// a public token. book itself is not one: it would make the key per book.
+func isGlobalKeyColumn(app core.App, c *core.Collection, col string) bool {
+	switch f := c.Fields.GetByName(col).(type) {
+	case *core.RelationField:
+		target, err := app.FindCollectionByNameOrId(f.CollectionId)
+		return err == nil && isBookScoped(target.Name)
+	case *core.TextField:
+		return f.Pattern == "^[a-z0-9]{15}$" || col == "public_token"
+	}
+	return false
 }
 
 // indexColumns returns the key columns of CREATE INDEX text, split at the

@@ -3,8 +3,14 @@
 //
 // Adds book (a relation to books_books) to each Books base collection, files
 // every existing row under the one book 2100000053 created, indexes book, and
-// adds book to the key of every unique index, so two books can both have
-// invoice 1001 or account 1000. books_settings becomes one row per book.
+// adds book to the key of every business-key unique index (a code, a name, a
+// number, a doc_type, a period, a user's shortcuts), so two books can both
+// have invoice 1001 or account 1000. books_settings becomes one row per book.
+//
+// A unique index whose key columns are all record ids of Books rows, or a
+// public token, keeps its key: those values are unique in the whole install,
+// so book adds nothing, and a lookup by the id alone keeps its index.
+// GLOBAL_KEYS names those indexes; every other unique index gets book.
 //
 // book is not required in the schema: the client cannot pick a book yet, and a
 // required field would make every generated insert type demand it. The Go
@@ -115,11 +121,39 @@ const BACKFILL = [
     'UPDATE books_write_offs SET book = {:book}',
 ]
 
+// Unique indexes keyed only by record ids of Books rows or by a public token.
+// server/book_schema_test.go checks each key column is an id or a token.
+const GLOBAL_KEYS = [
+    'idx_books_bank_categorizations_entry',
+    'idx_books_bank_categorizations_txn',
+    'idx_books_bank_connections_account',
+    'idx_books_bank_file_contents_file',
+    'idx_books_bank_match_lines_line',
+    'idx_books_bank_matches_txn',
+    'idx_books_bill_payment_lines_payment_bill',
+    'idx_books_bin_stock_product_bin',
+    'idx_books_deposit_items_deposit_line',
+    'idx_books_deposit_items_posted_line',
+    'idx_books_estimates_public_token',
+    'idx_books_invoices_public_token',
+    'idx_books_je_one_reversal',
+    'idx_books_payment_applications_payment_invoice',
+    'idx_books_reconciliation_lines_line',
+    'idx_books_reconciliations_open',
+    'idx_books_refund_receipt_credits_refund',
+    'idx_books_vendor_refund_lines_refund_credit',
+]
+
+const indexName = index => index.match(/\bINDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?(\w+)/i)[1]
+
+const isBusinessKey = index =>
+    /^\s*CREATE\s+UNIQUE\s+INDEX/i.test(index) && !GLOBAL_KEYS.includes(indexName(index))
+
 // "CREATE UNIQUE INDEX idx ON t (a, lower(b)) WHERE …" -> "… ON t (a, lower(b), book) WHERE …".
-// book goes last, not first: many of these keys are a record id or a public
-// token that code looks up alone (an estimate by its token, a bank match by
-// its transaction), and SQLite seeks an index only by its leading columns.
-// The table name may be quoted: PocketBase's addIndex writes ON `t` (`a`).
+// book goes last, not first: a lookup by the old columns alone (an account
+// number, a code) still seeks the index, since SQLite seeks an index only by
+// its leading columns. The table name may be quoted: PocketBase's addIndex
+// writes ON `t` (`a`).
 const widen = index => {
     const on = index.search(/\bON\s+[`"[]?\w+[`"\]]?\s*\(/i)
     let depth = 0
@@ -143,8 +177,14 @@ migrate(
         }
         // 2100000053 created exactly one book.
         const book = app.findAllRecords('books_books')[0]
+        const globalSeen = []
         for (const name of TABLES) {
             const col = app.findCollectionByNameOrId(name)
+            for (const index of col.indexes) {
+                if (GLOBAL_KEYS.includes(indexName(index))) {
+                    globalSeen.push(indexName(index))
+                }
+            }
             col.fields.add(
                 new RelationField({
                     name: 'book',
@@ -153,9 +193,14 @@ migrate(
                     maxSelect: 1,
                 })
             )
-            col.indexes = col.indexes.map(index => (/^\s*CREATE\s+UNIQUE\s+INDEX/i.test(index) ? widen(index) : index))
+            col.indexes = col.indexes.map(index => (isBusinessKey(index) ? widen(index) : index))
             col.indexes.push(`CREATE INDEX idx_${name}_book ON ${name} (book)`)
             app.save(col)
+        }
+        // A misspelt name would leave nothing out and pass unseen.
+        const missing = GLOBAL_KEYS.filter(name => !globalSeen.includes(name))
+        if (missing.length > 0) {
+            throw new Error(`2100000054: GLOBAL_KEYS names no index: ${missing.join(', ')}`)
         }
         for (const statement of BACKFILL) {
             app.db().newQuery(statement).bind({ book: book.id }).execute()
