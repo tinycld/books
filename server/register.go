@@ -24,6 +24,8 @@ import (
 // (statement_routes.go), and the document send (document_send.go). Core learns what Books
 // provides through its registries and never names Books.
 func Register(app *pocketbase.PocketBase) {
+	// First, so every later Books hook reads a filled book.
+	registerBookScope(app)
 	registerLedger(app)
 	registerSalesDocGuards(app, invoiceKind)
 	registerSalesDocGuards(app, salesReceiptKind)

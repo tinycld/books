@@ -79,12 +79,13 @@ func bankMatchEnvOn(t *testing.T, app *tests.TestApp, users levelUsers, checking
 	cardFl := mustSaveBankFile(t, app, cardConn.Id, "card-2026-09.csv", sha256Hex([]byte("card "+bankCSV)), bankFileStatusUploaded)
 	// The import rows are saved past the hooks: the import hook would import
 	// the file's own rows, and each test writes the bank transactions it needs.
+	// Past the hooks no one fills book, so each row takes its file's.
 	bare := app.UnsafeWithoutHooks()
 	return &bankMatchEnv{
 		app: app, users: users, checking: checking, savings: savings, card: card, revenue: revenue, rent: rent,
 		connection: connection, file: file, cardConn: cardConn, cardFl: cardFl,
-		bankImport: saveRecord(t, bare, "books_bank_imports", map[string]any{"id": newRecordID(), "file": file.Id, "lines": []int{2}}),
-		cardImport: saveRecord(t, bare, "books_bank_imports", map[string]any{"id": newRecordID(), "file": cardFl.Id, "lines": []int{2}}),
+		bankImport: saveRecord(t, bare, "books_bank_imports", map[string]any{"id": newRecordID(), "book": file.GetString("book"), "file": file.Id, "lines": []int{2}}),
+		cardImport: saveRecord(t, bare, "books_bank_imports", map[string]any{"id": newRecordID(), "book": cardFl.GetString("book"), "file": cardFl.Id, "lines": []int{2}}),
 	}
 }
 
