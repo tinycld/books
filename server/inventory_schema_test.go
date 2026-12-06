@@ -94,8 +94,8 @@ func TestInventorySchema_Bins(t *testing.T) {
 	if bins.CreateRule == nil || bins.UpdateRule == nil || bins.DeleteRule == nil {
 		t.Errorf("%s lacks a create, update or delete rule, want a writer to keep the list", bins.Name)
 	}
-	if !slices.Contains(bins.Indexes, "CREATE UNIQUE INDEX idx_books_bins_name ON books_bins (lower(name))") {
-		t.Errorf("%s indexes %q, want the unique index on the lower-case name", bins.Name, bins.Indexes)
+	if !slices.Contains(bins.Indexes, "CREATE UNIQUE INDEX idx_books_bins_name ON books_bins (lower(name), book)") {
+		t.Errorf("%s indexes %q, want the unique index on the lower-case name in each book", bins.Name, bins.Indexes)
 	}
 
 	// Only Books writes the bin stock.
@@ -107,8 +107,8 @@ func TestInventorySchema_Bins(t *testing.T) {
 	if stock.CreateRule != nil || stock.UpdateRule != nil || stock.DeleteRule != nil {
 		t.Errorf("%s has a create, update or delete rule, want none", stock.Name)
 	}
-	if !slices.Contains(stock.Indexes, "CREATE UNIQUE INDEX idx_books_bin_stock_product_bin ON books_bin_stock (product, bin)") {
-		t.Errorf("%s indexes %q, want one row for each item and bin", stock.Name, stock.Indexes)
+	if !slices.Contains(stock.Indexes, "CREATE UNIQUE INDEX idx_books_bin_stock_product_bin ON books_bin_stock (product, bin, book)") {
+		t.Errorf("%s indexes %q, want one row for each item and bin in each book", stock.Name, stock.Indexes)
 	}
 
 	// A move between bins is created and never edited or deleted.

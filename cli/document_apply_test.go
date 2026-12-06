@@ -283,7 +283,7 @@ func TestLoadDocumentsChecksATableWithApply(t *testing.T) {
 	if _, err := loadDocuments([]byte(breakIt(`"readOnly": true,`, ``))); err == nil || !strings.Contains(err.Error(), "a table with apply is read-only") {
 		t.Errorf("not read-only: err = %v", err)
 	}
-	if _, err := loadDocuments([]byte(breakIt(`"omit": ["credit_memo", `, `"omit": [`))); err == nil || !strings.Contains(err.Error(), `omit must name "credit_memo"`) {
+	if _, err := loadDocuments([]byte(breakIt(`"omit": ["book", "credit_memo", `, `"omit": ["book", `))); err == nil || !strings.Contains(err.Error(), `omit must name "credit_memo"`) {
 		t.Errorf("the parent not in omit: err = %v", err)
 	}
 	// A second table with apply in one document.

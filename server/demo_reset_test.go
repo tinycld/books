@@ -17,7 +17,8 @@ func TestDemoResetFreshValuesMatchANewInstall(t *testing.T) {
 	fields := map[string]bool{}
 	for _, f := range settings.Collection().Fields {
 		name := f.GetName()
-		if name == "id" || f.Type() == core.FieldTypeAutodate {
+		// book is the id of the install's own book, which the reset keeps.
+		if name == "id" || name == "book" || f.Type() == core.FieldTypeAutodate {
 			continue
 		}
 		fields[name] = true
@@ -95,7 +96,7 @@ func TestDemoResetEmptiesTheBook(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range collections {
-		if !strings.HasPrefix(c.Name, "books_") || c.Name == "books_settings" || c.Name == "books_doc_sequences" {
+		if !strings.HasPrefix(c.Name, "books_") || c.Name == "books_settings" || c.Name == "books_doc_sequences" || c.Name == "books_books" {
 			continue
 		}
 		if n, err := app.CountRecords(c); err != nil || n != 0 {
@@ -107,6 +108,9 @@ func TestDemoResetEmptiesTheBook(t *testing.T) {
 	}
 
 	settings := reload(t, app, "books_settings", settingsID)
+	if settings.GetString("book") != defaultBookID(t, app) {
+		t.Errorf("settings book = %q, want the book the install had", settings.GetString("book"))
+	}
 	for name, want := range freshSettings {
 		if !sameValue(settings.Get(name), want) {
 			t.Errorf("settings %s = %#v, want %#v", name, settings.Get(name), want)
