@@ -6,9 +6,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/hook"
 )
 
 const bookField = "book"
@@ -16,24 +17,29 @@ const bookField = "book"
 // registerBookScope keeps each Books row inside one book. A row saved with no
 // book takes the book of the Books rows it links to (a line takes its
 // document's), or the only book when it links to none; a row that links to
-// rows of another book, or whose book changes, is refused. The model hooks
-// cover every writer; Go writers bypass the rules.
+// rows of another book, whose book changes, or whose book names no book, is
+// refused. The model hooks cover every writer; Go writers bypass the rules.
 //
 // PocketBase checks a create rule before any record hook runs, and every
 // create rule reads book, so a REST or batch create that sends no book has it
 // filled on the submitted body, before the rule sees it.
+//
+// book is a text field (2100000054), so the hook checks that it names a book,
+// against the book ids cached in the app store (bookSetOf). While there is one
+// book, every row is in it and no link can cross books, so no linked row is
+// read.
 func registerBookScope(app core.App) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.BindFunc(fillCreateRequestBook)
 		return se.Next()
 	})
 	app.OnBatchRequest().BindFunc(func(e *core.BatchRequestEvent) error {
-		// Read at most once for the whole batch, and only for a batch that
-		// creates a Books row: a batch of a thousand lines would otherwise
-		// read the books a thousand times.
-		only := sync.OnceValues(func() (string, error) { return onlyBook(e.App) })
+		books, err := bookSetOf(e.App)
+		if err != nil {
+			return apis.NewInternalServerError("Could not read the books.", err)
+		}
 		for _, ir := range e.Batch {
-			if err := fillBatchCreateBook(e.App, ir, only); err != nil {
+			if err := fillBatchCreateBook(e.App, ir, books); err != nil {
 				return err
 			}
 		}
@@ -55,6 +61,96 @@ func registerBookScope(app core.App) {
 		}
 		return e.Next()
 	})
+	bindBookSetReset(app)
+}
+
+// The app-store keys of the cached book ids, and of the mark that a write to
+// books_books has not yet committed or rolled back.
+const (
+	bookSetKey     = "books.bookSet"
+	bookSetDirtKey = "books.bookSetDirty"
+)
+
+// bookSet is the ids of every book. only is the id when there is exactly one.
+type bookSet struct {
+	ids  map[string]struct{}
+	only string
+}
+
+// bindBookSetReset drops the cached book ids on each write to books_books. The
+// write marks the cache dirty before it runs, so a load inside its transaction
+// is not cached; the mark clears when the write commits or rolls back.
+func bindBookSetReset(app core.App) {
+	markDirty := func(e *core.RecordEvent) error {
+		e.App.Store().Set(bookSetDirtKey, true)
+		e.App.Store().Remove(bookSetKey)
+		return e.Next()
+	}
+	app.OnRecordCreate("books_books").BindFunc(markDirty)
+	app.OnRecordUpdate("books_books").BindFunc(markDirty)
+	app.OnRecordDelete("books_books").BindFunc(markDirty)
+
+	clear := func(a core.App) {
+		a.Store().Remove(bookSetDirtKey)
+		a.Store().Remove(bookSetKey)
+	}
+	for _, h := range []*hook.TaggedHook[*core.RecordEvent]{
+		app.OnRecordAfterCreateSuccess("books_books"),
+		app.OnRecordAfterUpdateSuccess("books_books"),
+		app.OnRecordAfterDeleteSuccess("books_books"),
+	} {
+		h.BindFunc(func(e *core.RecordEvent) error {
+			clear(e.App)
+			return e.Next()
+		})
+	}
+	for _, h := range []*hook.TaggedHook[*core.RecordErrorEvent]{
+		app.OnRecordAfterCreateError("books_books"),
+		app.OnRecordAfterUpdateError("books_books"),
+		app.OnRecordAfterDeleteError("books_books"),
+	} {
+		h.BindFunc(func(e *core.RecordErrorEvent) error {
+			clear(e.App)
+			return e.Next()
+		})
+	}
+}
+
+// bookSetOf returns the ids of every book, from the app store when cached.
+func bookSetOf(app core.App) (*bookSet, error) {
+	if cached, ok := app.Store().GetOk(bookSetKey); ok {
+		if books, ok := cached.(*bookSet); ok {
+			return books, nil
+		}
+	}
+	var ids []string
+	if err := app.DB().NewQuery("SELECT id FROM books_books").Column(&ids); err != nil {
+		return nil, err
+	}
+	books := &bookSet{ids: make(map[string]struct{}, len(ids))}
+	for _, id := range ids {
+		books.ids[id] = struct{}{}
+	}
+	if len(ids) == 1 {
+		books.only = ids[0]
+	}
+	if !app.Store().Has(bookSetDirtKey) {
+		app.Store().Set(bookSetKey, books)
+	}
+	return books, nil
+}
+
+// bookExists reports whether id names a book. An id the cache does not hold
+// is read from the database: a book that the same transaction created is not
+// in the cache yet.
+func bookExists(app core.App, books *bookSet, id string) (bool, error) {
+	if _, ok := books.ids[id]; ok {
+		return true, nil
+	}
+	var n int
+	err := app.DB().NewQuery("SELECT count(*) FROM books_books WHERE id = {:id}").
+		Bind(map[string]any{"id": id}).Row(&n)
+	return n > 0, err
 }
 
 // recordsPath matches a records collection path, as PocketBase's batch API
@@ -77,27 +173,33 @@ func fillCreateRequestBook(e *core.RequestEvent) error {
 	if book, _ := info.Body[bookField].(string); book != "" {
 		return e.Next()
 	}
-	only, err := onlyBook(e.App)
+	books, err := bookSetOf(e.App)
 	if err != nil {
-		return err
+		return e.InternalServerError("Could not read the books.", err)
 	}
-	if err := fillBodyBook(e.App, col, info.Body, only); err != nil {
+	if err := fillBodyBook(e.App, col, info.Body, books); err != nil {
 		return err
 	}
 	return e.Next()
 }
 
 // fillBatchCreateBook fills book on one create of a batch: a POST, or a PUT
-// whose id names no row yet (PocketBase's batch upsert creates then). A line
-// whose document the same batch creates finds no linked row yet, so it takes
-// the only book.
-func fillBatchCreateBook(app core.App, ir *core.InternalRequest, onlyOnce func() (string, error)) error {
+// whose id names no row yet (PocketBase's batch upsert creates then). With
+// two or more books, a line whose document the same batch creates finds no
+// linked row yet, so it must send its book.
+func fillBatchCreateBook(app core.App, ir *core.InternalRequest, books *bookSet) error {
 	m := recordsPath.FindStringSubmatch(ir.URL)
 	if m == nil {
 		return nil
 	}
 	col, err := app.FindCachedCollectionByNameOrId(m[1])
 	if err != nil || !isBookScoped(col.Name) {
+		return nil
+	}
+	if ir.Body == nil {
+		ir.Body = map[string]any{}
+	}
+	if book, _ := ir.Body[bookField].(string); book != "" {
 		return nil
 	}
 	switch strings.ToUpper(ir.Method) {
@@ -111,54 +213,35 @@ func fillBatchCreateBook(app core.App, ir *core.InternalRequest, onlyOnce func()
 	default:
 		return nil
 	}
-	if ir.Body == nil {
-		ir.Body = map[string]any{}
-	}
-	if book, _ := ir.Body[bookField].(string); book != "" {
-		return nil
-	}
-	only, err := onlyOnce()
-	if err != nil {
-		return err
-	}
-	return fillBodyBook(app, col, ir.Body, only)
+	return fillBodyBook(app, col, ir.Body, books)
 }
 
-// fillBodyBook fills an empty book on a submitted body. With one book (only)
-// every row belongs to it, so no link is read: the create hook still checks
-// that the links agree.
-func fillBodyBook(app core.App, col *core.Collection, body map[string]any, only string) error {
+// fillBodyBook fills an empty book on a submitted body. With one book every
+// row belongs to it, so no link is read.
+func fillBodyBook(app core.App, col *core.Collection, body map[string]any, books *bookSet) error {
 	if book, _ := body[bookField].(string); book != "" {
 		return nil
 	}
-	if only != "" {
-		body[bookField] = only
+	if books.only != "" {
+		body[bookField] = books.only
 		return nil
 	}
 	r := core.NewRecord(col)
 	r.Load(body)
-	if err := fillBook(app, r); err != nil {
+	if err := fillBook(app, r, books); err != nil {
 		return err
 	}
 	body[bookField] = r.GetString(bookField)
 	return nil
 }
 
-// onlyBook is the id of the install's one book, or "" when there are more.
-func onlyBook(app core.App) (string, error) {
-	books, err := app.FindRecordsByFilter("books_books", "", "", 2, 0)
-	if err != nil {
-		return "", err
-	}
-	if len(books) != 1 {
-		return "", nil
-	}
-	return books[0].Id, nil
-}
-
 func checkBookScope(app core.App, r *core.Record, isNew bool) error {
+	books, err := bookSetOf(app)
+	if err != nil {
+		return err
+	}
 	if isNew && r.GetString(bookField) == "" {
-		if err := fillBook(app, r); err != nil {
+		if err := fillBook(app, r, books); err != nil {
 			return err
 		}
 	}
@@ -171,6 +254,21 @@ func checkBookScope(app core.App, r *core.Record, isNew bool) error {
 			return refuseField(bookField, "A row cannot move to another book.")
 		}
 	}
+	book := r.GetString(bookField)
+	if book == "" {
+		// A linked row with no book (written past the hooks) gives none.
+		return refuseField(bookField, "Choose a book.")
+	}
+	if book == books.only {
+		return nil
+	}
+	exists, err := bookExists(app, books, book)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return refuseField(bookField, "This book does not exist.")
+	}
 	// An update checks only the links it changes: the stored ones were
 	// checked when they were saved. A row whose Original() has no book (saved
 	// again in the flow that created it) is checked in full.
@@ -179,7 +277,6 @@ func checkBookScope(app core.App, r *core.Record, isNew bool) error {
 	if err != nil {
 		return err
 	}
-	book := r.GetString(bookField)
 	for linkedBook, field := range linked {
 		if linkedBook != book {
 			return refuseField(field, "This belongs to a different book.")
@@ -188,7 +285,12 @@ func checkBookScope(app core.App, r *core.Record, isNew bool) error {
 	return nil
 }
 
-func fillBook(app core.App, r *core.Record) error {
+// fillBook gives r the one book, or else the book of the rows it links to.
+func fillBook(app core.App, r *core.Record, books *bookSet) error {
+	if books.only != "" {
+		r.Set(bookField, books.only)
+		return nil
+	}
 	linked, err := linkedBooks(app, r, false)
 	if err != nil {
 		return err
@@ -201,12 +303,7 @@ func fillBook(app core.App, r *core.Record) error {
 		r.Set(bookField, book)
 		return nil
 	}
-	sole, err := soleBook(app)
-	if err != nil {
-		return err
-	}
-	r.Set(bookField, sole)
-	return nil
+	return refuseField(bookField, "Choose a book.")
 }
 
 // linkedBooks maps each book that r's links reach to the first field that
@@ -216,7 +313,7 @@ func linkedBooks(app core.App, r *core.Record, changedOnly bool) (map[string]str
 	books := map[string]string{}
 	for _, f := range r.Collection().Fields {
 		rel, ok := f.(*core.RelationField)
-		if !ok || rel.Name == bookField {
+		if !ok {
 			continue
 		}
 		ids := r.GetStringSlice(rel.Name)
@@ -265,12 +362,12 @@ func storedBook(app core.App, r *core.Record) (string, error) {
 // soleBook is the book a row with no book and no links goes to. It exists
 // only while there is one book: once there are two, the caller must choose.
 func soleBook(app core.App) (string, error) {
-	books, err := app.FindRecordsByFilter("books_books", "", "", 2, 0)
+	books, err := bookSetOf(app)
 	if err != nil {
 		return "", err
 	}
-	if len(books) != 1 {
+	if books.only == "" {
 		return "", refuseField(bookField, "Choose a book.")
 	}
-	return books[0].Id, nil
+	return books.only, nil
 }

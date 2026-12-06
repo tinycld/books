@@ -66,9 +66,11 @@ func TestBookSchema_EveryBaseCollectionHasBook(t *testing.T) {
 			continue
 		}
 		want = append(want, c.Name)
-		f, ok := c.Fields.GetByName("book").(*core.RelationField)
-		if !ok || f.CollectionId != "pbc_books_books" || f.MaxSelect != 1 {
-			t.Errorf("%s has no book relation to books_books", c.Name)
+		// A text field, not a relation: the scope hook checks the id, so a save
+		// pays no relation lookup (2100000054).
+		f, ok := c.Fields.GetByName("book").(*core.TextField)
+		if !ok || f.Max != 15 || f.Pattern != "^[a-z0-9]{15}$" || f.Required {
+			t.Errorf("%s has no optional book text field of a record id", c.Name)
 		}
 	}
 	got := slices.Clone(bookScopedCollections)
@@ -161,7 +163,7 @@ func isGlobalKeyColumn(app core.App, c *core.Collection, col string) bool {
 		target, err := app.FindCollectionByNameOrId(f.CollectionId)
 		return err == nil && isBookScoped(target.Name)
 	case *core.TextField:
-		return f.Pattern == "^[a-z0-9]{15}$" || col == "public_token"
+		return (f.Pattern == "^[a-z0-9]{15}$" && col != bookField) || col == "public_token"
 	}
 	return false
 }

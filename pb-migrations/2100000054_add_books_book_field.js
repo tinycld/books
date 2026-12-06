@@ -1,7 +1,7 @@
 /// <reference path="../../tinycld/server/pb_data/types.d.ts" />
 // Every Books row belongs to one book.
 //
-// Adds book (a relation to books_books) to each Books base collection, files
+// Adds book (the id of a books_books row) to each Books base collection, files
 // every existing row under the one book 2100000053 created, indexes book, and
 // adds book to the key of every business-key unique index (a code, a name, a
 // number, a doc_type, a period, a user's shortcuts), so two books can both
@@ -15,6 +15,11 @@
 // book is not required in the schema: the client cannot pick a book yet, and a
 // required field would make every generated insert type demand it. The Go
 // hook (server/book_scope.go) fills and checks book on every save instead.
+//
+// book is a text field, not a relation: PocketBase reads the target row of a
+// relation on every save to check it exists, one statement for each row, and
+// a document of a thousand lines would pay a thousand. The hook checks book
+// against an in-memory set of the book ids.
 // server/book_scope_list.go lists the same tables; a test keeps them in step.
 const TABLES = [
     'books_account_balances', 'books_accounts', 'books_attachments',
@@ -185,14 +190,7 @@ migrate(
                     globalSeen.push(indexName(index))
                 }
             }
-            col.fields.add(
-                new RelationField({
-                    name: 'book',
-                    collectionId: 'pbc_books_books',
-                    cascadeDelete: false,
-                    maxSelect: 1,
-                })
-            )
+            col.fields.add(new TextField({ name: 'book', max: 15, pattern: '^[a-z0-9]{15}$' }))
             col.indexes = col.indexes.map(index => (isBusinessKey(index) ? widen(index) : index))
             col.indexes.push(`CREATE INDEX idx_${name}_book ON ${name} (book)`)
             app.save(col)
