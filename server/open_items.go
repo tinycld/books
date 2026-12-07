@@ -16,6 +16,16 @@ import (
 // openItemsTable is one stored open-items table: one row per movement of an
 // item of one party, written only by Books from Queries, with the day each
 // item settles. receivableItems and payableItems are its two values.
+//
+// Every write of the table is set-based SQL (insert, settle, rebuildBook,
+// refresh), not a record save, by design (the human's ruling on the phase 2
+// audit). Each skips the field checks, the book-scope hook and per-row
+// realtime. That is safe because the table is a projection of validated
+// ledger rows: Queries take every value, the book and every relation from
+// JOINs of stored journal lines and documents, which their own saves checked;
+// registerWriteGuard refuses every REST write; verify and the rebuild route
+// find and fix a drift; and changesignal.Touch tells the live queries in
+// place of a per-row realtime event.
 type openItemsTable struct {
 	Collection string   // the stored collection: books_receivable_items or books_payable_items
 	Party      string   // the party column: customer or vendor
@@ -45,6 +55,11 @@ const itemPairChunk = 500
 
 // insert stores the rows query gives; where narrows it (" AND
 // l.entry = {:entry}"). It returns how many rows it wrote.
+//
+// An INSERT ... SELECT, past the field checks, the book-scope hook and
+// per-row realtime: each value, the book included, comes from JOINs of
+// validated ledger rows (see openItemsTable), and the caller signals the
+// table.
 func (t openItemsTable) insert(tx core.App, query, where string, params dbx.Params) (int64, error) {
 	res, err := tx.DB().NewQuery("INSERT INTO " + t.Collection + " (" + t.Columns + ", settled) SELECT " +
 		t.Columns + ", '" + t.Open + "' FROM (" + query + where + ")").Bind(params).Execute()
@@ -95,6 +110,10 @@ func (t openItemsTable) settleSQL(where string) string {
 // settle writes settled on the stored rows of pairs (a blank party is the
 // rows with no party), or of every item when pairs is nil. It returns how many
 // rows it changed.
+//
+// One UPDATE per chunk, past the field checks, the book-scope hook and
+// per-row realtime: it writes only settled, a day computed from the stored
+// rows (see openItemsTable), and the caller signals the table.
 func (t openItemsTable) settle(tx core.App, pairs []itemPair) (int64, error) {
 	update := func(where string, params dbx.Params) (int64, error) {
 		res, err := tx.DB().NewQuery(t.settleSQL(where)).Bind(params).Execute()
@@ -148,6 +167,11 @@ const inBook = "WHERE book = {:book}"
 
 // rebuildBook makes the stored rows of one book equal the queries, for a book
 // written past the hooks (a repair): the other books' rows stay as they are.
+//
+// The DELETE, insert and settle UPDATE skip the field checks, the book-scope
+// hook and per-row realtime: the rows are the queries' projection of
+// validated ledger rows (see openItemsTable), and the Touch below signals the
+// table.
 func (t openItemsTable) rebuildBook(tx core.App, book string) error {
 	params := dbx.Params{"book": book}
 	if _, err := tx.DB().NewQuery("DELETE FROM " + t.Collection + " " + inBook).Bind(params).Execute(); err != nil {
@@ -199,6 +223,11 @@ func (t openItemsTable) verify(app core.App, book string) ([]ItemDrift, error) {
 // lost or gained a row. stale must match every row parts can give, so no row
 // is stored twice. It must run in the transaction of the write that changed
 // the rows: a refresh outside one could commit without that write.
+//
+// The DELETE of stale rows, the inserts and the settle skip the field checks,
+// the book-scope hook and per-row realtime: the rows are the queries'
+// projection of validated ledger rows (see openItemsTable), and the Touch
+// below signals the table.
 func (t openItemsTable) refresh(tx core.App, stale string, params dbx.Params, parts ...itemPart) error {
 	if !tx.IsTransactional() {
 		return errors.New("books: " + t.Noun + " rows are refreshed only inside the transaction of the write")
