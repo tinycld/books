@@ -64,7 +64,14 @@ func registerBookLifecycle(app core.App) {
 		})
 	})
 	app.OnRecordUpdate("books_books").BindFunc(func(e *core.RecordEvent) error {
-		if hasLifecycle(e.Record.Collection()) && e.Record.GetString("slug") != e.Record.Original().GetString("slug") {
+		if !hasLifecycle(e.Record.Collection()) {
+			return e.Next()
+		}
+		stored, err := storedBookSlug(e.App, e.Record.Id)
+		if err != nil {
+			return err
+		}
+		if e.Record.GetString("slug") != stored {
 			return refuseField("slug", msgBookSlugFixed)
 		}
 		return e.Next()
@@ -80,6 +87,20 @@ func registerBookLifecycle(app core.App) {
 			return dropBookRows(tx, e.Record.Id)
 		})
 	})
+}
+
+// storedBookSlug is the slug the database holds for the book. The record's
+// Original() cannot stand in for it: a record this process created keeps a
+// blank original after its create, so every later save would look like a
+// slug change.
+func storedBookSlug(app core.App, id string) (string, error) {
+	var slug string
+	err := app.DB().NewQuery("SELECT slug FROM books_books WHERE id = {:id}").
+		Bind(dbx.Params{"id": id}).Row(&slug)
+	if err != nil {
+		return "", fmt.Errorf("books: read the slug of book %s: %w", id, err)
+	}
+	return slug, nil
 }
 
 // hasLifecycle is false before 2100000061: a real boot binds the hooks before

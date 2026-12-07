@@ -51,6 +51,19 @@ var freshSettings = dbx.Params{
 	"logo_size":                0,
 }
 
+// freshBook is the books_books row of a new install (migrations 2100000053,
+// 2100000061), its id and slug aside: the reset keeps the book's id, and its
+// slug is fixed, the first part of every Books URL. The name is the one 2100000053
+// gives a book whose business has no name, as the reset leaves it.
+var freshBook = dbx.Params{
+	"name":          "Books",
+	"default_level": "bookkeeper",
+	"archived":      false,
+	"sort":          0,
+	"copy_from":     "",
+	"copy_kinds":    "[]",
+}
+
 type freshSequence struct {
 	docType    string
 	prefix     string
@@ -104,8 +117,13 @@ func resetBook(txApp core.App) error {
 			return fmt.Errorf("%s: %w", c.Name, err)
 		}
 	}
-	trackRawBookWrite(txApp)
+	if err := trackRawBookWrite(txApp); err != nil {
+		return err
+	}
 	if _, err := txApp.DB().Delete("books_books", dbx.Not(dbx.HashExp{"id": keep})).Execute(); err != nil {
+		return fmt.Errorf("books_books: %w", err)
+	}
+	if _, err := txApp.DB().Update("books_books", freshBook, dbx.HashExp{"id": keep}).Execute(); err != nil {
 		return fmt.Errorf("books_books: %w", err)
 	}
 	// The books audit log is a view over core's audit rows of the books

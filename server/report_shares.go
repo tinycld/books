@@ -273,25 +273,41 @@ func registerReportShares(app core.App) {
 	app.OnRecordAfterUpdateSuccess("org_pkg_access").BindFunc(onAccess)
 	app.OnRecordAfterDeleteSuccess("org_pkg_access").BindFunc(onAccess)
 
+	reconcile := func(e *core.RecordEvent) {
+		if err := reconcileBooksReportShares(e.App); err != nil {
+			log.ErrorContext(e.Context, "report shares not reconciled", "record", e.Record.Id, "error", err)
+		}
+	}
+
 	// A membership and the admin grant change one user's level in a book. The
 	// after-success hooks run once the write commits, so the sync reads the
-	// level the write gave.
+	// level the write gave. A record this process created has no original
+	// after its create (Original() is blank), so an update of it cannot name
+	// the user the row had: every user is synced then.
 	onGrant := func(e *core.RecordEvent) error {
 		if err := e.Next(); err != nil {
 			return err
 		}
-		synced := map[string]bool{}
-		for _, row := range []*core.Record{e.Record, e.Record.Original()} {
-			user := row.GetString("user")
-			if user != "" && !synced[user] {
-				synced[user] = true
-				syncUser(e, user)
-			}
+		syncUser(e, e.Record.GetString("user"))
+		return nil
+	}
+	onGrantUpdate := func(e *core.RecordEvent) error {
+		if err := e.Next(); err != nil {
+			return err
+		}
+		before := e.Record.Original()
+		if before.Id == "" {
+			reconcile(e)
+			return nil
+		}
+		syncUser(e, e.Record.GetString("user"))
+		if user := before.GetString("user"); user != e.Record.GetString("user") {
+			syncUser(e, user)
 		}
 		return nil
 	}
 	app.OnRecordAfterCreateSuccess("books_book_members").BindFunc(onGrant)
-	app.OnRecordAfterUpdateSuccess("books_book_members").BindFunc(onGrant)
+	app.OnRecordAfterUpdateSuccess("books_book_members").BindFunc(onGrantUpdate)
 	app.OnRecordAfterDeleteSuccess("books_book_members").BindFunc(onGrant)
 	app.OnRecordAfterCreateSuccess("books_admins").BindFunc(onGrant)
 	app.OnRecordAfterDeleteSuccess("books_admins").BindFunc(onGrant)
@@ -299,11 +315,6 @@ func registerReportShares(app core.App) {
 	// A book's default level reaches every user with no membership of it, and
 	// a new or deleted book adds or drops a level for each user, so these
 	// writes sync every user.
-	reconcile := func(e *core.RecordEvent) {
-		if err := reconcileBooksReportShares(e.App); err != nil {
-			log.ErrorContext(e.Context, "report shares not reconciled", "book", e.Record.Id, "error", err)
-		}
-	}
 	onBook := func(e *core.RecordEvent) error {
 		if err := e.Next(); err != nil {
 			return err
@@ -313,12 +324,14 @@ func registerReportShares(app core.App) {
 	}
 	app.OnRecordAfterCreateSuccess("books_books").BindFunc(onBook)
 	app.OnRecordAfterDeleteSuccess("books_books").BindFunc(onBook)
+	// An update with no original (see onGrant) cannot tell what changed, so
+	// it reconciles.
 	app.OnRecordAfterUpdateSuccess("books_books").BindFunc(func(e *core.RecordEvent) error {
 		if err := e.Next(); err != nil {
 			return err
 		}
 		before := e.Record.Original()
-		if before.GetString("default_level") != e.Record.GetString("default_level") ||
+		if before.Id == "" || before.GetString("default_level") != e.Record.GetString("default_level") ||
 			before.GetBool("archived") != e.Record.GetBool("archived") {
 			reconcile(e)
 		}

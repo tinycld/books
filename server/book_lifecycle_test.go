@@ -128,6 +128,26 @@ func TestBookLifecycle_TheSlugCannotChange(t *testing.T) {
 	requireRefused(t, app.Save(b), "A book's slug cannot change.")
 }
 
+// A record this process created has no original after its create, so the
+// guard reads the stored slug: the same object saves again with a new name,
+// and a new slug is still refused.
+func TestBookLifecycle_TheSlugGuardReadsTheStoredSlug(t *testing.T) {
+	app := newBooksApp(t)
+	b := mkBook(t, app, "Second", "second", "none")
+	b.Set("name", "Second Renamed")
+	if err := app.Save(b); err != nil {
+		t.Fatalf("save the created book with a new name: %v", err)
+	}
+	if got := reload(t, app, "books_books", b.Id).GetString("name"); got != "Second Renamed" {
+		t.Errorf("name = %q, want the new name", got)
+	}
+	b.Set("slug", "renamed")
+	requireRefused(t, app.Save(b), msgBookSlugFixed)
+	if got := reload(t, app, "books_books", b.Id).GetString("slug"); got != "second" {
+		t.Errorf("slug = %q, want second", got)
+	}
+}
+
 func TestBookLifecycle_AnArchivedBookIsReadOnly(t *testing.T) {
 	app := newBooksApp(t)
 	// The default book gives everyone bookkeeper; make it private so the

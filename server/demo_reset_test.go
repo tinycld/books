@@ -38,6 +38,30 @@ func TestDemoResetFreshValuesMatchANewInstall(t *testing.T) {
 		}
 	}
 
+	book := reload(t, app, "books_books", defaultBookID(t, app))
+	for _, f := range book.Collection().Fields {
+		name := f.GetName()
+		// id and slug stay as the install made them.
+		if name == "id" || name == "slug" || f.Type() == core.FieldTypeAutodate {
+			continue
+		}
+		want, ok := freshBook[name]
+		if !ok {
+			t.Errorf("freshBook has no %s (new install: %#v)", name, book.Get(name))
+			continue
+		}
+		got := book.Get(name)
+		if kinds, isSlice := got.([]string); isSlice {
+			if len(kinds) != 0 || want != "[]" {
+				t.Errorf("freshBook[%s] = %#v, new install has %#v", name, want, got)
+			}
+			continue
+		}
+		if !sameValue(got, want) {
+			t.Errorf("freshBook[%s] = %#v, new install has %#v", name, want, got)
+		}
+	}
+
 	rows, err := app.FindAllRecords("books_doc_sequences")
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +109,16 @@ func TestDemoReset_ResetsTheOldestBookAndDeletesTheOthers(t *testing.T) {
 	saveRecord(t, app, "books_vendors", map[string]any{"book": b.Id, "display_name": "Vendor of B", "code": "VB"})
 	setBookLogo(t, app, b.Id, brandPNG(t, color.RGBA{R: 255, A: 255}))
 	bLogo := settingsOf(t, app, b.Id)
+	// A demo admin renamed, closed and archived the kept book.
+	kept := reload(t, app, "books_books", a)
+	slug := kept.GetString("slug")
+	kept.Set("name", "Visitor Books")
+	kept.Set("default_level", "none")
+	kept.Set("archived", true)
+	kept.Set("sort", 4)
+	if err := app.Save(kept); err != nil {
+		t.Fatalf("change the kept book: %v", err)
+	}
 
 	if err := app.RunInTransaction(resetBook); err != nil {
 		t.Fatal(err)
@@ -96,6 +130,12 @@ func TestDemoReset_ResetsTheOldestBookAndDeletesTheOthers(t *testing.T) {
 	}
 	if len(books) != 1 || books[0] != a {
 		t.Fatalf("books after the reset: %v, want only the oldest book %s", books, a)
+	}
+	kept = reload(t, app, "books_books", a)
+	if kept.GetString("name") != "Books" || kept.GetString("default_level") != "bookkeeper" ||
+		kept.GetBool("archived") || kept.GetInt("sort") != 0 || kept.GetString("slug") != slug ||
+		kept.GetString("copy_from") != "" || len(kept.GetStringSlice("copy_kinds")) != 0 {
+		t.Errorf("the kept book after the reset: %v, want the new-install values and slug %q", kept.PublicExport(), slug)
 	}
 	for _, table := range bookScopedCollections {
 		var n int

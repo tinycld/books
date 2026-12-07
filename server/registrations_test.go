@@ -1180,11 +1180,14 @@ func TestOffboard_DropsEveryMembership(t *testing.T) {
 	if _, err := offboard.OffboardUser(app, leaver.Id, offboard.Plan{Mode: offboard.ModeKeep}, ""); err != nil {
 		t.Fatalf("offboard: %v", err)
 	}
-	if n, _ := app.CountRecords("books_book_members", dbx.HashExp{"user": leaver.Id}); n != 0 {
-		t.Errorf("the leaver is still a member of %d books, want 0", n)
-	}
-	if n, _ := app.CountRecords("books_book_members", dbx.HashExp{"user": stayer.Id}); n != 1 {
-		t.Errorf("the colleague who stays is a member of %d books, want 1", n)
+	for who, want := range map[*core.Record]int64{leaver: 0, stayer: 1} {
+		n, err := app.CountRecords("books_book_members", dbx.HashExp{"user": who.Id})
+		if err != nil {
+			t.Fatalf("count the memberships of %s: %v", who.Id, err)
+		}
+		if n != want {
+			t.Errorf("user %s is a member of %d books, want %d", who.Id, n, want)
+		}
 	}
 }
 
