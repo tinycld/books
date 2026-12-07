@@ -8,7 +8,7 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { router } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
 import type { ReverseValues } from '../lib/entry-schema'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 export function useEntryActions(entryId: string) {
     const [entriesCollection, linesCollection] = useStore(

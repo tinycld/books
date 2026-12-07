@@ -9,7 +9,7 @@ import { newRecordId } from 'pbtsdb/core'
 import { useMemo } from 'react'
 import type { LiveRecovery } from '../lib/live-recovery'
 import { DEFAULT_SHORTCUTS, parseShortcuts, type Shortcut } from '../lib/sidebar-shortcuts'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 const NO_SHORTCUTS: Shortcut[] = []

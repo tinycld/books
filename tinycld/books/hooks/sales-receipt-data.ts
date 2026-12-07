@@ -34,7 +34,7 @@ import {
     useHeldRecord,
 } from './document-data'
 import { customerPartyRead } from './party-read'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 import { useDepositAccounts } from './useDepositAccounts'
 

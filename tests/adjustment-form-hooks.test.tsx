@@ -19,6 +19,7 @@ import { useAdjustmentShortcuts } from '../tinycld/books/hooks/useAdjustmentShor
 import { ADJUSTMENT_FORM_KEYS } from '../tinycld/books/lib/adjustment-shortcuts'
 import { emptyAdjustmentLine } from '../tinycld/books/lib/adjustment-values'
 import { heldOnDemandStore, onDemandStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 
 // The adjustment form's hooks on the Books harness (inventory-adjust spec §3.3, §3.4):
 // the lines' stock keeps the rows it has while a new item's stock loads, a Change typed
@@ -178,7 +179,7 @@ function renderHandedOff(storedLines: typeof STORED) {
     seedStock()
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
     const wrapper = ({ children }: { children: ReactNode }) =>
-        createElement(QueryClientProvider, { client }, children)
+        createElement(QueryClientProvider, { client }, createElement(InTestBook, null, children))
     return renderHook(
         () => {
             const adjustmentForm = useAdjustmentForm({

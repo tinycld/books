@@ -34,7 +34,7 @@ import {
     purchaseLineOps,
     usePurchaseStart,
 } from './purchase-data'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 const LOG_CONTEXT = 'books.bill'
 

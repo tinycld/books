@@ -32,7 +32,7 @@ import {
 } from './document-data'
 import { vendorPartyRead } from './party-read'
 import { NO_PURCHASE_TAX_LINES, purchaseLineOps, usePurchaseStart } from './purchase-data'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 
 const LOG_CONTEXT = 'books.purchase-order'

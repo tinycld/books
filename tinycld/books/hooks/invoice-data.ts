@@ -27,7 +27,7 @@ import {
 } from './document-data'
 import { useEstimateSourceReads } from './estimate-data'
 import { customerPartyRead } from './party-read'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 const LOG_CONTEXT = 'books.invoice'
 

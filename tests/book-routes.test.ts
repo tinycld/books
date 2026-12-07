@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import {
+    bookPath,
+    bookRelativePath,
+    bookSlugFromPathname,
+    landingSlug,
+    legacyRedirect,
+    legacyTargetHref,
+    scopeBook,
+} from '~/tinycld/books/lib/book-routes'
+
+describe('bookPath', () => {
+    it('puts the slug first', () => {
+        expect(bookPath('main', 'invoices/[id]')).toBe('books/main/invoices/[id]')
+        expect(bookPath('main')).toBe('books/main')
+    })
+})
+
+describe('bookSlugFromPathname', () => {
+    it.each([
+        ['/a/books/main/invoices/1001', 'main'],
+        ['/a/books/main', 'main'],
+        ['/a/books/invoices/1001', null],
+        ['/a/books', null],
+        ['/a/mail/inbox', null],
+    ])('%s → %s', (pathname, slug) => expect(bookSlugFromPathname(pathname)).toBe(slug))
+})
+
+describe('bookRelativePath', () => {
+    it.each([
+        ['/a/books/main/invoices/1001', '/invoices/1001'],
+        ['/a/books/main', '/'],
+        ['/a/books/main/', '/'],
+    ])('%s → %s', (pathname, rest) => expect(bookRelativePath(pathname)).toBe(rest))
+})
+
+describe('legacyTargetHref', () => {
+    it('keeps the rest and the query', () => {
+        expect(legacyTargetHref('/a/books/invoices/new?customer=c1', 'main')).toBe(
+            'books/main/invoices/new?customer=c1'
+        )
+        expect(legacyTargetHref('/a/books/sales/invoices', 'acme')).toBe(
+            'books/acme/sales/invoices'
+        )
+        expect(legacyTargetHref('/a/books/history/books_invoices/x1', 'main')).toBe(
+            'books/main/history/books_invoices/x1'
+        )
+    })
+    it('refuses a path outside Books', () => {
+        expect(legacyTargetHref('/a/mail', 'main')).toBeNull()
+    })
+})
+
+describe('legacyRedirect', () => {
+    it('moves a slug-less or reserved first segment into the landing book', () => {
+        expect(legacyRedirect('/a/books/invoices/new?customer=c1', 'main')).toBe(
+            'books/main/invoices/new?customer=c1'
+        )
+        expect(legacyRedirect('/a/books/sales/invoices', 'main')).toBe('books/main/sales/invoices')
+        expect(legacyRedirect('/a/books/Bad_Slug/x', 'main')).toBe('books/main/Bad_Slug/x')
+    })
+    it('never redirects a path that already starts with a book slug', () => {
+        expect(legacyRedirect('/a/books/main/nope', 'main')).toBeNull()
+        expect(legacyRedirect('/a/books/no-such-book/dashboard', 'main')).toBeNull()
+        expect(legacyRedirect('/a/books/main/main/nope', 'main')).toBeNull()
+    })
+    it('refuses a path outside Books', () => {
+        expect(legacyRedirect('/a/mail', 'main')).toBeNull()
+    })
+})
+
+describe('scopeBook', () => {
+    const books = [{ slug: 'main' }, { slug: 'second' }]
+    it('follows the given slug when it is readable', () => {
+        expect(scopeBook(books, { slug: 'second', pick: 'current' })?.slug).toBe('second')
+    })
+    it('falls back to the last book, then the oldest', () => {
+        expect(scopeBook(books, { slug: 'gone', lastSlug: 'second', pick: 'current' })?.slug).toBe(
+            'second'
+        )
+        expect(scopeBook(books, { slug: null, lastSlug: 'gone', pick: 'current' })?.slug).toBe(
+            'main'
+        )
+    })
+    it('takes the oldest for first', () => {
+        expect(scopeBook(books, { slug: 'second', pick: 'first' })?.slug).toBe('main')
+    })
+    it('gives null with no book', () => {
+        expect(scopeBook([], { pick: 'current' })).toBeNull()
+    })
+})
+
+describe('landingSlug', () => {
+    const books = [{ slug: 'main' }, { slug: 'second' }]
+    it('takes the last book when it is still readable', () => {
+        expect(landingSlug(books, 'second')).toBe('second')
+    })
+    it('falls back to the oldest for an unreadable or missing last book', () => {
+        expect(landingSlug(books, 'gone')).toBe('main')
+        expect(landingSlug(books, undefined)).toBe('main')
+    })
+    it('gives null with no book', () => {
+        expect(landingSlug([], 'main')).toBeNull()
+    })
+})

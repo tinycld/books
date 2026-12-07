@@ -14,7 +14,7 @@ import { type RateValues, rateSchema } from '../lib/tax-schemas'
 import { rateFormDefaults, ratePatch, ratePreview } from '../lib/tax-writes'
 import { useTaxesStore } from '../stores/taxes-store'
 import type { BooksTaxRates } from '../types'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 
 // The rate a save changes: null for an add.

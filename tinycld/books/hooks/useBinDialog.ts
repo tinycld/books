@@ -10,7 +10,7 @@ import { newRecordId } from 'pbtsdb/core'
 import { type BinDialogTarget, binDialogState } from '../lib/bin-list'
 import { type BinValues, binSchema } from '../lib/bin-schema'
 import { useBinDialogStore } from '../stores/bin-dialog-store'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 type StoredBin = { id: string; name: string; note: string; inactive: boolean }
 

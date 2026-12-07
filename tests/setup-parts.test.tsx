@@ -23,6 +23,7 @@ import {
     storedAccounts,
     writeLog,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -66,7 +67,11 @@ function blankSettings(): BooksSettings {
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 
 type Seed = Parameters<typeof seedBooks>[0]

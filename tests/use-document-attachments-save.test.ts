@@ -47,6 +47,7 @@ import {
     seedBooks,
     seedFormRecords,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 import {
     liftUploadRefusals,
@@ -229,7 +230,7 @@ function mount(
                 createElement(Probe, { documentKind, start, record: shown, lines, seen })
             )
         )
-    const view = render(tree(record))
+    const view = render(tree(record), { wrapper: InTestBook })
     return {
         current: () => {
             if (!seen.current) throw new Error('the probe has not rendered')

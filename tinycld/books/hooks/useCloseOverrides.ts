@@ -13,7 +13,7 @@ import { useMemo, useRef } from 'react'
 import { expiryFrom, parseExpiry, splitOverrides, toPocketBaseTime } from '../lib/overrides'
 import { messageOnlyRefusal } from '../lib/refusal'
 import type { OverrideValues } from '../lib/settings-schema'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useClockTick } from './useClockTick'
 
 export type GrantableUser = { id: string; name: string; email: string }

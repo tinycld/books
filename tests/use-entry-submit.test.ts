@@ -8,6 +8,7 @@ import { useEntrySubmit } from '../tinycld/books/hooks/useEntrySubmit'
 import { SETTINGS } from '../tinycld/books/lib/account-register-fixture'
 import type { EntryFormValues } from '../tinycld/books/lib/entry-schema'
 import { holdWrites, messageRefusal, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -52,7 +53,7 @@ const initial: EntryFormValues = {
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return createElement(QueryClientProvider, { client }, children)
+    return createElement(QueryClientProvider, { client }, createElement(InTestBook, null, children))
 }
 
 function renderSubmit() {

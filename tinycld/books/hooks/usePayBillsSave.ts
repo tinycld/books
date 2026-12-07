@@ -21,7 +21,7 @@ import { entryCents, type Payments } from '../lib/payment-allocation'
 import { writeRefusalText } from '../lib/refusal'
 import { usePayBillsStore } from '../stores/pay-bills-store'
 import type { BooksBillPayments } from '../types'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useStoredDocumentKey } from './useRouteRecordId'
 import { useReplaceRecordBelow } from './useStackScreens'
 

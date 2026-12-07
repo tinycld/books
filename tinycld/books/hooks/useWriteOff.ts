@@ -26,7 +26,7 @@ import {
     writeOffSchema,
 } from '../lib/write-off-schema'
 import { useWriteOffStore } from '../stores/write-off-store'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 import { useMyCloseOverride } from './useMyCloseOverride'
 

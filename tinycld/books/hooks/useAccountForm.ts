@@ -14,7 +14,7 @@ import { type PanelTarget, useAccountsPanelStore } from '../stores/accounts-pane
 import type { BooksAccounts } from '../types'
 import type { AccountRow } from './useAccountsQuery'
 import { useAccountUsage } from './useAccountUsage'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 
 const BLANK: AccountFormValues = {

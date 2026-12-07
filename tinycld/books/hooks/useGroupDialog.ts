@@ -14,7 +14,7 @@ import { type GroupValues, groupSchema } from '../lib/tax-schemas'
 import { groupFormDefaults, groupLine, groupPatch } from '../lib/tax-writes'
 import { useTaxesStore } from '../stores/taxes-store'
 import type { BooksTaxRates } from '../types'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 
 // The group a save changes: null for an add.

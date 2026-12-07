@@ -17,6 +17,7 @@ import type {
     BooksJournalEntries,
 } from '../tinycld/books/types'
 import { enteredWrites, guardedStore, messageRefusal, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -116,7 +117,7 @@ const CATEGORIZATION: BooksBankCategorizations = {
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return createElement(QueryClientProvider, { client }, children)
+    return createElement(QueryClientProvider, { client }, createElement(InTestBook, null, children))
 }
 
 // The drawer's Added to Books as the page builds it: the page's one batch, the drawer

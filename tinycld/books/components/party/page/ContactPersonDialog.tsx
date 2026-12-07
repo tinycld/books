@@ -10,7 +10,7 @@ import { FormErrorSummary, TextInput, Toggle, useForm, zodResolver } from '@tiny
 import { newRecordId } from 'pbtsdb/core'
 import { useRef } from 'react'
 import { Text, type TextInputInstance, View } from 'react-native'
-import { requireBookId, useBookId } from '../../../hooks/useBookId'
+import { requireBookId, useBookId } from '../../../hooks/useBook'
 import { type ContactPersonValues, contactPersonSchema } from '../../../lib/contact-person-schema'
 import { rootErrorOnly } from '../../../lib/root-errors'
 import type { DocumentPartyKey } from '../../../lib/sales-document-kinds'

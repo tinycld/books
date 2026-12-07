@@ -27,7 +27,7 @@ import {
     useHeldRecord,
 } from './document-data'
 import { customerPartyRead } from './party-read'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 type CreditMemoInsertColumns = typeof EMPTY_CREDIT_MEMO_COLUMNS
 

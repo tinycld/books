@@ -18,6 +18,7 @@ import {
     seedBooks,
     serverRefusal,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { publishedRow } from './live-rows'
 import { silenceLog } from './silence-log'
 
@@ -67,7 +68,11 @@ const CONNECTION: BankConnectionRow = publishedRow(
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 
 function renderConnect() {

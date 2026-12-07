@@ -10,7 +10,7 @@ import { useRef, useState } from 'react'
 import { planChart } from '../lib/setup-plan'
 import type { SetupValues } from '../lib/setup-schema'
 import { starterChart } from '../lib/starter-chart'
-import { useBookId } from './useBookId'
+import { useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 
 export type SetupOutcome =

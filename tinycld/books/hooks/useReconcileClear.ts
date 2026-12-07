@@ -13,7 +13,7 @@ import {
     type ReconcileBatchAction,
 } from '../lib/reconcile'
 import { isBatchRunningFor, useReconcileStore } from '../stores/reconcile-store'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import type { ReconcileLineRow } from './useReconcileLines'
 
 const LOG_CONTEXT = 'books.reconcile'

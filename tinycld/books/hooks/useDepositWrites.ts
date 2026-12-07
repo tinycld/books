@@ -1,6 +1,6 @@
 import type { Transaction } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 // A deposit header as a save writes it; the server fills the number, the totals and the
 // entry.

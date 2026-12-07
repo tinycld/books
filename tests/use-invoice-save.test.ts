@@ -35,6 +35,7 @@ import {
     seedFormRecords,
     stepWrites,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { publishedRow } from './live-rows'
 import { silenceLog } from './silence-log'
 
@@ -172,7 +173,8 @@ async function openNew(opened: typeof HARBORVIEW | null = HARBORVIEW) {
                 { value: screen },
                 createElement(Probe, { customer, presence, seen })
             )
-        )
+        ),
+        { wrapper: InTestBook }
     )
     const current = () => {
         if (!seen.current) throw new Error('the probe has not rendered')
@@ -564,7 +566,7 @@ describe('useDocumentSave: a stored draft', () => {
                     createElement(StoredProbe, { record, stored, seen })
                 )
             )
-        const view = render(tree(recordOf(DRAFT)))
+        const view = render(tree(recordOf(DRAFT)), { wrapper: InTestBook })
         const current = () => {
             if (!seen.current) throw new Error('the probe has not rendered')
             return seen.current

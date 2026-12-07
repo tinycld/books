@@ -14,7 +14,7 @@ import {
 } from '../lib/opening-balances'
 import type { OpeningFormValues } from '../lib/opening-balances-schema'
 import { assertRevisionSeen, chunkOps } from '../lib/revision'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import type { OpeningScreen } from './useOpeningBalancesScreen'
 
 function balancingLine(build: OpeningBuild, accountId: string): OpeningLine[] {

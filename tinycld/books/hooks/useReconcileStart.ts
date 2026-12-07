@@ -21,7 +21,7 @@ import {
 import { todayIso } from '../lib/register-range'
 import { useReconcileStore } from '../stores/reconcile-store'
 import type { BooksReconciliations } from '../types'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import type { ReconcileAccountRowData } from './useReconcileAccounts'
 
 const LOG_CONTEXT = 'books.reconcile'

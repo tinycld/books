@@ -8,7 +8,7 @@ import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
 import type { BooksLevel } from '../lib/access'
 import type { OrgRole } from '../lib/access-levels'
-import { useBookId } from './useBookId'
+import { useBookId } from './useBook'
 
 export type AccessPerson = NonNullable<ReturnType<typeof useAccessList>['people']>[number]
 

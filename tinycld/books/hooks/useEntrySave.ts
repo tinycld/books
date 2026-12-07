@@ -15,7 +15,7 @@ import {
 import type { EntryFormValues } from '../lib/entry-schema'
 import { assertRevisionSeen } from '../lib/revision'
 import type { BooksJournalEntries } from '../types'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 interface EntrySaveProps {
     entryId: string | null

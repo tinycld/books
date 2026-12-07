@@ -41,7 +41,7 @@ import {
 import { errorStatus, messageOnlyRefusal } from '../lib/refusal'
 import { useBackToBanking } from './useBackToBanking'
 import type { BankImportData } from './useBankImport'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 type Step = 'map' | 'choose' | 'result'
 
