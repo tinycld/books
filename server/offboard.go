@@ -35,9 +35,8 @@ func registerOffboard() {
 			if err := reassignPurchaseOrderStamps(tx, leaver.Id, plan.SuccessorUserID); err != nil {
 				return err
 			}
-			if _, err := tx.DB().NewQuery(sqlReassignBinTransferCreatedBy).
-				Bind(dbx.Params{"to": plan.SuccessorUserID, "from": leaver.Id}).Execute(); err != nil {
-				return fmt.Errorf("reassign the moves between bins' created_by: %w", err)
+			if err := reassignBinTransfers(tx, leaver.Id, plan.SuccessorUserID); err != nil {
+				return err
 			}
 		}
 		grants, err := tx.FindAllRecords("books_admins", dbx.HashExp{"user": leaver.Id})
@@ -75,25 +74,50 @@ func registerOffboard() {
 	})
 }
 
-// The offboard's reassignment of an order's created_by and closed_by.
-const (
-	sqlReassignPOCreatedBy = "UPDATE books_purchase_orders SET created_by = {:to} WHERE created_by = {:from}"
-	sqlReassignPOClosedBy  = "UPDATE books_purchase_orders SET closed_by = {:to} WHERE closed_by = {:from}"
-	// A move between bins has no update rule and no guard of its own update, so
-	// the bound SQL is the one write of it after its create.
-	sqlReassignBinTransferCreatedBy = "UPDATE books_bin_transfers SET created_by = {:to} WHERE created_by = {:from}"
-)
-
-// reassignPurchaseOrderStamps moves the orders' stamps from the leaver to the
-// successor by bound SQL, past the order guards: they refuse a change of
-// these server fields, and a closed order changes no field at all.
+// reassignPurchaseOrderStamps moves the orders' created_by and closed_by from
+// the leaver to the successor, each order by a validated save. The order
+// guard refuses a change of these server fields, and a closed order changes
+// no field at all, so the save runs under markOrderStampsReassign, which lets
+// these two fields through and nothing else (transitionOrder), and as Books'
+// own write, so it does not refresh the order's open values.
 func reassignPurchaseOrderStamps(tx core.App, leaverID, successorID string) error {
-	params := dbx.Params{"to": successorID, "from": leaverID}
-	if _, err := tx.DB().NewQuery(sqlReassignPOCreatedBy).Bind(params).Execute(); err != nil {
-		return fmt.Errorf("reassign the purchase orders' created_by: %w", err)
+	orders, err := tx.FindAllRecords(purchaseOrdersCollection,
+		dbx.Or(dbx.HashExp{"created_by": leaverID}, dbx.HashExp{"closed_by": leaverID}))
+	if err != nil {
+		return fmt.Errorf("find the leaver's purchase orders: %w", err)
 	}
-	if _, err := tx.DB().NewQuery(sqlReassignPOClosedBy).Bind(params).Execute(); err != nil {
-		return fmt.Errorf("reassign the purchase orders' closed_by: %w", err)
+	for _, o := range orders {
+		for _, field := range []string{"created_by", "closed_by"} {
+			if o.GetString(field) == leaverID {
+				o.Set(field, successorID)
+			}
+		}
+		if err := saveOrderStamps(tx, o); err != nil {
+			return fmt.Errorf("reassign the stamps of purchase order %s: %w", o.Id, err)
+		}
+	}
+	return nil
+}
+
+func saveOrderStamps(tx core.App, order *core.Record) error {
+	defer setTxMark(tx, markOrderStampsReassign, order.Id)()
+	defer ownWrite(tx, purchaseOrdersCollection, order.Id)()
+	return tx.Save(order)
+}
+
+// reassignBinTransfers moves the leaver's moves between bins to the successor
+// (created_by), each by a validated save: a move has no guard of its own
+// update.
+func reassignBinTransfers(tx core.App, leaverID, successorID string) error {
+	transfers, err := tx.FindAllRecords(binTransfersCollection, dbx.HashExp{"created_by": leaverID})
+	if err != nil {
+		return fmt.Errorf("find the leaver's moves between bins: %w", err)
+	}
+	for _, m := range transfers {
+		m.Set("created_by", successorID)
+		if err := tx.Save(m); err != nil {
+			return fmt.Errorf("reassign the move between bins %s: %w", m.Id, err)
+		}
 	}
 	return nil
 }

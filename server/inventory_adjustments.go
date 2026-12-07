@@ -338,7 +338,7 @@ func writeLinePostedValues(tx core.App, r *core.Record, lines, own []*core.Recor
 			continue
 		}
 		l.Set("posted_value", posted[l.Id])
-		if err := tx.SaveNoValidate(l); err != nil {
+		if err := tx.Save(l); err != nil {
 			return fmt.Errorf("books: write the posted value of an adjustment line: %w", err)
 		}
 	}

@@ -428,7 +428,7 @@ func addRecostTiming(tx core.App, recost *core.Record, group []*core.Record, lin
 	if err := markStockPosted(tx, written); err != nil {
 		return err
 	}
-	return stampStockMoveNumbers(tx, inventoryAdjustmentsCollection, recost.Id, recost.GetString("number"))
+	return stampStockMoveNumbers(tx, inventoryAdjustmentsCollection, recost.Id, recost.GetString("number"), written)
 }
 
 // removeRecostTiming deletes the rows of a voided re-cost (addRecostTiming)

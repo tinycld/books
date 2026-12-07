@@ -175,13 +175,14 @@ func startBook(tx core.App, book *core.Record) error {
 		}
 	}
 	// The fields only carry the request; a saved book names no source.
-	_, err = tx.DB().NewQuery("UPDATE books_books SET copy_from = '', copy_kinds = '[]' WHERE id = {:id}").
-		Bind(dbx.Params{"id": book.Id}).Execute()
-	if err != nil {
-		return fmt.Errorf("books: clear the new book's copy request: %w", err)
+	if from == "" && len(book.GetStringSlice("copy_kinds")) == 0 {
+		return nil
 	}
 	book.Set("copy_from", "")
 	book.Set("copy_kinds", []string{})
+	if err := tx.Save(book); err != nil {
+		return fmt.Errorf("books: clear the new book's copy request: %w", err)
+	}
 	return nil
 }
 

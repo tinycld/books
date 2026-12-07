@@ -135,7 +135,14 @@ var purchaseOrderKind = salesDocKind{
 var (
 	orderCloseFields  = map[string]bool{"status": true, "revision": true, "closed_reason": true, "closed_at": true, "closed_by": true, "open_amount": true}
 	orderReopenFields = map[string]bool{"status": true, "closed_reason": true, "closed_at": true, "closed_by": true}
+	// orderStampFields are the fields the offboard moves to a successor.
+	orderStampFields = map[string]bool{"created_by": true, "closed_by": true}
 )
+
+// markOrderStampsReassign marks an order whose stamps the offboard moves to a
+// successor (reassignPurchaseOrderStamps); transitionOrder lets that write
+// through.
+const markOrderStampsReassign = "purchase_order.stamps_reassign"
 
 // bindPurchaseOrderHooks binds the order's hooks beyond the shared layer's,
 // after them, so each runs inside the shared guard's transaction (e.App is the
@@ -248,8 +255,16 @@ func createOrder(tx core.App, kind salesDocKind, r *core.Record) error {
 // opens again from its bills), which clears the close stamp, or by PocketBase
 // unlinking a deleted user or form. Every write to an open order takes the
 // transaction's one revision increase (revision.go); a Reopen changes an
-// order nobody edits and adds none.
+// order nobody edits and adds none. The offboard's move of the stamps to a
+// successor (reassignPurchaseOrderStamps) changes created_by and closed_by
+// only, of an order in any status, and adds no revision: nobody edited it.
 func transitionOrder(tx core.App, kind salesDocKind, stored, r *core.Record, now time.Time) error {
+	if hasTxMark(tx, markOrderStampsReassign, r.Id) {
+		if len(changedFields(stored, r, orderStampFields)) > 0 {
+			return refuse("%s", kind.Msgs.NotDraft)
+		}
+		return nil
+	}
 	if isRefreshing(tx, kind, r.Id) {
 		return checkRefreshedOrder(stored, r)
 	}

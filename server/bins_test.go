@@ -420,7 +420,7 @@ func TestBinTransfer_AFromBinThatHoldsNoneIsRefused(t *testing.T) {
 
 // Inventory-adjust spec §4: offboarding with a successor reassigns a move
 // between bins' created_by, as it does a purchase order's. The move has no
-// update rule, so the offboard writes it by bound SQL; a move another user
+// update rule, so only the offboard's own save writes it; a move another user
 // made keeps its stamp.
 func TestOffboard_ReassignsBinTransferCreatedBy(t *testing.T) {
 	e := newBinEnv(t)

@@ -540,8 +540,8 @@ func moveEvents(t *testing.T, l *rlListener, quiet time.Duration) map[string]str
 
 // Decision cp2 (gate 3): every stock move's last realtime event carries the
 // number of its document, so a movement row shows it with no reload. A move of
-// value 0 is not saved by markStockPosted, so the bound UPDATE alone would
-// leave its last event at document_number "".
+// value 0 is not saved by markStockPosted, so only the save of its number
+// (stampStockMoveNumbers) sends it an event.
 func TestAdjustment_AMoveAtNoValueGetsItsNumberLive(t *testing.T) {
 	se := newStockEnv(t)
 	if _, err := apis.NewRouter(se.app); err != nil {

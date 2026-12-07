@@ -254,7 +254,7 @@ func TestStampStockMoveNumbers_StampsOneDocument(t *testing.T) {
 	stamp := func(number string) {
 		t.Helper()
 		if err := se.app.RunInTransaction(func(tx core.App) error {
-			return stampStockMoveNumbers(tx, "books_bills", first, number)
+			return stampStockMoveNumbers(tx, "books_bills", first, number, nil)
 		}); err != nil {
 			t.Fatalf("stamp %q: %v", number, err)
 		}
