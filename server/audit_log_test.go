@@ -3,6 +3,7 @@ package books
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http"
 	"os"
@@ -504,11 +505,13 @@ func TestAuditLog_BooksAdminsRenameIsSeenByBAdmins(t *testing.T) {
 	}
 }
 
-// Q39: the audit rows of a deleted book stay readable. Its own delete row, and
-// the rows of what its delete removed, are filed under the oldest book: an
-// admin of that book sees who deleted B; a bookkeeper of it sees the settings
-// row but not the book's own row.
-func TestAuditLog_ADeletedBooksRowsAreFiledUnderTheOldestBook(t *testing.T) {
+// Q39, as the human ruled: the audit rows of a deleted book stay, and only a
+// superuser reads them. They keep the deleted book's id, so no book's reader
+// gets them, not even an admin of the oldest book: the book's own delete row,
+// the delete rows of its settings and sequences (with the book in their
+// snapshot), and their earlier rows, which have no snapshot and no live row
+// once the book's delete removed them.
+func TestAuditLog_ADeletedBooksRowsAreReadOnlyByASuperuser(t *testing.T) {
 	app, _ := newAuditedApp(t)
 	registerBooksSources(t)
 	oldest := defaultBookID(t, app)
@@ -517,8 +520,16 @@ func TestAuditLog_ADeletedBooksRowsAreFiledUnderTheOldestBook(t *testing.T) {
 	makeBooksAdmin(t, app, booksAdmin)
 	adminOldest := mkUser(t, app, "member")
 	addMember(t, app, oldest, adminOldest, "admin")
-	bookkeeperOldest := mkUser(t, app, "member")
-	addMember(t, app, oldest, bookkeeperOldest, "bookkeeper")
+	settings, err := app.FindFirstRecordByData("books_settings", "book", b.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sequence, err := app.FindFirstRecordByData("books_doc_sequences", "book", b.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: "books_settings", resourceID: settings.Id, label: "Gone settings edited"})
+	mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: "books_doc_sequences", resourceID: sequence.Id, label: "Gone sequence edited"})
 
 	apiReq{
 		method: http.MethodDelete, url: booksRecordsURL + "/" + b.Id,
@@ -526,21 +537,31 @@ func TestAuditLog_ADeletedBooksRowsAreFiledUnderTheOldestBook(t *testing.T) {
 	}.run(t, app)
 	awaitAuditRow(t, app, "books_books", "deleted", b.Id)
 	mkAuditRow(t, app, auditRowInput{
-		action: "deleted", resourceType: "books_settings", resourceID: "bkgonesettings1", label: "Gone settings",
-		snapshot: map[string]any{"id": "bkgonesettings1", "book": b.Id},
+		action: "deleted", resourceType: "books_settings", resourceID: settings.Id, label: "Gone settings",
+		snapshot: map[string]any{"id": settings.Id, "book": b.Id},
+	})
+	mkAuditRow(t, app, auditRowInput{
+		action: "deleted", resourceType: "books_doc_sequences", resourceID: sequence.Id, label: "Gone sequence",
+		snapshot: map[string]any{"id": sequence.Id, "book": b.Id},
 	})
 
-	for _, c := range []struct {
-		name   string
-		reader *core.Record
-		admin  bool
-	}{
-		{"admin of the oldest book", adminOldest, true},
-		{"bookkeeper of the oldest book", bookkeeperOldest, false},
-	} {
-		requireAuditVisibility(t, app, c.name, c.reader, oldest, map[auditRowKey]bool{
-			{"books_books", "Gone"}:             c.admin,
-			{"books_settings", "Gone settings"}: true,
-		})
+	gone := map[auditRowKey]bool{
+		{"books_books", "Gone"}:                         false,
+		{"books_settings", "Gone settings"}:             false,
+		{"books_doc_sequences", "Gone sequence"}:        false,
+		{"books_settings", "Gone settings edited"}:      false,
+		{"books_doc_sequences", "Gone sequence edited"}: false,
 	}
+	requireAuditVisibility(t, app, "admin of the oldest book", adminOldest, oldest, gone)
+
+	// Core runs a report only as a signed-in user, so the superuser reads the
+	// rows through the list API.
+	var labels []string
+	for row := range gone {
+		labels = append(labels, fmt.Sprintf(`"record_label":%q`, row.label))
+	}
+	apiReq{
+		method: http.MethodGet, url: "/api/collections/" + auditLogView + "/records?perPage=500&fields=record_label",
+		token: tokenFor(t, mkSuperuser(t, app)), want: http.StatusOK, content: labels,
+	}.run(t, app)
 }

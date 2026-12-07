@@ -138,8 +138,7 @@ func checkAuditPlan(t *testing.T, b auditBook, statements []string) {
 			t.Errorf("statement %d reads audit_logs whole %d times, want at most 1; plan:\n%s", i, fullScans, arPlanText(own))
 		}
 		// Every table, not only audit_logs: the view's book lookups (one
-		// subquery per scoped table, and the books_books check of 2100000062)
-		// run for each row, so each must be a seek.
+		// subquery per scoped table) run for each row, so each must be a seek.
 		for _, step := range stepsRunPerRow(own) {
 			if scansTable(step, own) {
 				t.Errorf("statement %d reads %v whole outside a list built once: %s; plan:\n%s", i, step.Tables, step.Detail, arPlanText(own))

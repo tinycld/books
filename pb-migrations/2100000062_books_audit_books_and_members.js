@@ -7,11 +7,13 @@
 // delete snapshot, as 2100000055 does for every scoped table). Without these
 // branches both would fall to the oldest book.
 //
-// A row whose book no longer exists (the delete row of a book, and the rows
-// of the settings, sequences and memberships its delete removed) is filed
-// under the oldest book: audit rows stay (Q39), and an admin of the oldest
-// book must read who deleted a book. The check is a seek of books_books by its
-// primary key, so it adds no scan for each row.
+// A deleted book's rows keep the deleted book's id: its own delete row, and
+// the rows of the settings and number sequences its delete removed. No
+// reader has access to a book that does not exist, so only a superuser reads
+// them (the human's ruling on Q39). Settings and sequences are deleted only
+// with their book (settings.go, sequences.go), and that delete writes no
+// audit row and leaves no snapshot, so their rows that find no live row get
+// no book, not the oldest book 2100000055 gives a row of an older install.
 //
 // The query is read from the view and changed in place, as 2100000055 did: it
 // was built from line lists a migration would otherwise have to copy.
@@ -25,10 +27,8 @@ const ANCHOR = 'NULLIF(CASE a.resource_type '
 const BRANCHES =
     "WHEN 'books_books' THEN a.resource_id " +
     "WHEN 'books_book_members' THEN (SELECT x.book FROM books_book_members x WHERE x.id = a.resource_id) "
-const OPEN = 'CAST(COALESCE(\n    NULLIF(CASE a.resource_type '
-const OPEN_LIVE = 'CAST(COALESCE((SELECT bk.id FROM books_books bk WHERE bk.id = COALESCE(\n    NULLIF(CASE a.resource_type '
-const CLOSE = "NULLIF(json_extract(a.snapshot, '$.book'), ''),\n    (SELECT b.id"
-const CLOSE_LIVE = "NULLIF(json_extract(a.snapshot, '$.book'), ''))),\n    (SELECT b.id"
+const OLDEST = '(SELECT b.id FROM books_books b ORDER BY b.created, b.id LIMIT 1)'
+const NO_OLDEST_FOR_START_ROWS = `CASE WHEN a.resource_type IN ('books_settings', 'books_doc_sequences') THEN NULL ELSE ${OLDEST} END`
 const QUERY_BOOK = ') && (@request.query.book = "" || @collection.books_access:me.book ?= @request.query.book)'
 const ADMIN_ONLY =
     ' && ((record_type != "books_books" && record_type != "books_book_members") || @collection.books_access:me.is_admin ?= true)'
@@ -39,15 +39,12 @@ const holdsOnce = (text, part) => text.split(part).length === 2
 migrate(
     app => {
         const view = app.findCollectionByNameOrId('books_audit_log')
-        for (const part of [ANCHOR, OPEN, CLOSE]) {
+        for (const part of [ANCHOR, OLDEST]) {
             if (!holdsOnce(view.viewQuery, part)) {
                 throw new Error(`2100000062: the books_audit_log query does not hold "${part}" once`)
             }
         }
-        view.viewQuery = view.viewQuery
-            .replace(OPEN, OPEN_LIVE)
-            .replace(CLOSE, CLOSE_LIVE)
-            .replace(ANCHOR, ANCHOR + BRANCHES)
+        view.viewQuery = view.viewQuery.replace(OLDEST, NO_OLDEST_FOR_START_ROWS).replace(ANCHOR, ANCHOR + BRANCHES)
         app.save(view)
 
         const col = app.findCollectionByNameOrId('books_audit_log')
@@ -68,10 +65,7 @@ migrate(
         app.save(col)
 
         const view = app.findCollectionByNameOrId('books_audit_log')
-        view.viewQuery = view.viewQuery
-            .replace(ANCHOR + BRANCHES, ANCHOR)
-            .replace(CLOSE_LIVE, CLOSE)
-            .replace(OPEN_LIVE, OPEN)
+        view.viewQuery = view.viewQuery.replace(ANCHOR + BRANCHES, ANCHOR).replace(NO_OLDEST_FOR_START_ROWS, OLDEST)
         app.save(view)
     }
 )
