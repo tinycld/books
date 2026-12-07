@@ -217,7 +217,8 @@ holds the app shell, `core` and `package-scripts`, plus the workspace
 The check job also builds `server/` (`go build ./...`) and, in `cli/`, runs
 `gofmt -l` (it fails on any unformatted file), `go vet` and `go test`.
 `tinycld-pkg check` runs no Go, so the Go tests in `server/` run in a separate
-job split into 3 shards (`.github/scripts/go-test-shard.sh`). The e2e job is
+job split into 4 shards (`.github/scripts/go-test-shard.sh`, which places the
+slow tests of `.github/scripts/go-test-shard-slow.txt` first). The e2e job is
 split into 4 shards by CI time (`.github/scripts/e2e-shard.mjs`).
 
 ## Docs

@@ -1,0 +1,24 @@
+# The Go tests of server/ that take tens of seconds each, read by
+# go-test-shard.sh. Entry i goes to shard (i mod N) + 1, before the other
+# tests are dealt out in name order. With 4 shards the order below gives
+# TestLoad a shard of its own and about the same sum to each other shard.
+# Seconds are on a developer machine; CI takes about 1.7 times as long.
+# A test named here that does not exist fails the shard script.
+
+# Round 1: one per shard, the slowest first.
+TestLoad_TensOfThousandsOfPostedLines                       # 55-90 s: 15,000 posts
+TestBalanceSheetCashMonthsEqualTheLines_Bills               # 28 s
+TestBalanceSheetStoredMonthsEqualTheLines                   # 24 s
+TestBalanceSheetCashMonthsEqualTheLines_InvoiceCorrection   # 20 s
+
+# Round 2: the shortest to TestLoad's shard.
+TestCLIDocuments_PaymentTakesAtMost500Invoices              # 8 s
+TestReversesLine_Backfill                                   # 14 s: applies migrations
+TestBookBackfill_ExistingRowsJoinTheDefaultBook             # 14 s: applies migrations
+TestVendorPartNo_RenameKeepsTheValueAndSearch               # 17 s: applies migrations
+
+# Round 3.
+TestRenderPDF_LongDocumentRepeatsTheHeaderOnEveryPage       # 12 s
+TestBookScope_MigratesWithTheHooksBound                     # 14 s: applies migrations
+TestRecordCodes_Backfill                                    # 14 s: applies migrations
+TestRecordCodes_BackfillMatchesTheGoRule                    # 15 s: applies migrations
