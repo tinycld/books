@@ -7,6 +7,7 @@ import {
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { useUrl } from '@tinycld/core/lib/use-url'
 import { router } from 'expo-router'
+import type { ReactNode } from 'react'
 import { BookScope } from './components/book/BookScope'
 import { NewSection } from './components/sidebar/NewSection'
 import { ReportsSection } from './components/sidebar/ReportsSection'
@@ -106,11 +107,29 @@ export default function BooksSidebar() {
     const bookSlug = bookSlugFromPathname(useUrl().pathname)
     return (
         <SidebarNav key={navKey}>
-            <BookScope slug={bookSlug}>
-                <SidebarFilter />
-                <SidebarFilterResults isVisible={isFiltering} />
-                {sections}
-            </BookScope>
+            <BookSections slug={bookSlug} isFiltering={isFiltering} sections={sections} />
         </SidebarNav>
+    )
+}
+
+// Drawn only once the URL names a book. A URL with no book (the landing, an old slug-less
+// link) is about to move into one by itself; a press queued before that move would race it,
+// and the landing's move would win over the screen the person asked for.
+function BookSections({
+    slug,
+    isFiltering,
+    sections,
+}: {
+    slug: string | null
+    isFiltering: boolean
+    sections: ReactNode[]
+}) {
+    if (!slug) return null
+    return (
+        <BookScope slug={slug}>
+            <SidebarFilter />
+            <SidebarFilterResults isVisible={isFiltering} />
+            {sections}
+        </BookScope>
     )
 }

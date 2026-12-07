@@ -14,6 +14,7 @@ import {
     rootRoutesAbove,
     type StackScreen,
 } from '../lib/stack-screens'
+import { useBook } from './useBook'
 
 // The one reader of the Books stack (lib/stack-screens.ts). A screen of the Books root
 // stack reads its own navigator's state as flat screens. A screen of a sales kind's child
@@ -144,6 +145,7 @@ export function useReplaceRecordBelow(
     kindRoute: string
 ): (oldId: string, newId: string) => boolean {
     const navigation = useNavigation()
+    const { slug } = useBook()
     return (oldId, newId) => {
         const state = navigation.getState?.()
         if (state === undefined) return false
@@ -152,7 +154,10 @@ export function useReplaceRecordBelow(
         const route = state.routes[below]
         const child = route?.state
         if (route === undefined || child === undefined) return false
-        const record = { key: `[id]-${newId}`, name: '[id]', params: { id: newId } }
+        // The record carries the book, as useLandOnRoute's route does: the kind's list reads
+        // the open record from the URL, and without the book it reads none and keeps its keys.
+        const params = { bookSlug: slug, id: newId }
+        const record = { key: `[id]-${newId}`, name: '[id]', params }
         const childRoutes = [...child.routes.slice(0, -1), record]
         const kind = {
             ...route,
@@ -168,12 +173,28 @@ export function useReplaceRecordBelow(
 // stack already holds it, so the stack never holds two, and else replaces this screen
 // with it. A stack action changes only this stack's history. It reads the stack when it
 // is called. The function is stable, so it can be a focus effect.
+//
+// A route a Books stack action makes carries the book's slug in its params: core's useUrl
+// reads the URL's dynamic segments from the focused route's params, which expo-router's own
+// navigations fill and a stack action does not. Without it the URL loses its book.
 export function useLandOnRoute(name: string): () => void {
     const navigation = useNavigation()
+    const { key } = useRoute()
+    const { slug } = useBook()
     return useCallback(() => {
-        const hasRoute = navigation.getState()?.routes.some(route => route.name === name)
-        navigation.dispatch(hasRoute ? StackActions.popTo(name) : StackActions.replace(name))
-    }, [navigation, name])
+        const state = navigation.getState()
+        if (!state) return
+        if (state.routes.some(route => route.name === name)) {
+            navigation.dispatch(StackActions.popTo(name))
+            return
+        }
+        // Pinned to this screen's own route, as useLandOnBook's replace is.
+        navigation.dispatch({
+            ...StackActions.replace(name, { bookSlug: slug }),
+            source: key,
+            target: state.key,
+        })
+    }, [navigation, name, key, slug])
 }
 
 // Replaces the current screen with `path` once it is known, from a focus effect. Since
@@ -207,6 +228,7 @@ export function useLandOnHref(path: string | null) {
 // dashboard, as Books' home always did, with useLandOnHref's guard on that router call.
 export function useLandOnBook(slug: string | null) {
     const navigation = useNavigation()
+    const { key } = useRoute()
     const orgHref = useOrgHref()
     const from = useUrl().pathname
     const readCommitted = useReadCommittedUrl()
@@ -217,13 +239,21 @@ export function useLandOnBook(slug: string | null) {
             const state = navigation.getState()
             const count = state ? bookRoutePopCount(state.routes, state.index, slug) : 0
             if (count === 0) {
-                navigation.dispatch(StackActions.replace('[bookSlug]', { bookSlug: slug }))
+                // Pinned to the landing's own route: unpinned, a replace hits the route that
+                // is focused when the router applies it, which may be a screen the person
+                // opened while this move was pending.
+                if (!state) return
+                navigation.dispatch({
+                    ...StackActions.replace('[bookSlug]', { bookSlug: slug }),
+                    source: key,
+                    target: state.key,
+                })
                 return
             }
             const committed = readCommitted()
             if (committed && committed.pathname !== from) return
             navigation.dispatch(StackActions.pop(count))
             router.dismissTo(dashboard)
-        }, [slug, dashboard, from, readCommitted, navigation])
+        }, [slug, dashboard, from, readCommitted, navigation, key])
     )
 }
