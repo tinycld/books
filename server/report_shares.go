@@ -65,7 +65,9 @@ func canReadBooks(app core.App, userID string) (bool, error) {
 	if offboard.IsOffboarded(user) {
 		return false, nil
 	}
-	level, err := levelForUser(app, userID)
+	// A report share is not per book: the report's rules keep each reader in
+	// the books they may read, so one readable book is enough for the share.
+	level, err := highestLevel(app, userID)
 	if err != nil {
 		return false, err
 	}
@@ -97,14 +99,20 @@ func syncUserReportShares(app core.App, userID string) error {
 }
 
 // shareBooksReport gives every user who can read Books a viewer share on
-// report.
+// report. books_access has one row for each book, so a reader of two books is
+// shared once.
 func shareBooksReport(app core.App, report *core.Record) error {
 	readers, err := app.FindRecordsByFilter("books_access", "can_read = true", "", 0, 0)
 	if err != nil {
 		return fmt.Errorf("list Books readers: %w", err)
 	}
+	seen := make(map[string]bool, len(readers))
 	for _, r := range readers {
 		userID := r.GetString("user")
+		if seen[userID] {
+			continue
+		}
+		seen[userID] = true
 		canRead, err := canReadBooks(app, userID)
 		if err != nil {
 			return err

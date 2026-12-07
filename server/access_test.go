@@ -123,19 +123,51 @@ func TestBooksAccess_ViewFieldTypes(t *testing.T) {
 	}
 }
 
-func TestLevelFor_SuperuserAndAnonymous(t *testing.T) {
+func TestLevelInBook_SuperuserAnonymousAndMissingBook(t *testing.T) {
 	app := newBooksApp(t)
-	got, err := levelFor(app, nil)
+	book := defaultBookID(t, app)
+	got, err := levelInBook(app, nil, book)
 	if err != nil || got != LevelNone {
 		t.Fatalf("anonymous: level %q, err %v; want none", got, err)
 	}
-	superusers, err := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
-	if err != nil {
-		t.Fatalf("find superusers: %v", err)
-	}
-	got, err = levelFor(app, core.NewRecord(superusers))
+	superusers, _ := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+	got, err = levelInBook(app, core.NewRecord(superusers), book)
 	if err != nil || got != LevelAdmin {
 		t.Fatalf("superuser: level %q, err %v; want admin", got, err)
+	}
+	user := mkUser(t, app, "member")
+	got, err = userLevelInBook(app, user.Id, "nosuchbook0000")
+	if err != nil || got != LevelNone {
+		t.Fatalf("missing book: level %q, err %v; want none", got, err)
+	}
+}
+
+func TestHighestLevel_TakesTheBestBook(t *testing.T) {
+	app := newBooksApp(t)
+	user := mkUser(t, app, "member")
+	b := mkBook(t, app, "Second", "second", "none")
+	addMember(t, app, b.Id, user, "admin")
+	got, err := highestLevel(app, user.Id)
+	if err != nil || got != LevelAdmin {
+		t.Fatalf("highest = %q, err %v; want admin", got, err)
+	}
+}
+
+// The balance rebuild writes to every book, so an admin of one book only is
+// not enough.
+func TestLowestLevelFor_TakesTheWorstBook(t *testing.T) {
+	app := newBooksApp(t)
+	user := mkUser(t, app, "member")
+	b := mkBook(t, app, "Second", "second", "none")
+	addMember(t, app, b.Id, user, "admin")
+	got, err := lowestLevelFor(app, user)
+	if err != nil || got.IsAdmin() {
+		t.Fatalf("lowest = %q, err %v; want below admin", got, err)
+	}
+	addMember(t, app, defaultBookID(t, app), user, "admin")
+	got, err = lowestLevelFor(app, user)
+	if err != nil || got != LevelAdmin {
+		t.Fatalf("lowest = %q, err %v; want admin when admin in every book", got, err)
 	}
 }
 

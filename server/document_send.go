@@ -229,6 +229,14 @@ func sendDocument(
 		log.ErrorContext(ctx, "read a document to send", "kind", item.Kind, "document", item.ID, "err", err)
 		return nil, msgDocumentNotSent, false
 	}
+	canWrite, err := canWriteInBook(re, doc)
+	if err != nil {
+		log.ErrorContext(ctx, "read the access to send a document", "kind", item.Kind, "document", item.ID, "err", err)
+		return nil, msgDocumentNotSent, false
+	}
+	if !canWrite {
+		return nil, msgDocumentNoAccess, false
+	}
 	if msg := sendableStatus(item.Kind, doc.GetString("status")); msg != "" {
 		return nil, msg, false
 	}

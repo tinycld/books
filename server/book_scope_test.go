@@ -286,4 +286,8 @@ func TestBookScope_OverlappingBookWritesKeepTheCacheEmpty(t *testing.T) {
 	if len(books.ids) != 1 || books.only == "" {
 		t.Fatalf("after the rollback the set has %d books, want the 1 committed", len(books.ids))
 	}
+	// The rollback ends the write, so the cache works again.
+	if cached, _ := cache.cached(); cached == nil {
+		t.Fatal("a load after the rollback was not cached")
+	}
 }

@@ -361,7 +361,8 @@ func rebuildBalances(app core.App) (int, error) {
 // Session only: it is not in the OAuth registration, so a token cannot call it.
 func bindBalanceRoutes(e *core.ServeEvent) {
 	e.Router.POST("/api/books/balances/rebuild", func(re *core.RequestEvent) error {
-		level, err := levelFor(re.App, re.Auth)
+		// The rebuild repairs every book, so the caller must be admin in each.
+		level, err := lowestLevelFor(re.App, re.Auth)
 		if err != nil {
 			return err
 		}
