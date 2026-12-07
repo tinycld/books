@@ -109,7 +109,7 @@ var bookTextLinks = map[string][]textLink{
 // name, under the link's field. With changedOnly, a link whose id and target
 // are as stored is not read. A link to no row reaches no book: whether the id
 // must name a row is the other guards' check.
-func addTextLinkBooks(app core.App, r *core.Record, changedOnly bool, books map[string]string) error {
+func addTextLinkBooks(app core.App, r *core.Record, changedOnly bool, books map[string]string, memo *bookMemo) error {
 	for _, l := range bookTextLinks[r.Collection().Name] {
 		id := r.GetString(l.field)
 		if id == "" {
@@ -122,9 +122,17 @@ func addTextLinkBooks(app core.App, r *core.Record, changedOnly bool, books map[
 		if changedOnly && id == r.Original().GetString(l.field) && target == l.target(r.Original()) {
 			continue
 		}
-		book, err := textLinkBook(app, target, id)
-		if err != nil {
-			return err
+		book, ok := memo.get(target, id)
+		if !ok {
+			var err error
+			if book, err = textLinkBook(app, target, id); err != nil {
+				return err
+			}
+			// "" is also no row, which a later write of the transaction may
+			// create, so only a found book is kept.
+			if book != "" {
+				memo.put(target, id, book)
+			}
 		}
 		if book == "" {
 			continue
