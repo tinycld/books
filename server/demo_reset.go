@@ -7,6 +7,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
 
+	"tinycld.org/core/changesignal"
 	"tinycld.org/core/demoreset"
 )
 
@@ -104,6 +105,12 @@ var freshSequences = []freshSequence{
 // the entries whose numbers the sequence guard reads are gone. A view needs
 // nothing: it reads the tables.
 func resetBook(txApp core.App) error {
+	return resetBookSyncing(txApp, reconcileBooksReportShares)
+}
+
+// resetBookSyncing is resetBook with its share sync passed in, so a test can
+// fail the sync without changing anything another test reads.
+func resetBookSyncing(txApp core.App, syncShares func(core.App) error) error {
 	keep, err := oldestBook(txApp)
 	if err != nil {
 		return err
@@ -143,15 +150,11 @@ func resetBook(txApp core.App) error {
 	// no share sync ran for it. A failed sync fails the reset, which then
 	// rolls back whole: a reset that left the shares of the old books would
 	// show reports to people who no longer read them.
-	if err := reconcileSharesAfterReset(txApp); err != nil {
+	if err := syncShares(txApp); err != nil {
 		return fmt.Errorf("sync the report shares: %w", err)
 	}
 	return nil
 }
-
-// reconcileSharesAfterReset is the share sync of resetBook; a test replaces it
-// to see a failed sync fail the reset.
-var reconcileSharesAfterReset = reconcileBooksReportShares
 
 // resetBooks deletes every book but keep and puts keep back to its
 // new-install values (its id and slug kept), each by a record write.
@@ -198,14 +201,18 @@ func resetSequences(txApp core.App, keep string) error {
 // those the other books' rows are deleted, the kept book's settings return
 // to their new-install values, and its sequences are left to resetSequences.
 //
-// The emptying is SQL, past every hook, by design: the immutability guards
-// refuse the delete of a posted row for good, and the reset must remove every
-// row. A delete has no field checks to skip. The settings row is SQL too: its
-// guards hold the currency and the costing lock fixed for good, and the
-// reset puts back the new-install values they refuse. The values are the
-// static ones of freshSettings, which demo_reset_test.go compares with a
-// newly migrated database.
+// The demo reset is a superuser job, which CONTRIBUTING.md lets write in raw
+// SQL. The emptying is SQL, past every hook, by design: the immutability
+// guards refuse the delete of a posted row for good, and the reset must
+// remove every row. A delete has no field checks to skip. The settings row is
+// SQL too: its guards hold the currency and the costing lock fixed for good,
+// and the reset puts back the new-install values they refuse. The values are
+// the static ones of freshSettings, which demo_reset_test.go compares with a
+// newly migrated database. No record hook sees these writes, so each table
+// is signalled (changesignal.Touch) for the live screens that read it.
 func resetTable(txApp core.App, c *core.Collection, keep string) error {
+	// Touch waits for the commit, so a reset that rolls back signals nothing.
+	changesignal.Touch(txApp, c.Name)
 	switch c.Name {
 	case "books_settings", "books_doc_sequences":
 		if _, err := txApp.DB().Delete(c.Name, dbx.Not(dbx.HashExp{"book": keep})).Execute(); err != nil {

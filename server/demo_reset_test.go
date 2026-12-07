@@ -8,6 +8,8 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
+
+	"tinycld.org/core/changesignal"
 )
 
 // A share sync that fails fails the reset, and the reset rolls back whole:
@@ -18,11 +20,11 @@ func TestDemoReset_AFailedShareSyncFailsTheReset(t *testing.T) {
 	b := mkBook(t, app, "Second", "second", "none")
 	addMember(t, app, b.Id, member, "read_only")
 	fault := errors.New("the share sync failed")
-	saved := reconcileSharesAfterReset
-	reconcileSharesAfterReset = func(core.App) error { return fault }
-	t.Cleanup(func() { reconcileSharesAfterReset = saved })
+	reset := func(txApp core.App) error {
+		return resetBookSyncing(txApp, func(core.App) error { return fault })
+	}
 
-	if err := app.RunInTransaction(resetBook); !errors.Is(err, fault) {
+	if err := app.RunInTransaction(reset); !errors.Is(err, fault) {
 		t.Fatalf("resetBook = %v, want the share sync's error", err)
 	}
 	if n, _ := app.CountRecords("books_books"); n != 2 {
@@ -31,6 +33,28 @@ func TestDemoReset_AFailedShareSyncFailsTheReset(t *testing.T) {
 	if n, _ := app.CountRecords("books_book_members", dbx.HashExp{"book": b.Id}); n != 1 {
 		t.Errorf("%d members of the second book after the failed reset, want 1", n)
 	}
+}
+
+// The reset empties the tables and writes the settings in SQL, which no
+// record hook sees, so it signals each table it wrote: a live screen open
+// on the demo reloads.
+func TestDemoReset_SignalsTheTablesItWritesInSQL(t *testing.T) {
+	changesignal.ResetForTesting()
+	t.Cleanup(changesignal.ResetForTesting)
+	app := newBooksApp(t)
+	changesignal.Register(app)
+	saveRecord(t, app, "books_vendors", map[string]any{"book": defaultBookID(t, app), "display_name": "Vendor", "code": "VA"})
+	user := mkUser(t, app, "member")
+	vendors := rlListen(t, app, changesignal.Topic("books_vendors"), user)
+	settings := rlListen(t, app, changesignal.Topic("books_settings"), user)
+	vendors.drain(2 * changesignal.Window)
+	settings.drain(2 * changesignal.Window)
+
+	if err := app.RunInTransaction(resetBook); err != nil {
+		t.Fatal(err)
+	}
+	vendors.next(t)
+	settings.next(t)
 }
 
 // The fresh values must be what a newly migrated database holds, field by
