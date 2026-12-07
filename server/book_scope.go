@@ -374,8 +374,9 @@ func fillBook(app core.App, r *core.Record, books *bookSet) error {
 }
 
 // linkedBooks maps each book that r's links reach to the first field that
-// reaches it. Only links to other book-scoped collections count. With
-// changedOnly, a link field that holds its stored ids is not read.
+// reaches it: its relations, then its text links (bookTextLinks). Only links
+// to other book-scoped collections count. With changedOnly, a link field that
+// holds its stored ids is not read.
 func linkedBooks(app core.App, r *core.Record, changedOnly bool) (map[string]string, error) {
 	books := map[string]string{}
 	for _, f := range r.Collection().Fields {
@@ -406,6 +407,9 @@ func linkedBooks(app core.App, r *core.Record, changedOnly bool) (map[string]str
 				books[row.GetString(bookField)] = rel.Name
 			}
 		}
+	}
+	if err := addTextLinkBooks(app, r, changedOnly, books); err != nil {
+		return nil, err
 	}
 	return books, nil
 }
