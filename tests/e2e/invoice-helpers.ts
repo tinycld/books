@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
@@ -6,9 +7,9 @@ import { pickFromSearchPicker } from './search-picker-helpers'
 
 export { DESKTOP } from './account-register-helpers'
 
-// An invoice's own screen: `books/invoices/<id>`, never `books/invoices/new`.
-export const INVOICE_URL = /\/books\/invoices\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_INVOICE_URL = /\/books\/invoices\/new(?:[?#].*)?$/
+// An invoice's own screen: `…/books/main/invoices/<id>`, never `…/books/main/invoices/new`.
+export const INVOICE_URL = bookUrl('invoices/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_INVOICE_URL = bookUrl('invoices/new(?:[?#].*)?$')
 
 export async function invoiceIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'invoices')

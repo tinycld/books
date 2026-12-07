@@ -148,7 +148,7 @@ function accountName(prefix: string): string {
     return uniqueName(`${sectionTopKey()} ${prefix}`)
 }
 
-// The entry open in its read view: its id from the URL (`/books/entries/<id>`).
+// The entry open in its read view: its id from the URL (`…/books/main/entries/<id>`).
 async function entryIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'entries')
 }

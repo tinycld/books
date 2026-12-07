@@ -9,6 +9,7 @@ import {
     searchToDeposit,
     shownDeposit,
 } from './bank-deposit-helpers'
+import { bookUrl } from './book-path'
 import { expectRecordUrl } from './record-key-helpers'
 import { SALES_RECEIPT_URL } from './sales-receipt-helpers'
 
@@ -120,7 +121,7 @@ test.describe('bank-deposit: read view', () => {
 
         // J: the deposit's journal entry debits 1000 Business Checking for the total.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         await expect(page.getByTestId('entry-read-only').filter({ visible: true })).toBeVisible()
         await expect
             .poll(async () =>
@@ -206,7 +207,7 @@ test.describe('bank-deposit: read view', () => {
         const back = shownDeposit(page, 'deposit-back')
         await expect(back).toContainText('Journal entries')
         await back.click()
-        await expect(page).toHaveURL(/\/books\/entries$/)
+        await expect(page).toHaveURL(bookUrl('entries$'))
         await expect(page.getByTestId('entries-screen').filter({ visible: true })).toBeVisible()
     })
 })

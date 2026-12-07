@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { makeAccountInactive, openChart } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     accountPatches,
     besideCentered,
@@ -198,7 +199,7 @@ test.describe('vendor-1099: account boxes', () => {
             .filter({ visible: true })
         const titlesBefore = await chartTitles.count()
         await visible(fresh, 'books-1099-accounts-chart').click()
-        await expect(fresh).toHaveURL(/\/books\/accounts$/)
+        await expect(fresh).toHaveURL(bookUrl('accounts$'))
         // The chart draws its own empty state from the same empty list.
         await expect(visible(fresh, 'accounts-empty')).toBeVisible()
         await expect.poll(() => chartTitles.count()).toBeGreaterThan(titlesBefore)

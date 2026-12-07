@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { ENTRIES_SEED } from '../../tinycld/books/lib/journal-entries-fixture'
 import { TRANSFER_SEED } from '../../tinycld/books/lib/transfer-fixture'
 import { openRegister, revealRegisterItem } from './account-register-helpers'
+import { booksPath } from './book-path'
 import { openEntriesList, searchEntries } from './journal-entries-helpers'
 import { expectRecordUrl } from './record-key-helpers'
 import { DESKTOP, startTransfers, TRANSFER_LABELS } from './transfer-helpers'
@@ -128,14 +129,14 @@ test.describe('transfer: read view', () => {
 
     test('a link that is not a transfer', async ({ page }) => {
         await startTransfers(page, DESKTOP)
-        await pushPath(page, '/a/books/transfers/doesnotexist000')
+        await pushPath(page, booksPath('transfers/doesnotexist000'))
         const notFound = page.getByTestId('transfer-not-found')
         await expect(notFound).toContainText('This transfer does not exist')
         await expect(notFound.getByTestId('entry-back')).toBeVisible()
 
         const row = await findEntryRow(page, ENTRIES_SEED.posted)
         const entryId = await idFromTestId(row, 'entries-row-')
-        await pushPath(page, `/a/books/transfers/${entryId}`)
+        await pushPath(page, booksPath(`transfers/${entryId}`))
         await expectRecordUrl(page, 'entries', entryId)
         await expect(page.getByTestId('entry-read-only')).toBeVisible()
     })

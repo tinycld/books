@@ -4,6 +4,7 @@ import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-f
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { PHONE } from './account-register-helpers'
+import { booksPath, bookUrl } from './book-path'
 import { openCreditMemoBySearch, postCreditMemo } from './credit-memo-helpers'
 import { lineCellTestId, localToday, uniqueMemo } from './invoice-helpers'
 import { shiftTabTo, tabTo } from './keyboard-helpers'
@@ -120,11 +121,11 @@ async function titleNumber(title: Locator, noun: string): Promise<string> {
 }
 
 function fromSalesReceiptUrlOf(id: string) {
-    return new RegExp(`/books/refund-receipts/new\\?(?:[^#]*&)?sales_receipt=${id}(?:[&#]|$)`)
+    return bookUrl(`refund-receipts/new\\?(?:[^#]*&)?sales_receipt=${id}(?:[&#]|$)`)
 }
 
 function fromCreditMemoUrlOf(id: string) {
-    return new RegExp(`/books/refund-receipts/new\\?(?:[^#]*&)?credit_memo=${id}(?:[&#]|$)`)
+    return bookUrl(`refund-receipts/new\\?(?:[^#]*&)?credit_memo=${id}(?:[&#]|$)`)
 }
 
 // The rows of a linked-documents section: `<section>-row-<id>`.
@@ -260,9 +261,7 @@ test.describe('refund-receipt-form: sources', () => {
 
         // E: the correction keeps the link, in the form and after it posts.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(
-            new RegExp(`/books/refund-receipts/new\\?replaces=${posted.id}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?replaces=${posted.id}$`))
         await expect(page.getByTestId('refund-receipt-title')).toHaveText(`Edit ${posted.number}`)
         await expect(page.getByTestId('refund-receipt-source-link')).toHaveText(
             `Refund of sales receipt ${receipt.number}`
@@ -395,9 +394,7 @@ test.describe('refund-receipt-form: sources', () => {
         // out, and the correction keeps the link.
         const unappliedAfterPart = memo.total - part
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(
-            new RegExp(`/books/refund-receipts/new\\?replaces=${first.id}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?replaces=${first.id}$`))
         await expect(page.getByTestId('refund-receipt-link-row')).toContainText(
             `Pays out credit memo ${memo.number} · ${money(unappliedAfterPart + part)} unapplied`
         )
@@ -534,7 +531,7 @@ test.describe('refund-receipt-form: sources', () => {
         await expect(page).toHaveURL(SALES_RECEIPT_URL)
         await expect(page.getByTestId('sales-receipt-title')).toHaveText('Draft sales receipt')
         const draftId = await salesReceiptIdFromUrl(page)
-        await pushPath(page, `/a/books/refund-receipts/new?sales_receipt=${draftId}`)
+        await pushPath(page, booksPath(`refund-receipts/new?sales_receipt=${draftId}`))
         await expect(page).toHaveURL(fromSalesReceiptUrlOf(draftId))
         const notice = shown(page, 'refund-receipt-cannot-refund')
         await expect(notice).toContainText('This sales receipt cannot be refunded')

@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { BANKING_DESKTOP, bankCard, openBanking } from './banking-helpers'
+import { bookUrl } from './book-path'
 import {
     importReviewStatement,
     openReviewTab,
@@ -86,7 +87,7 @@ async function chooseMatchAccount(page: Page, account: string): Promise<void> {
     await openReviewTab(page, 'review')
 }
 
-const ENTRY_SCREENS_URL = /\/books\/(entries|transfers)(?:[/?#]|$)/
+const ENTRY_SCREENS_URL = bookUrl('(entries|transfers)(?:[/?#]|$)')
 const MAX_BACK_STEPS = 4
 
 // Pops the Journal Entries list and the transfer screens off the history, so the next

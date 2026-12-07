@@ -1,13 +1,14 @@
 import { expect, type Page } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
 import { pickFromSearchPicker } from './search-picker-helpers'
 
-// A vendor credit's own screen: `books/vendor-credits/<id>`, never
-// `books/vendor-credits/new`.
-export const VENDOR_CREDIT_URL = /\/books\/vendor-credits\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_VENDOR_CREDIT_URL = /\/books\/vendor-credits\/new(?:[?#].*)?$/
+// A vendor credit's own screen: `…/books/main/vendor-credits/<id>`, never
+// `…/books/main/vendor-credits/new`.
+export const VENDOR_CREDIT_URL = bookUrl('vendor-credits/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_VENDOR_CREDIT_URL = bookUrl('vendor-credits/new(?:[?#].*)?$')
 
 export type CreditTable = 'account_lines' | 'item_lines'
 

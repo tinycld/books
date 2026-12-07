@@ -5,6 +5,7 @@ import { dueDateFor } from '../../tinycld/books/lib/document-dates'
 import { documentTotals } from '../../tinycld/books/lib/document-lines'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { TAX_IDS, TAX_RATES } from '../../tinycld/books/lib/tax-rates-fixture'
+import { bookUrl } from './book-path'
 import { batchAnswered, batchWriteIndex } from './document-batch-helpers'
 import {
     INVOICE_URL,
@@ -240,7 +241,7 @@ test.describe('invoice-form: draft invoice', () => {
 
         // Edit customer pushes the customer form; Back returns to the draft.
         await page.getByTestId('invoice-edit-customer').click()
-        await expect(page).toHaveURL(/\/books\/customers\/(?!new$)[^/?#]+(\?tab=details)?$/)
+        await expect(page).toHaveURL(bookUrl('customers/(?!new$)[^/?#]+(\\?tab=details)?$'))
         await expect(page.getByTestId('form-input-display_name')).toHaveValue(customer.name)
         await page.goBack()
         await expectRecordUrl(page, 'invoices', draftId)

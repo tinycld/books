@@ -3,6 +3,7 @@ import { chooseParamOption, hubRow, login, navigateToPackage } from '@tinycld/co
 import * as stlFixture from '~/tinycld/books/lib/sales-tax-liability-fixture'
 import { TAX_AGENCIES, TAX_IDS, TAX_RATE_ROWS } from '~/tinycld/books/lib/tax-rates-fixture'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     chooseAgencies,
     chooseOctober,
@@ -255,7 +256,7 @@ async function expectPhoneLinesAt(page: Page, size: { width: number; height: num
     await expectPhoneLines(page, rowOfKind(snapshot, 'subtotal', `Total ${LODGING}`).id)
 }
 
-const REPORT_URL = /\/a\/books\/reports\/[a-z0-9]{15}(\?|$)/
+const REPORT_URL = bookUrl('reports/[a-z0-9]{15}(\\?|$)')
 
 // A press on the Sales tax page's Liability report button, then the report screen.
 async function pressLiabilityReport(page: Page) {

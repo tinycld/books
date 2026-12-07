@@ -8,6 +8,7 @@ import {
 } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP, isPhone, PHONE, showListsHub } from './account-register-helpers'
+import { booksPath, bookUrl } from './book-path'
 import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
 
 // Shared by the record-form e2e specs (customers, vendors). Records are created by
@@ -24,7 +25,7 @@ export type RecordKind = {
     recordPrefix: string
     // Test-id prefix of the list screen, its toolbar, banner and empty states (`customers`).
     listPrefix: string
-    // The URL segment after `/books/` (`customers`).
+    // The URL segment after `…/books/main/` (`customers`).
     pathSegment: string
     // The PocketBase collection (`books_customers`).
     collection: string
@@ -509,7 +510,7 @@ export function recordFormHelpers(kind: RecordKind) {
         // (Cancel, then dismissTo): the screen goes before the URL leaves the record path.
         // So wait until the screen's way out shows or the URL no longer names a record,
         // reading both again on each poll, instead of trusting one read of the URL.
-        const recordPath = new RegExp(`/books/${kind.pathSegment}/[^/]+$`)
+        const recordPath = bookUrl(`${kind.pathSegment}/[^/]+$`)
         const wayOut = pageBack.or(panelClose).or(notFoundBack).filter({ visible: true }).first()
         // A record page beside the list (very wide window) has no back button: its title,
         // or the kind's record page, shows that it arrived.
@@ -603,8 +604,8 @@ export function recordFormHelpers(kind: RecordKind) {
     }
 
     // A record's own URL (`<pathSegment>/<code>`, or its 15-char id), with or without a tab.
-    const recordPageUrl = new RegExp(
-        `/books/${kind.pathSegment}/(?!new(\\?|$))([a-z0-9]{15}|[A-Z0-9][A-Z0-9-]{1,14})(\\?|$)`
+    const recordPageUrl = bookUrl(
+        `${kind.pathSegment}/(?!new(\\?|$))([a-z0-9]{15}|[A-Z0-9][A-Z0-9-]{1,14})(\\?|$)`
     )
 
     // Creates a record through the New form and waits for where a save lands: the list
@@ -655,10 +656,8 @@ export function recordFormHelpers(kind: RecordKind) {
         }
     }
 
-    // `/a/.../books/<pathSegment>`, read from the current URL so an org segment is kept.
-    function base(page: Page) {
-        const { pathname } = new URL(page.url())
-        return `${pathname.slice(0, pathname.indexOf('/books/'))}/books/${kind.pathSegment}`
+    function base() {
+        return booksPath(kind.pathSegment)
     }
 
     function recordUrl(id: string) {
@@ -808,7 +807,7 @@ export function recordFormHelpers(kind: RecordKind) {
     async function jumpToBooksHome(page: Page) {
         await page.keyboard.press('t')
         await page.keyboard.press('k')
-        await expect(page).toHaveURL(/\/books\/dashboard$/)
+        await expect(page).toHaveURL(bookUrl('dashboard$'))
         await expect(page.getByTestId('dashboard-screen').filter({ visible: true })).toBeVisible()
     }
 

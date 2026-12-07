@@ -4,6 +4,7 @@ import {
     SALES_BY_CUSTOMER_TITLE,
     SALES_BY_PRODUCT_TITLE,
 } from '~/tinycld/books/lib/sales-reports-fixture'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { openBooksReports, type ReportSnapshot, reportSnapshot } from './books-report-helpers'
 import { centsOf } from './customer-balance-helpers'
@@ -144,7 +145,7 @@ async function lineAmount(page: Page, rowId: string): Promise<number> {
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId(item).click()
-    await expect(page).toHaveURL(new RegExp(`/books/${path}/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
 }
 
 // Back from a document to the customer page kept under it.

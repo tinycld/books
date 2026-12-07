@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { createCustomer, DESKTOP, openBooks, uniqueName } from './customer-form-helpers'
 import { NEW_INVOICE_URL } from './invoice-helpers'
 import { expectRecordUrl, urlKeyOf } from './record-key-helpers'
@@ -30,7 +31,7 @@ import { openSales, postedInvoiceFor, salesRow, salesTabUrl } from './sales-list
 //   phone runs).
 
 const WIDE = { width: 1440, height: 900 }
-const ENTRY_URL = /\/books\/entries\/(?!new$)[^/?#]+$/
+const ENTRY_URL = bookUrl('entries/(?!new$)[^/?#]+$')
 
 function visible(page: Page, testId: string) {
     return page.getByTestId(testId).filter({ visible: true })
@@ -158,7 +159,7 @@ test.describe('sales-lists: keyboard', () => {
         // Enter opens the focused invoice.
         await page.keyboard.press('Enter')
         await expectRecordUrl(page, 'invoices', first)
-        const firstUrl = new RegExp(`/books/invoices/${await urlKeyOf(page, 'invoices', first)}$`)
+        const firstUrl = bookUrl(`invoices/${await urlKeyOf(page, 'invoices', first)}$`)
         await expect(visible(page, 'invoice-read-only')).toBeVisible()
 
         // The list under the pushed invoice has no keys: ArrowDown and 3 do nothing. (J is
@@ -214,7 +215,7 @@ test.describe('sales-lists: keyboard', () => {
         await expectFocusedRow(page, first, second)
         await page.keyboard.press('o')
         await expectRecordUrl(page, 'invoices', first)
-        const firstUrl = new RegExp(`/books/invoices/${await urlKeyOf(page, 'invoices', first)}$`)
+        const firstUrl = bookUrl(`invoices/${await urlKeyOf(page, 'invoices', first)}$`)
 
         // At 1440 px the invoice opens beside the 320 px column, whose list keys stay active
         // under the read view: ArrowDown and ArrowUp move the row focus there.

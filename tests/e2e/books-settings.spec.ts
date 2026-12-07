@@ -11,6 +11,7 @@ import {
 } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
+import { bookUrl } from './book-path'
 import {
     accessRow,
     chipOf,
@@ -68,7 +69,7 @@ async function openSettings(page: Page) {
 // The wide rail swaps sections in place; the index route shows Company without navigating.
 async function openRailSection(page: Page, section: string) {
     await id(page, `books-settings-section-${section}`).click()
-    await expect(page).toHaveURL(new RegExp(`/books/settings/${section}$`))
+    await expect(page).toHaveURL(bookUrl(`settings/${section}$`))
     await expect(id(page, 'books-settings')).toBeVisible()
 }
 
@@ -755,21 +756,21 @@ test.describe('books-settings: Settings screens', () => {
         const before = await historyLength()
         for (const section of ['numbering', 'accounting', 'company', 'numbering']) {
             await openRailSection(page, section)
-            await expect(page).toHaveURL(new RegExp(`/books/settings/${section}$`))
+            await expect(page).toHaveURL(bookUrl(`settings/${section}$`))
         }
         expect(await historyLength()).toBe(before)
 
         await page.setViewportSize(PHONE)
         await id(page, 'books-settings-back').click()
-        await expect(page).toHaveURL(/\/books\/settings$/)
+        await expect(page).toHaveURL(bookUrl('settings$'))
         await expect(id(page, 'books-settings-section-accounting')).toBeVisible()
         await expect.poll(sectionOrder).toEqual(order)
         await id(page, 'books-settings-section-accounting').click()
-        await expect(page).toHaveURL(/\/books\/settings\/accounting$/)
+        await expect(page).toHaveURL(bookUrl('settings/accounting$'))
         await expect(id(page, 'books-settings-back')).toBeVisible()
         await expect(id(page, 'books-settings-fiscal-month')).toBeVisible()
         await id(page, 'books-settings-back').click()
-        await expect(page).toHaveURL(/\/books\/settings$/)
+        await expect(page).toHaveURL(bookUrl('settings$'))
         await expect(id(page, 'books-settings-section-company')).toBeVisible()
         await expect(id(page, 'books-settings-back')).toHaveCount(0)
     })
@@ -781,7 +782,7 @@ test.describe('books-settings: Settings screens', () => {
         const settings = id(page, 'books-nav-settings')
         await expect(settings).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
         await settings.click()
-        await expect(page).toHaveURL(/\/a\/books\/settings/)
+        await expect(page).toHaveURL(bookUrl('settings'))
         await expect(settings).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
         await expect(lists).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     })
@@ -1130,7 +1131,7 @@ test.describe('books-settings: setup wizard flow', () => {
 
         await page.setViewportSize(DESKTOP)
         await page.getByTestId('books-setup-open-chart').click()
-        await expect(page).toHaveURL(/\/books\/accounts$/)
+        await expect(page).toHaveURL(bookUrl('accounts$'))
         await pressBooksNav(page, 'lists')
         await expect(page.getByTestId('books-setup-card')).toHaveCount(0)
     })

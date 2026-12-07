@@ -20,6 +20,7 @@ import {
     SALES_BY_PRODUCT_SHIPPED_KEY,
 } from '~/tinycld/books/lib/shipped-reports'
 import { DESKTOP, PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     browserToday,
     choosePeriod,
@@ -489,7 +490,7 @@ async function postSubInvoice(page: Page, product: string, rate: string, amount:
     const customerId = await recordIdFromUrl(page, 'customers')
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
     const line = await pickLineProduct(page, 0, product)
     await page.getByTestId(lineCellTestId(line, 'quantity')).fill('10')
     await page.getByTestId(lineCellTestId(line, 'rate')).fill(rate)
@@ -507,7 +508,7 @@ async function postServiceReceipt(page: Page, customerId: string, product: strin
     await expect(page).toHaveURL(await customerPath(page, customerId))
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-sales-receipt').click()
-    await expect(page).toHaveURL(new RegExp(`/books/sales-receipts/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?customer=${customerId}$`))
     const line = await pickReceiptLineProduct(page, 0, product)
     await page.getByTestId(lineCellTestId(line, 'quantity')).fill('1')
     await page.getByTestId(lineCellTestId(line, 'rate')).fill('100.00')

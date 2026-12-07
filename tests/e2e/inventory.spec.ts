@@ -13,6 +13,7 @@ import {
     postBill,
     SETTINGS_ROW_PATH,
 } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { itemPage, openItemDetails } from './inventory-adjust-helpers'
 import {
@@ -134,7 +135,7 @@ function readEntryLines(page: Page) {
 // J on a posted document's read view opens its journal entry.
 async function openEntryOfDocument(page: Page) {
     await page.keyboard.press('j')
-    await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+    await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
     await expect(entryView(page)).toBeVisible()
 }
 
@@ -180,9 +181,9 @@ async function newInvoiceWithItem(page: Page, memo: string) {
 
 async function openAccountingSettings(page: Page) {
     await pressBooksNav(page, 'settings')
-    await expect(page).toHaveURL(/\/books\/settings$/)
+    await expect(page).toHaveURL(bookUrl('settings$'))
     await visibleTestId(page, 'books-settings-section-accounting').click()
-    await expect(page).toHaveURL(/\/books\/settings\/accounting$/)
+    await expect(page).toHaveURL(bookUrl('settings/accounting$'))
 }
 
 // Picks the method `label` in the Inventory card and saves it; waits for the stored row.
@@ -349,7 +350,7 @@ test.describe
             await openInvoiceBySearch(page, saleMemo)
             await expect(page.getByTestId('invoice-read-only')).toBeVisible()
             await page.keyboard.press('e')
-            await expect(page).toHaveURL(/\/books\/invoices\/new\?replaces=[^/?#]+$/)
+            await expect(page).toHaveURL(bookUrl('invoices/new\\?replaces=[^/?#]+$'))
             await expect(page.getByTestId('invoice-title')).toHaveText(/^Edit \d+$/)
 
             // 3 on hand and the 2 this invoice already took: up to 5 fit.

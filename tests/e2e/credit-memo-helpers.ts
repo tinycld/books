@@ -1,14 +1,15 @@
 import { expect, type Page } from '@playwright/test'
 import { isPhone } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { lineCellTestId } from './invoice-helpers'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
 import { pickFromSearchPicker } from './search-picker-helpers'
 
-// A credit memo's own screen: `books/credit-memos/<id>`, never `.../new`.
-export const CREDIT_MEMO_URL = /\/books\/credit-memos\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_CREDIT_MEMO_URL = /\/books\/credit-memos\/new(?:[?#].*)?$/
+// A credit memo's own screen: `…/books/main/credit-memos/<id>`, never `.../new`.
+export const CREDIT_MEMO_URL = bookUrl('credit-memos/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_CREDIT_MEMO_URL = bookUrl('credit-memos/new(?:[?#].*)?$')
 
 export async function creditMemoIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'credit-memos')
@@ -84,8 +85,8 @@ export async function openCreditMemoBySearch(page: Page, memo: string) {
     ).toBeVisible()
 }
 
-// A new credit memo started from an invoice: `books/credit-memos/new?invoice=<id>`.
-export const CREDIT_MEMO_FROM_INVOICE_URL = /\/books\/credit-memos\/new\?(?:[^#]*&)?invoice=[^&#]+/
+// A new credit memo started from an invoice: `…/books/main/credit-memos/new?invoice=<id>`.
+export const CREDIT_MEMO_FROM_INVOICE_URL = bookUrl('credit-memos/new\\?(?:[^#]*&)?invoice=[^&#]+')
 
 // On a posted invoice's read view: presses "Create credit memo" (a bar button on a wide
 // screen, a More row on a phone) and waits for the new form started from the invoice.

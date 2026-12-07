@@ -7,6 +7,7 @@ import {
     applyMemoToInvoice,
     customerWithInvoiceAndMemo,
 } from './apply-credit-helpers'
+import { bookUrl } from './book-path'
 import { creditMemoLineRowId, openCreditMemoBySearch, postCreditMemo } from './credit-memo-helpers'
 import { createCustomer, uniqueName } from './customer-form-helpers'
 import { batchWriteIndex } from './document-batch-helpers'
@@ -287,7 +288,7 @@ test.describe('apply-credit: from a credit memo', () => {
         await openCreditMemoBySearch(page, memo.memo)
         await expect(shown(page, 'credit-memo-read-only')).toBeVisible()
         await page.keyboard.press('e')
-        const correctionUrl = new RegExp(`/books/credit-memos/new\\?replaces=${memo.id}$`)
+        const correctionUrl = bookUrl(`credit-memos/new\\?replaces=${memo.id}$`)
         await expect(page).toHaveURL(correctionUrl)
         const rowId = await creditMemoLineRowId(page, 0)
         await page.getByTestId(lineCellTestId(rowId, 'rate')).fill('100.00')
@@ -324,9 +325,7 @@ test.describe('apply-credit: from a credit memo', () => {
         // New invoice closes the dialog and opens the invoice form with the customer filled.
         await page.getByTestId('apply-credit-new-invoice').click()
         await expect(dialog).toHaveCount(0)
-        await expect(page).toHaveURL(
-            new RegExp(`/books/invoices/new\\?(?:.*&)?customer=${loneId}(?:&.*)?$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?(?:.*&)?customer=${loneId}(?:&.*)?$`))
         await expect(shown(page, 'invoice-form')).toBeVisible()
         await expect(shown(page, 'form-input-customer')).toContainText(lone)
 

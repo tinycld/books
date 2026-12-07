@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { DESKTOP, isPhone } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { lineCellTestId } from './invoice-helpers'
 import {
@@ -27,8 +28,8 @@ import {
     SALES_RECEIPT_URL,
 } from './sales-receipt-helpers'
 
-// A deposit's own screen: `books/deposits/<id>`, never `.../new`.
-export const DEPOSIT_URL = /\/books\/deposits\/(?!new(?:[?#]|$))[^/?#]+$/
+// A deposit's own screen: `…/books/main/deposits/<id>`, never `.../new`.
+export const DEPOSIT_URL = bookUrl('deposits/(?!new(?:[?#]|$))[^/?#]+$')
 
 // The one deposit seed.ts posts (bank deposit spec §4.6): to 1000 Business Checking, holding
 // the $180.00 sales receipt and one other funds line, "October interest" $12.40, on 4900.
@@ -92,8 +93,8 @@ export async function openDepositBySearch(page: Page, memo: string) {
     ).toBeVisible()
 }
 
-// A fresh deposit form: `books/deposits/new`.
-export const NEW_DEPOSIT_URL = /\/books\/deposits\/new(?:[?#].*)?$/
+// A fresh deposit form: `…/books/main/deposits/new`.
+export const NEW_DEPOSIT_URL = bookUrl('deposits/new(?:[?#].*)?$')
 
 // Northwind Traders is tax exempt, so a receipt for it totals its rate.
 export const RECEIPT_CUSTOMER = customerName(CUSTOMER_IDS.northwind)
@@ -258,7 +259,7 @@ export async function postUndepositedPayment(
     if (!invoice) throw new Error('no invoice was posted')
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-receive-payment').click()
-    await expect(page).toHaveURL(new RegExp(`/books/payments/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`payments/new\\?customer=${customerId}$`))
     await page.getByTestId(`payment-row-tick-${invoice.id}`).click()
     await expect(page.getByTestId(`payment-row-amount-${invoice.id}`)).toHaveValue(input.amount)
     await page.getByTestId('payment-method').click()

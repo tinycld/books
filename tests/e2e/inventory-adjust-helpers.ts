@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { chooseParamOption } from '@tinycld/core/e2e-helpers'
 import { STOCK_STATUS_TITLE } from '~/tinycld/books/lib/inventory-reports-fixture'
 import { isPhone } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { type ReportSnapshot, reportSnapshot } from './books-report-helpers'
 import { runLanded } from './expenses-by-vendor-helpers'
 import { localToday } from './invoice-helpers'
@@ -24,11 +25,11 @@ export { uniqueMemo } from './invoice-helpers'
 // is a tab of Products and services; a screen that a later screen covers stays mounted,
 // hidden, under it, so every locator here counts only the visible match.
 
-// An adjustment's own screen: `books/inventory-adjustments/<key>`, never `.../new`.
-export const ADJUSTMENT_URL = /\/books\/inventory-adjustments\/(?!new(?:[?#]|$))[^/?#]+$/
+// An adjustment's own screen: `…/books/main/inventory-adjustments/<key>`, never `.../new`.
+export const ADJUSTMENT_URL = bookUrl('inventory-adjustments/(?!new(?:[?#]|$))[^/?#]+$')
 
-// The list itself: `books/inventory-adjustments`, with no adjustment open.
-export const ADJUSTMENTS_URL = /\/books\/inventory-adjustments$/
+// The list itself: `…/books/main/inventory-adjustments`, with no adjustment open.
+export const ADJUSTMENTS_URL = bookUrl('inventory-adjustments$')
 
 export type InventoryTab = 'Products and services' | 'Inventory adjustments' | 'Bin locations'
 
@@ -121,8 +122,8 @@ export async function pressStatusChip(page: Page, chip: 'all' | 'draft' | 'poste
 
 // ---- The adjustment form (inventory-adjust spec §3.2 to §3.4) ----
 
-// A new adjustment's form: `books/inventory-adjustments/new`, with or without a query.
-export const NEW_ADJUSTMENT_URL = /\/books\/inventory-adjustments\/new(?:[?#].*)?$/
+// A new adjustment's form: `…/books/main/inventory-adjustments/new`, with or without a query.
+export const NEW_ADJUSTMENT_URL = bookUrl('inventory-adjustments/new(?:[?#].*)?$')
 
 /**
  * Makes an Inventory item through the product form, from anywhere in Books, with its
@@ -147,8 +148,8 @@ export async function makeInventoryItem(
 
 // ---- The item page (inventory-adjust spec §3.6) ----
 
-// A product's own screen: `books/products/<code or id>`, never `.../new`.
-export const PRODUCT_URL = /\/books\/products\/(?!new(?:[?#]|$))[^/?#]+(?:\?[^#]*)?$/
+// A product's own screen: `…/books/main/products/<code or id>`, never `.../new`.
+export const PRODUCT_URL = bookUrl('products/(?!new(?:[?#]|$))[^/?#]+(?:\\?[^#]*)?$')
 
 // The shown item page.
 export function itemPage(page: Page): Locator {
@@ -247,7 +248,7 @@ export async function pickAdjustmentItem(page: Page, index: number, name: string
 
 // The id in the URL of the shown adjustment's own screen (`…/inventory-adjustments/<id>`).
 export function adjustmentIdFromUrl(page: Page): string {
-    const match = /\/books\/inventory-adjustments\/([^/?#]+)$/.exec(new URL(page.url()).pathname)
+    const match = bookUrl('inventory-adjustments/([^/?#]+)$').exec(new URL(page.url()).pathname)
     if (!match?.[1] || match[1] === 'new') {
         throw new Error(`the URL ${page.url()} is no saved inventory adjustment`)
     }
@@ -256,8 +257,8 @@ export function adjustmentIdFromUrl(page: Page): string {
 
 // ---- The bin list and Move stock (inventory-adjust spec §3.7, §3.8) ----
 
-// The Bin locations tab's own screen: `books/bins`.
-export const BINS_URL = /\/books\/bins$/
+// The Bin locations tab's own screen: `…/books/main/bins`.
+export const BINS_URL = bookUrl('bins$')
 
 // The shown bin list frame (the record list layer's `<listPrefix>-list`).
 export function binsList(page: Page): Locator {

@@ -8,6 +8,7 @@ import {
     customerWithInvoiceAndMemo,
     openApplyFromInvoice,
 } from './apply-credit-helpers'
+import { bookUrl } from './book-path'
 import { INVOICE_URL, localToday, uniqueMemo } from './invoice-helpers'
 import { settleFrames } from './journal-entries-helpers'
 import { shown } from './pay-bills-helpers'
@@ -196,7 +197,7 @@ test.describe('apply-credit: from an invoice', () => {
         // A payment of $100.00 applied to no invoice: Receive payment, the amount typed,
         // every row cleared, so all of it is kept as a credit.
         await shown(page, 'invoice-read-receive-payment').click()
-        await expect(page).toHaveURL(/\/books\/payments\/new\?/)
+        await expect(page).toHaveURL(bookUrl('payments/new\\?'))
         const amount = page.getByTestId('payment-amount')
         await amount.fill('100.00')
         await rowAmount(page, invoice.id).fill('')

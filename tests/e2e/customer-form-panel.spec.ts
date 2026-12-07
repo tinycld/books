@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import {
     backgroundOf,
     contentArea,
@@ -209,7 +210,7 @@ test.describe('customer-form: side panel', () => {
         await expect(title).toHaveText('New customer')
         await expect(panel).toBeVisible()
         await page.goBack()
-        await expect(page).toHaveURL(/\/books\/customers$/)
+        await expect(page).toHaveURL(bookUrl('customers$'))
         await expect(panel).toBeHidden()
 
         // (7) Escape on a clean page leaves it.
@@ -217,7 +218,7 @@ test.describe('customer-form: side panel', () => {
         await expect(field(page, 'display_name')).toHaveValue(nameA)
         await pressEscapeOutsideInputs(page)
         await expect(panel).toBeHidden()
-        await expect(page).toHaveURL(/\/books\/customers$/)
+        await expect(page).toHaveURL(bookUrl('customers$'))
 
         // (8) A dirty customer is not replaced without asking.
         const typedCompany = `${prefix} Co`
@@ -310,7 +311,7 @@ test.describe('customer-form: side panel', () => {
         await expect(page.getByTestId('customer-save-bar')).toBeHidden()
         await pressEscapeOutsideInputs(page)
         await expect(panel).toBeHidden()
-        await expect(page).toHaveURL(/\/books\/customers$/)
+        await expect(page).toHaveURL(bookUrl('customers$'))
         // With the page closed no row stays drawn as selected.
         await page.mouse.move(0, 0)
         await expect
@@ -398,7 +399,7 @@ test.describe('customer-form: side panel', () => {
         await deleteConfirm.click()
         await expect(deleteDialog).toBeHidden()
         await expect(panel).toBeHidden()
-        await expect(page).toHaveURL(/\/books\/customers$/)
+        await expect(page).toHaveURL(bookUrl('customers$'))
         await expect(dialog.title).toBeHidden()
         await searchCustomers(page, nameD)
         await expect(customerEntry(page, nameD)).toHaveCount(0)
@@ -431,7 +432,7 @@ test.describe('customer-form: side panel', () => {
         await heldDelete.release()
         expect((await deleted).ok()).toBe(true)
         await settle(page)
-        await expect(page).toHaveURL(/\/books\/dashboard$/)
+        await expect(page).toHaveURL(bookUrl('dashboard$'))
         await expect(page.getByTestId('dashboard-screen').filter({ visible: true })).toBeVisible()
     })
 })

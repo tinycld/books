@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { SALES_LIST_SEED_DRAFTS } from '../../tinycld/books/lib/sales-lists-fixture'
+import { bookUrl } from './book-path'
 import { createCustomer, DESKTOP, openBooks, PHONE, uniqueName } from './customer-form-helpers'
 import { uniqueMemo } from './invoice-helpers'
 import { expectRecordUrl } from './record-key-helpers'
@@ -114,7 +115,7 @@ test.describe('sales-lists: tabs and rows', () => {
 
         // The tab press replaced All sales, so Back leaves the Sales area.
         await page.goBack()
-        await expect(page).not.toHaveURL(/\/books\/(invoices|sales)(\/|$)/)
+        await expect(page).not.toHaveURL(bookUrl('(invoices|sales)(/|$)'))
     })
 
     test('phone: All sales draws cards and its New menu opens a new estimate', async ({ page }) => {
@@ -141,7 +142,7 @@ test.describe('sales-lists: tabs and rows', () => {
             await expect(page.getByTestId(`sales-new-${item}`)).toBeVisible()
         }
         await page.getByTestId('sales-new-estimate').click()
-        await expect(page).toHaveURL(/\/books\/estimates\/new(?:[?#].*)?$/)
+        await expect(page).toHaveURL(bookUrl('estimates/new(?:[?#].*)?$'))
     })
 
     test('wide: a posted invoice opens beside the 320 px names column of the Invoices list', async ({

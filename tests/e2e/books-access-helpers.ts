@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { TEST_COLLABORATOR_EMAIL } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 
 // The shared collaborator's Books level, set and read through Settings → Access as the
@@ -44,8 +45,8 @@ export function chipOf(page: Page, userId: string) {
     return shown(page, `books-settings-access-chip-${userId}`)
 }
 
-const SETTINGS_PATH = /\/books\/settings(\/|$)/
-const ACCESS_PATH = /\/books\/settings\/access\/?$/
+const SETTINGS_PATH = bookUrl('settings(/|$)')
+const ACCESS_PATH = bookUrl('settings/access/?$')
 
 // From anywhere in Books to Settings → Access; on the Access section already, nothing. On a
 // phone, another section shows no rail, so call it from outside Settings or from the list.

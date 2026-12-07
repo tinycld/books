@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { swipeFromLeftEdge } from './books-report-helpers'
 
 // The filter box at the top of the Books sidebar. While it holds text, the sidebar draws
@@ -21,7 +22,7 @@ async function openBooks(page: Page) {
     await login(page)
     await page.setViewportSize(DESKTOP)
     await navigateToPackage(page, 'books')
-    await expect(page).toHaveURL(/\/a\/books\/dashboard/)
+    await expect(page).toHaveURL(bookUrl('dashboard'))
 }
 
 test.describe('books-sidebar-filter: find a row of the Books sidebar (desktop)', () => {
@@ -60,7 +61,7 @@ test.describe('books-sidebar-filter: find a row of the Books sidebar (desktop)',
         await filter.fill('invoice')
         await shown(page, 'books-sidebar-match-new-invoice').click()
 
-        await expect(page).toHaveURL(/\/a\/books\/invoices\/new/)
+        await expect(page).toHaveURL(bookUrl('invoices/new'))
         await expect(filter).toHaveValue('')
         await expect(shown(page, 'books-nav-dashboard')).toBeVisible()
     })
@@ -103,7 +104,7 @@ test.describe('books-sidebar-filter: find a row in the drawer (phone)', () => {
         await panel.getByTestId('books-sidebar-filter').fill('chart')
         await panel.getByTestId('books-sidebar-match-nav-accounts').click()
 
-        await expect(page).toHaveURL(/\/a\/books\/accounts/)
+        await expect(page).toHaveURL(bookUrl('accounts'))
         await expect
             .poll(async () => {
                 const box = await panel.boundingBox()

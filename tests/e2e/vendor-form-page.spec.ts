@@ -213,7 +213,7 @@ test.describe('vendor-form: vendor page and form', () => {
         await openBooks(page, DESKTOP)
 
         await openVendorsList(page)
-        await navigateInApp(page, `${vendorsBase(page)}/doesnotexist000`)
+        await navigateInApp(page, `${vendorsBase()}/doesnotexist000`)
         await expect(page.getByTestId('vendor-not-found')).toContainText(
             "This vendor doesn't exist or was removed"
         )

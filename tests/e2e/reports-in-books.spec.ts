@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, login, pressToolbar, rowOf, test } from '@tinycld/core/e2e-helpers'
 import { TRANSACTION_DETAIL_TITLE } from '~/tinycld/books/lib/report-drill-down-fixture'
 import { createAccount, DESKTOP, isPhone, openChart, PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     browserToday,
     openBooksMenu,
@@ -34,7 +35,7 @@ import { openBooksAt, showSidebar } from './sidebar-shortcuts-helpers'
 // (no other package's report is in the Books e2e database; tests/books-report-route.test.tsx
 // holds its condition).
 
-const BOOKS_REPORT_URL = /\/a\/books\/reports\/[a-z0-9]{15}(\?|$)/
+const BOOKS_REPORT_URL = bookUrl('reports/[a-z0-9]{15}(\\?|$)')
 const EXPENSE = { type: 'Expense', detailType: 'Advertising and marketing' }
 const EXPENSES = 'Expenses'
 const PL_TITLE = 'Profit and Loss'
@@ -133,12 +134,12 @@ test.describe('reports-in-books: the Books route', () => {
         expect(reportIdOf(page)).toBe(statementId)
 
         // After a reload the stack holds this report only: Back goes to the Books report
-        // base, `/a/books/reports`. That is the Books reports screen: the user stays in
+        // base, `…/books/main/reports`. That is the Books reports screen: the user stays in
         // Books, with the Books sidebar, and core's hub does not open.
         await page.reload()
         await expect(shown(page, 'report-title')).toHaveText(PL_TITLE)
         await shown(page, 'report-back').click()
-        await expect(page).toHaveURL(/\/a\/books\/reports(\?|$)/)
+        await expect(page).toHaveURL(bookUrl('reports(\\?|$)'))
         await expect(shown(page, 'books-reports-screen')).toBeVisible()
         await expect(shown(page, 'books-reports-all')).toBeVisible()
         await expect(shown(page, 'books-sidebar-reports-toggle')).toBeVisible()

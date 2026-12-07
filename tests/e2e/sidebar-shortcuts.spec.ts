@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, login, navigateToPackage, test } from '@tinycld/core/e2e-helpers'
 import { DESKTOP, PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { setLevelOf } from './books-access-helpers'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import {
@@ -52,9 +53,9 @@ const SIZES = [
 
 // One action of each New group, with the form it opens.
 const NEW_GROUP_ACTIONS = [
-    { group: 'customers', id: 'invoice', url: /\/a\/books\/invoices\/new/ },
-    { group: 'vendors', id: 'bill', url: /\/a\/books\/bills\/new/ },
-    { group: 'other', id: 'transfer', url: /\/a\/books\/transfers\/new/ },
+    { group: 'customers', id: 'invoice', url: bookUrl('invoices/new') },
+    { group: 'vendors', id: 'bill', url: bookUrl('bills/new') },
+    { group: 'other', id: 'transfer', url: bookUrl('transfers/new') },
 ]
 
 // Seven screens and eighteen forms, added to the five defaults: the full list of 30
@@ -91,7 +92,7 @@ const LONG_LIST_FORMS = [
 
 async function backToDashboard(page: Page) {
     await page.goBack()
-    await expect(page).toHaveURL(/\/a\/books\/dashboard/)
+    await expect(page).toHaveURL(bookUrl('dashboard'))
     await page.getByTestId('dashboard-screen').filter({ visible: true }).waitFor()
 }
 
@@ -122,18 +123,18 @@ test.describe('sidebar-shortcuts: the Shortcuts section', () => {
 
             // Each kind opens its target.
             await pressShortcut(page, banking)
-            await expect(page).toHaveURL(/\/a\/books\/banking/)
+            await expect(page).toHaveURL(bookUrl('banking'))
             await pressShortcut(page, trialBalance)
-            await expect(page).toHaveURL(/\/a\/books\/reports\/[a-z0-9]{15}(\?|$)/)
+            await expect(page).toHaveURL(bookUrl('reports/[a-z0-9]{15}(\\?|$)'))
             await expect(page.getByTestId('report-title').filter({ visible: true })).toHaveText(
                 'Trial Balance'
             )
             await pressShortcut(page, register)
-            await expect(page).toHaveURL(/\/a\/books\/accounts\/[a-z0-9]{15}(\?|$)/)
+            await expect(page).toHaveURL(bookUrl('accounts/[a-z0-9]{15}(\\?|$)'))
             await pressShortcut(page, invoice)
-            await expect(page).toHaveURL(/\/a\/books\/invoices\/new/)
+            await expect(page).toHaveURL(bookUrl('invoices/new'))
             await page.goBack()
-            await expect(page).toHaveURL(/\/a\/books\/accounts\/[a-z0-9]{15}(\?|$)/)
+            await expect(page).toHaveURL(bookUrl('accounts/[a-z0-9]{15}(\\?|$)'))
 
             // Remove Vendors, move Products to the top and Banking one place down.
             await openCustomize(page)
@@ -197,14 +198,14 @@ test.describe('sidebar-shortcuts: the Shortcuts section', () => {
         await expect(page.getByTestId('report-loading').filter({ visible: true })).toBeVisible()
 
         await pressShortcut(page, 'screen-customers')
-        await expect(page).toHaveURL(/\/a\/books\/customers/)
+        await expect(page).toHaveURL(bookUrl('customers'))
         await expect(page.getByTestId('customers-list')).toBeVisible()
         const runAnswered = page.waitForResponse('**/api/reports/run')
         release()
         await runAnswered
 
         await page.goBack()
-        await expect(page).toHaveURL(/\/a\/books\/reports\/[a-z0-9]{15}(\?|$)/)
+        await expect(page).toHaveURL(bookUrl('reports/[a-z0-9]{15}(\\?|$)'))
         await expect(
             page.locator('[data-testid^="report-row-"]').filter({ visible: true }).first()
         ).toBeVisible()
@@ -243,12 +244,12 @@ test.describe('sidebar-shortcuts: the New section', () => {
         await login(page)
         await openBooksAt(page, PHONE)
         await openNewAction(page, 'invoice')
-        await expect(page).toHaveURL(/\/a\/books\/invoices\/new/)
+        await expect(page).toHaveURL(bookUrl('invoices/new'))
         await backToDashboard(page)
 
         await openNewMenu(page)
         await newActionItem(page, 'transfer').click()
-        await expect(page).toHaveURL(/\/a\/books\/transfers\/new/)
+        await expect(page).toHaveURL(bookUrl('transfers/new'))
     })
 
     // With 30 shortcuts the Shortcuts section is taller than a phone. The round New button

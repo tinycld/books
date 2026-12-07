@@ -8,6 +8,7 @@ import {
     todayDigits,
 } from './bank-match-helpers'
 import { fakeReadOnlyAccess } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { importReviewStatement } from './for-review-helpers'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import {
@@ -77,7 +78,7 @@ test.describe('reconcile: clear matched', () => {
         await expect(dialog.getByTestId('reconcile-ending-date')).toHaveValue(daysAgo(0))
         await expect(dialog).toContainText(`From ${fileName}. Check them against your statement.`)
         await dialog.getByTestId('reconcile-start-submit').click()
-        await expect(page).toHaveURL(/\/books\/reconcile\/[a-z0-9]{15}\/?$/)
+        await expect(page).toHaveURL(bookUrl('reconcile/[a-z0-9]{15}/?$'))
         const work = await visibleScreen(page, 'reconcile-screen')
 
         const matched = lineRow(page, transferMemo)

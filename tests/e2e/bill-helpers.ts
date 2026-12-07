@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { isPhone } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { openBooksMenu } from './books-report-helpers'
 import { openEntriesList } from './journal-entries-helpers'
@@ -8,9 +9,9 @@ import { recordIdFromUrl } from './record-key-helpers'
 import { visibleTestId } from './sales-receipt-helpers'
 import { pickFromSearchPicker } from './search-picker-helpers'
 
-// A bill's own screen: `books/bills/<id>`, never `books/bills/new`.
-export const BILL_URL = /\/books\/bills\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_BILL_URL = /\/books\/bills\/new(?:[?#].*)?$/
+// A bill's own screen: `…/books/main/bills/<id>`, never `…/books/main/bills/new`.
+export const BILL_URL = bookUrl('bills/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_BILL_URL = bookUrl('bills/new(?:[?#].*)?$')
 
 export type BillTable = 'account_lines' | 'item_lines'
 
@@ -172,9 +173,9 @@ export async function openPurchasesSettings(page: Page) {
     }
     // On a settings route the press pushes a new Settings root and keeps the old screen
     // hidden in the DOM: wait for the push before the rail click.
-    await expect(page).toHaveURL(/\/books\/settings$/)
+    await expect(page).toHaveURL(bookUrl('settings$'))
     await visibleTestId(page, 'books-settings-section-purchases').click()
-    await expect(page).toHaveURL(/\/books\/settings\/purchases$/)
+    await expect(page).toHaveURL(bookUrl('settings/purchases$'))
     // The card is found by its title, then the setting inside it.
     await expect(
         page.getByText(PURCHASES_CARD_TITLE, { exact: true }).filter({ visible: true })

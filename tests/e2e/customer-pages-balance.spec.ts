@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     createCustomer,
     customerPageUrl,
@@ -136,7 +137,7 @@ test.describe('customer-pages: balance and new transaction', () => {
         await expect.poll(() => menuItemIds(page)).toEqual(MENU_ITEMS)
         await expect(page.getByTestId('customer-new-invoice')).toBeFocused()
         await page.keyboard.press('Enter')
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${idS}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${idS}$`))
         await expect(page.getByTestId('form-input-customer')).toContainText(nameS)
 
         // Overdue since 2026-11-02: Open and Overdue both move, on the page kept under the
@@ -156,7 +157,7 @@ test.describe('customer-pages: balance and new transaction', () => {
         // Due today is not overdue.
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${idS}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${idS}$`))
         const secondId = await postNewInvoice(page, {
             rate: '250.00',
             dueDate: await localToday(page),
@@ -263,6 +264,6 @@ test.describe('customer-pages: balance and new transaction', () => {
         await expect(sheet.getByText('New transaction', { exact: true })).toBeVisible()
         await expect.poll(() => menuItemIds(page)).toEqual(MENU_ITEMS)
         await page.getByTestId('customer-new-sales-receipt').click()
-        await expect(page).toHaveURL(new RegExp(`/books/sales-receipts/new\\?customer=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?customer=${id}$`))
     })
 })

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import { tabTo } from './keyboard-helpers'
 import { CHECKING, pickFocusedSelect } from './pay-bills-helpers'
@@ -98,7 +99,7 @@ test.describe('vendor-refund: keyboard create', () => {
 
         // J: the refund's journal entry, the vendor named on both lines.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entry = page.getByTestId('entry-read-only')
         await expect(entry).toBeVisible()
         const names = entry.locator('[data-testid^="entry-line-party-"]')

@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { createAccount, DESKTOP, openChart, PHONE } from './account-register-helpers'
 import { openBanking } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { browserToday, endOfLastMonth } from './books-report-helpers'
 import {
     centsOf,
@@ -220,7 +221,7 @@ async function expectWidgetLinks(page: Page) {
     const bank = widget(page, 'bankAccounts')
     await expect(bank.getByTestId('dashboard-bank-banking')).toHaveAttribute(
         'href',
-        /\/books\/banking$/
+        bookUrl('banking$')
     )
     await expect(bankRows(page).first()).toBeVisible()
     const rowIds = await bankRows(page).evaluateAll(rows =>
@@ -230,12 +231,12 @@ async function expectWidgetLinks(page: Page) {
         const id = testId.slice('dashboard-bank-row-'.length)
         await expect(bank.getByTestId(testId)).toHaveAttribute(
             'href',
-            new RegExp(`/books/accounts/${escapeRegExp(id)}$`)
+            bookUrl(`accounts/${escapeRegExp(id)}$`)
         )
     }
     const reviews = bank.locator('[data-testid^="dashboard-bank-review-"]')
     for (const review of await reviews.all()) {
-        await expect(review).toHaveAttribute('href', /\/books\/banking\?account=/)
+        await expect(review).toHaveAttribute('href', bookUrl('banking\\?account='))
     }
     for (const [id, testId] of [
         ['expenses', 'dashboard-expenses-report'],
@@ -243,7 +244,7 @@ async function expectWidgetLinks(page: Page) {
     ]) {
         const link = widget(page, id).getByTestId(testId)
         if ((await link.count()) > 0)
-            await expect(link).toHaveAttribute('href', /\/books\/reports\//)
+            await expect(link).toHaveAttribute('href', bookUrl('reports/'))
     }
 }
 
@@ -267,7 +268,7 @@ test.describe('dashboard: page and invoices', () => {
         await login(page)
         await navigateToPackage(page, 'books')
         await page.setViewportSize(DESKTOP)
-        await expect(page).toHaveURL(/\/books\/dashboard$/)
+        await expect(page).toHaveURL(bookUrl('dashboard$'))
         await expect(dashboardScreen(page).getByText('Dashboard', { exact: true })).toBeVisible()
         await expect
             .poll(() =>
@@ -290,14 +291,14 @@ test.describe('dashboard: page and invoices', () => {
 
         await page.setViewportSize(DESKTOP)
         await expect(invoicesPart(page, 'unpaid')).toHaveText(MONEY)
-        await expect(invoicesPart(page, 'view')).toHaveAttribute('href', /\/books\/invoices$/)
+        await expect(invoicesPart(page, 'view')).toHaveAttribute('href', bookUrl('invoices$'))
         const aging = invoicesPart(page, 'aging')
         if ((await aging.count()) > 0)
-            await expect(aging).toHaveAttribute('href', /\/books\/reports\//)
+            await expect(aging).toHaveAttribute('href', bookUrl('reports/'))
         const deposit = invoicesPart(page, 'deposit')
         if ((await deposit.count()) > 0) {
             expect(await deposit.evaluate(el => el.tagName)).toBe('A')
-            await expect(deposit).toHaveAttribute('href', /\/books\/deposits\/new$/)
+            await expect(deposit).toHaveAttribute('href', bookUrl('deposits/new$'))
         }
         await expectWidgetLinks(page)
     })
@@ -533,7 +534,7 @@ test.describe('dashboard: widgets', () => {
         const lastDay = endOfLastMonth(today)
         const firstDay = `${lastDay.slice(0, 8)}01`
         await widget(page, 'profitAndLoss').getByTestId('dashboard-pnl-report').click()
-        await expect(page).toHaveURL(/\/books\/reports\/[^/?]+\?/)
+        await expect(page).toHaveURL(bookUrl('reports/[^/?]+\\?'))
         expect(new URL(page.url()).searchParams.get('p-period')).toBe(`${firstDay}..${lastDay}`)
         await expect(page.getByTestId('report-title').filter({ visible: true })).toBeVisible()
 
@@ -744,7 +745,7 @@ test.describe('dashboard: widgets', () => {
             widget(writer, 'profitAndLoss').getByTestId('dashboard-widget-profitAndLoss-action')
         ).toHaveCount(0)
         await widget(writer, 'expenses').getByTestId('dashboard-widget-expenses-action').click()
-        await expect(writer).toHaveURL(/\/books\/expenses\/new$/)
+        await expect(writer).toHaveURL(bookUrl('expenses/new$'))
         await writer.close()
     })
 })
@@ -862,7 +863,7 @@ test.describe('dashboard: customize', () => {
         // dashboard (StackRouter NAVIGATE), so go back to the same, still mounted, instance.
         await openBanking(page)
         await page.goBack()
-        await expect(page).toHaveURL(/\/books\/dashboard\/?$/)
+        await expect(page).toHaveURL(bookUrl('dashboard/?$'))
         await expect(dashboardScreen(page)).toBeVisible()
         await expect(dashboardGrid(page)).toBeVisible()
         await expect(customizeButton(page)).toHaveText('Customize')

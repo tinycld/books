@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { createCustomer, DESKTOP, openBooks, uniqueName } from './customer-form-helpers'
 import { NEW_INVOICE_URL, uniqueMemo } from './invoice-helpers'
 import { PHONE, settleFrames } from './journal-entries-helpers'
@@ -32,7 +33,7 @@ import {
 // - the Android path (no list keys, no browser Back).
 
 const WIDE = { width: 1440, height: 900 }
-const ENTRIES_URL = /\/books\/entries$/
+const ENTRIES_URL = bookUrl('entries$')
 
 function visible(page: Page, testId: string) {
     return page.getByTestId(testId).filter({ visible: true })

@@ -8,6 +8,7 @@ import {
 import { CUSTOMER_IDS, CUSTOMERS } from '~/tinycld/books/lib/customer-form-fixture'
 import { CUSTOMER_BALANCE_SHIPPED_KEY } from '~/tinycld/books/lib/shipped-reports'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     browserToday,
     chooseAsOf,
@@ -69,7 +70,7 @@ import { fakeReadOnlyAccess } from './tax-rates-helpers'
 async function startInvoice(page: Page, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
 }
 
 function openCustomerId(page: Page): Promise<string> {
@@ -426,9 +427,7 @@ test.describe('customer-balance: report', () => {
         await expect(page).toHaveURL(await customerPath(page, second.customerId))
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/invoices/new\\?customer=${second.customerId}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${second.customerId}$`))
         await fillInvoice(page, { dueDate, rate: '600.00' })
         await postInvoice(page)
 

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import {
     DESKTOP,
     filterToVendor,
@@ -40,7 +41,7 @@ async function openPayBillsWithListWidth(page: Page, target: number) {
     await openPayBills(page)
     const viewport = await viewportForListWidth(page, 'pay-bills-open', target)
     await page.goBack()
-    await expect(page).not.toHaveURL(/\/books\/pay-bills/)
+    await expect(page).not.toHaveURL(bookUrl('pay-bills'))
     await page.setViewportSize(viewport)
     await openPayBills(page)
     return viewport

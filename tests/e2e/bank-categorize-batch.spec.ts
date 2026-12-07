@@ -15,6 +15,7 @@ import {
     visibleRow,
     visibleTestId,
 } from './bank-match-helpers'
+import { bookUrl } from './book-path'
 import { voidPostedEntry } from './books-report-helpers'
 
 // Categorize for chosen rows (the selection bar's dialog), the Reviewed tab's Added to
@@ -119,7 +120,7 @@ test.describe('bank-categorize: chosen rows and undo', () => {
         for (const name of names) {
             const inBooks = await inBooksOf(page, name)
             await expect(inBooks).toHaveText(IN_BOOKS_ADDED)
-            await expect(inBooks).toHaveAttribute('href', /books\/entries\/[^/]+$/)
+            await expect(inBooks).toHaveAttribute('href', bookUrl('entries/[^/]+$'))
         }
 
         // The link opens the entry, whose memo is the row's own bank description.

@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage, pressToolbar } from '@tinycld/core/e2e-helpers'
 import { AUDIT_LOG_TITLE } from '~/tinycld/books/lib/audit-log-fixture'
 import { openAuditLog, waitForAuditRow } from './audit-log-helpers'
+import { bookUrl } from './book-path'
 import { createProduct, productIdOf, searchProducts, uniqueName } from './products-services-helpers'
 
 // Record history in core's side panel beside the Audit Log (spec §3 Record history, core
@@ -26,6 +27,13 @@ function markedRows(page: Page) {
 
 function param(page: Page, key: string): string | null {
     return new URL(page.url()).searchParams.get(key)
+}
+
+// The `dr` value is the report row's open target. The server makes it with no book slug
+// (server/report_audit_log.go), and core matches it against the manifest's reportPanels,
+// so it is not a Books URL and has no slug.
+function historyTarget(productId: string): string {
+    return `books/history/books_products/${productId}`
 }
 
 function historyScreen(page: Page) {
@@ -123,7 +131,7 @@ test.describe('audit-log: history panel', () => {
         await expect(recordPanel(page)).toBeVisible()
         await expect.poll(() => panelPlacement(page)).toEqual({ width: 480, beside: true })
         await expect(panelTitle(page)).toHaveText(first.name)
-        expect(param(page, 'dr')).toBe(`books/history/books_products/${first.id}`)
+        expect(param(page, 'dr')).toBe(historyTarget(first.id))
         await expect(firstRow).toHaveAttribute('aria-selected', 'true')
         await expect(markedRows(page)).toHaveCount(1)
 
@@ -135,7 +143,7 @@ test.describe('audit-log: history panel', () => {
         // Another row replaces the history; only that row is marked.
         await secondRow.click()
         await expect(panelTitle(page)).toHaveText(second.name)
-        await expect.poll(() => param(page, 'dr')).toBe(`books/history/books_products/${second.id}`)
+        await expect.poll(() => param(page, 'dr')).toBe(historyTarget(second.id))
         await expect(secondRow).toHaveAttribute('aria-selected', 'true')
         await expect(markedRows(page)).toHaveCount(1)
 
@@ -168,7 +176,7 @@ test.describe('audit-log: history panel', () => {
         await login(page)
         await navigateToPackage(page, 'books')
         const product = await newProduct(page, 'Audit panel full')
-        const historyPath = new RegExp(`/books/history/books_products/${product.id}$`)
+        const historyPath = bookUrl(`history/books_products/${product.id}$`)
 
         await openAuditLog(page)
         const row = await addedRowLink(page, product.name)
@@ -185,9 +193,7 @@ test.describe('audit-log: history panel', () => {
         await page.getByTestId('history-back').filter({ visible: true }).click()
         await expect(recordPanel(page)).toBeVisible()
         await expect(panelTitle(page)).toHaveText(product.name)
-        await expect
-            .poll(() => param(page, 'dr'))
-            .toBe(`books/history/books_products/${product.id}`)
+        await expect.poll(() => param(page, 'dr')).toBe(historyTarget(product.id))
 
         // Below 1360 px the open record covers the report as a page (B3): a back link named
         // by the report's title, and no ✕.

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { openRegister, revealRegisterItem } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { openEntriesList, searchEntries } from './journal-entries-helpers'
 import { expectRecordUrl } from './record-key-helpers'
 import {
@@ -31,7 +32,7 @@ import {
 const REGISTER_CARDS = '[data-testid^="register-card-"]'
 
 function accountIdFromUrl(page: Page): string {
-    const match = /\/books\/accounts\/([^/?#]+)$/.exec(new URL(page.url()).pathname)
+    const match = bookUrl('accounts/([^/?#]+)$').exec(new URL(page.url()).pathname)
     const id = match?.[1]
     if (!id) throw new Error(`Not on a register: ${page.url()}`)
     return id
@@ -43,10 +44,10 @@ test.describe('transfer: entry points', () => {
     }) => {
         await startTransfers(page, PHONE)
         await openRegister(page, 'Business Savings')
-        await expect(page).toHaveURL(/\/books\/accounts\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('accounts/[^/?#]+$'))
         const accountId = accountIdFromUrl(page)
-        const registerUrl = new RegExp(`/books/accounts/${accountId}$`)
-        const fromUrl = new RegExp(`/books/transfers/new\\?from=${accountId}$`)
+        const registerUrl = bookUrl(`accounts/${accountId}$`)
+        const fromUrl = bookUrl(`transfers/new\\?from=${accountId}$`)
 
         const button = page.getByTestId('register-new-transfer')
         await expect(button).toHaveText('Transfer')
@@ -96,7 +97,7 @@ test.describe('transfer: entry points', () => {
             amount: '6.00',
             memo,
         })
-        const editUrl = new RegExp(`/books/transfers/new\\?replaces=${id}$`)
+        const editUrl = bookUrl(`transfers/new\\?replaces=${id}$`)
 
         await page.getByTestId('transfer-view-entry').click()
         await expectRecordUrl(page, 'entries', id)

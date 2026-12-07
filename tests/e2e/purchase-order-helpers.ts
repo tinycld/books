@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { billCellTestId } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { openPurchases, openPurchaseTab, purchaseRow } from './purchase-lists-helpers'
@@ -10,11 +11,11 @@ import { pickFromSearchPicker } from './search-picker-helpers'
 // order a spec changes is made by the spec through the form, with a unique memo, and
 // reopened through search; its number is read from its title.
 
-// The read view of a saved order: `books/purchase-orders/<key>`, never `…/new`.
-export const PURCHASE_ORDER_URL = /\/books\/purchase-orders\/(?!new(?:[?#]|$))[^/?#]+$/
-// The form of a saved order: `books/purchase-orders/<key>?edit=1`.
-export const PURCHASE_ORDER_EDIT_URL = /\/books\/purchase-orders\/(?!new(?:[?#]|$))[^/?#]+\?edit=1$/
-export const NEW_PURCHASE_ORDER_URL = /\/books\/purchase-orders\/new(?:[?#].*)?$/
+// The read view of a saved order: `…/books/main/purchase-orders/<key>`, never `…/new`.
+export const PURCHASE_ORDER_URL = bookUrl('purchase-orders/(?!new(?:[?#]|$))[^/?#]+$')
+// The form of a saved order: `…/books/main/purchase-orders/<key>?edit=1`.
+export const PURCHASE_ORDER_EDIT_URL = bookUrl('purchase-orders/(?!new(?:[?#]|$))[^/?#]+\\?edit=1$')
+export const NEW_PURCHASE_ORDER_URL = bookUrl('purchase-orders/new(?:[?#].*)?$')
 
 export type PurchaseOrderTable = 'account_lines' | 'item_lines'
 
@@ -104,7 +105,7 @@ export async function searchToPurchaseOrder(page: Page, term: string) {
     }
     await expect(selected).toHaveText(ORDER_OPTION)
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/books\/purchase-orders\/(?!new(?:[?#]|$))[^/?#]+/)
+    await expect(page).toHaveURL(bookUrl('purchase-orders/(?!new(?:[?#]|$))[^/?#]+'))
 }
 
 // Reopens an order through the search palette and waits for its visible form or read
@@ -213,8 +214,8 @@ export async function makePurchaseOrder(
 // Copy to bill (purchase order spec §3.7, §3.8), checkpoint 4. The dialog is a core
 // Dialog (a Sheet on a phone): it is found by its test id at both widths.
 
-// The bill form started from an order: `books/bills/new?purchase_order=<id>`.
-export const BILL_FROM_ORDER_URL = /\/books\/bills\/new\?purchase_order=[^&#]+$/
+// The bill form started from an order: `…/books/main/bills/new?purchase_order=<id>`.
+export const BILL_FROM_ORDER_URL = bookUrl('bills/new\\?purchase_order=[^&#]+$')
 
 export function copyToBillDialog(page: Page): Locator {
     return visibleOrderPart(page, 'copy-to-bill-dialog')

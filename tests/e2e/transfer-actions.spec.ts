@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { ENTRIES_SEED } from '../../tinycld/books/lib/journal-entries-fixture'
 import { createAccount, makeAccountInactive, openChart } from './account-register-helpers'
+import { booksPath, bookUrl } from './book-path'
 import { openEntriesList, refuseEntryWrite, searchEntries } from './journal-entries-helpers'
 import { expectNotRecordUrl, expectRecordUrl } from './record-key-helpers'
 import {
@@ -147,7 +148,7 @@ test.describe('transfer: actions', () => {
         // E is the read view's Edit key; the correction form opens with "Transfer from" focused.
         await expect(page.getByTestId('entry-edit')).toBeVisible()
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/transfers/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`transfers/new\\?replaces=${id}$`))
         await expect(page.getByTestId('transfer-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('transfer-from')).toBeFocused()
         await expect(page.getByTestId('transfer-replace-note')).toHaveText(
@@ -181,7 +182,7 @@ test.describe('transfer: actions', () => {
             .filter({ hasNotText: /reversal/i })
         await expect(seeded).toHaveCount(1)
         const entryId = await idFromTestId(seeded, 'entries-row-')
-        await pushPath(page, `/a/books/transfers/new?replaces=${entryId}`)
+        await pushPath(page, booksPath(`transfers/new?replaces=${entryId}`))
         const cannotEdit = page.getByTestId('transfer-cannot-edit')
         await expect(cannotEdit).toContainText('This transfer cannot be edited')
         await expect(cannotEdit.getByTestId('entry-back')).toBeVisible()

@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { shortDay } from '@tinycld/core/reports/lib/dates'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { reportSnapshot, snapshotWhen } from './books-report-helpers'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import {
@@ -32,9 +33,7 @@ function figure(text: string | undefined): string {
 }
 
 function reportUrlOf(reconciliationId: string): RegExp {
-    return new RegExp(
-        `/a/books/reports/[a-z0-9]{15}\\?(?:.*&)?p-statement=${reconciliationId}(?:&|$)`
-    )
+    return bookUrl(`reports/[a-z0-9]{15}\\?(?:.*&)?p-statement=${reconciliationId}(?:&|$)`)
 }
 
 test.describe('reconciliation-report: report', () => {
@@ -158,7 +157,7 @@ test.describe('reconciliation-report: report', () => {
         const label = page.getByTestId(`report-row-${line.id}`)
         await expect(label).toHaveRole('link')
         await label.click()
-        await expect(page).toHaveURL(/\/books\/entries\/(?!new$)[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/(?!new$)[^/?#]+$'))
         // postDatedEntry left the read view of this same entry mounted, hidden, in the
         // Journal Entries stack (lessons 5 and 38).
         await expect(page.getByTestId('entry-detail-memo').filter({ visible: true })).toContainText(

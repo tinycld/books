@@ -9,6 +9,7 @@ import {
     revealRegisterItem,
 } from './account-register-helpers'
 import { bankCard, connectAccount, fakeReadOnlyAccess, openBanking } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { ACCOUNT_LABELS, postedEntryNumber } from './journal-entries-helpers'
 import {
     accountIdOf,
@@ -38,7 +39,7 @@ import { visibleScreen } from './screen-helpers'
 // its own, and reads only the date-free header of the seeded reconciliations of 1010 Business
 // Savings.
 
-const WORK_URL = /\/books\/reconcile\/[a-z0-9]{15}\/?$/
+const WORK_URL = bookUrl('reconcile/[a-z0-9]{15}/?$')
 
 async function signIn(page: Page): Promise<void> {
     await login(page)
@@ -156,7 +157,7 @@ test.describe('reconcile: register and entry points', () => {
 
         // With a reconciliation in progress the button opens it, with no dialog.
         await visible(page, 'register-reconcile').click()
-        await expect(page).toHaveURL(new RegExp(`/books/reconcile/${reconciliationId}/?$`))
+        await expect(page).toHaveURL(bookUrl(`reconcile/${reconciliationId}/?$`))
         await visibleScreen(page, 'reconcile-screen')
         await expect(page.getByTestId('reconcile-start-dialog')).toHaveCount(0)
         await finishReconciliation(page)

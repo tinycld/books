@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { rangeWords } from '@tinycld/core/reports/lib/dates'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { TAX_IDS, TAX_RATE_ROWS } from '../../tinycld/books/lib/tax-rates-fixture'
+import { bookUrl } from './book-path'
 import {
     browserToday,
     choosePeriod,
@@ -122,7 +123,7 @@ async function memoNumberOf(page: Page) {
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId(item).click()
-    await expect(page).toHaveURL(new RegExp(`/books/${path}/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
 }
 
 // `openCustomer` ends on the Details tab: open the Transactions tab and wait for it.
@@ -331,7 +332,7 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         await expect(page.getByTestId('form-input-memo')).toHaveValue('')
         await expect(page.getByTestId('credit-memo-title')).toHaveText('New credit memo')
         await expect(page).toHaveURL(
-            new RegExp(`/books/credit-memos/new\\?(?:[^#]*&)?customer=${customerId}(?:&|$)`)
+            bookUrl(`credit-memos/new\\?(?:[^#]*&)?customer=${customerId}(?:&|$)`)
         )
         await expect(page.getByTestId('form-input-customer')).toContainText(name)
 

@@ -29,6 +29,7 @@ import {
     pickBillVendor,
     searchToBill,
 } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { searchToExpense } from './expense-helpers'
 import { DESKTOP, openInvoiceBySearch, uniqueMemo } from './invoice-helpers'
 import { isDisabled } from './record-form-helpers'
@@ -751,7 +752,7 @@ test.describe('attachments: correction moves files', () => {
 
         // Edit: the correction lists the original's file under "From Bill <n>", with no Remove.
         await page.getByTestId('bill-read-edit').filter({ visible: true }).click()
-        await expect(page).toHaveURL(/\/books\/bills\/new\?replaces=/)
+        await expect(page).toHaveURL(bookUrl('bills/new\\?replaces='))
         const section = formSection(page, 'bill')
         await expect(section.getByTestId('bill-attachments-from')).toHaveText(`From Bill ${number}`)
         await expect(attachmentRow(page, 'bill', 'orig.pdf')).toBeVisible()

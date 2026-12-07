@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { openOtherBooksPage } from './journal-entries-helpers'
 import { exactText, type RecordKind, recordFormHelpers } from './record-form-helpers'
 
@@ -124,7 +125,7 @@ export function purchasesSwitch(page: Page) {
 // The list alone proves nothing on desktop, where it stays mounted under the record page
 // while the save is in flight.
 export async function expectSavedToList(page: Page) {
-    await expect(page).toHaveURL(/\/books\/products$/)
+    await expect(page).toHaveURL(bookUrl('products$'))
     await expect(page.getByTestId('products-list')).toBeVisible()
 }
 

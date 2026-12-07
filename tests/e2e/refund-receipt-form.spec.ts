@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
+import { booksPath, bookUrl } from './book-path'
 import { batchWriteIndex } from './document-batch-helpers'
 import { lineCellTestId, localToday, uniqueMemo } from './invoice-helpers'
 import { refuseBatchOperation } from './journal-entries-helpers'
@@ -116,7 +117,7 @@ test.describe('refund-receipt-form: form and read view', () => {
 
         // E opens the correction; a changed rate posts under the same number.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/refund-receipts/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?replaces=${id}$`))
         await expect(page.getByTestId('refund-receipt-title')).toHaveText(`Edit ${number}`)
         const correctionRow = await refundLineRowId(page, 0)
         await page.getByTestId(lineCellTestId(correctionRow, 'rate')).fill('120')
@@ -132,7 +133,7 @@ test.describe('refund-receipt-form: form and read view', () => {
 
         // The original (a walk-in has no customer, so search does not list it) is void and
         // names its correction.
-        await pushPath(page, `/a/books/refund-receipts/${id}`)
+        await pushPath(page, booksPath(`refund-receipts/${id}`))
         await expectRecordUrl(page, 'refund-receipts', id)
         await expect(visibleTestId(page, 'refund-receipt-badge')).toHaveText('Void')
         await expect(visibleTestId(page, 'refund-receipt-replaced-by')).toHaveText(
@@ -142,7 +143,7 @@ test.describe('refund-receipt-form: form and read view', () => {
         // C: a new draft with the same line and Refund from, today's date, no reference
         // and no memo.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/books/refund-receipts/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?copy=${id}$`))
         await expect(page.getByTestId('refund-receipt-title')).toHaveText('New refund receipt')
         const copyRow = await refundLineRowId(page, 0)
         await expect(page.getByTestId(lineCellTestId(copyRow, 'product'))).toContainText(
@@ -159,9 +160,9 @@ test.describe('refund-receipt-form: form and read view', () => {
         // read view, so Back goes to the screen below it); the original's Replaced by link
         // opens the correction.
         await page.keyboard.press('Escape')
-        await expect(page).not.toHaveURL(/\/books\/refund-receipts\/new\?copy=/)
+        await expect(page).not.toHaveURL(bookUrl('refund-receipts/new\\?copy='))
         await expect(page.getByTestId('discard-dialog')).toHaveCount(0)
-        await pushPath(page, `/a/books/refund-receipts/${id}`)
+        await pushPath(page, booksPath(`refund-receipts/${id}`))
         await expectRecordUrl(page, 'refund-receipts', id)
         await visibleTestId(page, 'refund-receipt-replaced-by').click()
         await expectRecordUrl(page, 'refund-receipts', correctionId)
@@ -321,7 +322,7 @@ test.describe('refund-receipt-form: form and read view', () => {
         await expectRecordUrl(page, 'refund-receipts', id)
         await page.getByTestId('discard-confirm').click()
         await expect(discard).toHaveCount(0)
-        await expect(page).not.toHaveURL(/\/books\/refund-receipts\//)
+        await expect(page).not.toHaveURL(bookUrl('refund-receipts/'))
         await expect(visibleTestId(page, 'entries-screen')).toBeVisible()
 
         // A fresh page with the refund's read refused: the load error with Retry.

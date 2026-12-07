@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { accountItem, DESKTOP, openChart, PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { NEW_ESTIMATE_URL, openNewEstimate } from './estimate-helpers'
 import { lineCellTestId, NEW_INVOICE_URL, openNewInvoice, uniqueMemo } from './invoice-helpers'
 import { tabTo } from './keyboard-helpers'
@@ -221,7 +222,7 @@ test.describe('sales-receipt-form: settings and keyboard', () => {
 
         // ⌘⇧↵ posts and opens a fresh form with Customer focused.
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
-        await expect(page).toHaveURL(/\/books\/sales-receipts\/new\?fresh=/)
+        await expect(page).toHaveURL(bookUrl('sales-receipts/new\\?fresh='))
         await expect(page.getByTestId('sales-receipt-title')).toHaveText('New sales receipt')
         await expect(customer).toBeFocused()
         await expect(page.getByTestId('form-input-memo')).toHaveValue('')
@@ -253,7 +254,7 @@ test.describe('sales-receipt-form: settings and keyboard', () => {
         // `c` copies it, with Customer focused.
         const id = await salesReceiptIdFromUrl(page)
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/books/sales-receipts/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copy=${id}$`))
         await expect(customer).toBeFocused()
     })
 
@@ -278,7 +279,7 @@ test.describe('sales-receipt-form: settings and keyboard', () => {
 
         // From here on, keys only.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/sales-receipts/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?replaces=${id}$`))
         await expect(page.getByTestId('sales-receipt-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('form-input-customer')).toBeFocused()
         await tabTo(page, page.getByTestId('sales-receipt-edit-address'))
@@ -307,7 +308,7 @@ test.describe('sales-receipt-form: settings and keyboard', () => {
 
         // `j` opens its journal entry.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         await expect(page.getByTestId('entry-detail-type')).toContainText('Sales receipt')
 
         // The search palette reaches the original, now void and replaced.
@@ -452,7 +453,7 @@ test.describe('sales-receipt-form: settings and keyboard', () => {
 
         // Copy starts with the source's message, not the current default.
         await page.getByTestId('sales-receipt-read-copy').click()
-        await expect(page).toHaveURL(new RegExp(`/books/sales-receipts/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copy=${id}$`))
         await expect(page.getByTestId('sales-receipt-title')).toHaveText('New sales receipt')
         await expect(message).toHaveValue(first)
     })

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { waitForEmailTo } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import {
     afterNextFrames,
     createCustomer,
@@ -167,7 +168,7 @@ test.describe('email-share: send from a form', () => {
         const customer = await customerWithEmail(page, 'Post send')
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customer.id}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customer.id}$`))
         await page.getByTestId('form-input-memo').fill(uniqueMemo('Post and send'))
         await fillInvoice(page, { dueDate: await localDay(page, 30), rate: '180.00' })
 

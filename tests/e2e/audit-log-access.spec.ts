@@ -9,6 +9,7 @@ import {
     postInvoiceFor,
     waitForAuditRow,
 } from './audit-log-helpers'
+import { booksPath } from './book-path'
 import { collaboratorLevel, type Level, setCollaboratorLevel } from './books-access-helpers'
 import { openBooksReports } from './books-report-helpers'
 import { createCustomer, openCustomer } from './customer-form-helpers'
@@ -109,11 +110,13 @@ test.describe('audit-log: access (collaborator level)', () => {
             title: `Invoice ${invoice.number}`,
         })
 
-        // Level None: a pasted link to the entry's history shows the no-access state.
+        // Level None: a pasted link to the entry's history shows no access. The link now
+        // carries the book, and at None the reader cannot read that book, so the history
+        // screen never mounts: core's package denial covers Books, with the book's
+        // cannot-open frame beneath it.
         await setCollaboratorLevel(page, 'none')
-        await view.goto(`/a/books/history/books_journal_entries/${entryId}`)
-        await expect(view.getByTestId('history-no-access')).toHaveText(
-            "You need Books access to see a record's history."
-        )
+        await view.goto(booksPath(`history/books_journal_entries/${entryId}`))
+        await expect(view.getByTestId('pkg-access-denied')).toBeVisible()
+        await expect(view.getByTestId('history-screen')).toHaveCount(0)
     })
 })

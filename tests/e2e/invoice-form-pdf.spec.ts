@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
+import { bookUrl } from './book-path'
 import { openNewInvoice, pickInvoiceCustomer, pickLineProduct, uniqueMemo } from './invoice-helpers'
 
 // The PDF view tab (spec §3.7): what it shows before the first save, after a refused
@@ -17,8 +18,8 @@ function seededNames() {
     return { customer: customer.display_name, product: product.name }
 }
 
-// A saved draft's PDF tab: `books/invoices/<id>?tab=pdf`.
-const DRAFT_PDF_URL = /\/books\/invoices\/(?!new[?#/]|new$)[^/?#]+\?tab=pdf$/
+// A saved draft's PDF tab: `…/books/main/invoices/<id>?tab=pdf`.
+const DRAFT_PDF_URL = bookUrl('invoices/(?!new[?#/]|new$)[^/?#]+\\?tab=pdf$')
 
 test.describe('invoice-form: pdf', () => {
     test('the PDF tab shows the saved invoice', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     openPurchases,
     pickPurchaseVendor,
@@ -146,7 +147,7 @@ test.describe('purchase-lists: keys', () => {
         // N on Bills opens a new bill.
         await pressTab(page, '2', 'bills')
         await page.keyboard.press('n')
-        await expect(page).toHaveURL(/\/books\/bills\/new(?:[?#].*)?$/)
+        await expect(page).toHaveURL(bookUrl('bills/new(?:[?#].*)?$'))
         await expect(visible(page, 'bill-form')).toBeVisible()
 
         // Back on the list, Enter opens the focused row's document.

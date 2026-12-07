@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { nameOnDraftLine } from './journal-entries-helpers'
 import {
     chooseFromMenu,
@@ -58,7 +59,7 @@ const NOT_FOUND = "This vendor doesn't exist or was removed"
 async function expectListShown(page: Page) {
     await expect(page.getByTestId('vendors-list')).toBeVisible()
     await expect(vendorSurface(page)).toBeHidden()
-    await expect(page).toHaveURL(/\/books\/vendors$/)
+    await expect(page).toHaveURL(bookUrl('vendors$'))
 }
 
 test.describe('vendor-form: inactive and delete', () => {

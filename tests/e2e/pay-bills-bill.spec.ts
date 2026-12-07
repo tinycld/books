@@ -8,6 +8,7 @@ import {
     openNewBill,
     pickBillVendor,
 } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import {
     BILL_PAYMENT_URL,
@@ -88,7 +89,7 @@ test.describe('pay-bills: bill balance and Pay bill', () => {
 
         // P: Pay Bills with this bill paid in full and its vendor filtered.
         await page.keyboard.press('p')
-        await expect(page).toHaveURL(new RegExp(`/books/pay-bills\\?bill=${bill.id}$`))
+        await expect(page).toHaveURL(bookUrl(`pay-bills\\?bill=${bill.id}$`))
         await expect(page.getByTestId('pay-bills-vendor-filter')).toContainText(vendor.name)
         await expect(payBillsRowAmount(page, bill.id)).toHaveValue('500.00')
 
@@ -102,7 +103,7 @@ test.describe('pay-bills: bill balance and Pay bill', () => {
         await expectRecordUrl(page, 'bills', bill.id)
         await expect(shown(page, 'bill-read-only')).toBeVisible()
         await page.keyboard.press('p')
-        await expect(page).toHaveURL(new RegExp(`/books/pay-bills\\?bill=${bill.id}$`))
+        await expect(page).toHaveURL(bookUrl(`pay-bills\\?bill=${bill.id}$`))
         await expect(payBillsRowAmount(page, bill.id)).toHaveValue('500.00')
 
         // A part payment of 200.00.

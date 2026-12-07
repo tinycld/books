@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { DESKTOP, openBooks, PHONE } from './customer-form-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
 import { customerWithInvoices } from './receive-payment-helpers'
@@ -34,7 +35,7 @@ import {
 //   phone runs).
 
 const INVOICES_RECORDS = '**/api/collections/books_invoices/records'
-const ENTRY_URL = /\/books\/entries\/(?!new$)[^/?#]+$/
+const ENTRY_URL = bookUrl('entries/(?!new$)[^/?#]+$')
 
 function visible(page: Page, testId: string) {
     return page.getByTestId(testId).filter({ visible: true })

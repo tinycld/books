@@ -1,13 +1,14 @@
 import { expect, type Page } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
 import { pickFromSearchPicker } from './search-picker-helpers'
 
-// An expense's own screen: `books/expenses/<id>`, never `books/expenses/new`.
-export const EXPENSE_URL = /\/books\/expenses\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_EXPENSE_URL = /\/books\/expenses\/new(?:[?#].*)?$/
+// An expense's own screen: `…/books/main/expenses/<id>`, never `…/books/main/expenses/new`.
+export const EXPENSE_URL = bookUrl('expenses/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_EXPENSE_URL = bookUrl('expenses/new(?:[?#].*)?$')
 
 export type ExpenseTable = 'account_lines' | 'item_lines'
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { shown } from './pay-bills-helpers'
 import { openVendorCreditBySearch } from './vendor-credit-helpers'
 import { openBooks, refundCell, vendorWithCredits } from './vendor-refund-helpers'
@@ -11,7 +12,7 @@ import { openBooks, refundCell, vendorWithCredits } from './vendor-refund-helper
 // then opens at 390 × 844.
 
 function refundFormUrl(vendorId: string, creditId: string): RegExp {
-    return new RegExp(`/books/vendor-refunds/new\\?vendor=${vendorId}&credit=${creditId}$`)
+    return bookUrl(`vendor-refunds/new\\?vendor=${vendorId}&credit=${creditId}$`)
 }
 
 test.describe('vendor-refund: vendor credit phone', () => {

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     createCustomer,
     customerPath,
@@ -98,7 +99,7 @@ async function parentAndSubCustomer(page: Page) {
     await expect(page.getByTestId('customer-parent')).toContainText(parent.name)
     await page.getByTestId('customer-save').click()
     await expect(page).toHaveURL(
-        /\/books\/customers\/(?!new(\?|$))([a-z0-9]{15}|[A-Z0-9][A-Z0-9-]{1,14})(\?|$)/
+        bookUrl('customers/(?!new(\\?|$))([a-z0-9]{15}|[A-Z0-9][A-Z0-9-]{1,14})(\\?|$)')
     )
     await expect(page.getByTestId('customer-title')).toHaveText(sub.name)
     sub.id = await customerIdFromUrl(page)
@@ -111,7 +112,7 @@ async function parentAndSubCustomer(page: Page) {
 async function newInvoiceFromCustomerPage(page: Page, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
 }
 
 // The open customer page's posted invoice (150.00, due today) and draft invoice, each with

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { accountItem, DESKTOP, isPhone, openChart } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { openBooksMenu } from './books-report-helpers'
 import { lineCellTestId } from './invoice-helpers'
@@ -8,9 +9,9 @@ import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
 import { pickFromSearchPicker } from './search-picker-helpers'
 
-// A sales receipt's own screen: `books/sales-receipts/<id>`, never `.../new`.
-export const SALES_RECEIPT_URL = /\/books\/sales-receipts\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_SALES_RECEIPT_URL = /\/books\/sales-receipts\/new(?:[?#].*)?$/
+// A sales receipt's own screen: `…/books/main/sales-receipts/<id>`, never `.../new`.
+export const SALES_RECEIPT_URL = bookUrl('sales-receipts/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_SALES_RECEIPT_URL = bookUrl('sales-receipts/new(?:[?#].*)?$')
 
 export async function salesReceiptIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'sales-receipts')
@@ -124,9 +125,9 @@ export async function openSalesSettings(page: Page) {
     // On a settings route the press pushes a new Settings root and keeps the old screen
     // hidden in the DOM; a rail click before the push lands resolves to the old screen's
     // hidden row and waits on it until timeout.
-    await expect(page).toHaveURL(/\/books\/settings$/)
+    await expect(page).toHaveURL(bookUrl('settings$'))
     await visibleTestId(page, 'books-settings-section-sales').click()
-    await expect(page).toHaveURL(/\/books\/settings\/sales$/)
+    await expect(page).toHaveURL(bookUrl('settings/sales$'))
     await expect(visibleTestId(page, 'books-settings-sales-deposit')).toBeVisible()
 }
 
@@ -189,13 +190,13 @@ export async function setDefaultMessage(page: Page, text: string) {
 // Back out of Settings to the screen it was opened from (same-document history moves,
 // no page load), so the next helper starts where it would without the detour.
 export async function leaveSettings(page: Page) {
-    const inSettings = () => /\/books\/settings(\/|$)/.test(new URL(page.url()).pathname)
+    const inSettings = () => bookUrl('settings(/|$)').test(new URL(page.url()).pathname)
     for (let step = 0; step < 4 && inSettings(); step++) {
         const from = page.url()
         await page.goBack()
         await expect(page).not.toHaveURL(from)
     }
-    await expect(page).not.toHaveURL(/\/books\/settings(\/|$)/)
+    await expect(page).not.toHaveURL(bookUrl('settings(/|$)'))
 }
 
 const UNDEPOSITED_FUNDS = 'Undeposited funds'

@@ -2,6 +2,7 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 import { waitForEmailTo } from '@tinycld/core/e2e-helpers'
 import { UNKNOWN_INVOICE_TOKEN } from '../../tinycld/books/lib/email-share-fixture'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { DESKTOP, openBooks } from './customer-form-helpers'
 import {
     copyInvoiceLink,
@@ -219,7 +220,7 @@ test.describe('email-share: public invoice page', () => {
 
         // Edit the posted invoice and post the correction (it keeps the number).
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?replaces=${oldId}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?replaces=${oldId}$`))
         const rowId = await lineRowId(page, 0)
         await page.getByTestId(lineCellTestId(rowId, 'quantity')).fill('2')
         await page.getByTestId('invoice-post').click()

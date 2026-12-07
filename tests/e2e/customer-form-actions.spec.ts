@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import {
     chooseFromMenu,
     closeMenu,
@@ -89,7 +90,7 @@ async function openDeleteDialog(page: Page, id: string) {
 async function expectListShown(page: Page) {
     await expect(page.getByTestId('customers-list')).toBeVisible()
     await expect(customerSurface(page)).toBeHidden()
-    await expect(page).toHaveURL(/\/books\/customers$/)
+    await expect(page).toHaveURL(bookUrl('customers$'))
 }
 
 // The open button takes Enter and Space on web: the customer opens, then Back returns to
@@ -147,7 +148,7 @@ test.describe('customer-form: inactive and delete', () => {
 
             await menuItem(page, 'add-sub').click()
             await expect(customerSurface(page)).toBeVisible()
-            const newSubUrl = new RegExp(`/books/customers/new\\?parent=${parentId}$`)
+            const newSubUrl = bookUrl(`customers/new\\?parent=${parentId}$`)
             await expect(page).toHaveURL(newSubUrl)
             await expect(title).toHaveText('New sub-customer')
             await expect(parentPicker).toContainText(parentName)

@@ -18,6 +18,7 @@ import {
     visibleTestId,
 } from './bank-match-helpers'
 import { BANKING_PHONE, fakeReadOnlyAccess } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { openReviewTab } from './for-review-helpers'
 import { tabTo } from './keyboard-helpers'
 import { uniqueMemo } from './transfer-helpers'
@@ -445,7 +446,7 @@ test.describe('bank-categorize: drawer', () => {
         const dropboxId = await reviewRowId(dropbox)
         const inBooks = await inBanking(page, `bank-review-inbooks-${dropboxId}`)
         await expect(inBooks).toHaveText(/^Added · Journal entry \S+$/)
-        await expect(inBooks).toHaveAttribute('href', /books\/entries\/[^/]+$/)
+        await expect(inBooks).toHaveAttribute('href', bookUrl('entries/[^/]+$'))
         await dropbox.getByText(DROPBOX, { exact: true }).click()
         await expect(drawerShows(page, DROPBOX)).toBeVisible()
         await expect(page.getByTestId('bank-added-section')).toBeVisible()

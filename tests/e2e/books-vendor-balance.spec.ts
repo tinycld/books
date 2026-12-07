@@ -15,6 +15,7 @@ import { apVendorWithBill, filterToVendors, payPartOfBill } from './ap-aging-hel
 import { freshPageWithReports } from './ar-aging-helpers'
 import { fakeReadOnlyAccess } from './banking-helpers'
 import { BILL_URL } from './bill-helpers'
+import { bookUrl } from './book-path'
 import {
     browserToday,
     chooseAsOf,
@@ -406,7 +407,7 @@ test.describe('vendor-balance: entry points and phone rows', () => {
             .toBe(true)
         await balance.click()
         await expect(page.getByTestId('report-screen')).toBeVisible()
-        await expect(page).toHaveURL(/\/a\/books\/reports\//)
+        await expect(page).toHaveURL(bookUrl('reports/'))
         await expect(
             page.getByTestId('report-document-title').filter({ visible: true })
         ).toHaveText(VENDOR_BALANCE_TITLE)

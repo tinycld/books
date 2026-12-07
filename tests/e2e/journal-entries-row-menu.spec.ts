@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { ENTRIES_SEED } from '../../tinycld/books/lib/journal-entries-fixture'
+import { booksPath, bookUrl } from './book-path'
 import {
     ACCOUNT_LABELS,
     createDraftEntry,
@@ -68,7 +69,7 @@ async function itemId(item: Locator) {
 
 // The id of the entry the page is on, or '' off a saved entry (the list, a new form).
 async function entryIdOf(page: Page) {
-    if (!/\/books\/entries\/(?!new$)[^/]+$/.test(new URL(page.url()).pathname)) return ''
+    if (!bookUrl('entries/(?!new$)[^/]+$').test(new URL(page.url()).pathname)) return ''
     return recordIdFromUrl(page, 'entries')
 }
 
@@ -142,15 +143,10 @@ async function hopTo(page: Page, path: string) {
     }, path)
 }
 
-function booksPath(page: Page, rest: string) {
-    const pathname = new URL(page.url()).pathname
-    return `${pathname.slice(0, pathname.indexOf('/entries'))}/${rest}`
-}
-
 // Leaves the list in-app (no page load) for another Books route, then comes back.
 async function leaveAndReturn(page: Page) {
-    const entriesPath = booksPath(page, 'entries')
-    await hopTo(page, booksPath(page, 'accounts'))
+    const entriesPath = booksPath('entries')
+    await hopTo(page, booksPath('accounts'))
     await expect(page.getByTestId('account-search')).toBeVisible()
     await expect(page.getByTestId('entries-screen')).toHaveCount(0)
     await hopTo(page, entriesPath)

@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { hubRow } from '@tinycld/core/e2e-helpers'
 import { AUDIT_LOG_TITLE } from '~/tinycld/books/lib/audit-log-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '~/tinycld/books/lib/products-services-fixture'
+import { bookUrl } from './book-path'
 import { openBooksReports } from './books-report-helpers'
 import {
     INVOICE_URL,
@@ -104,7 +105,7 @@ export async function waitForAuditRow(
 
 // Waits for the row with this record and event, presses its Date changed link (the row's
 // label, core `report-row-<row id>`) and waits for the record's history as a screen:
-// `history-screen` on top and the URL `books/history/<collection>/<id>`.
+// `history-screen` on top and the URL `…/books/main/history/<collection>/<id>`.
 export async function openHistoryFromRow(
     page: Page,
     match: { record: string; event: string }
@@ -112,7 +113,7 @@ export async function openHistoryFromRow(
     const row = await waitForAuditRow(page, match)
     await page.getByTestId(`report-row-${row.id}`).click()
     await expect(page.getByTestId('history-screen').filter({ visible: true })).toBeVisible()
-    await expect(page).toHaveURL(/\/books\/history\/books_[a-z_]+\/[a-z0-9]{15}$/)
+    await expect(page).toHaveURL(bookUrl('history/books_[a-z_]+/[a-z0-9]{15}$'))
 }
 
 // Opens the shown More trigger of a record screen (a covered screen stays mounted, hidden)
@@ -127,14 +128,14 @@ export async function openMoreMenu(page: Page, moreTestId: string): Promise<Loca
 }
 
 // Presses the open More menu's Audit history row and waits for the record's history as
-// its own screen: the URL `books/history/<collection>/<id>` and, when given, its title.
+// its own screen: the URL `…/books/main/history/<collection>/<id>` and, when given, its title.
 export async function openHistoryFromMore(
     page: Page,
     historyTestId: string,
     record: { collection: string; id: string; title?: string }
 ): Promise<void> {
     await page.getByTestId(historyTestId).click()
-    await expect(page).toHaveURL(new RegExp(`/books/history/${record.collection}/${record.id}$`))
+    await expect(page).toHaveURL(bookUrl(`history/${record.collection}/${record.id}$`))
     await expect(page.getByTestId('history-screen').filter({ visible: true })).toBeVisible()
     if (record.title === undefined) return
     await expect(page.getByTestId('history-title').filter({ visible: true })).toHaveText(
@@ -167,7 +168,7 @@ export async function postInvoiceFor(
 // The id of the record whose screen is open, read from the URL's last segment: the
 // record's id, or the URL key of a document or an entry (record-key-helpers.ts).
 export async function openRecordId(page: Page): Promise<string> {
-    const match = /\/books\/([^/]+)\/([^/?#]+)$/.exec(new URL(page.url()).pathname)
+    const match = bookUrl('([^/]+)/([^/?#]+)$').exec(new URL(page.url()).pathname)
     const route = match?.[1]
     const id = match?.[2]
     if (!route || !id) throw new Error(`no record id at the end of ${page.url()}`)
@@ -188,7 +189,7 @@ export async function expectPhoneMoreHistory(
     await expect(items).toHaveText([...more.before, /Audit history/])
     await openHistoryFromMore(page, more.history, record)
     await page.getByTestId('history-back').filter({ visible: true }).click()
-    await expect(page).not.toHaveURL(/\/books\/history\//)
+    await expect(page).not.toHaveURL(bookUrl('history/'))
     await page.setViewportSize(WIDE)
 }
 

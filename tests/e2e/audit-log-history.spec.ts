@@ -13,6 +13,7 @@ import {
     postInvoiceFor,
     waitForAuditRow,
 } from './audit-log-helpers'
+import { bookUrl } from './book-path'
 import { browserToday } from './books-report-helpers'
 import { createCustomer } from './customer-form-helpers'
 import { uniqueMemo } from './invoice-helpers'
@@ -96,7 +97,7 @@ test.describe('audit-log: record history', () => {
         await openAuditLog(page)
         const changed = await waitForAuditRow(page, { record: renamed, event: 'Changed' })
         await openHistoryFromRow(page, { record: renamed, event: 'Changed' })
-        await expect(page).toHaveURL(new RegExp(`/books/history/books_products/${id}$`))
+        await expect(page).toHaveURL(bookUrl(`history/books_products/${id}$`))
         await expect(page.getByTestId('history-back')).toBeVisible()
         await expect(page.getByTestId('history-type')).toHaveText('Product or service')
         await expect(page.getByTestId('history-title')).toHaveText(renamed)
@@ -127,7 +128,7 @@ test.describe('audit-log: record history', () => {
         const open = page.getByTestId('history-open')
         await expect(open).toHaveText('Open product or service')
         await open.click()
-        await expect(page).toHaveURL(new RegExp(`/books/products/${id}`))
+        await expect(page).toHaveURL(bookUrl(`products/${id}`))
         await expect(productSurface(page)).toBeVisible()
     })
 
@@ -147,7 +148,7 @@ test.describe('audit-log: record history', () => {
 
         await openAuditLog(page)
         await openHistoryFromRow(page, { record: name, event: 'Deleted' })
-        await expect(page).toHaveURL(new RegExp(`/books/history/books_products/${id}$`))
+        await expect(page).toHaveURL(bookUrl(`history/books_products/${id}$`))
         await expect(page.getByTestId('history-deleted')).toHaveText(
             `This record was deleted on ${shortDay(today)}.`
         )
@@ -193,7 +194,7 @@ test.describe('audit-log: record history', () => {
             record: `1000:Business Checking debit ${first}`,
             event: 'Added',
         })
-        await expect(page).toHaveURL(new RegExp(`/books/history/books_journal_entries/${entryId}$`))
+        await expect(page).toHaveURL(bookUrl(`history/books_journal_entries/${entryId}$`))
         await expect(page.getByTestId('history-title')).toHaveText(title)
 
         const events = historyEvents(page)

@@ -23,6 +23,7 @@ import {
     SALES_TAX_LIABILITY_TO,
 } from '~/tinycld/books/lib/sales-tax-liability-fixture'
 import { isPhone, swipeFromLeftEdge } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { fillLine, type LineInput, openNewEntry, postOpenEntry } from './journal-entries-helpers'
 
@@ -142,7 +143,7 @@ export { swipeFromLeftEdge }
 export async function openBooksMenu(page: Page): Promise<void> {
     // ActivePkgSync closes the drawer on every route change, so the swipe waits for
     // the Books index redirect to settle and for the drawer's mount.
-    await expect(page).toHaveURL(/\/a\/books\/\w/)
+    await expect(page).toHaveURL(bookUrl('\\w'))
     const panel = page.getByTestId('mobile-drawer-panel')
     await panel.waitFor({ state: 'attached' })
     await swipeFromLeftEdge(page)

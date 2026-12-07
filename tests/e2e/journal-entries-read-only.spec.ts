@@ -10,6 +10,7 @@ import {
     revealRegisterItem,
     showListsHub,
 } from './account-register-helpers'
+import { booksPath } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { searchEntries } from './journal-entries-helpers'
 import {
@@ -323,7 +324,7 @@ test.describe('journal-entries: read-only view (desktop)', () => {
         await page.evaluate(url => {
             window.history.pushState({}, '', url)
             window.dispatchEvent(new PopStateEvent('popstate'))
-        }, '/a/books/entries/doesnotexist0000')
+        }, booksPath('entries/doesnotexist0000'))
 
         await expect(page.getByTestId('entry-not-found')).toContainText('This entry does not exist')
         await page.getByTestId('entry-back').click()

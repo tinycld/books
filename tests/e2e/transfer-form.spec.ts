@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { openEntriesList } from './journal-entries-helpers'
 import { newActionItem, newActionTestId, openNewMenu } from './new-menu-helpers'
 import { expectNotRecordUrl, expectRecordUrl } from './record-key-helpers'
@@ -73,7 +74,7 @@ test.describe('transfer: form', () => {
         ).toHaveAttribute('data-testid', newActionTestId('transfer'))
         await item.click()
 
-        await expect(page).toHaveURL(/\/books\/transfers\/new$/)
+        await expect(page).toHaveURL(bookUrl('transfers/new$'))
         const form = page.getByTestId('transfer-form')
         await expect(page.getByTestId('transfer-title')).toHaveText('New transfer')
 
@@ -89,7 +90,7 @@ test.describe('transfer: form', () => {
         await page.keyboard.press('Escape')
         await expect(page.getByRole('menuitem')).toHaveCount(0)
         await expect(form).toBeVisible()
-        await expect(page).toHaveURL(/\/books\/transfers\/new$/)
+        await expect(page).toHaveURL(bookUrl('transfers/new$'))
 
         // Core's shortcut list shows the form's keys under the Transfer group; Escape closes
         // only the list.
@@ -103,7 +104,7 @@ test.describe('transfer: form', () => {
         await page.keyboard.press('Escape')
         await expect(shortcutList).toHaveCount(0)
         await expect(form).toBeVisible()
-        await expect(page).toHaveURL(/\/books\/transfers\/new$/)
+        await expect(page).toHaveURL(bookUrl('transfers/new$'))
 
         await expect(page.getByTestId('transfer-badge')).toHaveText('Draft')
         await expect(page.getByTestId('transfer-amount')).toHaveText('—')

@@ -15,6 +15,7 @@ import { DESKTOP, PHONE } from './account-register-helpers'
 import { payPartOfBill } from './ap-aging-helpers'
 import { freshPageWithReports } from './ar-aging-helpers'
 import { fakeReadOnlyAccess } from './banking-helpers'
+import { bookUrl } from './book-path'
 import {
     browserToday,
     choosePeriod,
@@ -683,7 +684,7 @@ test.describe('report-1099: entry points and phone rows', () => {
         await expect(form1099).toHaveText(REPORT_1099_TITLE)
         await form1099.click()
         await expect(page.getByTestId('report-screen')).toBeVisible()
-        await expect(page).toHaveURL(/\/a\/books\/reports\//)
+        await expect(page).toHaveURL(bookUrl('reports/'))
         await expect(
             page.getByTestId('report-document-title').filter({ visible: true })
         ).toHaveText(REPORT_1099_TITLE)
@@ -735,7 +736,7 @@ test.describe('report-1099: entry points and phone rows', () => {
         await expect(open).toContainText('Open the 1099 report')
         await open.click()
         await expect(page.getByTestId('report-screen')).toBeVisible()
-        await expect(page).toHaveURL(/\/a\/books\/reports\//)
+        await expect(page).toHaveURL(bookUrl('reports/'))
         await expect(
             page.getByTestId('report-document-title').filter({ visible: true })
         ).toHaveText(REPORT_1099_TITLE)

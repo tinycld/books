@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     customerHelpers,
     DESKTOP,
@@ -44,7 +45,7 @@ test.describe('record codes', () => {
         await expect(code).toHaveValue(/^QZ(-\d+)?$/)
         const first = await code.inputValue()
         await page.getByTestId('customer-save').click()
-        await expect(page).toHaveURL(new RegExp(`/books/customers/${first}(\\?|$)`))
+        await expect(page).toHaveURL(bookUrl(`customers/${first}(\\?|$)`))
         await expect(page.getByTestId('customer-code').filter({ visible: true })).toHaveText(first)
 
         await customerHelpers.openNew(page)
@@ -105,7 +106,7 @@ test.describe('record codes', () => {
         await customerHelpers.create(page, { name })
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(/\/books\/invoices\/new\?customer=[a-z0-9]{15}$/)
+        await expect(page).toHaveURL(bookUrl('invoices/new\\?customer=[a-z0-9]{15}$'))
         const invoiceUrl = page.url()
 
         const other = await openBooksPage(page, DESKTOP, async () => undefined)
@@ -125,7 +126,7 @@ test.describe('record codes', () => {
 
         // Back on the customer page, its URL takes the new code.
         await page.goBack()
-        await expect(page).toHaveURL(new RegExp(`/books/customers/${fresh}(\\?|$)`))
+        await expect(page).toHaveURL(bookUrl(`customers/${fresh}(\\?|$)`))
     })
 
     test('a taken code shows the field error', async ({ page }) => {
@@ -148,7 +149,7 @@ test.describe('record codes', () => {
         await customerHelpers.field(page, 'code').fill(fresh)
         await page.getByTestId('customer-save').filter({ visible: true }).click()
         await customerHelpers.expectEditSaved(page)
-        await expect(page).toHaveURL(new RegExp(`/books/customers/${fresh}(\\?|$)`))
+        await expect(page).toHaveURL(bookUrl(`customers/${fresh}(\\?|$)`))
         await expect(page.getByTestId('customer-code').filter({ visible: true })).toHaveText(fresh)
         expect(await recordIdFromUrl(page, 'customers')).toBe(id)
     })
@@ -156,10 +157,10 @@ test.describe('record codes', () => {
     test('a lowercase code URL opens the record', async ({ page }) => {
         await customerHelpers.create(page, { name: qzName('lower') })
         const code = await shownCode(page)
-        const base = customerHelpers.base(page)
+        const base = customerHelpers.base()
         await customerHelpers.openList(page)
         await navigateInApp(page, `${base}/${code.toLowerCase()}`)
-        await expect(page).toHaveURL(new RegExp(`/books/customers/${code}(\\?|$)`, 'i'))
+        await expect(page).toHaveURL(bookUrl(`customers/${code}(\\?|$)`, 'i'))
         await expect(page.getByTestId('customer-code').filter({ visible: true })).toHaveText(code)
     })
 

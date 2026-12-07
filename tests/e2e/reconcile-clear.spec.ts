@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { RECONCILE_SEED } from '../../tinycld/books/lib/reconcile-fixture'
 import { DESKTOP } from './account-register-helpers'
 import { fakeReadOnlyAccess } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { ACCOUNT_LABELS, openOtherBooksPage } from './journal-entries-helpers'
 import {
     accountIdOf,
@@ -172,7 +173,7 @@ test.describe('reconcile: clear transactions', () => {
                 // The link opens the entry and does not clear the row.
                 const p1 = await lineIdOf(lineRow(page, a.p1))
                 await page.getByTestId(`reconcile-link-${p1}`).filter({ visible: true }).click()
-                await expect(page).toHaveURL(/\/books\/entries\/(?!new\/?$)[^/?#]+\/?$/)
+                await expect(page).toHaveURL(bookUrl('entries/(?!new/?$)[^/?#]+/?$'))
                 await expect(
                     page.getByTestId('entry-read-only').filter({ visible: true })
                 ).toContainText(a.p1)
@@ -376,7 +377,7 @@ test.describe('reconcile: clear transactions', () => {
                 for (let press = 0; press < order.length; press++) await page.keyboard.press('k')
                 await expect(rowById(page, order[0])).toHaveAttribute('data-focused', 'true')
                 await page.keyboard.press('o')
-                await expect(page).toHaveURL(/\/books\/entries\/(?!new\/?$)[^/?#]+\/?$/)
+                await expect(page).toHaveURL(bookUrl('entries/(?!new/?$)[^/?#]+/?$'))
                 await expect(
                     page.getByTestId('entry-read-only').filter({ visible: true })
                 ).toContainText(a.p1)
@@ -397,9 +398,7 @@ test.describe('reconcile: clear transactions', () => {
         const view = page.getByTestId(`reconcile-view-${savingsId}`).filter({ visible: true })
         await expect(view).toBeVisible()
         await view.click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/reconcile/${RECONCILE_SEED.inProgress.id}/?$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`reconcile/${RECONCILE_SEED.inProgress.id}/?$`))
         const work = await visibleScreen(page, 'reconcile-screen')
         // A reader's header has no action.
         for (const id of [

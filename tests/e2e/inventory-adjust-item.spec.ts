@@ -9,6 +9,7 @@ import {
 } from '../../tinycld/books/lib/inventory-adjust-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     ADJUSTMENT_URL,
     adjustmentLineCell,
@@ -381,7 +382,7 @@ test.describe('inventory-adjust: item page', () => {
         await expect(discard.message).toBeVisible()
         await expect(page).toHaveURL(PRODUCT_URL)
         await discard.discard.click()
-        await expect(page).toHaveURL(/\/books\/products$/)
+        await expect(page).toHaveURL(bookUrl('products$'))
         await expect(shown(page, 'products-list')).toBeVisible()
     })
 })

@@ -4,6 +4,7 @@ import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { VENDOR_IDS, VENDORS } from '../../tinycld/books/lib/vendor-form-fixture'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { batchAnswered } from './document-batch-helpers'
 import { businessName } from './email-share-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
@@ -321,7 +322,7 @@ test.describe('purchase-orders: keyboard', () => {
 
         // C copies the order: today's date, the same vendor, lines and message.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(/\/books\/purchase-orders\/new\?copy=[^&#]+$/)
+        await expect(page).toHaveURL(bookUrl('purchase-orders/new\\?copy=[^&#]+$'))
         await expect(visibleOrderPart(page, 'purchase-order-title')).toHaveText(
             'New purchase order'
         )

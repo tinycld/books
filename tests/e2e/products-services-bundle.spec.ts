@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     bundleRowNames,
     createBundle,
@@ -105,10 +106,10 @@ async function addBundleRow(page: Page, name: string, quantity: string) {
 }
 
 // A product's own URL, not the new form's.
-const SAVED_PRODUCT_URL = /\/books\/products\/(?!new(\?|$))[^/?]+$/
+const SAVED_PRODUCT_URL = bookUrl('products/(?!new(\\?|$))[^/?]+$')
 
 function shownProductId(page: Page) {
-    const match = /\/books\/products\/([^/]+)$/.exec(new URL(page.url()).pathname)
+    const match = bookUrl('products/([^/]+)$').exec(new URL(page.url()).pathname)
     return match ? match[1] : ''
 }
 
@@ -133,7 +134,7 @@ test.describe('products-services: bundles', () => {
         }
         await expect(page.getByTestId('form-table-items-empty')).toBeVisible()
         await page.getByTestId('product-cancel').click()
-        await expect(page).toHaveURL(/\/books\/products$/)
+        await expect(page).toHaveURL(bookUrl('products$'))
 
         // A new bundle writes its rows after the product, in row order.
         const posts = itemPosts(page)

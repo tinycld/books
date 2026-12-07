@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { openReportsSection } from './books-report-helpers'
 import { openNewMenu } from './new-menu-helpers'
 
@@ -28,7 +29,7 @@ async function openBooks(page: Page) {
     await login(page)
     await page.setViewportSize(DESKTOP)
     await navigateToPackage(page, 'books')
-    await expect(page).toHaveURL(/\/a\/books\/dashboard/)
+    await expect(page).toHaveURL(bookUrl('dashboard'))
 }
 
 // The test ids of the visible sidebar items whose test id starts with `prefix`, in sidebar

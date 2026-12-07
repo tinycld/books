@@ -4,6 +4,7 @@ import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-f
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     CREDIT_MEMO_URL,
     createCreditMemoFromInvoice,
@@ -84,7 +85,7 @@ function shown(page: Page, testId: string): Locator {
 }
 
 function fromInvoiceUrlOf(invoiceId: string) {
-    return new RegExp(`/books/credit-memos/new\\?(?:[^#]*&)?invoice=${invoiceId}(?:[&#]|$)`)
+    return bookUrl(`credit-memos/new\\?(?:[^#]*&)?invoice=${invoiceId}(?:[&#]|$)`)
 }
 
 // The section's rows: `invoice-credit-memo-<id>`, never the section's own
@@ -267,7 +268,7 @@ test.describe('credit-memo-form: from an invoice', () => {
 
         // A copy drops the link (spec §3.7, Q16).
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/books/credit-memos/new\\?copy=${posted.id}$`))
+        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?copy=${posted.id}$`))
         await expect(page.getByTestId('credit-memo-title')).toHaveText('New credit memo')
         await expect(page.getByTestId('form-input-customer')).toContainText(HARBORVIEW.name)
         await expect(page.getByTestId('credit-memo-invoice-link')).toHaveCount(0)
@@ -404,7 +405,7 @@ test.describe('credit-memo-form: from an invoice', () => {
         await expectRecordUrl(page, 'credit-memos', posted.id)
         await expect(shown(page, 'credit-memo-invoice-link')).toHaveText(voidLink)
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/credit-memos/new\\?replaces=${posted.id}$`))
+        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?replaces=${posted.id}$`))
         const rowId = await creditMemoLineRowId(page, 0)
         await page.getByTestId(lineCellTestId(rowId, 'rate')).fill('90')
         await page.getByTestId('credit-memo-post').click()

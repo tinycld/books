@@ -8,6 +8,7 @@ import {
     PHONE,
     showListsHub,
 } from './account-register-helpers'
+import { BOOK_SLUG, bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 
 // Shared by the journal-entries e2e specs. Entries are made by driving the form,
@@ -206,13 +207,14 @@ export async function openOtherBooksPage(page: Page, startsOn?: readonly string[
 // and not one of `segments`, the routes of the list a helper opens next) to the Lists hub,
 // through the desktop sidebar. On the hub or on those routes it does nothing: the open
 // helpers start there, and a nav press over them would stack a second screen. Books lands
-// on the dashboard: a page on `/books/dashboard`, or on the bare `/books` before its
-// redirect, goes to the hub with showListsHub once the dashboard shows.
+// on the dashboard: a page on `…/books/main/dashboard`, or on the bare `/a/books` or
+// `/a/books/main` before its redirect, goes to the hub with showListsHub once the
+// dashboard shows.
 async function leaveForListsHub(page: Page, segments: readonly string[]) {
     const own = segments.join('|')
-    const startsHere = new RegExp(`/books(/lists|/(${own})(/[^/]*)?)?/?$`)
+    const startsHere = bookUrl(`(lists|(${own})(/[^/]*)?)/?$`)
     const path = new URL(page.url()).pathname
-    const onLanding = /\/books(\/dashboard)?\/?$/.test(path)
+    const onLanding = new RegExp(`/a/books(/${BOOK_SLUG})?(/dashboard)?/?$`).test(path)
     if (onLanding) {
         const dashboard = page.getByTestId('dashboard-screen').filter({ visible: true })
         const hubCard = page.getByTestId('books-list-card-accounts').filter({ visible: true })

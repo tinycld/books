@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { authStorageKey } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { createCustomer, customerPath, uniqueName } from './customer-form-helpers'
 import { fillInvoice, localDay, postInvoice } from './receive-payment-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
@@ -9,9 +10,9 @@ import { recordIdFromUrl } from './record-key-helpers'
 // the create screen from that customer's New transaction menu (so the list opens on that
 // customer), and reads the statements it stored through the page's own fetch, read only.
 
-// The create screen with its customer: `books/statements/new?customer=<id>`.
+// The create screen with its customer: `…/books/main/statements/new?customer=<id>`.
 export function newStatementUrl(customerId: string): RegExp {
-    return new RegExp(`/books/statements/new\\?customer=${customerId}$`)
+    return bookUrl(`statements/new\\?customer=${customerId}$`)
 }
 
 export type StatementCustomer = {
@@ -42,7 +43,7 @@ export async function statementCustomer(page: Page): Promise<StatementCustomer> 
     const id = await recordIdFromUrl(page, 'customers')
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${id}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${id}$`))
     await fillInvoice(page, { dueDate: await localDay(page, 30), rate: INVOICE_RATE })
     await postInvoice(page)
     await page.goBack()

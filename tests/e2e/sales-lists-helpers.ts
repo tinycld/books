@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { salesTabOf } from '../../tinycld/books/lib/sales-lists'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import {
     localToday,
@@ -13,9 +14,9 @@ import { fillInvoice, nonTaxableService, postInvoice } from './receive-payment-h
 // makes its own customer and documents with a unique memo and finds its rows through the
 // list's search field, never by position in the shared list.
 
-const ENTRIES_URL = /\/books\/entries$/
+const ENTRIES_URL = bookUrl('entries$')
 
-// The URL of a Sales tab, e.g. `/books/invoices` for `invoices`, `/books/sales` for `all`.
+// The URL of a Sales tab, e.g. `…/books/main/invoices` for `invoices`, `…/books/main/sales` for `all`.
 export function salesTabUrl(tabKey: string): RegExp {
     return new RegExp(`/${salesTabOf(tabKey).path}$`)
 }

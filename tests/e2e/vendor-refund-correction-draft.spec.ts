@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import { expectNotRecordUrl, expectRecordUrl } from './record-key-helpers'
 import { VENDOR_CREDIT_URL } from './vendor-credit-helpers'
@@ -44,9 +45,7 @@ test.describe('vendor-refund: correction draft', () => {
 
         // Edit opens the correction.
         await shownRefund(page, 'vendor-refund-read-edit').click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/vendor-refunds/new\\?replaces=${original.id}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replaces=${original.id}$`))
         await expect(shownRefund(page, 'vendor-refund-title')).toHaveText(
             `Edit vendor refund ${original.number}`
         )
@@ -140,9 +139,7 @@ test.describe('vendor-refund: correction draft', () => {
         // A correction draft of the original with its own memo (the search keeps it apart
         // from the original).
         await shownRefund(page, 'vendor-refund-read-edit').click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/vendor-refunds/new\\?replaces=${original.id}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replaces=${original.id}$`))
         await shownRefund(page, 'vendor-refund-amount').fill('130.00')
         await expect(refundCell(page, credit.id).filter({ visible: true })).toHaveValue('130.00')
         await shownRefund(page, 'vendor-refund-memo').fill(secondMemo)
@@ -163,9 +160,7 @@ test.describe('vendor-refund: correction draft', () => {
         await searchToRefundTitled(page, memo, postedTitle)
         await expectRecordUrl(page, 'vendor-refunds', original.id)
         await shownRefund(page, 'vendor-refund-read-edit').click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/vendor-refunds/new\\?replaces=${original.id}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replaces=${original.id}$`))
         await shownRefund(page, 'vendor-refund-amount').fill('120.00')
         await expect(refundCell(page, credit.id).filter({ visible: true })).toHaveValue('120.00')
         await shownRefund(page, 'vendor-refund-post').click()

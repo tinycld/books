@@ -4,6 +4,7 @@ import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-f
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { batchWriteIndex, refuseBatchWrite } from './document-batch-helpers'
 import {
     ESTIMATE_URL,
@@ -513,7 +514,7 @@ test.describe('estimate-form: form and save', () => {
         await searchToEstimate(second, memo)
         // Search opens the estimate by id; the route swaps in its number only once it has
         // read the estimate, which this page cannot.
-        await expect(second).toHaveURL(new RegExp(`/books/estimates/${id}$`))
+        await expect(second).toHaveURL(bookUrl(`estimates/${id}$`))
         // The rail's Books link first lands this page on the estimate's number route, which
         // shows its own load error; the searched screen is pushed over it and the landing
         // one stays mounted and hidden: read the shown screen.
