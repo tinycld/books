@@ -7,7 +7,27 @@ import {
     legacyRedirect,
     legacyTargetHref,
     scopeBook,
+    withBookSlug,
 } from '~/tinycld/books/lib/book-routes'
+
+describe('withBookSlug', () => {
+    it.each([
+        ['books/entries/1185', 'books/main/entries/1185'],
+        ['books/history/books_products/p1', 'books/main/history/books_products/p1'],
+        ['books/invoices/new?customer=c1', 'books/main/invoices/new?customer=c1'],
+        ['books', 'books/main'],
+        ['books?x=1', 'books/main?x=1'],
+    ])('puts the book in a slug-less target %s', (path, expected) => {
+        expect(withBookSlug(path, 'main')).toBe(expected)
+    })
+    it.each([
+        'books/acme/entries/1185',
+        'booksy/entries/1',
+        'contacts/c1',
+    ])('leaves %s as it is', path => {
+        expect(withBookSlug(path, 'main')).toBe(path)
+    })
+})
 
 describe('bookPath', () => {
     it('puts the slug first', () => {

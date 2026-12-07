@@ -36,6 +36,19 @@ export function bookRelativePath(pathname: string): string {
     return `/${rest.join('/')}`
 }
 
+// A report row's open target, which the server builds with no book (`books/entries/1185`),
+// put in the book `slug`. A target that already names a book is left as it is.
+export function withBookSlug(path: string, slug: string): string {
+    const rest = path.slice(BOOKS.length)
+    if (!path.startsWith(BOOKS) || (rest !== '' && !/^[/?#]/.test(rest))) return path
+    const tail = rest.replace(/^\//, '')
+    const first = tail.split(/[/?#]/)[0] ?? ''
+    if (first && isUsableSlug(first)) return path
+    return tail === '' || /^[?#]/.test(tail)
+        ? `${bookPath(slug)}${tail}`
+        : `${bookPath(slug)}/${tail}`
+}
+
 export function legacyTargetHref(href: string, slug: string): string | null {
     if (segmentsUnderBooks(pathOf(href)) === null) return null
     const rest = href.slice(BOOKS_PATH.length).replace(/^\//, '')
