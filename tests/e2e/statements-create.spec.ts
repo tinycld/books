@@ -45,7 +45,6 @@ function screenParts(page: Page, customer: StatementCustomer) {
         filter: page.getByTestId('statements-filter'),
         caption: page.getByTestId('statements-total-caption'),
         total: page.getByTestId('statements-total'),
-        tickAll: page.getByTestId('statements-tick-all'),
         row: page.getByTestId(`statements-row-${customer.id}`),
         tick: page.getByTestId(`statements-tick-${customer.id}`),
         address: page.getByTestId(`statements-email-${customer.id}`),
@@ -152,8 +151,10 @@ test.describe('statements: create', () => {
         await expect(parts.caption).toHaveText('Total balance of 1 customer')
         await expect(parts.total).toHaveText(customer.invoiceAmount)
 
-        await parts.tickAll.click()
-        await parts.tickAll.click()
+        // Not the heading box pressed twice: other tests add customers while this one runs,
+        // so its second press can meet a new unticked row and tick all again. The customer's
+        // own box is the only one ticked, so pressing it reaches none for certain.
+        await parts.tick.click()
         await expect(parts.caption).toHaveText('No customer selected')
         await expect(parts.total).toHaveText('$0.00')
         await expect.poll(() => isDisabled(parts.save)).toBe(true)
