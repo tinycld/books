@@ -216,3 +216,26 @@ export function rootRoutesAbove(state: StackState, key: string, count: number): 
     if (ownFlat < count) return count
     return owners[ownFlat] - owners[ownFlat - count]
 }
+
+function bookSlugOf(params: object | undefined): string | null {
+    if (params === undefined || !('bookSlug' in params)) return null
+    return typeof params.bookSlug === 'string' ? params.bookSlug : null
+}
+
+/**
+ * For the Books landing (screens/index.tsx) at `index` of Books' outer stack: the number of
+ * routes to pop to show the nearest `[bookSlug]` route below it with the book `slug`, or 0
+ * when none is there and the landing replaces itself. A second `/a/books` while the first
+ * is still landing pushes the landing over that book; popping back keeps one copy of it.
+ */
+export function bookRoutePopCount(
+    routes: readonly StackRoute[],
+    index: number,
+    slug: string
+): number {
+    for (let below = index - 1; below >= 0; below--) {
+        const route = routes[below]
+        if (route.name === '[bookSlug]' && bookSlugOf(route.params) === slug) return index - below
+    }
+    return 0
+}

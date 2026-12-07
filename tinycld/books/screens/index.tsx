@@ -1,17 +1,27 @@
-import { NoBooks } from '../components/book/BookFrames'
+import { BookLoading, BooksLoadError, NoBooks } from '../components/book/BookFrames'
 import { useLandingSlug } from '../hooks/useBookRoute'
-import { useLandOnHref } from '../hooks/useStackScreens'
-import { bookPath } from '../lib/book-routes'
+import { useLandOnBook } from '../hooks/useStackScreens'
 
 /**
- * The bare `/a/books` lands on the landing book's dashboard. The move is a
- * replace from a focus effect instead of a global `<Redirect>`: since expo-router 58
- * a router call is queued and runs after the next effects, so a `<Redirect>`
- * could land after the user had already moved to another package and pull them
- * back into Books. useLandOnHref replaces only while the URL is still this one.
+ * The bare `/a/books` lands on the landing book's dashboard, from a focus effect
+ * instead of a global `<Redirect>`: since expo-router 58 a router call is queued
+ * and runs after the next effects, so a `<Redirect>` could land after the user had
+ * already moved to another package and pull them back into Books. The move runs
+ * only while the URL is still this one.
+ *
+ * A second navigation to `/a/books` while the first is still landing (a Books tap
+ * during the post-login redirect) pushes this screen over the book that is already
+ * there; it then pops back to that book, so the outer stack never holds two.
  */
 export default function BooksIndex() {
-    const { isReady, slug } = useLandingSlug()
-    useLandOnHref(slug ? bookPath(slug, 'dashboard') : null)
-    return <NoBooks isVisible={isReady && !slug} />
+    const landing = useLandingSlug()
+    const slug = landing.kind === 'ready' ? landing.slug : null
+    useLandOnBook(slug)
+    return (
+        <>
+            <BookLoading isVisible={landing.kind === 'loading'} />
+            <BooksLoadError isVisible={landing.kind === 'error'} />
+            <NoBooks isVisible={landing.kind === 'ready' && !slug} />
+        </>
+    )
 }

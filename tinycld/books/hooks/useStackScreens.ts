@@ -4,7 +4,9 @@ import { router, useFocusEffect, useNavigation, useRoute } from 'expo-router'
 import { CommonActions, StackActions, useNavigationState } from 'expo-router/react-navigation'
 import { useCallback } from 'react'
 import { useKindStack } from '../components/lists/kind-stack-context'
+import { bookPath } from '../lib/book-routes'
 import {
+    bookRoutePopCount,
     flattenStack,
     kindRouteBelowShowing,
     nestedStack,
@@ -189,5 +191,27 @@ export function useLandOnHref(path: string | null) {
             const committed = readCommitted()
             if (href && (!committed || committed.pathname === from)) router.replace(href)
         }, [href, from, readCommitted])
+    )
+}
+
+// The Books landing's move to the book `slug` (screens/index.tsx), with useLandOnHref's
+// guard. When the outer stack already holds that book below the landing (a second
+// `/a/books` while the first was landing), it pops back to it instead of replacing, so the
+// outer stack never holds two copies of one book.
+export function useLandOnBook(slug: string | null) {
+    const navigation = useNavigation()
+    const orgHref = useOrgHref()
+    const from = useUrl().pathname
+    const readCommitted = useReadCommittedUrl()
+    const href = slug ? orgHref(bookPath(slug, 'dashboard')) : null
+    useFocusEffect(
+        useCallback(() => {
+            const committed = readCommitted()
+            if (!slug || !href || (committed && committed.pathname !== from)) return
+            const state = navigation.getState()
+            const count = state ? bookRoutePopCount(state.routes, state.index, slug) : 0
+            if (count > 0) navigation.dispatch(StackActions.pop(count))
+            else router.replace(href)
+        }, [slug, href, from, readCommitted, navigation])
     )
 }

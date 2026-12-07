@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { View } from 'react-native'
-import { BookLoading, BookMissing } from '../../components/book/BookFrames'
+import { BookLoading, BookMissing, BooksLoadError } from '../../components/book/BookFrames'
 import { NewFab } from '../../components/NewFab'
 import { CustomizeShortcutsDialog } from '../../components/sidebar/CustomizeShortcutsDialog'
 import { BookProvider, type CurrentBook } from '../../hooks/useBook'
@@ -34,9 +34,11 @@ export default function BookLayout() {
     const stackBook = isEntered ? book : null
     const isLoading = route.kind === 'loading' || (book !== null && !isEntered)
     const isMissing = route.kind === 'missing'
+    const isError = route.kind === 'error'
     return (
         <>
             <BookLoading isVisible={isLoading} />
+            <BooksLoadError isVisible={isError} />
             <BookMissing isVisible={isMissing} />
             <BookStack book={stackBook} />
         </>
