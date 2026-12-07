@@ -353,7 +353,7 @@ func checkBookScope(app core.App, r *core.Record, isNew bool) error {
 	book := r.GetString(bookField)
 	if book == "" {
 		// A linked row with no book (written past the hooks) gives none.
-		return refuseField(bookField, "Choose a book.")
+		return refuseField(bookField, msgChooseBook)
 	}
 	if book == books.only {
 		return nil
@@ -399,7 +399,7 @@ func fillBook(app core.App, r *core.Record, books *bookSet, memo *bookMemo) erro
 		r.Set(bookField, book)
 		return nil
 	}
-	return refuseField(bookField, "Choose a book.")
+	return refuseField(bookField, msgChooseBook)
 }
 
 // linkedBooks maps each book that r's links reach to the first field that

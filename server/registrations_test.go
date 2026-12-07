@@ -904,10 +904,11 @@ func TestOAuth_AdminsTokenCannotChangeSettings(t *testing.T) {
 	}.run(t, app)
 }
 
-// Quota counts stored bytes. Two Books collections store files (the bank
-// statement files and the bill and expense attachments), so they are the two
-// sources, both the company's with no owner; this fails the day another
-// collection stores files without a registration.
+// Quota counts stored bytes. Three Books collections store files (the bank
+// statement files, the bill and expense attachments, and each book's logo in
+// its settings), so they are the three sources, all the company's with no
+// owner; this fails the day another collection stores files without a
+// registration.
 func TestQuota_EveryFileCollectionIsASource(t *testing.T) {
 	app := newBooksApp(t)
 	want := []quota.Source{

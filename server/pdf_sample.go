@@ -15,7 +15,8 @@ const sampleTermDays = 30
 // buildSampleDocument is the "Preview PDF" invoice in Settings: fixed lines and
 // customer, printed with the real company details of the book (s, its
 // books_settings row, which the route reads) and, through the renderer, the
-// real organization branding. It is dated today.
+// book's brand (bookBrand: its logo and name, else the organization's). It is
+// dated today.
 func buildSampleDocument(_ core.App, s *core.Record) (pdfDocument, error) {
 	return sampleDocument(s, time.Now()), nil
 }
