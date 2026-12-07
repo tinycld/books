@@ -131,6 +131,13 @@ func resetBook(txApp core.App) error {
 	if _, err := txApp.DB().Delete("audit_logs", dbx.In("resource_type", names...)).Execute(); err != nil {
 		return fmt.Errorf("audit_logs: %w", err)
 	}
+	// The SQL above changed every user's levels (books, memberships, the
+	// default level) with no record hook, so no share sync ran. A sync that
+	// fails is logged, as the hooks' syncs are: the next serve start
+	// reconciles again, and the reset itself is done.
+	if err := reconcileBooksReportShares(txApp); err != nil {
+		log.Error("report shares not reconciled after the demo reset", "error", err)
+	}
 	return nil
 }
 

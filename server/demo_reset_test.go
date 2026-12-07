@@ -259,3 +259,29 @@ func TestDemoResetEmptiesTheBook(t *testing.T) {
 		t.Errorf("audit rows left: %v, want only the contacts row", left)
 	}
 }
+
+// The reset changes levels by SQL, which runs no record hook, so it syncs the
+// report shares itself. It deletes every book but the oldest and puts that
+// book's default level back to bookkeeper, so it only ever adds a level to a
+// user with Books access: a member of a deleted book keeps a share through
+// the kept book, and a user who read no book gets one.
+func TestDemoReset_SyncsTheReportShares(t *testing.T) {
+	app := newSharesApp(t)
+	mkUser(t, app, "owner")
+	member := mkUser(t, app, "member")
+	reader := mkUser(t, app, "member")
+	kept := reload(t, app, "books_books", defaultBookID(t, app))
+	kept.Set("default_level", "none")
+	saveOrFail(t, app, kept)
+	b := mkBook(t, app, "Second", "second", "none")
+	addMember(t, app, b.Id, member, "read_only")
+	report := shipReports(t, app)
+	requireViewer(t, app, report, member, "a member of the second book before the reset")
+	requireNoShare(t, app, report, reader, "a user who reads no book before the reset")
+
+	if err := app.RunInTransaction(resetBook); err != nil {
+		t.Fatal(err)
+	}
+	requireViewer(t, app, report, member, "a member of the deleted book after the reset")
+	requireViewer(t, app, report, reader, "a user of the kept book after the reset")
+}
