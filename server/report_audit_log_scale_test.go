@@ -86,13 +86,13 @@ func auditRunStatements(t *testing.T, b auditBook, reader *core.Record) []string
 // and its count), the most a run may make.
 const auditViewStatements = 2
 
-// scansAuditLogs reports whether step reads the audit_logs table whole. The
-// view nests its select under the alias "a", the alias it gives audit_logs,
-// so a bare "SCAN a" next to its "CO-ROUTINE a…" sibling reads that
-// co-routine's rows, not the table.
-func scansAuditLogs(step planStep, own []planStep) bool {
+// scansTable reports whether step reads a table whole. The view nests its
+// select under the alias "a", the alias it gives audit_logs, so a bare
+// "SCAN a" next to its "CO-ROUTINE a…" sibling reads that co-routine's rows,
+// not the table.
+func scansTable(step planStep, own []planStep) bool {
 	verb, name := stepVerb(step.Detail)
-	if verb != "SCAN" || !slices.Contains(step.Tables, "audit_logs") {
+	if verb != "SCAN" || len(step.Tables) == 0 {
 		return false
 	}
 	return !slices.ContainsFunc(own, func(s planStep) bool {
@@ -100,9 +100,14 @@ func scansAuditLogs(step planStep, own []planStep) bool {
 	})
 }
 
+// scansAuditLogs reports whether step reads the audit_logs table whole.
+func scansAuditLogs(step planStep, own []planStep) bool {
+	return slices.Contains(step.Tables, "audit_logs") && scansTable(step, own)
+}
+
 // checkAuditPlan reads the plan of each statement that reads the view and
-// checks the accepted shape: no statement reads audit_logs whole for each row
-// (only a seek by id or by resource type), and each reads it whole at most
+// checks the accepted shape: no statement reads any table whole for each row
+// (only a seek by id or by an index), and each reads audit_logs whole at most
 // once, in a list built one time for the statement (the rule's id list).
 func checkAuditPlan(t *testing.T, b auditBook, statements []string) {
 	t.Helper()
@@ -123,9 +128,12 @@ func checkAuditPlan(t *testing.T, b auditBook, statements []string) {
 		if fullScans > 1 {
 			t.Errorf("statement %d reads audit_logs whole %d times, want at most 1 (the rule's id list); plan:\n%s", i, fullScans, arPlanText(own))
 		}
+		// Every table, not only audit_logs: the view's book lookups (one
+		// subquery per scoped table, and the books_books check of 2100000062)
+		// run for each row, so each must be a seek.
 		for _, step := range stepsRunPerRow(own) {
-			if scansAuditLogs(step, own) {
-				t.Errorf("statement %d reads audit_logs whole outside a list built once: %s; plan:\n%s", i, step.Detail, arPlanText(own))
+			if scansTable(step, own) {
+				t.Errorf("statement %d reads %v whole outside a list built once: %s; plan:\n%s", i, step.Tables, step.Detail, arPlanText(own))
 			}
 		}
 	}

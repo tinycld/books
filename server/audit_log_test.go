@@ -503,3 +503,44 @@ func TestAuditLog_BooksAdminsRenameIsSeenByBAdmins(t *testing.T) {
 		requireAuditVisibility(t, app, c.name, c.reader, b.Id, map[auditRowKey]bool{rename: c.visible})
 	}
 }
+
+// Q39: the audit rows of a deleted book stay readable. Its own delete row, and
+// the rows of what its delete removed, are filed under the oldest book: an
+// admin of that book sees who deleted B; a bookkeeper of it sees the settings
+// row but not the book's own row.
+func TestAuditLog_ADeletedBooksRowsAreFiledUnderTheOldestBook(t *testing.T) {
+	app, _ := newAuditedApp(t)
+	registerBooksSources(t)
+	oldest := defaultBookID(t, app)
+	b := mkBook(t, app, "Gone", "gone", "none")
+	booksAdmin := mkUser(t, app, "member")
+	makeBooksAdmin(t, app, booksAdmin)
+	adminOldest := mkUser(t, app, "member")
+	addMember(t, app, oldest, adminOldest, "admin")
+	bookkeeperOldest := mkUser(t, app, "member")
+	addMember(t, app, oldest, bookkeeperOldest, "bookkeeper")
+
+	apiReq{
+		method: http.MethodDelete, url: booksRecordsURL + "/" + b.Id,
+		token: tokenFor(t, booksAdmin), want: http.StatusNoContent,
+	}.run(t, app)
+	awaitAuditRow(t, app, "books_books", "deleted", b.Id)
+	mkAuditRow(t, app, auditRowInput{
+		action: "deleted", resourceType: "books_settings", resourceID: "bkgonesettings1", label: "Gone settings",
+		snapshot: map[string]any{"id": "bkgonesettings1", "book": b.Id},
+	})
+
+	for _, c := range []struct {
+		name   string
+		reader *core.Record
+		admin  bool
+	}{
+		{"admin of the oldest book", adminOldest, true},
+		{"bookkeeper of the oldest book", bookkeeperOldest, false},
+	} {
+		requireAuditVisibility(t, app, c.name, c.reader, oldest, map[auditRowKey]bool{
+			{"books_books", "Gone"}:             c.admin,
+			{"books_settings", "Gone settings"}: true,
+		})
+	}
+}
