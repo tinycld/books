@@ -84,6 +84,7 @@ func postDocument(tx core.App, p documentPost) (*core.Record, error) {
 		}
 		for i, l := range p.Lines {
 			line := core.NewRecord(lines)
+			line.Set(bookField, p.Book)
 			line.Set("entry", entry.Id)
 			line.Set("account", l.Account)
 			line.Set("debit", l.Debit)

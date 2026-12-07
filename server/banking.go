@@ -336,6 +336,7 @@ func saveBankContent(tx core.App, file *core.Record, columns int, rows types.JSO
 		return fmt.Errorf("books: find books_bank_file_contents: %w", err)
 	}
 	r := core.NewRecord(col)
+	r.Set(bookField, file.GetString(bookField))
 	r.Set("file", file.Id)
 	r.Set("columns", columns)
 	r.Set("rows", rows)

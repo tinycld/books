@@ -177,6 +177,7 @@ func newSystemAdjustment(tx core.App, a systemAdjustment) (*core.Record, error) 
 	}
 	for i, l := range a.Lines {
 		line := core.NewRecord(lines)
+		line.Set(bookField, a.Book)
 		line.Set("adjustment", r.Id)
 		line.Set("product", l.Product)
 		line.Set("quantity", l.Quantity)

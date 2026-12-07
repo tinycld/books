@@ -397,6 +397,7 @@ func newDocumentSendRow(
 		return nil, msgDocumentNotSent
 	}
 	row := core.NewRecord(collection)
+	row.Set(bookField, doc.GetString(bookField))
 	row.Set("doc_type", kind)
 	row.Set("document", doc.Id)
 	row.Set("number", doc.GetString("number"))

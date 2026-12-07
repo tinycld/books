@@ -61,6 +61,12 @@ func TestBookLookups_EachBookGetsItsOwnControlAccounts(t *testing.T) {
 	arOf := map[string]string{}
 	for _, r := range receivables {
 		arOf[r.GetString("book")] = r.Id
+		// Book A's 1100 and name leave B's free: B gets the same, not a
+		// blank number or "Accounts receivable 2".
+		if r.GetString("number") != "1100" || r.GetString("name") != "Accounts receivable" {
+			t.Errorf("A/R of book %s is %q %q, want \"1100\" \"Accounts receivable\"",
+				r.GetString("book"), r.GetString("number"), r.GetString("name"))
+		}
 	}
 	if len(receivables) != 2 || arOf[a] == "" || arOf[b] == "" {
 		t.Fatalf("%d A/R accounts by book %v, want one in each book", len(receivables), arOf)
@@ -170,9 +176,15 @@ func TestBookLookups_RetainedEarningsOncePerBook(t *testing.T) {
 		}
 	}
 	for _, book := range []string{a, b} {
-		n, err := app.CountRecords("books_accounts", dbx.HashExp{"book": book, "detail_type": detailRetainedEarnings})
-		if err != nil || n != 1 {
-			t.Errorf("book %s has %d retained-earnings accounts (err %v), want 1", book, n, err)
+		rows, err := app.FindAllRecords("books_accounts", dbx.HashExp{"book": book, "detail_type": detailRetainedEarnings})
+		if err != nil || len(rows) != 1 {
+			t.Errorf("book %s has %d retained-earnings accounts (err %v), want 1", book, len(rows), err)
+			continue
+		}
+		// Book A's number and name leave B's free.
+		if rows[0].GetString("number") != "3900" || rows[0].GetString("name") != "Retained earnings" {
+			t.Errorf("retained earnings of book %s is %q %q, want \"3900\" \"Retained earnings\"",
+				book, rows[0].GetString("number"), rows[0].GetString("name"))
 		}
 	}
 	_, err := saveNew(app, "books_accounts", map[string]any{

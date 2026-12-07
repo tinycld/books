@@ -186,6 +186,7 @@ func saveBankMatch(tx core.App, match *core.Record, plan bankMatchPlan) error {
 	}
 	for _, l := range plan.lines {
 		row := core.NewRecord(col)
+		row.Set(bookField, match.GetString(bookField))
 		row.Set("match", match.Id)
 		row.Set("bank_transaction", plan.txn.Id)
 		row.Set("line", l.line)

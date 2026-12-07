@@ -221,6 +221,7 @@ func applyBankImport(tx core.App, r *core.Record, plan bankImportPlan) error {
 	}
 	for _, n := range plan.rows {
 		t := core.NewRecord(col)
+		t.Set(bookField, plan.file.GetString(bookField))
 		t.Set("connection", plan.connection)
 		t.Set("file", plan.file.Id)
 		t.Set("bank_import", r.Id)

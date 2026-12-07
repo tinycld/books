@@ -136,6 +136,7 @@ func addStockMoves(tx core.App, bookID string, moves []stockMoveInput) error {
 			bin = product.GetString("default_bin")
 		}
 		r := core.NewRecord(col)
+		r.Set(bookField, product.GetString(bookField))
 		r.Set("product", m.Product)
 		r.Set("date", m.Date)
 		r.Set("seq", seq+i+1)
@@ -464,6 +465,7 @@ func writeStockLayers(tx core.App, product *core.Record, currency string, moves 
 				}
 			}
 			r = core.NewRecord(col)
+			r.Set(bookField, product.GetString(bookField))
 			r.Set("product", product.Id)
 			r.Set("move", l.MoveID)
 		}
