@@ -580,12 +580,7 @@ func syncCashLineRows(tx core.App, d cashDeferral, docID string, months map[bala
 		r.Set("position", w.Position)
 		r.Set("card_payment", w.CardPayment)
 		r.Set("doc_type", w.DocType)
-		// Every value comes from rows this transaction read (the document's
-		// entry lines, its payments), so the relation checks of a save, one
-		// read for each link, would only read those rows again. A payment of
-		// 500 invoices writes 1,000 of these rows inside one batch, which
-		// PocketBase ends after its timeout. The hooks still run.
-		if err := tx.SaveNoValidate(r); err != nil {
+		if err := tx.Save(r); err != nil {
 			return 0, fmt.Errorf("books: write a cash-basis row of %s %s: %w", d.Kind, docID, err)
 		}
 	}

@@ -49,17 +49,19 @@ func paymentPostStatementsIn(t *testing.T, invoices int, secondBook bool) []stri
 // (3s, coreserver/batch_settings.go) and a payment may apply to 500 invoices
 // (TestCLIDocuments_PaymentTakesAtMost500Invoices), so the wall time of that
 // batch is about 500 times this many statements; the count, unlike the time,
-// is the same on every machine and under any load. Measured 2026-12-07: 23
-// with one book (the application's create and its checks, the invoice's
-// balance save and its guards, the invoice's cash-basis rows), and 3 more
-// with two books (the book-scope hook reads the invoice of each application
-// twice, once to fill its book and once to check it, and the entry of each
-// invoice once). Before, it was 36 with one book (the relation checks of each
-// cash-basis row and of each balance save) and 60 with two (the hook read
-// every linked row of each application and cash-basis row, twice).
+// is the same on every machine and under any load. Measured 2026-12-07 with
+// every save validated: 36 with one book (the application's create and its
+// checks; the invoice's balance save, its field checks with one read for each
+// link of the invoice, and its guards; the invoice's cash-basis rows, each
+// with its field checks), and 3 more with two books (the book-scope hook
+// reads the invoice of each application twice, once to fill its book and once
+// to check it, and the entry of each invoice once). A save that skips its
+// field checks would save 13 of these, but no saving of statements is worth a
+// write that is not checked. 100 invoices take about 150 ms, well inside the
+// batch's timeout at 500.
 const (
-	paymentPostStatementsPerInvoice         = 23
-	paymentPostStatementsPerInvoiceTwoBooks = 26
+	paymentPostStatementsPerInvoice         = 36
+	paymentPostStatementsPerInvoiceTwoBooks = 39
 )
 
 func TestBatchCost_PaymentPostStatementsPerInvoice(t *testing.T) {

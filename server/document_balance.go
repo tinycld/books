@@ -302,11 +302,9 @@ func saveDocumentBalance(tx core.App, kind balanceKind, doc *core.Record, balanc
 	}
 	defer markBalancing(tx, kind, doc.Id)()
 	doc.Set("balance", balance)
-	// Only the balance changes, and it is checked above; the save's field
-	// checks would read every link of the stored document again (one read for
-	// each), once for each document a payment of up to 500 pays inside one
-	// batch. The hooks, the guards among them, still run.
-	if err := tx.SaveNoValidate(doc); err != nil {
+	// A full save: a caller may change another field with the balance
+	// (written_off, applied), and that field's checks must hold too.
+	if err := tx.Save(doc); err != nil {
 		return fmt.Errorf("books: save the balance of %s %s: %w", kind.Noun, doc.Id, err)
 	}
 	return nil

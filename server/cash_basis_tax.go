@@ -248,10 +248,7 @@ func syncCashTaxRows(tx core.App, d cashDeferral, docID string) (int, error) {
 		r.Set("date", w.Date)
 		r.Set("payment_entry", w.PaymentEntry)
 		r.Set("position", w.Position)
-		// As the cash-basis line rows (syncCashLineRows): every value comes
-		// from rows this transaction read, so the save's relation checks are
-		// skipped.
-		if err := tx.SaveNoValidate(r); err != nil {
+		if err := tx.Save(r); err != nil {
 			return 0, fmt.Errorf("books: write a cash-basis tax row of %s %s: %w", d.Kind, docID, err)
 		}
 	}

@@ -104,6 +104,49 @@ func TestInvoiceBalance_APersonCannotSetIt(t *testing.T) {
 	})
 }
 
+// The balance save is a validated save: a written_off or an applied that the
+// field's bounds refuse (below 0, above the most an amount may store), saved
+// with a balance in range, is refused, and the stored document is unchanged.
+func TestSaveDocumentBalance_RefusesAnOutOfRangeAppliedOrWrittenOff(t *testing.T) {
+	me := newMemoApplyEnv(t)
+	inv := me.invoice(t, me.customer, 40000)
+	memo := me.postedMemo(t, me.customer, memoApplyCreditDay, 25000)
+	for _, c := range []struct {
+		name  string
+		kind  balanceKind
+		id    string
+		field string
+		value int64
+	}{
+		{"a negative written_off", invoiceBalanceKind, inv.Id, "written_off", -1},
+		{"a written_off above the most stored", invoiceBalanceKind, inv.Id, "written_off", maxStoredAmount + 1},
+		{"a negative applied", creditMemoBalanceKind, memo.Id, "applied", -1},
+		{"an applied above the most stored", creditMemoBalanceKind, memo.Id, "applied", maxStoredAmount + 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			doc, err := me.app.FindRecordById(c.kind.Collection, c.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			balance := doc.GetInt("balance")
+			doc.Set(c.field, c.value)
+			err = me.app.RunInTransaction(func(tx core.App) error {
+				return saveDocumentBalance(tx, c.kind, doc, int64(balance-1))
+			})
+			if err == nil || !strings.Contains(err.Error(), c.field) {
+				t.Fatalf("saveDocumentBalance with %s = %d: %v, want a refusal of %s", c.field, c.value, err, c.field)
+			}
+			stored, err := me.app.FindRecordById(c.kind.Collection, c.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if stored.GetInt(c.field) != 0 || stored.GetInt("balance") != balance {
+				t.Errorf("stored %s = %d, balance = %d; want 0 and %d", c.field, stored.GetInt(c.field), stored.GetInt("balance"), balance)
+			}
+		})
+	}
+}
+
 // The verify part recomputes every posted invoice's balance from its posted
 // applications; the rebuild writes it back and counts what it fixed.
 func TestVerifyDocumentBalances_FindsAndRebuildFixesAnInvoiceDrift(t *testing.T) {
