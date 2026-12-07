@@ -55,8 +55,8 @@ func userLevelInBook(app core.App, userID, bookID string) (Level, error) {
 
 var levelRank = map[Level]int{LevelNone: 0, LevelReadOnly: 1, LevelBookkeeper: 2, LevelAdmin: 3}
 
-// highestLevel is the user's best level in any book. Search and report shares
-// are not per book until phase 2 gives them the current book.
+// highestLevel is the user's best level in any book. Report shares are not per
+// book until phase 2 gives them the current book.
 func highestLevel(app core.App, userID string) (Level, error) {
 	return pickLevel(app, userID, func(l, kept Level) bool { return levelRank[l] > levelRank[kept] })
 }

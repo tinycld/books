@@ -234,8 +234,8 @@ func TestSearch_FindsVendorsByLegalName(t *testing.T) {
 		if r.Title != "Okafor Design" || r.Subtitle != "billing@okafor.example" || r.Meta != "Vendor" {
 			t.Fatalf("%q row title %q subtitle %q meta %q", term, r.Title, r.Subtitle, r.Meta)
 		}
-		if len(r.Fields) != 2 || r.Fields["kind"] != "vendor" || r.Fields["inactive"] != false {
-			t.Fatalf("%q row fields %v, want only kind and inactive", term, r.Fields)
+		if len(r.Fields) != 3 || r.Fields["kind"] != "vendor" || r.Fields["inactive"] != false || r.Fields["book"] != "main" {
+			t.Fatalf("%q row fields %v, want only kind, inactive and book", term, r.Fields)
 		}
 		if _, ok := r.Fields["tax_id"]; ok {
 			t.Fatalf("%q row fields show the tax ID: %v", term, r.Fields)
@@ -1848,4 +1848,96 @@ func TestSearch_FindsBillPayments(t *testing.T) {
 	requireOnly([]string{voidedNumber}, "bill_payment:"+voided.Id)
 	requireOnly([]string{"yk40528"}, "bill_payment:"+voided.Id)
 	requireOnly([]string{"office", "supply"}, "bill_payment:"+voided.Id)
+}
+
+// zephyrInTwoBooks saves the vendor "Zephyr Supply" and a draft deposit with a
+// Zephyr memo in the default book and in a second book that no one reads by
+// default, so a search that does not keep to the readable books finds each
+// twice. The vendor is read by the FTS index query, the deposit by the sales
+// document query.
+func zephyrInTwoBooks(t *testing.T, env *ledgerEnv) *core.Record {
+	t.Helper()
+	main := defaultBookID(t, env.app)
+	other := mkBookWithSettings(t, env.app, "Second Company", "second", "none")
+	for _, book := range []string{main, other.Id} {
+		mkSearchVendor(t, env, map[string]any{"display_name": "Zephyr Supply", "book": book})
+		bank := saveRecord(t, env.app, "books_accounts", map[string]any{
+			"book": book, "name": "Deposit Bank", "type": "bank", "detail_type": "checking", "currency": "USD",
+		})
+		saveRecord(t, env.app, depositsCol, map[string]any{
+			"book": book, "date": "2026-05-01", "memo": "Zephyr refund", "deposit_to": bank.Id, "status": statusDraft,
+		})
+	}
+	return other
+}
+
+func searchZephyr(t *testing.T, env *ledgerEnv, userID string) []search.Row {
+	t.Helper()
+	res, err := searchBooks(env.app, userID, search.Query{Include: []string{"zephyr"}, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Total != len(res.Rows) {
+		t.Fatalf("total %d, rows %s", res.Total, rowIDs(res.Rows))
+	}
+	return res.Rows
+}
+
+func TestSearch_AReaderOfOneBookFindsOnlyThatBook(t *testing.T) {
+	env := newSearchEnv(t)
+	zephyrInTwoBooks(t, env)
+	rows := searchZephyr(t, env, env.users.readOnly.Id)
+	if len(rows) != 2 {
+		t.Fatalf("rows %s, want the vendor and the deposit of the book main", rowIDs(rows))
+	}
+	for _, r := range rows {
+		if r.Fields["book"] != "main" {
+			t.Errorf("row %s book %v, want main", r.ID, r.Fields["book"])
+		}
+	}
+}
+
+func TestSearch_AReaderOfTwoBooksSeesTheBookName(t *testing.T) {
+	env := newSearchEnv(t)
+	other := zephyrInTwoBooks(t, env)
+	addMember(t, env.app, other.Id, env.users.readOnly, "read_only")
+	mainName := reload(t, env.app, "books_books", defaultBookID(t, env.app)).GetString("name")
+	rows := searchZephyr(t, env, env.users.readOnly.Id)
+	if len(rows) != 4 {
+		t.Fatalf("rows %s, want a vendor and a deposit of each book", rowIDs(rows))
+	}
+	names := map[string]string{"main": mainName, "second": "Second Company"}
+	seen := map[string]int{}
+	for _, r := range rows {
+		slug, _ := r.Fields["book"].(string)
+		meta := "Vendor"
+		if r.Fields["kind"] == "deposit" {
+			meta = "2026-05-01"
+		}
+		if name, ok := names[slug]; !ok || r.Meta != name+" · "+meta {
+			t.Errorf("row %s book %q meta %q, want %q", r.ID, slug, r.Meta, name+" · "+meta)
+		}
+		seen[slug]++
+	}
+	if seen["main"] != 2 || seen["second"] != 2 {
+		t.Errorf("rows per book %v, want two of each", seen)
+	}
+}
+
+func TestSearch_AReaderOfOneBookSeesNoBookName(t *testing.T) {
+	env := newSearchEnv(t)
+	zephyrInTwoBooks(t, env)
+	rows := searchZephyr(t, env, env.users.readOnly.Id)
+	if len(rows) != 2 {
+		t.Fatalf("rows %s, want two", rowIDs(rows))
+	}
+	for _, r := range rows {
+		meta := "Vendor"
+		if r.Fields["kind"] == "deposit" {
+			meta = "2026-05-01"
+		}
+		if r.Meta != meta {
+			t.Errorf("row %s meta %q, want %q", r.ID, r.Meta, meta)
+		}
+	}
 }

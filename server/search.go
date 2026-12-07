@@ -34,21 +34,79 @@ func searchSource() search.Source {
 
 const defaultSearchLimit = 20
 
+// bookInfo is what a search hit shows of its book.
+type bookInfo struct {
+	Name, Slug string
+}
+
+// readableBookInfo is the name and slug of each book userID can read, by id,
+// and the ids in created order.
+func readableBookInfo(app core.App, userID string) (map[string]bookInfo, []string, error) {
+	ids, err := readableBooks(app, userID)
+	if err != nil || len(ids) == 0 {
+		return nil, nil, err
+	}
+	records, err := app.FindRecordsByIds("books_books", ids)
+	if err != nil {
+		return nil, nil, fmt.Errorf("books: read the readable books of %s: %w", userID, err)
+	}
+	info := make(map[string]bookInfo, len(records))
+	for _, r := range records {
+		info[r.Id] = bookInfo{Name: r.GetString("name"), Slug: r.GetString("slug")}
+	}
+	return info, ids, nil
+}
+
+// bookScope keeps every search query to the books the caller can read, and
+// labels each hit with its book.
+type bookScope struct {
+	ids  []string
+	info map[string]bookInfo
+}
+
+// filter is the condition on c.book. Only the count of ids shapes the SQL;
+// each id is bound into params.
+func (b bookScope) filter(params dbx.Params) string {
+	names := make([]string, len(b.ids))
+	for i, id := range b.ids {
+		name := fmt.Sprintf("b%d", i)
+		params[name] = id
+		names[i] = "{:" + name + "}"
+	}
+	return "c.book IN (" + strings.Join(names, ", ") + ")"
+}
+
+// label puts the hit's book slug in its fields. A reader of two or more books
+// sees the book's name before the meta, so two hits of the same name in two
+// books are told apart; a reader of one book sees the meta as before.
+func (b bookScope) label(row search.Row, book string) search.Row {
+	info := b.info[book]
+	row.Fields["book"] = info.Slug
+	if len(b.ids) > 1 {
+		if row.Meta == "" {
+			row.Meta = info.Name
+		} else {
+			row.Meta = info.Name + " · " + row.Meta
+		}
+	}
+	return row
+}
+
 func searchBooks(app core.App, userID string, q search.Query) (search.Result, error) {
-	// A direct query: the collection rules do not run here, so the level
-	// they read is checked first. Phase 1 has one book, so the best level is
-	// that book's; per-book hits come with the current book in phase 2.
-	level, err := highestLevel(app, userID)
+	// A direct query: the collection rules do not run here, so each query
+	// keeps to the books the caller can read.
+	info, ids, err := readableBookInfo(app, userID)
 	if err != nil {
 		return search.Result{}, err
 	}
+	books := bookScope{ids: ids, info: info}
 	// fts owns the FTS5 quoting. It returns "" when the include text leaves
 	// FTS5 nothing to quote (only operator characters such as " * - ( ^), and
 	// FTS5 refuses an empty MATCH, so that finds nothing. A term of other
 	// symbols (such as %) is quoted as a prefix term that matches no indexed
 	// word: it also finds nothing and raises no error.
 	match := fts.SanitizeQueryWithExclusions(strings.Join(q.Include, " "), strings.Join(q.Exclude, " "))
-	if !level.CanRead() || match == "" {
+	if len(ids) == 0 || match == "" {
 		return search.Result{}, nil
 	}
 	limit := q.Limit
@@ -59,83 +117,83 @@ func searchBooks(app core.App, userID string, q search.Query) (search.Result, er
 	window := offset + limit
 	ctx := q.Context()
 
-	accounts, accountTotal, err := searchAccounts(ctx, app, match, window)
+	accounts, accountTotal, err := searchAccounts(ctx, app, books, match, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	entries, entryTotal, err := searchEntries(ctx, app, match, window)
+	entries, entryTotal, err := searchEntries(ctx, app, books, match, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	customers, customerTotal, err := searchParties(ctx, app, match, window, customerSource)
+	customers, customerTotal, err := searchParties(ctx, app, books, match, window, customerSource)
 	if err != nil {
 		return search.Result{}, err
 	}
-	vendors, vendorTotal, err := searchParties(ctx, app, match, window, vendorSource)
+	vendors, vendorTotal, err := searchParties(ctx, app, books, match, window, vendorSource)
 	if err != nil {
 		return search.Result{}, err
 	}
-	products, productTotal, err := searchProducts(ctx, app, match, window)
+	products, productTotal, err := searchProducts(ctx, app, books, match, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	invoices, invoiceTotal, err := searchSalesDocs(ctx, app, invoiceSearch, q.Include, q.Exclude, window)
+	invoices, invoiceTotal, err := searchSalesDocs(ctx, app, books, invoiceSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	receipts, receiptTotal, err := searchSalesDocs(ctx, app, salesReceiptSearch, q.Include, q.Exclude, window)
+	receipts, receiptTotal, err := searchSalesDocs(ctx, app, books, salesReceiptSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	creditMemos, creditMemoTotal, err := searchSalesDocs(ctx, app, creditMemoSearch, q.Include, q.Exclude, window)
+	creditMemos, creditMemoTotal, err := searchSalesDocs(ctx, app, books, creditMemoSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	refundReceipts, refundReceiptTotal, err := searchSalesDocs(ctx, app, refundReceiptSearch, q.Include, q.Exclude, window)
+	refundReceipts, refundReceiptTotal, err := searchSalesDocs(ctx, app, books, refundReceiptSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	estimates, estimateTotal, err := searchSalesDocs(ctx, app, estimateSearch, q.Include, q.Exclude, window)
+	estimates, estimateTotal, err := searchSalesDocs(ctx, app, books, estimateSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	bills, billTotal, err := searchSalesDocs(ctx, app, billSearch, q.Include, q.Exclude, window)
+	bills, billTotal, err := searchSalesDocs(ctx, app, books, billSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	expenses, expenseTotal, err := searchSalesDocs(ctx, app, expenseSearch, q.Include, q.Exclude, window)
+	expenses, expenseTotal, err := searchSalesDocs(ctx, app, books, expenseSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	vendorCredits, vendorCreditTotal, err := searchSalesDocs(ctx, app, vendorCreditSearch, q.Include, q.Exclude, window)
+	vendorCredits, vendorCreditTotal, err := searchSalesDocs(ctx, app, books, vendorCreditSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	payments, paymentTotal, err := searchSalesDocs(ctx, app, paymentSearch, q.Include, q.Exclude, window)
+	payments, paymentTotal, err := searchSalesDocs(ctx, app, books, paymentSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	billPayments, billPaymentTotal, err := searchSalesDocs(ctx, app, billPaymentSearch, q.Include, q.Exclude, window)
+	billPayments, billPaymentTotal, err := searchSalesDocs(ctx, app, books, billPaymentSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	vendorRefunds, vendorRefundTotal, err := searchSalesDocs(ctx, app, vendorRefundSearch, q.Include, q.Exclude, window)
+	vendorRefunds, vendorRefundTotal, err := searchSalesDocs(ctx, app, books, vendorRefundSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	writeOffs, writeOffTotal, err := searchSalesDocs(ctx, app, writeOffSearch, q.Include, q.Exclude, window)
+	writeOffs, writeOffTotal, err := searchSalesDocs(ctx, app, books, writeOffSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	deposits, depositTotal, err := searchSalesDocs(ctx, app, depositSearch, q.Include, q.Exclude, window)
+	deposits, depositTotal, err := searchSalesDocs(ctx, app, books, depositSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	purchaseOrders, purchaseOrderTotal, err := searchSalesDocs(ctx, app, purchaseOrderSearch, q.Include, q.Exclude, window)
+	purchaseOrders, purchaseOrderTotal, err := searchSalesDocs(ctx, app, books, purchaseOrderSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
-	adjustments, adjustmentTotal, err := searchSalesDocs(ctx, app, inventoryAdjustmentSearch, q.Include, q.Exclude, window)
+	adjustments, adjustmentTotal, err := searchSalesDocs(ctx, app, books, inventoryAdjustmentSearch, q.Include, q.Exclude, window)
 	if err != nil {
 		return search.Result{}, err
 	}
@@ -172,8 +230,9 @@ func interleave(lists ...[]search.Row) []search.Row {
 
 // indexQuery reads one search source from its FTS5 index: the index rows that
 // match, joined to their records (aliased c), narrowed by where, in order.
-// Every identifier is a constant of this file; only the match and the window
-// are bound. A record deleted behind a stale index row drops out at the join.
+// Every identifier is a constant of this file; only the match, the readable
+// book ids and the window are bound. A record deleted behind a stale index row
+// drops out at the join. Each hit type reads the record's book as Book.
 type indexQuery struct {
 	index, table, joins, where, columns, order string
 }
@@ -184,25 +243,28 @@ type indexQuery struct {
 // one query stable. Customers, vendors and products order by sort_key, as
 // their lists do (case and accents folded, each sub-customer under its
 // parent); accounts by name, entries by date.
-func (iq indexQuery) run(ctx context.Context, app core.App, match string, window int, hits any) (int, error) {
+func (iq indexQuery) run(ctx context.Context, app core.App, books bookScope, match string, window int, hits any) (int, error) {
+	params := dbx.Params{"match": match}
 	from := " FROM " + iq.index + " JOIN " + iq.table + " c ON c.id = " + iq.index + ".record_id" + iq.joins +
-		" WHERE " + iq.index + " MATCH {:match}"
+		" WHERE " + iq.index + " MATCH {:match} AND " + books.filter(params)
 	if iq.where != "" {
 		from += " AND " + iq.where
 	}
 	var total int
 	if err := app.DB().NewQuery("SELECT COUNT(*)" + from).WithContext(ctx).
-		Bind(dbx.Params{"match": match}).Row(&total); err != nil {
+		Bind(params).Row(&total); err != nil {
 		return 0, fmt.Errorf("books: count %s hits: %w", iq.table, err)
 	}
-	if err := app.DB().NewQuery("SELECT " + iq.columns + from + " ORDER BY " + iq.order + " LIMIT {:window}").
-		WithContext(ctx).Bind(dbx.Params{"match": match, "window": window}).All(hits); err != nil {
+	params["window"] = window
+	if err := app.DB().NewQuery("SELECT c.book, " + iq.columns + from + " ORDER BY " + iq.order + " LIMIT {:window}").
+		WithContext(ctx).Bind(params).All(hits); err != nil {
 		return 0, fmt.Errorf("books: search %s: %w", iq.table, err)
 	}
 	return total, nil
 }
 
 type accountHit struct {
+	Book     string `db:"book"`
 	ID       string `db:"id"`
 	Name     string `db:"name"`
 	Number   string `db:"number"`
@@ -215,9 +277,9 @@ var accountsQuery = indexQuery{
 	columns: "c.id, c.name, c.number, c.type, c.inactive", order: "c.name, c.id",
 }
 
-func searchAccounts(ctx context.Context, app core.App, match string, window int) ([]search.Row, int, error) {
+func searchAccounts(ctx context.Context, app core.App, books bookScope, match string, window int) ([]search.Row, int, error) {
 	var hits []accountHit
-	total, err := accountsQuery.run(ctx, app, match, window, &hits)
+	total, err := accountsQuery.run(ctx, app, books, match, window, &hits)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -227,18 +289,19 @@ func searchAccounts(ctx context.Context, app core.App, match string, window int)
 		if h.Number != "" {
 			subtitle = h.Number + " · " + subtitle
 		}
-		rows = append(rows, search.Row{
+		rows = append(rows, books.label(search.Row{
 			ID:       "account:" + h.ID,
 			Title:    h.Name,
 			Subtitle: subtitle,
 			Meta:     "Account",
 			Fields:   map[string]any{"kind": "account", "inactive": h.Inactive},
-		})
+		}, h.Book))
 	}
 	return rows, total, nil
 }
 
 type entryHit struct {
+	Book    string `db:"book"`
 	ID      string `db:"id"`
 	Number  string `db:"number"`
 	Memo    string `db:"memo"`
@@ -255,9 +318,9 @@ var entriesQuery = indexQuery{
 	columns: "c.id, c.number, c.memo, c.date, c.status, c.doc_type", order: "c.date DESC, c.id",
 }
 
-func searchEntries(ctx context.Context, app core.App, match string, window int) ([]search.Row, int, error) {
+func searchEntries(ctx context.Context, app core.App, books bookScope, match string, window int) ([]search.Row, int, error) {
 	var hits []entryHit
-	total, err := entriesQuery.run(ctx, app, match, window, &hits)
+	total, err := entriesQuery.run(ctx, app, books, match, window, &hits)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -269,18 +332,19 @@ func searchEntries(ctx context.Context, app core.App, match string, window int) 
 		if h.DocType == docTypeTransfer {
 			prefix, kind = "transfer:", "transfer"
 		}
-		rows = append(rows, search.Row{
+		rows = append(rows, books.label(search.Row{
 			ID:       prefix + h.ID,
 			Title:    entryHitTitle(h),
 			Subtitle: h.Memo,
 			Meta:     h.Date,
 			Fields:   map[string]any{"kind": kind, "status": h.Status},
-		})
+		}, h.Book))
 	}
 	return rows, total, nil
 }
 
 type partyHit struct {
+	Book        string `db:"book"`
 	ID          string `db:"id"`
 	DisplayName string `db:"display_name"`
 	Company     string `db:"company"`
@@ -329,9 +393,9 @@ func partyHitTitle(h partyHit) string {
 	return h.ParentName + " : " + h.DisplayName
 }
 
-func searchParties(ctx context.Context, app core.App, match string, window int, src partySource) ([]search.Row, int, error) {
+func searchParties(ctx context.Context, app core.App, books bookScope, match string, window int, src partySource) ([]search.Row, int, error) {
 	var hits []partyHit
-	total, err := src.query.run(ctx, app, match, window, &hits)
+	total, err := src.query.run(ctx, app, books, match, window, &hits)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -341,18 +405,19 @@ func searchParties(ctx context.Context, app core.App, match string, window int, 
 		if subtitle == "" {
 			subtitle = h.Email
 		}
-		rows = append(rows, search.Row{
+		rows = append(rows, books.label(search.Row{
 			ID:       src.kind + ":" + h.ID,
 			Title:    partyHitTitle(h),
 			Subtitle: subtitle,
 			Meta:     src.meta,
 			Fields:   map[string]any{"kind": src.kind, "inactive": h.Inactive},
-		})
+		}, h.Book))
 	}
 	return rows, total, nil
 }
 
 type productHit struct {
+	Book         string `db:"book"`
 	ID           string `db:"id"`
 	Name         string `db:"name"`
 	VendorPartNo string `db:"vendor_part_no"`
@@ -367,9 +432,9 @@ var productsQuery = indexQuery{
 	columns: "c.id, c.name, c.vendor_part_no, c.type, c.inactive", order: "c.sort_key, c.id",
 }
 
-func searchProducts(ctx context.Context, app core.App, match string, window int) ([]search.Row, int, error) {
+func searchProducts(ctx context.Context, app core.App, books bookScope, match string, window int) ([]search.Row, int, error) {
 	var hits []productHit
-	total, err := productsQuery.run(ctx, app, match, window, &hits)
+	total, err := productsQuery.run(ctx, app, books, match, window, &hits)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -379,18 +444,19 @@ func searchProducts(ctx context.Context, app core.App, match string, window int)
 		if subtitle == "" {
 			subtitle = productTypeLabel(h.Type)
 		}
-		rows = append(rows, search.Row{
+		rows = append(rows, books.label(search.Row{
 			ID:       "product:" + h.ID,
 			Title:    h.Name,
 			Subtitle: subtitle,
 			Meta:     "Product or service",
 			Fields:   map[string]any{"kind": "product", "inactive": h.Inactive},
-		})
+		}, h.Book))
 	}
 	return rows, total, nil
 }
 
 type salesDocHit struct {
+	Book      string `db:"book"`
 	ID        string `db:"id"`
 	Number    string `db:"number"`
 	Memo      string `db:"memo"`
@@ -616,8 +682,9 @@ const salesDocOwnTermMatch = `c.id IN (SELECT record_id FROM %[2]s WHERE %[2]s M
 // findable, as a void entry does. The party is a LEFT JOIN: a sales receipt
 // may have no customer and an expense no vendor (an invoice always has one
 // and a bill a vendor, so their rows are the same as an inner join's). Only
-// the bound words vary; every identifier is a constant of this file.
-func (s salesDocSearch) from(include, exclude []string) (string, dbx.Params) {
+// the bound words and readable book ids vary; every identifier is a constant
+// of this file.
+func (s salesDocSearch) from(books bookScope, include, exclude []string) (string, dbx.Params) {
 	params := dbx.Params{}
 	var conds []string
 	add := func(prefix string, words []string, negate bool) {
@@ -637,6 +704,7 @@ func (s salesDocSearch) from(include, exclude []string) (string, dbx.Params) {
 	}
 	add("t", queryWords(include), false)
 	add("x", queryWords(exclude), true)
+	conds = append(conds, books.filter(params))
 	from := ` FROM ` + s.table + ` c`
 	if s.partyTable != "" {
 		from += ` LEFT JOIN ` + s.partyTable + ` pa ON pa.id = c.` + s.partyField
@@ -654,10 +722,9 @@ func queryWords(parts []string) []string {
 // first window of them, newest first, as entries are ordered. The title is
 // "Invoice 1003 · Customer" / "Draft sales receipt · Customer" / "Bill 1003 ·
 // Vendor" / "Expense 1004 · Vendor", with no "· <party>" when the document has
-// none. The caller has checked that the include words leave FTS5 a term, so
-// the WHERE is never empty.
-func searchSalesDocs(ctx context.Context, app core.App, s salesDocSearch, include, exclude []string, window int) ([]search.Row, int, error) {
-	from, params := s.from(include, exclude)
+// none.
+func searchSalesDocs(ctx context.Context, app core.App, books bookScope, s salesDocSearch, include, exclude []string, window int) ([]search.Row, int, error) {
+	from, params := s.from(books, include, exclude)
 	var total int
 	if err := app.DB().NewQuery("SELECT COUNT(*)" + from).WithContext(ctx).
 		Bind(params).Row(&total); err != nil {
@@ -665,7 +732,7 @@ func searchSalesDocs(ctx context.Context, app core.App, s salesDocSearch, includ
 	}
 	params["window"] = window
 	var hits []salesDocHit
-	if err := app.DB().NewQuery("SELECT c.id, c.number, c." + s.subtitleColumn() + " AS memo, c.date, c.status, " +
+	if err := app.DB().NewQuery("SELECT c.book, c.id, c.number, c." + s.subtitleColumn() + " AS memo, c.date, c.status, " +
 		s.partyColumns() + from + " ORDER BY c.date DESC, c.id LIMIT {:window}").
 		WithContext(ctx).Bind(params).All(&hits); err != nil {
 		return nil, 0, fmt.Errorf("books: search %s: %w", s.table, err)
@@ -677,13 +744,13 @@ func searchSalesDocs(ctx context.Context, app core.App, s salesDocSearch, includ
 		if party != "" && (h.Number != "" || !s.draftNamesNoParty) {
 			title += " · " + party
 		}
-		rows = append(rows, search.Row{
+		rows = append(rows, books.label(search.Row{
 			ID:       s.kind + ":" + h.ID,
 			Title:    title,
 			Subtitle: h.Memo,
 			Meta:     h.Date,
 			Fields:   map[string]any{"kind": s.kind, "status": h.Status},
-		})
+		}, h.Book))
 	}
 	return rows, total, nil
 }
