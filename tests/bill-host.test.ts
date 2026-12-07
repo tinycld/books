@@ -15,7 +15,7 @@ import {
     LinePurchaseProductCell,
     LineTypedAmountCell,
 } from '../tinycld/books/forms/purchase-line-cells'
-import ui from '../tinycld/books/forms/ui'
+import ui, { FIELD_COMPONENTS } from '../tinycld/books/forms/ui'
 import { floored } from '../tinycld/books/lib/document-line-columns'
 import {
     ACCOUNT_ROW_KIND,
@@ -164,13 +164,15 @@ describe('books:bill forms host', () => {
             ...(b.columns ?? []).flatMap(c => (c.component ? [c.component] : [])),
         ])
         for (const name of named) expect(ui.components[name], name).toBeDefined()
-        expect(ui.components.VendorField).toBe(VendorField)
-        expect(ui.components.MailingAddressField).toBe(MailingAddressField)
-        expect(ui.components.VendorRefField).toBe(VendorRefField)
-        expect(ui.components.LineAccountCell).toBe(LineAccountCell)
-        expect(ui.components.LinePurchaseProductCell).toBe(LinePurchaseProductCell)
-        expect(ui.components.LineTypedAmountCell).toBe(LineTypedAmountCell)
-        expect(ui.components.LineItemAmountCell).toBe(LineItemAmountCell)
+        // ui.components holds each field inside a BookScope, under the same names.
+        expect(Object.keys(ui.components)).toEqual(Object.keys(FIELD_COMPONENTS))
+        expect(FIELD_COMPONENTS.VendorField).toBe(VendorField)
+        expect(FIELD_COMPONENTS.MailingAddressField).toBe(MailingAddressField)
+        expect(FIELD_COMPONENTS.VendorRefField).toBe(VendorRefField)
+        expect(FIELD_COMPONENTS.LineAccountCell).toBe(LineAccountCell)
+        expect(FIELD_COMPONENTS.LinePurchaseProductCell).toBe(LinePurchaseProductCell)
+        expect(FIELD_COMPONENTS.LineTypedAmountCell).toBe(LineTypedAmountCell)
+        expect(FIELD_COMPONENTS.LineItemAmountCell).toBe(LineItemAmountCell)
         expect(column('account_lines', 'account').component).toBe('LineAccountCell')
         expect(column('account_lines', 'amount').component).toBe('LineTypedAmountCell')
         expect(column('item_lines', 'product').component).toBe('LinePurchaseProductCell')

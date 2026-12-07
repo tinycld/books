@@ -2,7 +2,7 @@
 import { fireEvent, render, waitFor } from '@testing-library/react'
 import { router } from 'expo-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import BooksReportsScreen from '../tinycld/books/screens/reports/index'
+import BooksReportsScreen from '../tinycld/books/screens/[bookSlug]/reports/index'
 import { heldOnDemandStore } from './accounts-form-harness'
 import { byTestId } from './accounts-test-rows'
 import {

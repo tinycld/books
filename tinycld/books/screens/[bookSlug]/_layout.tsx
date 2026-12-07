@@ -1,0 +1,44 @@
+import { Stack, useLocalSearchParams } from 'expo-router'
+import { View } from 'react-native'
+import { BookLoading, BookMissing } from '../../components/book/BookFrames'
+import { NewFab } from '../../components/NewFab'
+import { CustomizeShortcutsDialog } from '../../components/sidebar/CustomizeShortcutsDialog'
+import { BookProvider, type CurrentBook } from '../../hooks/useBook'
+import { useBookRoute, useEnterBook } from '../../hooks/useBookRoute'
+import { useLandOnHref } from '../../hooks/useStackScreens'
+
+// The stack is keyed by book so a switch remounts it instead of keeping one book's
+// screens and their state under another book.
+function BookStack({ book }: { book: CurrentBook | null }) {
+    if (!book) return null
+    return (
+        <BookProvider book={book}>
+            <View className="flex-1">
+                <Stack key={book.id} screenOptions={{ headerShown: false }} />
+                <NewFab />
+                <CustomizeShortcutsDialog />
+            </View>
+        </BookProvider>
+    )
+}
+
+// One book's screens, for the URL's book slug. An old slug-less link lands here with a
+// route name in the slug's place and is sent on to the landing book.
+export default function BookLayout() {
+    const { bookSlug } = useLocalSearchParams<{ bookSlug: string }>()
+    const route = useBookRoute(bookSlug)
+    const book = route.kind === 'ready' ? route.book : null
+    const isEntered = useEnterBook(book)
+    const legacyHref = route.kind === 'legacy' ? route.href : null
+    useLandOnHref(legacyHref)
+    const stackBook = isEntered ? book : null
+    const isLoading = route.kind === 'loading' || (book !== null && !isEntered)
+    const isMissing = route.kind === 'missing'
+    return (
+        <>
+            <BookLoading isVisible={isLoading} />
+            <BookMissing isVisible={isMissing} />
+            <BookStack book={stackBook} />
+        </>
+    )
+}

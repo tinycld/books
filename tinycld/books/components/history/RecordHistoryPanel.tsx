@@ -1,4 +1,5 @@
 import { type ReportPanelProps, usePanelTitle } from '@tinycld/core/reports/hooks/usePanelTitle'
+import { BookScope } from '../book/BookScope'
 import { HistoryEmpty, RecordHistory } from './RecordHistory'
 
 // A path that is not books/history/<collection>/<id> names no record: the empty state,
@@ -19,5 +20,11 @@ export default function RecordHistoryPanel({ segments }: ReportPanelProps) {
     // RecordBoundary (key={open}) already remounts the panel per record; this key is a
     // safeguard beside that remount, so the reset does not hang on core's markup.
     const recordKey = `${collection}/${id}`
-    return <RecordHistory key={recordKey} collection={collection} id={id} surface="panel" />
+    // Core draws the panel beside its report, outside the Books routes, so BookScope gives
+    // it the current book.
+    return (
+        <BookScope>
+            <RecordHistory key={recordKey} collection={collection} id={id} surface="panel" />
+        </BookScope>
+    )
 }

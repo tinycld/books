@@ -6,12 +6,15 @@ import {
 } from '@tinycld/core/components/sidebar-primitives'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
+import { useUrl } from '@tinycld/core/lib/use-url'
 import { router } from 'expo-router'
+import { BookScope } from './components/book/BookScope'
 import { NewSection } from './components/sidebar/NewSection'
 import { ReportsSection } from './components/sidebar/ReportsSection'
 import { ShortcutsSection } from './components/sidebar/ShortcutsSection'
 import { SidebarFilter, SidebarFilterResults } from './components/sidebar/SidebarFilter'
 import { useBooksSidebar } from './hooks/useBooksSidebar'
+import { bookSlugFromPathname } from './lib/book-routes'
 import type { SidebarEntry } from './lib/shell-nav'
 import { useBooksUIStore } from './stores/books-ui-store'
 
@@ -95,13 +98,19 @@ function useSidebarSections() {
 // New first, because the Shortcuts above it can be taller than the screen. core's
 // SidebarNav gives no handle to its scroll, so the key change draws a new SidebarNav, which
 // starts at the top, also when the drawer was scrolled before it closed.
+//
+// The sidebar sits outside the Books route tree (core's PackageSidebar and MobileDrawer), so
+// it gets its book from BookScope, following the URL's book.
 export default function BooksSidebar() {
     const { sections, isFiltering, navKey } = useSidebarSections()
+    const bookSlug = bookSlugFromPathname(useUrl().pathname)
     return (
         <SidebarNav key={navKey}>
-            <SidebarFilter />
-            <SidebarFilterResults isVisible={isFiltering} />
-            {sections}
+            <BookScope slug={bookSlug}>
+                <SidebarFilter />
+                <SidebarFilterResults isVisible={isFiltering} />
+                {sections}
+            </BookScope>
         </SidebarNav>
     )
 }

@@ -1,4 +1,6 @@
-import { router, useNavigation, useRoute } from 'expo-router'
+import { useOrgHref } from '@tinycld/core/lib/org-routes'
+import { useReadCommittedUrl, useUrl } from '@tinycld/core/lib/use-url'
+import { router, useFocusEffect, useNavigation, useRoute } from 'expo-router'
 import { CommonActions, StackActions, useNavigationState } from 'expo-router/react-navigation'
 import { useCallback } from 'react'
 import { useKindStack } from '../components/lists/kind-stack-context'
@@ -170,4 +172,22 @@ export function useLandOnRoute(name: string): () => void {
         const hasRoute = navigation.getState()?.routes.some(route => route.name === name)
         navigation.dispatch(hasRoute ? StackActions.popTo(name) : StackActions.replace(name))
     }, [navigation, name])
+}
+
+// Replaces the current screen with `path` once it is known, from a focus effect. Since
+// expo-router 58 a router call is queued and runs after the next effects, so a replace
+// asked for here could land after the person had moved to another package and pull them
+// back into Books (screens/index.tsx). It runs only while the committed URL is still the
+// one this screen opened at.
+export function useLandOnHref(path: string | null) {
+    const orgHref = useOrgHref()
+    const from = useUrl().pathname
+    const readCommitted = useReadCommittedUrl()
+    const href = path ? orgHref(path) : null
+    useFocusEffect(
+        useCallback(() => {
+            const committed = readCommitted()
+            if (href && (!committed || committed.pathname === from)) router.replace(href)
+        }, [href, from, readCommitted])
+    )
 }
