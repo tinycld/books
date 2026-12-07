@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
@@ -560,6 +561,114 @@ func TestAuditLog_ADeletedBooksRowsAreReadOnlyByASuperuser(t *testing.T) {
 	for row := range gone {
 		labels = append(labels, fmt.Sprintf(`"record_label":%q`, row.label))
 	}
+	apiReq{
+		method: http.MethodGet, url: "/api/collections/" + auditLogView + "/records?perPage=500&fields=record_label",
+		token: tokenFor(t, mkSuperuser(t, app)), want: http.StatusOK, content: labels,
+	}.run(t, app)
+}
+
+// A record deleted from a book takes that book from its own delete row's
+// snapshot for every audit row of it, its create and update rows included,
+// which carry no snapshot. A row of a deleted record with no delete snapshot
+// has no book, so only a superuser reads it: no row falls to the oldest
+// book, whose readers need not read the other books.
+func TestAuditLog_ADeletedRecordsRowsStayInItsBook(t *testing.T) {
+	app, _ := newAuditedApp(t)
+	registerBooksSources(t)
+	oldest := defaultBookID(t, app)
+	b := mkBook(t, app, "Second", "second", "none")
+	adminOldest := mkUser(t, app, "member")
+	addMember(t, app, oldest, adminOldest, "admin")
+	readerOldest := mkUser(t, app, "member")
+	addMember(t, app, oldest, readerOldest, "bookkeeper")
+	adminB := mkUser(t, app, "member")
+	addMember(t, app, b.Id, adminB, "admin")
+	bookkeeperB := mkUser(t, app, "member")
+	addMember(t, app, b.Id, bookkeeperB, "bookkeeper")
+	leaver := mkUser(t, app, "member")
+
+	customer := saveRecord(t, app, "books_customers", map[string]any{"book": b.Id, "display_name": "Acme", "code": "ACME"})
+	invoice := mkInvoiceRow(t, app, customer, map[string]any{"book": b.Id})
+	addMember(t, app, b.Id, leaver, "bookkeeper")
+	membership, err := app.FindFirstRecordByFilter("books_book_members", "book = {:b} && user = {:u}",
+		dbx.Params{"b": b.Id, "u": leaver.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortcut := saveRecord(t, app, "books_sidebar_shortcuts", map[string]any{
+		"book": b.Id, "user": bookkeeperB.Id, "items": []map[string]string{{"kind": "screen", "ref": "customers"}},
+	})
+	override := grantOverride(t, app, b.Id, bookkeeperB, time.Now().Add(24*time.Hour))
+
+	// Each record is updated, then deleted, as core audits it: an update row
+	// with no snapshot, then a delete row whose snapshot holds the book.
+	type gone struct {
+		record *core.Record
+		label  string
+	}
+	records := []gone{
+		{invoice, "Invoice 1001"},
+		{membership, "Leaver"},
+		{shortcut, "Shortcuts"},
+		{override, "Override"},
+	}
+	for _, g := range records {
+		name := g.record.Collection().Name
+		mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: name, resourceID: g.record.Id, label: g.label + " edited"})
+		if err := app.Delete(g.record); err != nil {
+			t.Fatalf("delete %s: %v", name, err)
+		}
+		mkAuditRow(t, app, auditRowInput{
+			action: "deleted", resourceType: name, resourceID: g.record.Id, label: g.label,
+			snapshot: map[string]any{"id": g.record.Id, "book": b.Id},
+		})
+	}
+	// A deleted record with no delete row, as for a delete core failed to
+	// audit: its update row has no book to take.
+	unaudited := saveRecord(t, app, "books_customers", map[string]any{"book": b.Id, "display_name": "Brio", "code": "BRIO"})
+	mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: "books_customers", resourceID: unaudited.Id, label: "Brio edited"})
+	if err := app.Delete(unaudited); err != nil {
+		t.Fatal(err)
+	}
+
+	inB := func(adminOnlyVisible, otherVisible bool) map[auditRowKey]bool {
+		want := map[auditRowKey]bool{}
+		for _, g := range records {
+			name := g.record.Collection().Name
+			visible := otherVisible
+			if name == "books_book_members" {
+				visible = adminOnlyVisible
+			}
+			want[auditRowKey{name, g.label}] = visible
+			want[auditRowKey{name, g.label + " edited"}] = visible
+		}
+		return want
+	}
+	noBook := auditRowKey{"books_customers", "Brio edited"}
+
+	none := inB(false, false)
+	none[noBook] = false
+	requireAuditVisibility(t, app, "admin of the oldest book", adminOldest, oldest, none)
+	requireAuditVisibility(t, app, "bookkeeper of the oldest book", readerOldest, oldest, none)
+	requireAuditVisibility(t, app, "bookkeeper of B", bookkeeperB, b.Id, inB(false, true))
+	requireAuditVisibility(t, app, "admin of B", adminB, b.Id, inB(true, true))
+	// requireAuditVisibility reads the list rule by record type, and no reader
+	// of B reads any customer row here, so the row with no book is also
+	// checked by label.
+	for _, reader := range []*core.Record{bookkeeperB, adminB} {
+		if reportAuditLabels(t, app, reader, b.Id)[noBook.label] {
+			t.Errorf("a reader of B reads %q, a row of a deleted record with no delete snapshot", noBook.label)
+		}
+		if visibleAuditTypes(t, app, reader)[noBook.recordType] {
+			t.Errorf("the list rule shows a reader of B the %s row with no book", noBook.recordType)
+		}
+	}
+
+	var labels []string
+	for row := range inB(true, true) {
+		labels = append(labels, fmt.Sprintf(`"record_label":%q`, row.label))
+	}
+	labels = append(labels, fmt.Sprintf(`"record_label":%q`, noBook.label))
 	apiReq{
 		method: http.MethodGet, url: "/api/collections/" + auditLogView + "/records?perPage=500&fields=record_label",
 		token: tokenFor(t, mkSuperuser(t, app)), want: http.StatusOK, content: labels,

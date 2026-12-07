@@ -29,9 +29,14 @@ import (
 var auditScaleTypes = []string{"books_customers", "books_invoices", "books_accounts", "books_books", "books_book_members"}
 
 // seedAuditRows writes n audit_logs rows dated in auditToday's month, past the
-// hooks: the test measures the read, not the writes.
+// hooks: the test measures the read, not the writes. The rows come in pairs of
+// one deleted record of the default book: an update row, which has no
+// snapshot and so takes its book by a lookup of its record's delete row, and
+// that delete row, whose snapshot holds the book. A record with no live row
+// and no delete row has no book, so a row of one would be read by no reader.
 func seedAuditRows(t testing.TB, app core.App, n int) {
 	t.Helper()
+	book := defaultBookID(t, app)
 	day := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	err := app.RunInTransaction(func(tx core.App) error {
 		bare := tx.UnsafeWithoutHooks()
@@ -43,9 +48,16 @@ func seedAuditRows(t testing.TB, app core.App, n int) {
 			r := core.NewRecord(col)
 			// Past the hooks no id is made, so each row gets its own.
 			r.Id = fmt.Sprintf("audscale%07d", i)
-			r.Set("action", "updated")
-			r.Set("resource_type", auditScaleTypes[i%len(auditScaleTypes)])
-			r.Set("resource_id", fmt.Sprintf("scale%010d", i))
+			pair := i / 2
+			resource := fmt.Sprintf("scale%010d", pair)
+			r.Set("resource_type", auditScaleTypes[pair%len(auditScaleTypes)])
+			r.Set("resource_id", resource)
+			if i%2 == 0 {
+				r.Set("action", "updated")
+			} else {
+				r.Set("action", "deleted")
+				r.Set("snapshot", map[string]any{"id": resource, "book": book})
+			}
 			r.Set("resource_label", fmt.Sprintf("Row %d", i))
 			r.Set("metadata", map[string]any{"source": "system"})
 			r.SetRaw("created", day.Add(time.Duration(i)*time.Second))
