@@ -15,11 +15,12 @@ import (
 )
 
 // The read cost of the Audit Log after Q42 (2100000062). The view's rule has
-// two terms that read the row (the book and the record type), so core's
-// report engine reads it in the id-list form: one full pass of audit_logs per
-// statement, built once, in place of the one-term column form. The controller
-// accepted that constant factor (R12); these tests pin it so it cannot grow
-// without notice. The plan check runs in every test run
+// two terms that read the row: the book term, and an OR of the record type
+// and the reader's admin flag on the same `me` row. Core's report engine
+// keeps its column form for that shape: the statement reads the rows whose
+// book is in a list of bound values (and, for an admin, a second list), with
+// the record type tested on the row itself; the rule's joins stay out of the
+// statement. These tests pin that form. The plan check runs in every test run
 // (TestAuditLogQueryPlan); the 20,000-row timing starts only with
 // BOOKS_SCALE=1 (TestAuditLogScale).
 
@@ -105,10 +106,15 @@ func scansAuditLogs(step planStep, own []planStep) bool {
 	return slices.Contains(step.Tables, "audit_logs") && scansTable(step, own)
 }
 
+// auditColumnForm is the start of the rule's read in core's column form: the
+// view's rows whose book is in a list.
+const auditColumnForm = "+COALESCE(`books_audit_log`.`book`, '') IN ("
+
 // checkAuditPlan reads the plan of each statement that reads the view and
-// checks the accepted shape: no statement reads any table whole for each row
-// (only a seek by id or by an index), and each reads audit_logs whole at most
-// once, in a list built one time for the statement (the rule's id list).
+// checks the accepted shape: the rule is in core's column form (its lists
+// bound, so no statement holds the rule's joins or its id list), no statement
+// reads any table whole for each row (only a seek by id or by an index), and
+// each reads audit_logs whole at most once.
 func checkAuditPlan(t *testing.T, b auditBook, statements []string) {
 	t.Helper()
 	steps := explainStatements(t, b.app, statements)
@@ -118,6 +124,9 @@ func checkAuditPlan(t *testing.T, b auditBook, statements []string) {
 			continue
 		}
 		viewReads++
+		if !strings.Contains(s, auditColumnForm) || strings.Contains(s, "books_access") || strings.Contains(s, "__rule") {
+			t.Errorf("statement %d does not read the rule in the column form:\n%s", i, s)
+		}
 		own := arStepsOf(steps, i)
 		fullScans := 0
 		for _, step := range own {
@@ -126,7 +135,7 @@ func checkAuditPlan(t *testing.T, b auditBook, statements []string) {
 			}
 		}
 		if fullScans > 1 {
-			t.Errorf("statement %d reads audit_logs whole %d times, want at most 1 (the rule's id list); plan:\n%s", i, fullScans, arPlanText(own))
+			t.Errorf("statement %d reads audit_logs whole %d times, want at most 1; plan:\n%s", i, fullScans, arPlanText(own))
 		}
 		// Every table, not only audit_logs: the view's book lookups (one
 		// subquery per scoped table, and the books_books check of 2100000062)
@@ -145,17 +154,20 @@ func checkAuditPlan(t *testing.T, b auditBook, statements []string) {
 func TestAuditLogQueryPlan(t *testing.T) {
 	b := newAuditBook(t)
 	seedAuditRows(t, b.app, 500)
+	// The bookkeeper's rule gives one list; the admin's adds the list of the
+	// books it administers, which admits the admin-only record types.
 	checkAuditPlan(t, b, auditRunStatements(t, b, b.users.bookkeeper))
+	checkAuditPlan(t, b, auditRunStatements(t, b, b.users.admin))
 }
 
 // auditScaleBar is the most the median run of a bookkeeper may take at
-// auditScaleRows rows. The id-list form measured 310 to 380 ms on a developer
-// machine at this size (the column form about 125 ms); the bar leaves room
-// for a slower machine and fails a change that makes it about three times
-// worse.
+// auditScaleRows rows. The column form measured 120 to 125 ms on a developer
+// machine at this size; the id-list form, which the rule fell back to before
+// core kept the column form for its admin term, measured 310 to 380 ms. The
+// bar leaves room for a slower machine and fails a change back to that form.
 const (
 	auditScaleRows = 20000
-	auditScaleBar  = time.Second
+	auditScaleBar  = 300 * time.Millisecond
 )
 
 func TestAuditLogScale(t *testing.T) {
