@@ -1,6 +1,7 @@
 package books
 
 import (
+	"errors"
 	"image/color"
 	"strings"
 	"testing"
@@ -8,6 +9,29 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
 )
+
+// A share sync that fails fails the reset, and the reset rolls back whole:
+// the second book and its member are still there.
+func TestDemoReset_AFailedShareSyncFailsTheReset(t *testing.T) {
+	app := newBooksApp(t)
+	member := mkUser(t, app, "member")
+	b := mkBook(t, app, "Second", "second", "none")
+	addMember(t, app, b.Id, member, "read_only")
+	fault := errors.New("the share sync failed")
+	saved := reconcileSharesAfterReset
+	reconcileSharesAfterReset = func(core.App) error { return fault }
+	t.Cleanup(func() { reconcileSharesAfterReset = saved })
+
+	if err := app.RunInTransaction(resetBook); !errors.Is(err, fault) {
+		t.Fatalf("resetBook = %v, want the share sync's error", err)
+	}
+	if n, _ := app.CountRecords("books_books"); n != 2 {
+		t.Errorf("%d books after the failed reset, want 2: the reset did not roll back", n)
+	}
+	if n, _ := app.CountRecords("books_book_members", dbx.HashExp{"book": b.Id}); n != 1 {
+		t.Errorf("%d members of the second book after the failed reset, want 1", n)
+	}
+}
 
 // The fresh values must be what a newly migrated database holds, field by
 // field: a migration that adds a settings field or a sequence fails here.

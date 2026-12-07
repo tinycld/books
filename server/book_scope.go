@@ -1,7 +1,6 @@
 package books
 
 import (
-	"errors"
 	"maps"
 	"net/http"
 	"regexp"
@@ -175,25 +174,6 @@ func bindBookSetReset(app core.App) {
 			return e.Next()
 		})
 	}
-}
-
-// trackRawBookWrite counts a write to books_books by SQL, which runs no record
-// hook (the demo reset's), in the book-set cache until txApp's transaction
-// ends: a load before the commit must not be cached. Outside a transaction
-// there is no end to wait for, so it refuses.
-func trackRawBookWrite(txApp core.App) error {
-	info := txApp.TxInfo()
-	if info == nil {
-		return errors.New("books: a raw write of books_books runs only inside a transaction")
-	}
-	cache := bookSetCacheOf(txApp)
-	key := &core.Record{}
-	cache.beginWrite(key)
-	info.OnComplete(func(error) error {
-		cache.endWrite(key)
-		return nil
-	})
-	return nil
 }
 
 // bookSetOf returns the ids of every book, from the cache when it holds them.

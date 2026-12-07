@@ -15,9 +15,12 @@ import (
 // numbers of each sequence. The reset script cannot empty the book through
 // the API: the rows have no owner, and posted entries refuse a delete. So
 // books registers a Reset that empties every books table in SQL, which runs
-// no record hook, deletes every book but the oldest, and puts the oldest
+// no record hook, then deletes every book but the oldest and puts the oldest
 // book's two kinds of rows a new install has (the settings row and the
-// document sequences) back to their new-install values.
+// document sequences) back to their new-install values. Every write the hooks
+// let through is a record write (the books, the sequences, the audit rows);
+// only the emptying of the tables and the settings row stay in SQL
+// (resetTable says why).
 //
 // Runs only on a demo deployment (demoreset).
 func registerDemoReset() {
@@ -95,9 +98,11 @@ var freshSequences = []freshSequence{
 
 // resetBook returns Books to a new install, which has one book: it keeps the
 // oldest book, with its id, empties it, and deletes every other book. The
-// book-delete hooks refuse a book with rows and the last book, so the other
-// books go by SQL too, after their rows. A view needs nothing: it reads the
-// tables.
+// tables are emptied first, so the book-delete hook, which refuses a book
+// with rows, lets each other book go by a record delete. The kept book and
+// its sequences return to their new-install values by record saves, after
+// the entries whose numbers the sequence guard reads are gone. A view needs
+// nothing: it reads the tables.
 func resetBook(txApp core.App) error {
 	keep, err := oldestBook(txApp)
 	if err != nil {
@@ -117,33 +122,89 @@ func resetBook(txApp core.App) error {
 			return fmt.Errorf("%s: %w", c.Name, err)
 		}
 	}
-	if err := trackRawBookWrite(txApp); err != nil {
-		return err
+	if err := resetSequences(txApp, keep); err != nil {
+		return fmt.Errorf("books_doc_sequences: %w", err)
 	}
-	if _, err := txApp.DB().Delete("books_books", dbx.Not(dbx.HashExp{"id": keep})).Execute(); err != nil {
-		return fmt.Errorf("books_books: %w", err)
-	}
-	if _, err := txApp.DB().Update("books_books", freshBook, dbx.HashExp{"id": keep}).Execute(); err != nil {
+	if err := resetBooks(txApp, keep); err != nil {
 		return fmt.Errorf("books_books: %w", err)
 	}
 	// The books audit log is a view over core's audit rows of the books
 	// tables. Without this it would list changes to rows that are gone.
-	if _, err := txApp.DB().Delete("audit_logs", dbx.In("resource_type", names...)).Execute(); err != nil {
+	audits, err := txApp.FindAllRecords("audit_logs", dbx.In("resource_type", names...))
+	if err != nil {
 		return fmt.Errorf("audit_logs: %w", err)
 	}
-	// The SQL above changed every user's levels (books, memberships, the
-	// default level) with no record hook, so no share sync ran. A sync that
-	// fails is logged, as the hooks' syncs are: the next serve start
-	// reconciles again, and the reset itself is done.
-	if err := reconcileBooksReportShares(txApp); err != nil {
-		log.Error("report shares not reconciled after the demo reset", "error", err)
+	for _, a := range audits {
+		if err := txApp.Delete(a); err != nil {
+			return fmt.Errorf("audit_logs: %w", err)
+		}
+	}
+	// The SQL of resetTable removed every membership with no record hook, so
+	// no share sync ran for it. A failed sync fails the reset, which then
+	// rolls back whole: a reset that left the shares of the old books would
+	// show reports to people who no longer read them.
+	if err := reconcileSharesAfterReset(txApp); err != nil {
+		return fmt.Errorf("sync the report shares: %w", err)
+	}
+	return nil
+}
+
+// reconcileSharesAfterReset is the share sync of resetBook; a test replaces it
+// to see a failed sync fail the reset.
+var reconcileSharesAfterReset = reconcileBooksReportShares
+
+// resetBooks deletes every book but keep and puts keep back to its
+// new-install values (its id and slug kept), each by a record write.
+func resetBooks(txApp core.App, keep string) error {
+	others, err := txApp.FindAllRecords("books_books", dbx.Not(dbx.HashExp{"id": keep}))
+	if err != nil {
+		return err
+	}
+	for _, b := range others {
+		if err := txApp.Delete(b); err != nil {
+			return err
+		}
+	}
+	book, err := txApp.FindRecordById("books_books", keep)
+	if err != nil {
+		return err
+	}
+	for field, value := range freshBook {
+		book.Set(field, value)
+	}
+	return txApp.Save(book)
+}
+
+// resetSequences puts the kept book's sequences back to their new-install
+// values, each by a record save. It runs after the tables are emptied: the
+// sequence guard refuses a next number at or below a number in use.
+func resetSequences(txApp core.App, keep string) error {
+	for _, seq := range freshSequences {
+		r, err := txApp.FindFirstRecordByFilter("books_doc_sequences", "book = {:book} && doc_type = {:type}",
+			dbx.Params{"book": keep, "type": seq.docType})
+		if err != nil {
+			return fmt.Errorf("read the %s sequence: %w", seq.docType, err)
+		}
+		r.Set("prefix", seq.prefix)
+		r.Set("next_number", seq.nextNumber)
+		if err := txApp.Save(r); err != nil {
+			return fmt.Errorf("reset the %s sequence: %w", seq.docType, err)
+		}
 	}
 	return nil
 }
 
 // resetTable empties c, except the two tables a new book has rows in: of
-// those the kept book's rows return to their new-install values and the other
-// books' rows are deleted.
+// those the other books' rows are deleted, the kept book's settings return
+// to their new-install values, and its sequences are left to resetSequences.
+//
+// The emptying is SQL, past every hook, by design: the immutability guards
+// refuse the delete of a posted row for good, and the reset must remove every
+// row. A delete has no field checks to skip. The settings row is SQL too: its
+// guards hold the currency and the costing lock fixed for good, and the
+// reset puts back the new-install values they refuse. The values are the
+// static ones of freshSettings, which demo_reset_test.go compares with a
+// newly migrated database.
 func resetTable(txApp core.App, c *core.Collection, keep string) error {
 	switch c.Name {
 	case "books_settings", "books_doc_sequences":
@@ -159,13 +220,6 @@ func resetTable(txApp core.App, c *core.Collection, keep string) error {
 		// No row names a logo now, so nothing else would delete the files.
 		return deleteFiles(txApp, c)
 	case "books_doc_sequences":
-		for _, seq := range freshSequences {
-			params := dbx.Params{"prefix": seq.prefix, "next_number": seq.nextNumber}
-			where := dbx.HashExp{"book": keep, "doc_type": seq.docType}
-			if _, err := txApp.DB().Update(c.Name, params, where).Execute(); err != nil {
-				return err
-			}
-		}
 		return nil
 	}
 	if _, err := txApp.DB().Delete(c.Name, nil).Execute(); err != nil {
