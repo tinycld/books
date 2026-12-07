@@ -154,6 +154,35 @@ func TestBookSchema_UniqueIndexesIncludeBook(t *testing.T) {
 	}
 }
 
+// A covering index of the line tables must hold book: the rules read book on
+// every line, and a line found through an index that lacks it also reads its
+// table row, so the planner scans the table (migration 2100000057). Each
+// keeps its place before the vendor index of its table, as migration
+// 2100000036 made them, because the planner meets the indexes in that order.
+func TestBookSchema_CoveringIndexesHoldBook(t *testing.T) {
+	app := newBooksApp(t)
+	cash, err := app.FindCollectionByNameOrId(cashLinesCollection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := func(name string) int {
+		return slices.IndexFunc(cash.Indexes, func(idx string) bool { return indexNamePattern.FindStringSubmatch(idx)[1] == name })
+	}
+	if cov, vendor := place("idx_books_cash_basis_lines_account_date_covering"), place("idx_books_cash_basis_lines_account_posted_vendor_date"); cov < 0 || vendor < 0 || cov > vendor {
+		t.Errorf("%s indexes %q: want the covering index before the vendor index", cashLinesCollection, cash.Indexes)
+	}
+	for _, name := range []string{"idx_books_jlines_account_date_covering", "idx_books_cash_basis_lines_account_date_covering"} {
+		var stmt string
+		if err := app.DB().NewQuery("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = {:n}").
+			Bind(map[string]any{"n": name}).Row(&stmt); err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if cols := indexColumns(stmt); len(cols) == 0 || cols[len(cols)-1] != bookField {
+			t.Errorf("%s is %q, want book as its last column", name, stmt)
+		}
+	}
+}
+
 // isGlobalKeyColumn reports a column whose values are unique in the whole
 // install: a relation to a Books row, a text field that holds a record id, or
 // a public token. book itself is not one: it would make the key per book.
