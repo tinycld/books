@@ -1,4 +1,5 @@
 import { expect, type Locator, test } from '@playwright/test'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     agencyCardByName,
     DESKTOP,
@@ -131,7 +132,7 @@ test.describe('tax-rates: Sales tax page', () => {
         const fresh = await openBooksPage(page, DESKTOP, async p => {
             load = await holdAgenciesLoad(p)
         })
-        await fresh.getByTestId('books-nav-taxes').click()
+        await pressBooksNav(fresh, 'taxes')
 
         await expect(fresh.getByTestId('taxes-loading')).toBeVisible()
         await expect(fresh.locator('[data-testid^="tax-agency-card-"]')).toHaveCount(0)
@@ -152,7 +153,7 @@ test.describe('tax-rates: Sales tax page', () => {
         page,
     }) => {
         const fresh = await openBooksPage(page, DESKTOP, fakeReadOnlyAccess)
-        await fresh.getByTestId('books-nav-taxes').click()
+        await pressBooksNav(fresh, 'taxes')
 
         await expect(agencyCardByName(fresh, COLORADO)).toBeVisible()
         await expect(agencyCardByName(fresh, DENVER)).toBeVisible()

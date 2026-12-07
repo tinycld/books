@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 
 // Proves WorkspaceLayout keeps the package screen mounted when the window
 // crosses a breakpoint (desktop >= 1024, tablet >= 768, mobile < 768).
@@ -26,8 +27,7 @@ test.describe('workspace-breakpoint: breakpoint changes', () => {
         await login(page)
         await navigateToPackage(page, 'books')
 
-        const accounts = page.getByTestId('books-nav-accounts')
-        await accounts.click()
+        await pressBooksNav(page, 'accounts')
 
         const search = page.getByTestId('account-search')
         await search.fill('rent')

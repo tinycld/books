@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { pressBooksNav } from './books-nav-helpers'
 import { uniqueMemo } from './invoice-helpers'
 import {
     openPurchases,
@@ -280,7 +281,7 @@ test.describe('purchase-lists: tabs and rows', () => {
 
         // From the vendor page's Transactions tab the bill lands beside the column too.
         // openVendor starts from the shown Lists hub.
-        await page.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
         await expect(visible(page, 'books-list-card-vendors')).toBeVisible()
         await openVendor(page, ZENITH)
         await page.getByTestId('vendor-tab-transactions').click()

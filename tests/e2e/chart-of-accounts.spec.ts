@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { uniqueName } from './record-form-helpers'
 
 // Every data change below goes through the UI. The seed has no read-only Books
@@ -23,8 +24,7 @@ function row(page: Page, name: string) {
 }
 
 async function openChartOfAccounts(page: Page) {
-    const item = page.getByTestId('books-nav-accounts')
-    await item.click()
+    await pressBooksNav(page, 'accounts')
     await expect(page.getByText('Chart of Accounts', { exact: true }).first()).toBeVisible()
 }
 

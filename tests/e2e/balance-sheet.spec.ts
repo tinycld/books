@@ -17,6 +17,7 @@ import { GENERAL_LEDGER_LONG_SECTION } from '~/tinycld/books/lib/general-ledger-
 import { SEED_ACCOUNTS } from '~/tinycld/books/lib/seed-accounts'
 import { PRIOR_YEAR_SEED } from '~/tinycld/books/lib/trial-balance-fixture'
 import { createAccount, DESKTOP, openChart, PHONE } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     balanceBeforeLabel,
     browserToday,
@@ -93,8 +94,7 @@ async function startBooks(page: Page) {
 // The entries list from the Books sidebar: postEntryOn expects the list, an entry, the
 // dashboard or the Lists hub on screen.
 async function openEntriesFromSidebar(page: Page) {
-    const item = page.getByTestId('books-nav-entries')
-    await item.click()
+    await pressBooksNav(page, 'entries')
     await expect(page.getByTestId('entries-screen')).toBeVisible()
 }
 

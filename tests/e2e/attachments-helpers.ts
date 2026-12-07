@@ -10,6 +10,7 @@ import {
     postBill,
     searchToBill,
 } from './bill-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     expenseCellTestId,
     openNewExpense,
@@ -202,8 +203,7 @@ export async function newPostedExpense(
 // Desktop. Leaves the bill through the sidebar's Journal Entries item, then reopens it by
 // its unique memo through search.
 export async function reopenPostedBill(page: Page, memo: string) {
-    const navItem = page.getByTestId('books-nav-entries')
-    await navItem.click()
+    await pressBooksNav(page, 'entries')
     await expect(page.getByTestId('entries-screen').last()).toBeVisible()
     await expect(page.getByTestId('bill-read-only').filter({ visible: true })).toHaveCount(0)
     await openBillBySearch(page, memo)

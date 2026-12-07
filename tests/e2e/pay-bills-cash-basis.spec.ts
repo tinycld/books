@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage, pressToolbar, rowOf } from '@tinycld/core/e2e-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     figureDigits,
     openProfitAndLoss,
@@ -66,7 +67,7 @@ test.describe('pay-bills: cash basis on the Profit and Loss', () => {
         const account = uniqueMemo('AA Cash basis expense')
         await createExpenseAccount(page, account)
         // vendorWithBills starts from the Lists hub; the chart is not a way to it.
-        await page.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
         await expect(shown(page, 'books-list-card-vendors')).toBeVisible()
         const { vendor, bills } = await vendorWithBills(page, {
             bills: [{ amount: '500.00', due: await localDay(page, 10), account }],

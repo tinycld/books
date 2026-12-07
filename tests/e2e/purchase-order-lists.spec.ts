@@ -3,6 +3,7 @@ import { waitForEmailTo } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { VENDOR_IDS, VENDORS } from '../../tinycld/books/lib/vendor-form-fixture'
 import { DESKTOP, isPhone, PHONE, showListsHub } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { businessName, emailBody, sendDialog, todayWords } from './email-share-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
 import {
@@ -91,7 +92,7 @@ async function openVendorPage(page: Page, name: string) {
         .filter({ visible: true })
     if ((await listsTab.count()) === 0) {
         if (isPhone(page)) await showListsHub(page)
-        else await page.getByTestId('books-nav-lists').click()
+        else await pressBooksNav(page, 'lists')
         await expect(listsTab.first()).toBeVisible()
     }
     await openVendorsList(page)

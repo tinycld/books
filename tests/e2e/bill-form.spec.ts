@@ -24,6 +24,7 @@ import {
     searchToBill,
     setPurchaseLines,
 } from './bill-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { batchAnswered, refuseBatchWrite } from './document-batch-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
 import {
@@ -1096,7 +1097,7 @@ test.describe('bill-form: refusals from the server', () => {
         await openBooks(page)
         await openChart(page)
         await createAccount(page, account, { type: 'Expense', detailType: 'Office and general' })
-        await page.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
         await createProduct(page, {
             type: 'non_inventory',
             name: product,

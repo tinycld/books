@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP, PHONE } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { uniqueName } from './record-form-helpers'
 
 // The Books settings sections in core Settings (unit p1-sidebar-shortcuts, added item
@@ -99,7 +100,7 @@ test.describe('settings-in-core: Books sections in core Settings', () => {
 
         // The Books settings screen reads the same row.
         await navigateToPackage(page, 'books')
-        await shown(page, 'books-nav-settings').click()
+        await pressBooksNav(page, 'settings')
         await expect(shown(page, 'books-settings')).toBeVisible()
         await expect(
             shown(page, 'books-settings').getByTestId('books-settings-company-website')

@@ -8,6 +8,7 @@ import {
     PHONE,
     showListsHub,
 } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 
 // Shared by the journal-entries e2e specs. Entries are made by driving the form,
 // never by raw PocketBase writes. `createPostedEntry` and `createDraftEntry`
@@ -50,7 +51,6 @@ export async function openEntriesList(page: Page) {
     // screen the sidebar opens (the Chart, Banking, Taxes, …).
     const root = page.getByTestId('dashboard-screen')
     const dashboard = root.filter({ visible: true })
-    const navItem = isPhone(page) ? listCard : page.getByTestId('books-nav-entries')
     // Wait on a screen, never on a desktop sidebar item: it shows on every Books route,
     // so it cannot say which screen a lazy route is about to mount. The Lists hub keeps its
     // cards mounted but hidden on desktop, so there its attached card is the signal. The
@@ -74,7 +74,8 @@ export async function openEntriesList(page: Page) {
         await expect(shown).toBeVisible()
         return
     }
-    await navItem.click()
+    if (isPhone(page)) await listCard.click()
+    else await pressBooksNav(page, 'entries')
     await expect(shown).toBeVisible()
 }
 
@@ -220,7 +221,7 @@ async function leaveForListsHub(page: Page, segments: readonly string[]) {
         return
     }
     if (startsHere.test(path)) return
-    await page.getByTestId('books-nav-lists').click()
+    await pressBooksNav(page, 'lists')
     await expect(
         page.getByTestId('books-list-card-accounts').filter({ visible: true })
     ).toBeVisible()

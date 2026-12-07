@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { DESKTOP, isPhone } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { lineCellTestId } from './invoice-helpers'
 import {
     fillLine,
@@ -180,8 +181,7 @@ async function showEntriesList(page: Page) {
         await openEntriesList(page)
         return
     }
-    const navItem = page.getByTestId('books-nav-entries')
-    await navItem.click()
+    await pressBooksNav(page, 'entries')
     await expect(shownEntries).toBeVisible()
 }
 

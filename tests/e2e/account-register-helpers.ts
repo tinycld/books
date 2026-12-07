@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
 
 // Shared by the account-register e2e specs.
 //
@@ -79,9 +80,9 @@ export async function showListsHub(page: Page) {
         await panel.waitFor({ state: 'attached' })
         await swipeFromLeftEdge(page)
         await expect.poll(async () => (await panel.boundingBox())?.x).toBe(0)
-        await panel.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists', panel)
     } else {
-        await page.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
     }
     await expect(
         page.getByTestId('books-list-card-accounts').filter({ visible: true })
@@ -126,13 +127,13 @@ export async function openChart(page: Page) {
     // that has neither a register back link nor the hub card on a phone. Books lands on
     // the dashboard, which has no hub card.
     const entryBack = page.getByTestId('entry-back').filter({ visible: true })
-    // Wait on a screen, never on the desktop sidebar item: the sidebar shows before the
-    // bare /a/books has landed on the dashboard, and a press then opens the Chart with no
-    // dashboard under it, so a later helper finds no stack root. The dashboard is the stack
-    // root, attached (hidden) under every screen pushed over it.
-    const screen = page.getByTestId('dashboard-screen')
-    const ready = isPhone(page) ? screen.or(landing) : screen
-    await entryBack.or(back).or(ready).first().waitFor({ state: 'attached' })
+    await waitForBooksLanding(page)
+    await entryBack
+        .or(back)
+        .or(landing)
+        .or(shownDashboard(page))
+        .first()
+        .waitFor({ state: 'attached' })
     if (isPhone(page)) await showListsHub(page)
     if (await entryBack.isVisible()) {
         await entryBack.click()
@@ -153,8 +154,7 @@ export async function openChart(page: Page) {
     } else if (isPhone(page)) {
         await page.getByTestId('books-list-card-accounts').click()
     } else {
-        const item = page.getByTestId('books-nav-accounts')
-        await item.click()
+        await pressBooksNav(page, 'accounts')
     }
     await expect(chartSearch(page)).toBeVisible()
 }

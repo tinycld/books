@@ -23,6 +23,7 @@ import {
     SALES_TAX_LIABILITY_TO,
 } from '~/tinycld/books/lib/sales-tax-liability-fixture'
 import { isPhone, swipeFromLeftEdge } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { fillLine, type LineInput, openNewEntry, postOpenEntry } from './journal-entries-helpers'
 
 // Books' reports run in core's report view: on the Books route (/a/books/reports/<id>) when
@@ -76,8 +77,7 @@ export function browserToday(page: Page): Promise<string> {
 // The entries list from the Books sidebar: the chart has no way to it, and postEntryOn /
 // openNewEntry expect the list, an entry, the dashboard or the Lists hub on screen.
 export async function openEntriesFromSidebar(page: Page): Promise<void> {
-    const item = page.getByTestId('books-nav-entries')
-    await item.click()
+    await pressBooksNav(page, 'entries')
     await expect(page.getByTestId('entries-screen')).toBeVisible()
 }
 

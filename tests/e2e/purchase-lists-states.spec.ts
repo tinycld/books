@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { pressBooksNav } from './books-nav-helpers'
 import { purchaseRow, purchaseTabUrl, searchPurchases } from './purchase-lists-helpers'
 import { DESKTOP, holdLoads, openBooks } from './record-form-helpers'
 
@@ -40,7 +41,7 @@ test.describe('purchase-lists: states', () => {
         // (a) All purchases and the Bills tab ask for bill rows, so the hold starts before
         // the area opens, while the store holds none of the Bills tab's rows.
         const bills = await holdLoads(page, BILLS_URL)
-        await page.getByTestId('books-nav-expenses').click()
+        await pressBooksNav(page, 'expenses')
         await expect(page).toHaveURL(purchaseTabUrl('all'))
         await visible(page, 'purchases-tab-bills').click()
         await expect(page).toHaveURL(purchaseTabUrl('bills'))

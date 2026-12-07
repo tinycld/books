@@ -22,6 +22,7 @@ import {
     setCollaboratorLevel,
     userIdOf,
 } from './books-access-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { openNewInvoice, pickInvoiceCustomer, pickLineProduct } from './invoice-helpers'
 import { openOtherBooksPage } from './journal-entries-helpers'
 import { openOpeningBalances } from './opening-balances-helpers'
@@ -60,7 +61,7 @@ function id(page: Page, testId: string) {
 async function openSettings(page: Page) {
     await login(page)
     await navigateToPackage(page, 'books')
-    await id(page, 'books-nav-settings').click()
+    await pressBooksNav(page, 'settings')
     await expect(id(page, 'books-settings')).toBeVisible()
 }
 
@@ -643,7 +644,7 @@ test.describe('books-settings: Settings screens', () => {
             try {
                 const view = reader.page
                 await navigateToPackage(view, 'books')
-                await id(view, 'books-nav-settings').click()
+                await pressBooksNav(view, 'settings')
                 await expect(id(view, 'books-settings')).toBeVisible()
                 await expect(id(view, 'books-settings-section-access')).toHaveCount(0)
 
@@ -881,7 +882,7 @@ test.describe('vendor-1099: Settings → 1099s', () => {
                 () => page.unrouteAll({ behavior: 'wait' }),
                 async () => {
                     await page.setViewportSize(DESKTOP)
-                    await id(page, 'books-nav-settings').click()
+                    await pressBooksNav(page, 'settings')
                     await expect(id(page, 'books-settings')).toBeVisible()
                     await openRailSection(page, 'form-1099')
                     await expect(threshold).toBeVisible()
@@ -912,7 +913,7 @@ test.describe('vendor-1099: Settings → 1099s', () => {
             try {
                 const view = reader.page
                 await navigateToPackage(view, 'books')
-                await id(view, 'books-nav-settings').click()
+                await pressBooksNav(view, 'settings')
                 await id(view, 'books-settings-section-form-1099').click()
 
                 await expect(id(view, 'books-1099-threshold-value')).toHaveText(/^\$[\d,]+\.\d{2}$/)
@@ -952,7 +953,7 @@ test.describe('pdf-preview: a read-only member', () => {
             try {
                 const view = reader.page
                 await navigateToPackage(view, 'books')
-                await id(view, 'books-nav-settings').click()
+                await pressBooksNav(view, 'settings')
                 await expect(id(view, 'books-settings')).toBeVisible()
                 await expect(id(view, 'books-settings-save')).toHaveCount(0)
 
@@ -1014,7 +1015,7 @@ test.describe('books-settings: setup wizard resume after a Settings save', () =>
         await id(page, 'books-settings-save').click()
         await expectSaved(page)
 
-        await id(page, 'books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
         await id(page, 'books-setup-card').click()
         await page.setViewportSize(DESKTOP)
         await expect(page.getByTestId('books-setup-part-label')).toHaveText('Part 1 of 4')
@@ -1130,7 +1131,7 @@ test.describe('books-settings: setup wizard flow', () => {
         await page.setViewportSize(DESKTOP)
         await page.getByTestId('books-setup-open-chart').click()
         await expect(page).toHaveURL(/\/books\/accounts$/)
-        await page.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
         await expect(page.getByTestId('books-setup-card')).toHaveCount(0)
     })
 
@@ -1149,7 +1150,7 @@ const MONTH_NAME =
 // Puts the fiscal start month back to January through Settings, when the wizard saved another.
 async function restoreJanuaryFiscalStart(page: Page) {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await id(page, 'books-nav-settings').click()
+    await pressBooksNav(page, 'settings')
     await expect(id(page, 'books-settings')).toBeVisible()
     await openRailSection(page, 'accounting')
     const month = id(page, 'books-settings-fiscal-month')

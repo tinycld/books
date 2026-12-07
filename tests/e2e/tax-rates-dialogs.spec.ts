@@ -1,4 +1,5 @@
 import { expect, type Locator, test } from '@playwright/test'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     agencyCardByName,
     createAgency,
@@ -43,7 +44,7 @@ function withText(locator: Locator) {
 test.describe('tax-rates: agency and rate dialogs', () => {
     test('adds the first agency from the empty state', async ({ page }) => {
         const fresh = await openBooksPage(page, DESKTOP, fakeEmptyAgencies)
-        await fresh.getByTestId('books-nav-taxes').click()
+        await pressBooksNav(fresh, 'taxes')
         await expect(fresh.getByTestId('taxes-empty')).toContainText(
             'Which agencies do you collect sales tax for?'
         )

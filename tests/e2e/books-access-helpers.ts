@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { TEST_COLLABORATOR_EMAIL } from '@tinycld/core/e2e-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 
 // The shared collaborator's Books level, set and read through Settings → Access as the
 // owner. The level is one row of the shared e2e database: every test that changes it, or
@@ -53,7 +54,7 @@ const ACCESS_PATH = /\/books\/settings\/access\/?$/
 // the route is not yet Access, a rail click replaces whatever section shows, so it never stacks.
 async function openAccess(page: Page) {
     const path = new URL(page.url()).pathname
-    if (!SETTINGS_PATH.test(path)) await shown(page, 'books-nav-settings').click()
+    if (!SETTINGS_PATH.test(path)) await pressBooksNav(page, 'settings')
     if (!ACCESS_PATH.test(path)) {
         await expect(shown(page, 'books-settings')).toBeVisible()
         await shown(page, 'books-settings-section-access').click()

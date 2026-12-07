@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { REGISTER_TABLE_MIN_WIDTH } from '../../tinycld/books/lib/register-layout'
 import { chooseViewRegister, openRegister, revealRegisterItem } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 
 // The account register's table never scrolls sideways: it shrinks its columns to their
 // minimums, and where the list is narrower than the table's own minimum width it draws cards.
@@ -102,8 +103,7 @@ async function chooseRange(page: Page, name: string) {
 // The Books sidebar's Chart of Accounts link (desktop), not the register's back link: the
 // sidebar pushes the chart over the register, so the register stays mounted and hidden.
 async function openChartFromSidebar(page: Page) {
-    const item = page.getByTestId('books-nav-accounts')
-    await item.click()
+    await pressBooksNav(page, 'accounts')
     await expect(page.getByTestId('account-search').filter({ visible: true })).toBeVisible()
 }
 

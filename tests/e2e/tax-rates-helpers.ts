@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test'
+import { pressBooksNav } from './books-nav-helpers'
 import { DESKTOP, exactText, openBooks } from './record-form-helpers'
 
 // Shared by the tax-rates e2e specs. The database is shared by every spec file on two
@@ -24,7 +25,7 @@ const RATES_RECORDS = '**/api/collections/books_tax_rates/records*'
 // Books open at the desktop viewport, then the Sales tax page through its sidebar entry.
 export async function openTaxes(page: Page): Promise<void> {
     await openBooks(page, DESKTOP)
-    await page.getByTestId('books-nav-taxes').click()
+    await pressBooksNav(page, 'taxes')
     await expect(page.getByTestId('taxes-screen')).toBeVisible()
 }
 

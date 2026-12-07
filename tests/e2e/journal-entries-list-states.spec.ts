@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { ENTRIES_SEED } from '../../tinycld/books/lib/journal-entries-fixture'
 import { DESKTOP, isPhone, PHONE, showListsHub } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { searchEntries } from './journal-entries-helpers'
 import { newActionItem, openNewMenu } from './new-menu-helpers'
 
@@ -45,8 +46,7 @@ async function openEntries(page: Page) {
         await showListsHub(page)
         await card.click()
     } else {
-        const item = page.getByTestId('books-nav-entries')
-        await item.click()
+        await pressBooksNav(page, 'entries')
     }
     await expect(page.getByTestId('entries-screen')).toBeVisible()
 }

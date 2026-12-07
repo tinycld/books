@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { accountItem, DESKTOP, isPhone, openChart } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { openBooksMenu } from './books-report-helpers'
 import { lineCellTestId } from './invoice-helpers'
 import { openEntriesList } from './journal-entries-helpers'
@@ -116,9 +117,9 @@ export function visibleTestId(page: Page, testId: string): Locator {
 export async function openSalesSettings(page: Page) {
     if (isPhone(page)) {
         await openBooksMenu(page)
-        await page.getByTestId('mobile-drawer-panel').getByTestId('books-nav-settings').click()
+        await pressBooksNav(page, 'settings', page.getByTestId('mobile-drawer-panel'))
     } else {
-        await visibleTestId(page, 'books-nav-settings').click()
+        await pressBooksNav(page, 'settings')
     }
     // On a settings route the press pushes a new Settings root and keeps the old screen
     // hidden in the DOM; a rail click before the push lands resolves to the old screen's

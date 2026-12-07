@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { PHONE } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     CREDIT_MEMO_URL,
     creditMemoIdFromUrl,
@@ -234,7 +235,7 @@ test.describe('credit-memo-form: form and read view', () => {
         )
 
         // Settings → Numbering (read only): the credit memo's card.
-        await page.locator('[data-testid="books-nav-settings"]:visible').click()
+        await pressBooksNav(page, 'settings')
         await expect(page).toHaveURL(/\/books\/settings$/)
         await page.locator('[data-testid="books-settings-section-numbering"]:visible').click()
         await expect(page).toHaveURL(/\/books\/settings\/numbering$/)

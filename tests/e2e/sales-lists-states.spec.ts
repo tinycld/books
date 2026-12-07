@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { pressBooksNav } from './books-nav-helpers'
 import { DESKTOP, holdLoads, openBooks } from './customer-form-helpers'
 import { uniqueMemo } from './invoice-helpers'
 import { openSalesTab, salesTabUrl, searchSales } from './sales-lists-helpers'
@@ -46,7 +47,7 @@ test.describe('sales-lists: states', () => {
         // All sales and the Invoices tab ask for the same invoice rows, so the hold starts
         // before the first press, while the store holds none of them.
         const invoices = await holdLoads(page, INVOICES_URL)
-        await page.getByTestId('books-nav-sales').click()
+        await pressBooksNav(page, 'sales')
         await expect(page).toHaveURL(salesTabUrl('all'))
         await expect.poll(() => invoices.held.length).toBeGreaterThan(0)
         await expect(visible(page, 'sales-loading')).toBeVisible()

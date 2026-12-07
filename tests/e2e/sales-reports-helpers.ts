@@ -4,6 +4,7 @@ import {
     SALES_BY_CUSTOMER_TITLE,
     SALES_BY_PRODUCT_TITLE,
 } from '~/tinycld/books/lib/sales-reports-fixture'
+import { pressBooksNav } from './books-nav-helpers'
 import { openBooksReports, type ReportSnapshot, reportSnapshot } from './books-report-helpers'
 import { centsOf } from './customer-balance-helpers'
 import { createCustomer, customerPath } from './customer-form-helpers'
@@ -168,7 +169,7 @@ async function titleNumber(page: Page, testId: string, word: string): Promise<st
 export async function createSaleCustomer(page: Page): Promise<{ id: string; name: string }> {
     const name = uniqueName('Sale customer')
     // Books lands on the dashboard, so the Lists hub is reached through its sidebar entry.
-    await page.getByTestId('books-nav-lists').click()
+    await pressBooksNav(page, 'lists')
     await expect(
         page.getByTestId('books-list-card-customers').filter({ visible: true })
     ).toBeVisible()
