@@ -24,12 +24,12 @@ function wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
-// The books_access view's id is the user's id.
-function row(user: string, level: string): BooksAccess {
+// The books_access view has one row per (user, book); its id joins the two.
+function row(user: string, level: string, book = FIXTURE_BOOK_ID): BooksAccess {
     return {
-        id: user,
+        id: `${user}${book}`,
         user,
-        book: FIXTURE_BOOK_ID,
+        book,
         is_books_admin: false,
         level,
         can_read: level !== 'none',
@@ -77,6 +77,20 @@ describe('useAccessList', () => {
         expect(byId.u1.orgRole).toBe('owner')
     })
 
+    it('lists each person once, keyed by user, with the row of the current book only', async () => {
+        seedBooks({
+            level: 'admin',
+            users: USERS,
+            accessRows: [...ROWS, row('maya', 'admin', 'otherbook000001')],
+        })
+        const { result } = await renderReady()
+
+        expect(result.current.people?.map(p => p.id)).toEqual(['dana', 'lee', 'maya', 'u1'])
+        const maya = result.current.people?.find(p => p.id === 'maya')
+        expect(maya?.accessId).toBe(`maya${FIXTURE_BOOK_ID}`)
+        expect(maya?.level).toBe('read_only')
+    })
+
     it('still lists a user whose users row is missing', async () => {
         seedBooks({
             level: 'admin',
@@ -109,7 +123,7 @@ describe('useAccessList', () => {
                 draft.name = 'Zed Ruiz'
                 draft.role = 'admin'
             })
-            accessStore().update('maya', draft => {
+            accessStore().update(`maya${FIXTURE_BOOK_ID}`, draft => {
                 draft.level = 'bookkeeper'
             })
         })

@@ -507,8 +507,10 @@ function refreshLevelsFromWrites(collection: ReturnType<typeof local<BooksAccess
                   : isAdmin
                     ? 'admin'
                     : 'bookkeeper'
+        // The view's id joins the user and the book.
+        const id = `${row.user}${FIXTURE_BOOK_ID}`
         const next = {
-            id: row.user,
+            id,
             user: row.user,
             book: FIXTURE_BOOK_ID,
             level,
@@ -517,8 +519,7 @@ function refreshLevelsFromWrites(collection: ReturnType<typeof local<BooksAccess
             is_admin: level === 'admin',
             is_books_admin: false,
         } satisfies BooksAccess
-        if (collection.has(row.user))
-            collection.update(row.user, draft => Object.assign(draft, next))
+        if (collection.has(id)) collection.update(id, draft => Object.assign(draft, next))
         else collection.insert(next)
     }
 }

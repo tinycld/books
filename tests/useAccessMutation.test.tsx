@@ -6,6 +6,7 @@ import type { OrgPkgAccess } from '@tinycld/core/types/pbSchema'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAccessMutation } from '../tinycld/books/hooks/useAccessMutation'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksAdmins } from '../tinycld/books/types'
 import {
     adminsStore,
@@ -39,8 +40,18 @@ const REFUSAL = 'Only an organization owner can change this.'
 
 type Person = Parameters<typeof useAccessMutation>[0]
 
-const MAYA: Person = { id: 'maya', orgRole: 'member', level: 'read_only' }
-const DANA: Person = { id: 'dana', orgRole: 'member', level: 'read_only' }
+const MAYA: Person = {
+    id: 'maya',
+    accessId: `maya${FIXTURE_BOOK_ID}`,
+    orgRole: 'member',
+    level: 'read_only',
+}
+const DANA: Person = {
+    id: 'dana',
+    accessId: `dana${FIXTURE_BOOK_ID}`,
+    orgRole: 'member',
+    level: 'read_only',
+}
 
 function core(id: string, user: string, access: OrgPkgAccess['access'], pkg = 'books') {
     return { id, user, pkg, access, created: STAMP, updated: STAMP } satisfies OrgPkgAccess
