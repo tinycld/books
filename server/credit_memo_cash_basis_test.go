@@ -188,7 +188,7 @@ func TestCreditMemoCashBasis_CorrectionVerifyAndRebuild(t *testing.T) {
 	requireNoCashDrift(t, ce.app)
 
 	before := cashRowsOf(t, ce.app, nil)
-	n, err := rebuildCashBasis(ce.app)
+	n, err := rebuildCashBasis(ce.app, defaultBookID(t, ce.app))
 	if err != nil {
 		t.Fatalf("rebuildCashBasis: %v", err)
 	}
@@ -205,14 +205,14 @@ func TestCreditMemoCashBasis_CorrectionVerifyAndRebuild(t *testing.T) {
 		Bind(dbx.Params{"id": recs[0].Id}).Execute(); err != nil {
 		t.Fatalf("delete a cash-basis row: %v", err)
 	}
-	drifts, err := verifyCashBasis(ce.app)
+	drifts, err := verifyCashBasis(ce.app, defaultBookID(t, ce.app))
 	if err != nil {
 		t.Fatalf("verifyCashBasis: %v", err)
 	}
 	if len(drifts) != 1 || drifts[0].Kind != "credit_memo" || drifts[0].Document != corrected.Id {
 		t.Errorf("verifyCashBasis after a credit memo row was deleted = %+v, want one drift of kind credit_memo naming %s", drifts, corrected.Id)
 	}
-	if n, err := rebuildCashBasis(ce.app); err != nil || n != 1 {
+	if n, err := rebuildCashBasis(ce.app, defaultBookID(t, ce.app)); err != nil || n != 1 {
 		t.Errorf("rebuildCashBasis after one credit memo row was deleted = %d changes (err %v), want 1", n, err)
 	}
 	requireCashRows(t, "the rows after the rebuild restored the deleted one", cashRowsOf(t, ce.app, nil), before)

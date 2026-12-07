@@ -92,7 +92,7 @@ func TestCashBalances_FollowThePostsPaymentsAndVoids(t *testing.T) {
 	if debit, credit, found := cashMonthOf(t, ce.app, ce.software, "2026-04"); found {
 		t.Errorf("software has a cash month for April (%d / %d) after the only payment of that month was voided", debit, credit)
 	}
-	if drifts, err := verifyCashBalances(ce.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyCashBalances(ce.app, defaultBookID(t, ce.app)); err != nil || len(drifts) != 0 {
 		t.Errorf("verifyCashBalances on a book built through the write paths = %+v, err %v; want none", drifts, err)
 	}
 }
@@ -116,7 +116,7 @@ func TestVerifyCashBalances_ReportsEachDriftAndTheRebuildRepairsIt(t *testing.T)
 		"account": ce.software.Id, "period": "2026-04", "month_start": "2026-04-01", "currency": "USD",
 	})
 
-	drifts, err := verifyCashBalances(ce.app)
+	drifts, err := verifyCashBalances(ce.app, defaultBookID(t, ce.app))
 	if err != nil {
 		t.Fatalf("verifyCashBalances: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestVerifyCashBalances_ReportsEachDriftAndTheRebuildRepairsIt(t *testing.T)
 		t.Fatalf("verifyCashBalances = %+v, want %+v", got, want)
 	}
 
-	fixed, err := rebuildBalances(ce.app)
+	fixed, err := rebuildBalances(ce.app, defaultBookID(t, ce.app))
 	if err != nil {
 		t.Fatalf("rebuildBalances: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestVerifyCashBalances_ReportsEachDriftAndTheRebuildRepairsIt(t *testing.T)
 		t.Errorf("rebuildBalances fixed %d rows, want the 4 cash months", fixed)
 	}
 	requireCashMonthsEqualRows(t, ce.app)
-	if drifts, err := verifyCashBalances(ce.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyCashBalances(ce.app, defaultBookID(t, ce.app)); err != nil || len(drifts) != 0 {
 		t.Errorf("verifyCashBalances after the rebuild = %+v, err %v; want none", drifts, err)
 	}
 }
@@ -155,11 +155,11 @@ func TestCashBalances_ARowDeletedPastTheHooksIsADrift(t *testing.T) {
 		Bind(dbx.Params{"b": ce.bill.Id}).Execute(); err != nil {
 		t.Fatalf("delete the bill's cash-basis rows: %v", err)
 	}
-	drifts, err := verifyCashBalances(ce.app)
+	drifts, err := verifyCashBalances(ce.app, defaultBookID(t, ce.app))
 	if err != nil || len(drifts) == 0 {
 		t.Fatalf("verifyCashBalances after cash rows were deleted = %+v, err %v; want drifts", drifts, err)
 	}
-	if _, err := rebuildBalances(ce.app); err != nil {
+	if _, err := rebuildBalances(ce.app, defaultBookID(t, ce.app)); err != nil {
 		t.Fatalf("rebuildBalances: %v", err)
 	}
 	requireCashMonthsEqualRows(t, ce.app)

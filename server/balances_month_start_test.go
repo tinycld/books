@@ -35,14 +35,14 @@ func TestBalances_FirstDayFollowsThePeriod(t *testing.T) {
 	if got := firstDay(); got != "2026-05-01" {
 		t.Fatalf("month_start = %q, want 2026-05-01", got)
 	}
-	if drifts, err := verifyBalances(app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyBalances(app, defaultBookID(t, app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("a posted ledger drifts: %+v, %v", drifts, err)
 	}
 	// A write past the hooks (a bulk import) leaves the day blank.
 	if _, err := app.DB().NewQuery("UPDATE books_account_balances SET month_start = '' WHERE account = {:a}").Bind(map[string]any{"a": cash.Id}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	drifts, err := verifyBalances(app)
+	drifts, err := verifyBalances(app, defaultBookID(t, app))
 	if err != nil || len(drifts) != 1 || drifts[0].Account != cash.Id || drifts[0].Period != "2026-05" {
 		t.Fatalf("drifts = %+v, %v; want the one row with a blank first day", drifts, err)
 	}
@@ -54,14 +54,14 @@ func TestBalances_FirstDayFollowsThePeriod(t *testing.T) {
 	if _, err := app.DB().NewQuery("UPDATE books_account_balances SET month_start = '2026-05-02' WHERE account = {:a}").Bind(map[string]any{"a": cash.Id}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	drifts, err = verifyBalances(app)
+	drifts, err = verifyBalances(app, defaultBookID(t, app))
 	if err != nil || len(drifts) != 1 || drifts[0].Account != cash.Id || drifts[0].Period != "2026-05" {
 		t.Fatalf("drifts = %+v, %v; want the one row with a wrong first day", drifts, err)
 	}
 	if drifts[0].StoredMonthStart != "2026-05-02" {
 		t.Fatalf("StoredMonthStart = %q, want the wrong stored day 2026-05-02", drifts[0].StoredMonthStart)
 	}
-	if fixed, err := rebuildBalances(app); err != nil || fixed != 1 {
+	if fixed, err := rebuildBalances(app, defaultBookID(t, app)); err != nil || fixed != 1 {
 		t.Fatalf("fixed = %d, err %v; want 1", fixed, err)
 	}
 	if got := firstDay(); got != "2026-05-01" {

@@ -172,6 +172,24 @@ func bindBookSetReset(app core.App) {
 	}
 }
 
+// trackRawBookWrite counts a write to books_books by SQL, which runs no record
+// hook (the demo reset's), in the book-set cache until txApp's transaction
+// ends: a load before the commit must not be cached.
+func trackRawBookWrite(txApp core.App) {
+	cache := bookSetCacheOf(txApp)
+	key := &core.Record{}
+	cache.beginWrite(key)
+	info := txApp.TxInfo()
+	if info == nil {
+		cache.endWrite(key)
+		return
+	}
+	info.OnComplete(func(error) error {
+		cache.endWrite(key)
+		return nil
+	})
+}
+
 // bookSetOf returns the ids of every book, from the cache when it holds them.
 func bookSetOf(app core.App) (*bookSet, error) {
 	cache := bookSetCacheOf(app)

@@ -47,7 +47,7 @@ func requireRebuilt(t testing.TB, app core.App) {
 
 func requireNoReceivableDrift(t testing.TB, app core.App) {
 	t.Helper()
-	drifts, err := receivableItems.verify(app)
+	drifts, err := receivableItems.verify(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify receivables: %v", err)
 	}
@@ -187,7 +187,7 @@ func TestVerifyReceivablesFindsDrift(t *testing.T) {
 	}
 	exec("UPDATE books_receivable_items SET debit = debit + 1 WHERE id = '" + rows[0].ID + "'")
 	exec("DELETE FROM books_receivable_items WHERE id = '" + rows[1].ID + "'")
-	drifts, err := receivableItems.verify(b.app)
+	drifts, err := receivableItems.verify(b.app, defaultBookID(t, b.app))
 	if err != nil {
 		t.Fatalf("verify receivables: %v", err)
 	}

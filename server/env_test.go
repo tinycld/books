@@ -410,35 +410,35 @@ func requireReplaced(t testing.TB, app core.App, collection, originalID, correct
 // rows.
 func requireNoDrift(t testing.TB, app core.App) {
 	t.Helper()
-	drifts, err := verifyBalances(app)
+	drifts, err := verifyBalances(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify balances: %v", err)
 	}
 	if len(drifts) > 0 {
 		t.Fatalf("balance rows drifted from the ledger: %+v", drifts)
 	}
-	lines, err := verifyLines(app)
+	lines, err := verifyLines(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify lines: %v", err)
 	}
 	if len(lines) > 0 {
 		t.Fatalf("lines disagree with their entries: %+v", lines)
 	}
-	receivables, err := receivableItems.verify(app)
+	receivables, err := receivableItems.verify(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify receivables: %v", err)
 	}
 	if len(receivables) > 0 {
 		t.Fatalf("receivable rows drifted from the book: %+v", receivables)
 	}
-	payables, err := payableItems.verify(app)
+	payables, err := payableItems.verify(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify payables: %v", err)
 	}
 	if len(payables) > 0 {
 		t.Fatalf("payable rows drifted from the book: %+v", payables)
 	}
-	cashMonths, err := verifyCashBalances(app)
+	cashMonths, err := verifyCashBalances(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify cash months: %v", err)
 	}

@@ -81,11 +81,11 @@ type balanceTotals struct {
 	currency      string
 }
 
-// ledgerTotals sums every line of every entry that was posted, by account and
-// month. Void entries count too: a void keeps the original in the ledger and
+// ledgerTotals sums every line of every entry of book that was posted, by
+// account and month. Void entries count too: a void keeps the original in the ledger and
 // adds a reversal that cancels it, so both sides are needed to net to zero.
 // This is the source of truth the balance rows must equal.
-func ledgerTotals(app core.App) (map[balanceKey]balanceTotals, error) {
+func ledgerTotals(app core.App, book string) (map[balanceKey]balanceTotals, error) {
 	var rows []struct {
 		Account  string `db:"account"`
 		Period   string `db:"period"`
@@ -101,8 +101,8 @@ func ledgerTotals(app core.App) (map[balanceKey]balanceTotals, error) {
 		       MAX(e.currency) AS currency
 		FROM books_journal_lines l
 		JOIN books_journal_entries e ON e.id = l.entry
-		WHERE e.status IN ('posted', 'void')
-		GROUP BY l.account, substr(e.date, 1, 7)`).All(&rows)
+		WHERE e.book = {:book} AND e.status IN ('posted', 'void')
+		GROUP BY l.account, substr(e.date, 1, 7)`).Bind(dbx.Params{"book": book}).All(&rows)
 	if err != nil {
 		return nil, fmt.Errorf("books: sum the ledger: %w", err)
 	}
@@ -126,12 +126,13 @@ type BalanceDrift struct {
 	StoredMonthStart string `json:"storedMonthStart"`
 }
 
-func verifyBalances(app core.App) ([]BalanceDrift, error) {
-	want, err := ledgerTotals(app)
+// verifyBalances compares book's month rows with its ledger.
+func verifyBalances(app core.App, book string) ([]BalanceDrift, error) {
+	want, err := ledgerTotals(app, book)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := app.FindAllRecords("books_account_balances")
+	stored, err := app.FindAllRecords("books_account_balances", dbx.HashExp{"book": book})
 	if err != nil {
 		return nil, fmt.Errorf("books: read balance rows: %w", err)
 	}
@@ -174,16 +175,16 @@ type LineDrift struct {
 	EntryDate   string `db:"entry_date" json:"entryDate"`
 }
 
-// verifyLinesSQL selects every line whose posted flag or date disagrees with
-// its entry, and every line whose entry row is gone.
+// verifyLinesSQL selects every line of a book whose posted flag or date
+// disagrees with its entry, and every line whose entry row is gone.
 const verifyLinesSQL = `
 	SELECT l.id AS line, l.entry AS entry, COALESCE(e.status, '') AS entry_status,
 	       l.posted AS posted, l.date AS date, COALESCE(e.date, '') AS entry_date
 	FROM books_journal_lines l
 	LEFT JOIN books_journal_entries e ON e.id = l.entry
-	WHERE e.id IS NULL
+	WHERE l.book = {:book} AND (e.id IS NULL
 	   OR (e.status IN ({:posted}, {:void}) AND (l.posted = {:unstamped} OR l.date != e.date))
-	   OR (e.status = {:draft} AND (l.posted = {:stamped} OR l.date != ''))
+	   OR (e.status = {:draft} AND (l.posted = {:stamped} OR l.date != '')))
 	ORDER BY l.entry, l.position, l.id`
 
 // verifyLines reports every line whose posted flag or date disagrees with its
@@ -194,11 +195,11 @@ const verifyLinesSQL = `
 // while every report and register selects lines by the line's own stamp. The
 // line guard (checkLineStamp) lets only a post write the stamp, so a row here
 // was written past the hooks.
-func verifyLines(app core.App) ([]LineDrift, error) {
+func verifyLines(app core.App, book string) ([]LineDrift, error) {
 	drifts := []LineDrift{}
 	err := app.DB().NewQuery(verifyLinesSQL).Bind(dbx.Params{
 		"posted": statusPosted, "void": statusVoid, "draft": statusDraft,
-		"stamped": true, "unstamped": false,
+		"stamped": true, "unstamped": false, "book": book,
 	}).All(&drifts)
 	if err != nil {
 		return nil, fmt.Errorf("books: compare the lines with their entries: %w", err)
@@ -217,14 +218,14 @@ type EntryDrift struct {
 	Total   int64  `db:"total" json:"total"`
 }
 
-// verifyEntriesSQL selects every posted or void entry whose debits, credits
-// and stored total are not one amount. An entry with no line has sums of 0.
+// verifyEntriesSQL selects every posted or void entry of a book whose debits,
+// credits and stored total are not one amount. An entry with no line has sums of 0.
 const verifyEntriesSQL = `
 	SELECT e.id AS entry, e.number AS number, e.status AS status, e.total AS total,
 	       COALESCE(SUM(l.debit), 0) AS debits, COALESCE(SUM(l.credit), 0) AS credits
 	FROM books_journal_entries e
 	LEFT JOIN books_journal_lines l ON l.entry = e.id
-	WHERE e.status IN ({:posted}, {:void})
+	WHERE e.book = {:book} AND e.status IN ({:posted}, {:void})
 	GROUP BY e.id
 	HAVING debits != credits OR debits != e.total
 	ORDER BY e.date, e.id`
@@ -235,9 +236,9 @@ const verifyEntriesSQL = `
 // verifyBalances cannot see it: the month rows are sums of the same lines, so
 // after a rebuild they agree with the damaged lines. Nothing repairs it; it is
 // reported on every run until a person corrects the source.
-func verifyEntries(app core.App) ([]EntryDrift, error) {
+func verifyEntries(app core.App, book string) ([]EntryDrift, error) {
 	drifts := []EntryDrift{}
-	err := app.DB().NewQuery(verifyEntriesSQL).Bind(dbx.Params{"posted": statusPosted, "void": statusVoid}).All(&drifts)
+	err := app.DB().NewQuery(verifyEntriesSQL).Bind(dbx.Params{"posted": statusPosted, "void": statusVoid, "book": book}).All(&drifts)
 	if err != nil {
 		return nil, fmt.Errorf("books: compare the entries with their lines: %w", err)
 	}
@@ -285,7 +286,7 @@ func itemDriftReport(drifts []ItemDrift) (listed []ItemDrift, count int) {
 	return drifts, len(drifts)
 }
 
-// rebuildBalances makes every month row equal the ledger, every invoice's and
+// rebuildBalances repairs one book: it makes every month row equal the ledger, every invoice's and
 // bill's balance equal its total less the posted payments that pay it (the
 // verify part of the document balances is verifyDocumentBalances), and every
 // cash-basis row equal what the entries and payments give (rebuildCashBasis;
@@ -296,26 +297,26 @@ func itemDriftReport(drifts []ItemDrift) (listed []ItemDrift, count int) {
 // also rebuilds the stored receivable rows when they disagree with the book
 // (receivableItems.repair); those rows are not in the count. The stored
 // payable rows are repaired the same way (payableItems.repair).
-func rebuildBalances(app core.App) (int, error) {
+func rebuildBalances(app core.App, book string) (int, error) {
 	fixed := 0
 	err := app.RunInTransaction(func(tx core.App) error {
-		documents, err := rebuildDocumentBalances(tx)
+		documents, err := rebuildDocumentBalances(tx, book)
 		if err != nil {
 			return err
 		}
-		cash, err := rebuildCashBasis(tx)
+		cash, err := rebuildCashBasis(tx, book)
 		if err != nil {
 			return err
 		}
-		cashMonths, err := rebuildCashBalances(tx)
+		cashMonths, err := rebuildCashBalances(tx, book)
 		if err != nil {
 			return err
 		}
-		drifts, err := verifyBalances(tx)
+		drifts, err := verifyBalances(tx, book)
 		if err != nil {
 			return err
 		}
-		want, err := ledgerTotals(tx)
+		want, err := ledgerTotals(tx, book)
 		if err != nil {
 			return err
 		}
@@ -345,33 +346,44 @@ func rebuildBalances(app core.App) (int, error) {
 			}
 		}
 		fixed = len(drifts) + documents + cash + cashMonths
-		if err := receivableItems.repair(tx); err != nil {
+		if err := receivableItems.repair(tx, book); err != nil {
 			return err
 		}
-		return payableItems.repair(tx)
+		return payableItems.repair(tx, book)
 	})
 	return fixed, err
 }
 
+const msgRebuildAdminOnly = "Only a Books admin can rebuild balances."
+
 // bindBalanceRoutes mounts a Books route: a maintenance action, not a
 // data endpoint (the rows it fixes reach clients through their live queries).
-// Its answer lists the drifts it found, the stored receivable and payable rows
-// among them (receivableDrifts, payableDrifts, each with its count), and the
-// posted entries that do not balance (entryDrifts), which it cannot repair.
+// It repairs one book, the request's (routeBook). Its answer lists the drifts
+// it found, the stored receivable and payable rows among them
+// (receivableDrifts, payableDrifts, each with its count), and the posted
+// entries that do not balance (entryDrifts), which it cannot repair.
 // Session only: it is not in the OAuth registration, so a token cannot call it.
 func bindBalanceRoutes(e *core.ServeEvent) {
 	e.Router.POST("/api/books/balances/rebuild", func(re *core.RequestEvent) error {
-		// The rebuild repairs every book, so the caller must be admin in each.
-		level, err := lowestLevelFor(re.App, re.Auth)
+		if re.Auth == nil {
+			return re.ForbiddenError(msgRebuildAdminOnly, nil)
+		}
+		// The rebuild repairs the request's book, so the caller must be admin
+		// of it; an archived book's admin is read_only there.
+		book, err := routeBook(re)
+		if err != nil {
+			return err
+		}
+		level, err := levelInBook(re.App, re.Auth, book)
 		if err != nil {
 			return err
 		}
 		if !level.IsAdmin() {
-			return re.ForbiddenError("Only a Books admin can rebuild balances.", nil)
+			return re.ForbiddenError(msgRebuildAdminOnly, nil)
 		}
 		// Read before the rebuild repairs them: every write path rebuilds its
 		// documents' cash-basis rows, so a drift here means one missed it. The answer lists them.
-		cashDrifts, err := verifyCashBasis(re.App)
+		cashDrifts, err := verifyCashBasis(re.App, book)
 		if err != nil {
 			return err
 		}
@@ -379,7 +391,7 @@ func bindBalanceRoutes(e *core.ServeEvent) {
 			log.ErrorContext(re.Request.Context(), "cash-basis rows disagree with their documents", "count", len(cashDrifts))
 		}
 		// Read before the rebuild repairs them, as the cash-basis rows above.
-		receivableDrifts, err := receivableItems.verify(re.App)
+		receivableDrifts, err := receivableItems.verify(re.App, book)
 		if err != nil {
 			return err
 		}
@@ -387,7 +399,7 @@ func bindBalanceRoutes(e *core.ServeEvent) {
 			log.ErrorContext(re.Request.Context(), "receivable rows disagree with the book", "count", len(receivableDrifts))
 		}
 		// The stored payable rows too, read before the rebuild repairs them.
-		payableDrifts, err := payableItems.verify(re.App)
+		payableDrifts, err := payableItems.verify(re.App, book)
 		if err != nil {
 			return err
 		}
@@ -397,7 +409,7 @@ func bindBalanceRoutes(e *core.ServeEvent) {
 		// Every write path keeps a document's balance and an invoice's
 		// written_off with its payers, so a drift here means one missed it.
 		// The answer lists each with the field that drifted.
-		documentDrifts, err := verifyDocumentBalances(re.App)
+		documentDrifts, err := verifyDocumentBalances(re.App, book)
 		if err != nil {
 			return err
 		}
@@ -408,7 +420,7 @@ func bindBalanceRoutes(e *core.ServeEvent) {
 		// An entry that does not balance is a damaged source. The rebuild
 		// cannot repair it and would only copy it into the month rows, so each
 		// one is logged with its three amounts and listed in the answer.
-		entryDrifts, err := verifyEntries(re.App)
+		entryDrifts, err := verifyEntries(re.App, book)
 		if err != nil {
 			return err
 		}
@@ -416,14 +428,14 @@ func bindBalanceRoutes(e *core.ServeEvent) {
 			log.ErrorContext(re.Request.Context(), "a posted entry does not balance",
 				"entry", d.Entry, "number", d.Number, "debits", d.Debits, "credits", d.Credits, "total", d.Total)
 		}
-		fixed, err := rebuildBalances(re.App)
+		fixed, err := rebuildBalances(re.App, book)
 		if err != nil {
 			return err
 		}
 		// The rebuild repairs month rows, document balances and cash-basis rows. A line that disagrees with
 		// its entry is reported, and logged as an error so it reaches
 		// Sentry: no write through the hooks makes one.
-		lineDrifts, err := verifyLines(re.App)
+		lineDrifts, err := verifyLines(re.App, book)
 		if err != nil {
 			return err
 		}

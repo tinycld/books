@@ -179,7 +179,7 @@ func apRows(t testing.TB, app core.App, source string) []apRow {
 // payableItems.Queries give, or a row's settled with its item's day.
 func requireNoPayableDrift(t testing.TB, app core.App) {
 	t.Helper()
-	drifts, err := payableItems.verify(app)
+	drifts, err := payableItems.verify(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify payables: %v", err)
 	}

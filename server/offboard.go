@@ -16,7 +16,8 @@ import (
 // are never reassigned or deleted (offboard.RegisterReassignable would delete
 // them in delete_my_data mode, which immutability forbids), and they stay
 // attributed to the anonymized account. What is the person's is access: their
-// Books admin row is removed and their close-date overrides expire now. An
+// Books admin row and book memberships are removed and their close-date
+// overrides expire now. An
 // override is the log of why someone posted into a closed period, so it stays.
 //
 // A purchase order's created_by and closed_by name who keeps the order going,
@@ -46,6 +47,15 @@ func registerOffboard() {
 		for _, g := range grants {
 			if err := tx.Delete(g); err != nil {
 				return fmt.Errorf("remove the leaver's admin grant: %w", err)
+			}
+		}
+		memberships, err := tx.FindAllRecords("books_book_members", dbx.HashExp{"user": leaver.Id})
+		if err != nil {
+			return fmt.Errorf("find the leaver's book memberships: %w", err)
+		}
+		for _, m := range memberships {
+			if err := tx.Delete(m); err != nil {
+				return fmt.Errorf("remove the leaver's membership of book %s: %w", m.GetString("book"), err)
 			}
 		}
 		now := time.Now()

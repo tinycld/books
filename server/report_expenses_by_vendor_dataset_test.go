@@ -64,7 +64,7 @@ func writeEBVDataset(t *testing.T, b apBook, size apSize) apDataset {
 			ebvWriteCashRows(w, deferral, data.docs[i].id, d.date, rows)
 		}
 		w.finish()
-		_, err = rebuildCashBalances(tx)
+		_, err = rebuildCashBalances(tx, defaultBookID(t, tx))
 		return err
 	})
 	if err != nil {

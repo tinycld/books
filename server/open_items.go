@@ -160,18 +160,41 @@ type ItemDrift struct {
 // table; the route also answers the count of all of them.
 const maxItemDriftsReported = 100
 
-// verify compares the stored rows with the queries, both ways, and each row's
-// settled with the day its item settles. Every write path refreshes the rows
-// it changes, so a drift means one missed it.
-func (t openItemsTable) verify(app core.App) ([]ItemDrift, error) {
+// inBook keeps the rows of one book; a party and its items are in one book,
+// so it keeps each party and item whole.
+const inBook = "WHERE book = {:book}"
+
+// rebuildBook is rebuild for the rows of one book: the other books' rows stay
+// as they are.
+func (t openItemsTable) rebuildBook(tx core.App, book string) error {
+	params := dbx.Params{"book": book}
+	if _, err := tx.DB().NewQuery("DELETE FROM " + t.Collection + " " + inBook).Bind(params).Execute(); err != nil {
+		return fmt.Errorf("books: clear %s rows: %w", t.Noun, err)
+	}
+	for _, query := range t.Queries {
+		if _, err := t.insert(tx, "SELECT * FROM ("+query+")", " "+inBook, params); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.DB().NewQuery(t.settleSQL(inBook)).Bind(params).Execute(); err != nil {
+		return fmt.Errorf("books: settle %s items: %w", t.Noun, err)
+	}
+	changesignal.Touch(tx, t.Collection)
+	return nil
+}
+
+// verify compares the stored rows of book with the queries, both ways, and
+// each row's settled with the day its item settles. Every write path
+// refreshes the rows it changes, so a drift means one missed it.
+func (t openItemsTable) verify(app core.App, book string) ([]ItemDrift, error) {
 	parts := make([]string, len(t.Queries))
 	for i, query := range t.Queries {
 		parts[i] = "SELECT " + t.Columns + " FROM (" + query + ")"
 	}
 	// One SELECT over the union: a bare compound would bind the EXCEPT below to
 	// its first query only.
-	computed := "SELECT " + t.Columns + " FROM (" + strings.Join(parts, " UNION ALL ") + ")"
-	stored := "SELECT " + t.Columns + " FROM " + t.Collection
+	computed := "SELECT " + t.Columns + " FROM (" + strings.Join(parts, " UNION ALL ") + ") " + inBook
+	stored := "SELECT " + t.Columns + " FROM " + t.Collection + " " + inBook
 	drifts := []ItemDrift{}
 	err := app.DB().NewQuery(`
 		SELECT id, entry, item, problem FROM (
@@ -180,9 +203,9 @@ func (t openItemsTable) verify(app core.App) ([]ItemDrift, error) {
 			SELECT id, entry, item, 'missing' AS problem FROM (` + computed + ` EXCEPT ` + stored + `)
 			UNION ALL
 			SELECT t.id, t.entry, t.item, 'settled' AS problem FROM ` + t.Collection + ` t
-			JOIN (` + t.settledSQL("") + `) s ON s.` + t.Party + ` = t.` + t.Party + ` AND s.item = t.item
-			WHERE s.settled != t.settled
-		) ORDER BY problem, id`).All(&drifts)
+			JOIN (` + t.settledSQL(inBook) + `) s ON s.` + t.Party + ` = t.` + t.Party + ` AND s.item = t.item
+			WHERE t.book = {:book} AND s.settled != t.settled
+		) ORDER BY problem, id`).Bind(dbx.Params{"book": book}).All(&drifts)
 	if err != nil {
 		return nil, fmt.Errorf("books: compare the %s rows with the book: %w", t.Noun, err)
 	}
@@ -255,13 +278,13 @@ func (t openItemsTable) registerWriteGuard(app core.App) {
 	app.OnRecordDeleteRequest(t.Collection).BindFunc(refuseWrite)
 }
 
-// repair rebuilds the stored rows when they disagree with the book.
-func (t openItemsTable) repair(tx core.App) error {
-	drifts, err := t.verify(tx)
+// repair rebuilds the stored rows of book when they disagree with it.
+func (t openItemsTable) repair(tx core.App, book string) error {
+	drifts, err := t.verify(tx, book)
 	if err != nil || len(drifts) == 0 {
 		return err
 	}
-	return t.rebuild(tx)
+	return t.rebuildBook(tx, book)
 }
 
 // repairReversalItems rebuilds the stored rows of a book whose rows were

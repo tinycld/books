@@ -650,7 +650,7 @@ func TestCreditMemoApplication_DriftIsFoundAndRepaired(t *testing.T) {
 	}
 	setInvoiceBalanceRaw(t, me.app, inv.Id, 1)
 
-	drifts, err := verifyDocumentBalances(me.app)
+	drifts, err := verifyDocumentBalances(me.app, defaultBookID(t, me.app))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -670,7 +670,7 @@ func TestCreditMemoApplication_DriftIsFoundAndRepaired(t *testing.T) {
 		t.Errorf("drifts %+v name no balance drift of the invoice (stored 1, want 25000)", drifts)
 	}
 
-	if _, err := rebuildDocumentBalances(me.app); err != nil {
+	if _, err := rebuildDocumentBalances(me.app, defaultBookID(t, me.app)); err != nil {
 		t.Fatal(err)
 	}
 	requireMemo(t, me.app, memo, 10000, 15000)

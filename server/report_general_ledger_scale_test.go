@@ -196,7 +196,7 @@ func glExpectedSections(t *testing.T, b glScaleBook, r glScaleRun, picked []stri
 // run with an Accounts filter shows the picked accounts' sections only.
 func TestGLScaleBook(t *testing.T) {
 	b := writeGLScaleBook(t, arSmall)
-	drifts, err := verifyBalances(b.app)
+	drifts, err := verifyBalances(b.app, defaultBookID(t, b.app))
 	if err != nil {
 		t.Fatalf("verifyBalances: %v", err)
 	}

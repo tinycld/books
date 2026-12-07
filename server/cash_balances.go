@@ -31,14 +31,15 @@ type cashMonthSum struct {
 	Currency string `db:"currency"`
 }
 
-// cashMonthTotalsSQL sums every posted cash-basis row by account and month.
+// cashMonthTotalsSQL sums every posted cash-basis row of a book by account
+// and month.
 const cashMonthTotalsSQL = `
 	SELECT account, substr(date, 1, 7) AS period,
 	       CAST(SUM(debit) AS INTEGER) AS debit,
 	       CAST(SUM(credit) AS INTEGER) AS credit,
 	       MAX(currency) AS currency
 	FROM books_cash_basis_lines
-	WHERE posted = {:posted}
+	WHERE book = {:book} AND posted = {:posted}
 	GROUP BY account, substr(date, 1, 7)`
 
 // cashMonthSumSQL sums the posted cash-basis rows of one account between two
@@ -51,9 +52,9 @@ const cashMonthSumSQL = `
 	FROM books_cash_basis_lines
 	WHERE account = {:account} AND posted = {:posted} AND date >= {:from} AND date <= {:to}`
 
-// cashMonthTotals sums every posted cash-basis row by account and month: what
-// the stored cash months must equal.
-func cashMonthTotals(app core.App) (map[balanceKey]balanceTotals, error) {
+// cashMonthTotals sums every posted cash-basis row of book by account and
+// month: what its stored cash months must equal.
+func cashMonthTotals(app core.App, book string) (map[balanceKey]balanceTotals, error) {
 	var rows []struct {
 		Account  string `db:"account"`
 		Period   string `db:"period"`
@@ -61,7 +62,7 @@ func cashMonthTotals(app core.App) (map[balanceKey]balanceTotals, error) {
 		Credit   int    `db:"credit"`
 		Currency string `db:"currency"`
 	}
-	err := app.DB().NewQuery(cashMonthTotalsSQL).Bind(dbx.Params{"posted": true}).All(&rows)
+	err := app.DB().NewQuery(cashMonthTotalsSQL).Bind(dbx.Params{"posted": true, "book": book}).All(&rows)
 	if err != nil {
 		return nil, fmt.Errorf("books: sum the cash-basis rows: %w", err)
 	}
@@ -149,17 +150,17 @@ func refreshCashBalances(tx core.App, months map[balanceKey]bool) error {
 	return nil
 }
 
-// verifyCashBalances reports every stored cash month that disagrees with the
-// posted cash rows of its account and month: other totals, a month_start that
-// is not the month's first day, a stored row whose month has no cash row, and
-// a month with cash rows and no stored row (its stored fields are zero). The
-// drift's Ledger fields hold the cash rows' sums.
-func verifyCashBalances(app core.App) ([]BalanceDrift, error) {
-	want, err := cashMonthTotals(app)
+// verifyCashBalances reports every stored cash month of book that disagrees
+// with the posted cash rows of its account and month: other totals, a
+// month_start that is not the month's first day, a stored row whose month has
+// no cash row, and a month with cash rows and no stored row (its stored fields
+// are zero). The drift's Ledger fields hold the cash rows' sums.
+func verifyCashBalances(app core.App, book string) ([]BalanceDrift, error) {
+	want, err := cashMonthTotals(app, book)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := app.FindAllRecords(cashBalancesCollection)
+	stored, err := app.FindAllRecords(cashBalancesCollection, dbx.HashExp{"book": book})
 	if err != nil {
 		return nil, fmt.Errorf("books: read the cash months: %w", err)
 	}
@@ -189,11 +190,11 @@ func verifyCashBalances(app core.App) ([]BalanceDrift, error) {
 	return drifts, nil
 }
 
-// rebuildCashBalances makes every stored cash month equal its cash rows,
-// touching only the months that differ, and returns how many it fixed. It
-// runs after rebuildCashBasis, which puts the cash rows right first.
-func rebuildCashBalances(tx core.App) (int, error) {
-	drifts, err := verifyCashBalances(tx)
+// rebuildCashBalances makes every stored cash month of book equal its cash
+// rows, touching only the months that differ, and returns how many it fixed.
+// It runs after rebuildCashBasis, which puts the cash rows right first.
+func rebuildCashBalances(tx core.App, book string) (int, error) {
+	drifts, err := verifyCashBalances(tx, book)
 	if err != nil {
 		return 0, err
 	}

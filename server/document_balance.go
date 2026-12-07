@@ -482,8 +482,9 @@ type DocumentBalanceDrift struct {
 // from the same per-payer sums (appliedSQL), and reports each stored one that
 // differs. A kind with no payer has 0 applied. It then compares each invoice's
 // written_off with its posted write-offs (verifyWrittenOff) and each credit
-// memo's applied with its applications (verifyApplied).
-func verifyDocumentBalances(app core.App) ([]DocumentBalanceDrift, error) {
+// memo's applied with its applications (verifyApplied). Each reads the
+// documents of book alone.
+func verifyDocumentBalances(app core.App, book string) ([]DocumentBalanceDrift, error) {
 	drifts := []DocumentBalanceDrift{}
 	for _, kind := range balanceKinds {
 		applied := "0"
@@ -497,19 +498,20 @@ func verifyDocumentBalances(app core.App) ([]DocumentBalanceDrift, error) {
 				       CAST(COALESCE(d.balance, 0) AS INTEGER) AS stored,
 				       CASE WHEN d.status = 'posted' THEN CAST(d.total AS INTEGER) - CAST(COALESCE(` + applied + `, 0) AS INTEGER)
 				       ELSE 0 END AS want
-				FROM ` + kind.Collection + ` d)
+				FROM ` + kind.Collection + ` d
+				WHERE d.book = {:book})
 			WHERE stored != want
-			ORDER BY document`).Bind(dbx.Params{"kind": kind.Noun, "field": driftFieldBalance}).All(&found)
+			ORDER BY document`).Bind(dbx.Params{"kind": kind.Noun, "field": driftFieldBalance, "book": book}).All(&found)
 		if err != nil {
 			return nil, fmt.Errorf("books: compare the %s balances with their payments: %w", kind.Noun, err)
 		}
 		drifts = append(drifts, found...)
 	}
-	writtenOff, err := verifyWrittenOff(app)
+	writtenOff, err := verifyWrittenOff(app, book)
 	if err != nil {
 		return nil, err
 	}
-	applied, err := verifyApplied(app)
+	applied, err := verifyApplied(app, book)
 	if err != nil {
 		return nil, err
 	}
@@ -519,7 +521,7 @@ func verifyDocumentBalances(app core.App) ([]DocumentBalanceDrift, error) {
 // verifyApplied reports each credit memo whose stored applied is not the sum
 // of its applications (the application payer's appliedSQL), 0 for a memo that
 // is not posted.
-func verifyApplied(app core.App) ([]DocumentBalanceDrift, error) {
+func verifyApplied(app core.App, book string) ([]DocumentBalanceDrift, error) {
 	found := []DocumentBalanceDrift{}
 	err := app.DB().NewQuery(`
 		SELECT {:kind} AS kind, document, number, {:field} AS field, stored, want FROM (
@@ -527,10 +529,11 @@ func verifyApplied(app core.App) ([]DocumentBalanceDrift, error) {
 			       CAST(COALESCE(d.applied, 0) AS INTEGER) AS stored,
 			       CASE WHEN d.status = 'posted' THEN CAST(` + memoApplicationPayer().appliedSQL("d.id") + ` AS INTEGER)
 			       ELSE 0 END AS want
-			FROM ` + creditMemoBalanceKind.Collection + ` d)
+			FROM ` + creditMemoBalanceKind.Collection + ` d
+			WHERE d.book = {:book})
 		WHERE stored != want
 		ORDER BY document`).
-		Bind(dbx.Params{"kind": creditMemoBalanceKind.Noun, "field": driftFieldApplied}).All(&found)
+		Bind(dbx.Params{"kind": creditMemoBalanceKind.Noun, "field": driftFieldApplied, "book": book}).All(&found)
 	if err != nil {
 		return nil, fmt.Errorf("books: compare the credit memos' applied with their applications: %w", err)
 	}
@@ -549,17 +552,18 @@ func memoApplicationPayer() balancePayer {
 
 // verifyWrittenOff reports each invoice whose stored written_off is not the
 // sum of its posted write-offs (the write-off payer's appliedSQL).
-func verifyWrittenOff(app core.App) ([]DocumentBalanceDrift, error) {
+func verifyWrittenOff(app core.App, book string) ([]DocumentBalanceDrift, error) {
 	found := []DocumentBalanceDrift{}
 	err := app.DB().NewQuery(`
 		SELECT {:kind} AS kind, document, number, {:field} AS field, stored, want FROM (
 			SELECT d.id AS document, d.number AS number,
 			       CAST(COALESCE(d.written_off, 0) AS INTEGER) AS stored,
 			       CAST(` + writeOffPayer().appliedSQL("d.id") + ` AS INTEGER) AS want
-			FROM ` + invoiceBalanceKind.Collection + ` d)
+			FROM ` + invoiceBalanceKind.Collection + ` d
+			WHERE d.book = {:book})
 		WHERE stored != want
 		ORDER BY document`).
-		Bind(dbx.Params{"kind": invoiceBalanceKind.Noun, "field": driftFieldWrittenOff}).All(&found)
+		Bind(dbx.Params{"kind": invoiceBalanceKind.Noun, "field": driftFieldWrittenOff, "book": book}).All(&found)
 	if err != nil {
 		return nil, fmt.Errorf("books: compare the invoices' written_off with their write-offs: %w", err)
 	}
@@ -576,15 +580,15 @@ func writeOffPayer() balancePayer {
 	panic("books: the invoice balance kind has no write-off payer")
 }
 
-// rebuildDocumentBalances writes the recomputed field of every document that
-// drifted, in one transaction, and returns how many it fixed. A balance goes
-// through saveDocumentBalance; an invoice's written_off is saved under the
-// balancing mark here, because saveDocumentBalance saves nothing when the
-// balance is unchanged.
-func rebuildDocumentBalances(app core.App) (int, error) {
+// rebuildDocumentBalances writes the recomputed field of every document of
+// book that drifted, in one transaction, and returns how many it fixed. A
+// balance goes through saveDocumentBalance; an invoice's written_off is saved
+// under the balancing mark here, because saveDocumentBalance saves nothing
+// when the balance is unchanged.
+func rebuildDocumentBalances(app core.App, book string) (int, error) {
 	fixed := 0
 	err := app.RunInTransaction(func(tx core.App) error {
-		drifts, err := verifyDocumentBalances(tx)
+		drifts, err := verifyDocumentBalances(tx, book)
 		if err != nil {
 			return err
 		}

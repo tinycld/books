@@ -285,7 +285,7 @@ func TestReceivableCreditApplication_VerifyFindsAMissingRow(t *testing.T) {
 			t.Fatalf("delete the row %s: %v", id, err)
 		}
 	}
-	drifts, err := receivableItems.verify(me.app)
+	drifts, err := receivableItems.verify(me.app, defaultBookID(t, me.app))
 	if err != nil {
 		t.Fatalf("verify receivables: %v", err)
 	}

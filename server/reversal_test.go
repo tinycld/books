@@ -378,7 +378,7 @@ func TestBalances_RebuildMatchesAfterVoidsAndEdits(t *testing.T) {
 		Bind(dbx.Params{"a": env.checking.Id}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if fixed, err := rebuildBalances(env.app); err != nil || fixed != 1 {
+	if fixed, err := rebuildBalances(env.app, defaultBookID(t, env.app)); err != nil || fixed != 1 {
 		t.Fatalf("rebuild fixed %d, err %v; want 1", fixed, err)
 	}
 	requireNoDrift(t, env.app)
@@ -430,7 +430,7 @@ func requireBalance(t testing.TB, app core.App, account *core.Record, period str
 func requireRebuildFixesNothing(t testing.TB, app core.App) {
 	t.Helper()
 	requireNoDrift(t, app)
-	if fixed, err := rebuildBalances(app); err != nil || fixed != 0 {
+	if fixed, err := rebuildBalances(app, defaultBookID(t, app)); err != nil || fixed != 0 {
 		t.Fatalf("rebuild fixed %d, err %v; want 0", fixed, err)
 	}
 }

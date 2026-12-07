@@ -153,24 +153,6 @@ func TestHighestLevel_TakesTheBestBook(t *testing.T) {
 	}
 }
 
-// The balance rebuild writes to every book, so an admin of one book only is
-// not enough.
-func TestLowestLevelFor_TakesTheWorstBook(t *testing.T) {
-	app := newBooksApp(t)
-	user := mkUser(t, app, "member")
-	b := mkBook(t, app, "Second", "second", "none")
-	addMember(t, app, b.Id, user, "admin")
-	got, err := lowestLevelFor(app, user)
-	if err != nil || got.IsAdmin() {
-		t.Fatalf("lowest = %q, err %v; want below admin", got, err)
-	}
-	addMember(t, app, defaultBookID(t, app), user, "admin")
-	got, err = lowestLevelFor(app, user)
-	if err != nil || got != LevelAdmin {
-		t.Fatalf("lowest = %q, err %v; want admin when admin in every book", got, err)
-	}
-}
-
 func TestLevel_Capabilities(t *testing.T) {
 	cases := []struct {
 		level                   Level

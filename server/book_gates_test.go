@@ -2,10 +2,13 @@ package books
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
+	"github.com/pocketbase/dbx"
 )
 
 // Each Go access check reads the level in the record's own book. In these
@@ -101,18 +104,114 @@ func TestBookGates_AnAdminOfAnotherBookCannotUndoAReconciliation(t *testing.T) {
 	requireReconStatus(t, r.app, latest, reconcileFinished)
 }
 
-func TestBookGates_TheRebuildRefusesAnAdminOfOneBook(t *testing.T) {
+// gateClient serves the routes bind mounts, for a test that sends several
+// requests to one app.
+func gateClient(t *testing.T, app *tests.TestApp, bind func(e *core.ServeEvent)) *srClient {
+	t.Helper()
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		bind(e)
+		return e.Next()
+	})
+	return newSRClient(t, app)
+}
+
+func requireStatus(t *testing.T, what string, rec *httptest.ResponseRecorder, want int, body string) {
+	t.Helper()
+	if rec.Code != want || !strings.Contains(rec.Body.String(), body) {
+		t.Fatalf("%s: status %d, body %.300s; want %d with %q", what, rec.Code, rec.Body.String(), want, body)
+	}
+}
+
+// A stray month row (no ledger line gives it) in each book: the rebuild of a
+// book deletes its own and leaves the other book's.
+func strayBalanceRow(t *testing.T, app core.App, bookID string) *core.Record {
+	t.Helper()
+	account := saveRecord(t, app, "books_accounts", map[string]any{
+		"book": bookID, "name": "Stray " + bookID, "type": "income", "detail_type": "service_income", "currency": "USD",
+	})
+	return saveRecord(t, app, "books_account_balances", map[string]any{
+		"book": bookID, "account": account.Id, "period": "2026-01", "month_start": "2026-01-01",
+		"debit_total": 500, "credit_total": 0, "currency": "USD",
+	})
+}
+
+func balanceRowExists(t *testing.T, app core.App, row *core.Record) bool {
+	t.Helper()
+	n, err := app.CountRecords("books_account_balances", dbx.HashExp{"id": row.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n == 1
+}
+
+// The rebuild repairs one book, the request's, and its caller must be admin of
+// that book: admin of another book is not enough, nor is admin of an archived
+// book, which is read-only for everyone.
+func TestBookGates_TheRebuildRepairsOnlyTheRequestsBook(t *testing.T) {
 	app := newBooksApp(t)
+	a := defaultBookID(t, app)
+	b := mkBook(t, app, "Second", "second", "read_only").Id
 	user := mkUser(t, app, "member")
-	addMember(t, app, defaultBookID(t, app), user, "admin")
-	mkBook(t, app, "Second", "second", "none")
-	apiReq{
-		method: http.MethodPost,
-		url:    "/api/books/balances/rebuild",
-		token:  tokenFor(t, user),
-		want:   http.StatusForbidden,
-		before: bindBalanceRoutes,
-	}.run(t, app)
+	addMember(t, app, a, user, "admin")
+	strayA, strayB := strayBalanceRow(t, app, a), strayBalanceRow(t, app, b)
+	client := gateClient(t, app, bindBalanceRoutes)
+	token := tokenFor(t, user)
+	const url = "/api/books/balances/rebuild"
+
+	requireStatus(t, "no book named, two readable", client.do(token, http.MethodPost, url, ""),
+		http.StatusBadRequest, msgChooseBook)
+	requireStatus(t, "the book the caller reads but does not administer", client.do(token, http.MethodPost, url+"?book="+b, ""),
+		http.StatusForbidden, "")
+	if !balanceRowExists(t, app, strayB) {
+		t.Fatal("a refused rebuild repaired the book")
+	}
+
+	requireStatus(t, "the book the caller administers", client.do(token, http.MethodPost, url+"?book="+a, ""),
+		http.StatusOK, `"fixed":1`)
+	if balanceRowExists(t, app, strayA) {
+		t.Error("the rebuild of A left A's stray month row")
+	}
+	if !balanceRowExists(t, app, strayB) {
+		t.Error("the rebuild of A repaired B's month row")
+	}
+
+	archived := reload(t, app, "books_books", a)
+	archived.Set("archived", true)
+	if err := app.Save(archived); err != nil {
+		t.Fatalf("archive A: %v", err)
+	}
+	requireStatus(t, "an archived book's admin", client.do(token, http.MethodPost, url+"?book="+a, ""),
+		http.StatusForbidden, "")
+}
+
+// The sample is printed with the settings of the request's book: a reader of
+// B alone gets B's business name, and a book they cannot read is refused.
+func TestBookGates_TheSamplePDFUsesTheRequestsBook(t *testing.T) {
+	app := newBooksApp(t)
+	a := defaultBookID(t, app)
+	main := reload(t, app, "books_books", a)
+	main.Set("default_level", "none")
+	if err := app.Save(main); err != nil {
+		t.Fatalf("close the default book: %v", err)
+	}
+	setBusinessName(t, app, a, "Alpha Holdings")
+	b := mkBook(t, app, "Second", "second", "none").Id
+	setBusinessName(t, app, b, "Bravo Trading")
+	user := mkUser(t, app, "member")
+	addMember(t, app, b, user, "read_only")
+	client := gateClient(t, app, bindPDFRoutes)
+	token := tokenFor(t, user)
+
+	rec := client.do(token, http.MethodGet, "/api/books/pdf/sample?book="+b, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("the sample of B: status %d, body %.300s", rec.Code, rec.Body.String())
+	}
+	_, text := extractPDFText(t, rec.Body.Bytes())
+	if !strings.Contains(text, "Bravo Trading") || strings.Contains(text, "Alpha Holdings") {
+		t.Errorf("the sample of B does not name B alone:\n%s", text)
+	}
+	requireStatus(t, "the sample of A, which the reader cannot read",
+		client.do(token, http.MethodGet, "/api/books/pdf/sample?book="+a, ""), http.StatusForbidden, msgPDFNoAccess)
 }
 
 // The user has a books_access row in each book. addViewerShare adds nothing to

@@ -1,6 +1,7 @@
 package books
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 
@@ -60,6 +61,87 @@ func TestDemoResetFreshValuesMatchANewInstall(t *testing.T) {
 		}
 		if r.GetString("prefix") != want.prefix || r.GetInt("next_number") != want.nextNumber {
 			t.Errorf("%s: new install %q %d, freshSequences %q %d", docType,
+				r.GetString("prefix"), r.GetInt("next_number"), want.prefix, want.nextNumber)
+		}
+	}
+}
+
+// A demo returns to a new install, which has one book: the reset keeps the
+// oldest book, with its id, and deletes every other book with its rows and
+// stored files.
+func TestDemoReset_ResetsTheOldestBookAndDeletesTheOthers(t *testing.T) {
+	app := newBooksApp(t)
+	a := defaultBookID(t, app)
+	saveRecord(t, app, "books_vendors", map[string]any{"book": a, "display_name": "Vendor of A", "code": "VA"})
+	if _, err := app.DB().Update("books_settings", dbx.Params{"business_name": "A Co", "currency": "EUR"},
+		dbx.HashExp{"book": a}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.DB().Update("books_doc_sequences", dbx.Params{"prefix": "A-", "next_number": 55},
+		dbx.HashExp{"book": a}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	b := mkBook(t, app, "Second", "second", "read_only")
+	saveRecord(t, app, "books_vendors", map[string]any{"book": b.Id, "display_name": "Vendor of B", "code": "VB"})
+	setBookLogo(t, app, b.Id, brandPNG(t, color.RGBA{R: 255, A: 255}))
+	bLogo := settingsOf(t, app, b.Id)
+
+	if err := app.RunInTransaction(resetBook); err != nil {
+		t.Fatal(err)
+	}
+
+	var books []string
+	if err := app.DB().Select("id").From("books_books").Column(&books); err != nil {
+		t.Fatal(err)
+	}
+	if len(books) != 1 || books[0] != a {
+		t.Fatalf("books after the reset: %v, want only the oldest book %s", books, a)
+	}
+	for _, table := range bookScopedCollections {
+		var n int
+		if err := app.DB().Select("COUNT(*)").From(table).Where(dbx.Not(dbx.HashExp{"book": a})).Row(&n); err != nil {
+			t.Fatalf("%s: %v", table, err)
+		}
+		if n != 0 {
+			t.Errorf("%s: %d rows of a deleted book left", table, n)
+		}
+	}
+	if n, _ := app.CountRecords("books_vendors"); n != 0 {
+		t.Errorf("%d vendors left, want 0", n)
+	}
+	fsys, err := app.NewFilesystem()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fsys.Close()
+	if ok, err := fsys.Exists(bLogo.BaseFilesPath() + "/" + bLogo.GetString("logo")); err != nil || ok {
+		t.Errorf("the deleted book's logo is still stored (exists %v, err %v)", ok, err)
+	}
+	if set, err := bookSetOf(app); err != nil || set.only != a {
+		t.Errorf("the book-set cache names %+v (err %v), want only %s", set, err, a)
+	}
+
+	settings := mainSettings(t, app)
+	for name, want := range freshSettings {
+		if !sameValue(settings.Get(name), want) {
+			t.Errorf("settings %s = %#v, want %#v", name, settings.Get(name), want)
+		}
+	}
+	seqs, err := app.FindAllRecords("books_doc_sequences", dbx.HashExp{"book": a})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(seqs) != len(freshSequences) {
+		t.Errorf("%d sequences in the kept book, want %d", len(seqs), len(freshSequences))
+	}
+	fresh := map[string]freshSequence{}
+	for _, seq := range freshSequences {
+		fresh[seq.docType] = seq
+	}
+	for _, r := range seqs {
+		want := fresh[r.GetString("doc_type")]
+		if r.GetString("prefix") != want.prefix || r.GetInt("next_number") != want.nextNumber {
+			t.Errorf("%s sequence %q %d, want %q %d", r.GetString("doc_type"),
 				r.GetString("prefix"), r.GetInt("next_number"), want.prefix, want.nextNumber)
 		}
 	}

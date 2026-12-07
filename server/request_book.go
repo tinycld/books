@@ -2,10 +2,12 @@ package books
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"github.com/pocketbase/dbx"
 
 	"tinycld.org/core/reports"
@@ -33,7 +35,30 @@ func requestBook(app core.App, info *core.RequestInfo) (string, error) {
 	case 1:
 		return ids[0], nil
 	}
-	return "", &reports.AdmitError{Status: http.StatusBadRequest, Message: "Choose a book."}
+	return "", &reports.AdmitError{Status: http.StatusBadRequest, Message: msgChooseBook}
+}
+
+const msgChooseBook = "Choose a book."
+
+// routeBook is requestBook for a Books route: requestBook's refusal becomes
+// the answer, and so does a caller with no book to act in (400).
+func routeBook(re *core.RequestEvent) (string, error) {
+	info, err := re.RequestInfo()
+	if err != nil {
+		return "", err
+	}
+	book, err := requestBook(re.App, info)
+	var admit *reports.AdmitError
+	if errors.As(err, &admit) {
+		return "", router.NewApiError(admit.Status, admit.Message, nil)
+	}
+	if err != nil {
+		return "", err
+	}
+	if book == "" {
+		return "", re.BadRequestError(msgChooseBook, nil)
+	}
+	return book, nil
 }
 
 func readableBooks(app core.App, userID string) ([]string, error) {

@@ -75,7 +75,7 @@ func TestPDFRoute_SampleNamesItsBook(t *testing.T) {
 		user := newLevelUsers(t, app).bookkeeper
 		apiReq{
 			method: http.MethodGet, url: "/api/books/pdf/sample", token: tokenFor(t, user),
-			want: http.StatusBadRequest, content: []string{msgPDFChooseBook}, before: bindPDFRoutes,
+			want: http.StatusBadRequest, content: []string{msgChooseBook}, before: bindPDFRoutes,
 		}.run(t, app)
 	})
 	t.Run("the book named", func(t *testing.T) {

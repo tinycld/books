@@ -15,8 +15,9 @@ import (
 // numbers of each sequence. The reset script cannot empty the book through
 // the API: the rows have no owner, and posted entries refuse a delete. So
 // books registers a Reset that empties every books table in SQL, which runs
-// no record hook, and puts the two rows a new install has (the settings row
-// and the document sequences) back to their new-install values.
+// no record hook, deletes every book but the oldest, and puts the oldest
+// book's two kinds of rows a new install has (the settings row and the
+// document sequences) back to their new-install values.
 //
 // Runs only on a demo deployment (demoreset).
 func registerDemoReset() {
@@ -79,23 +80,33 @@ var freshSequences = []freshSequence{
 	{"purchase_order", "", 1001},
 }
 
-// resetBook empties the book. A view needs nothing: it reads the tables.
+// resetBook returns Books to a new install, which has one book: it keeps the
+// oldest book, with its id, empties it, and deletes every other book. The
+// book-delete hooks refuse a book with rows and the last book, so the other
+// books go by SQL too, after their rows. A view needs nothing: it reads the
+// tables.
 func resetBook(txApp core.App) error {
+	keep, err := oldestBook(txApp)
+	if err != nil {
+		return err
+	}
 	collections, err := txApp.FindAllCollections(core.CollectionTypeBase)
 	if err != nil {
 		return err
 	}
-	var names []any
+	names := []any{"books_books"}
 	for _, c := range collections {
-		// The book itself stays: the settings row and the sequences that the
-		// reset keeps are filed under it, as on a new install.
 		if !strings.HasPrefix(c.Name, "books_") || c.Name == "books_books" {
 			continue
 		}
 		names = append(names, c.Name)
-		if err := resetTable(txApp, c); err != nil {
+		if err := resetTable(txApp, c, keep); err != nil {
 			return fmt.Errorf("%s: %w", c.Name, err)
 		}
+	}
+	trackRawBookWrite(txApp)
+	if _, err := txApp.DB().Delete("books_books", dbx.Not(dbx.HashExp{"id": keep})).Execute(); err != nil {
+		return fmt.Errorf("books_books: %w", err)
 	}
 	// The books audit log is a view over core's audit rows of the books
 	// tables. Without this it would list changes to rows that are gone.
@@ -105,19 +116,28 @@ func resetBook(txApp core.App) error {
 	return nil
 }
 
-func resetTable(txApp core.App, c *core.Collection) error {
+// resetTable empties c, except the two tables a new book has rows in: of
+// those the kept book's rows return to their new-install values and the other
+// books' rows are deleted.
+func resetTable(txApp core.App, c *core.Collection, keep string) error {
 	switch c.Name {
-	case "books_settings":
-		// Every book's row: the reset keeps the books, and each is new again.
-		if _, err := txApp.DB().Update(c.Name, freshSettings, nil).Execute(); err != nil {
+	case "books_settings", "books_doc_sequences":
+		if _, err := txApp.DB().Delete(c.Name, dbx.Not(dbx.HashExp{"book": keep})).Execute(); err != nil {
 			return err
 		}
-		// The rows no longer name their logos, so nothing else would delete the files.
+	}
+	switch c.Name {
+	case "books_settings":
+		if _, err := txApp.DB().Update(c.Name, freshSettings, dbx.HashExp{"book": keep}).Execute(); err != nil {
+			return err
+		}
+		// No row names a logo now, so nothing else would delete the files.
 		return deleteFiles(txApp, c)
 	case "books_doc_sequences":
 		for _, seq := range freshSequences {
 			params := dbx.Params{"prefix": seq.prefix, "next_number": seq.nextNumber}
-			if _, err := txApp.DB().Update(c.Name, params, dbx.HashExp{"doc_type": seq.docType}).Execute(); err != nil {
+			where := dbx.HashExp{"book": keep, "doc_type": seq.docType}
+			if _, err := txApp.DB().Update(c.Name, params, where).Execute(); err != nil {
 				return err
 			}
 		}

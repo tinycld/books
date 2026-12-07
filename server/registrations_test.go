@@ -1166,6 +1166,28 @@ func TestRegister_OffboardsThroughCore(t *testing.T) {
 	c.requireOnlyTheLeaverLostAccess(t, app)
 }
 
+// A membership is access, as the admin grant is: offboarding through core
+// ends the leaver's membership of every book and keeps a colleague's.
+func TestOffboard_DropsEveryMembership(t *testing.T) {
+	app, _ := newRegisteredApp(t)
+	leaver := mkUser(t, app, "member")
+	stayer := mkUser(t, app, "member")
+	b := mkBook(t, app, "Second", "second", "none")
+	for _, book := range []string{defaultBookID(t, app), b.Id} {
+		addMember(t, app, book, leaver, "bookkeeper")
+	}
+	addMember(t, app, b.Id, stayer, "read_only")
+	if _, err := offboard.OffboardUser(app, leaver.Id, offboard.Plan{Mode: offboard.ModeKeep}, ""); err != nil {
+		t.Fatalf("offboard: %v", err)
+	}
+	if n, _ := app.CountRecords("books_book_members", dbx.HashExp{"user": leaver.Id}); n != 0 {
+		t.Errorf("the leaver is still a member of %d books, want 0", n)
+	}
+	if n, _ := app.CountRecords("books_book_members", dbx.HashExp{"user": stayer.Id}); n != 1 {
+		t.Errorf("the colleague who stays is a member of %d books, want 1", n)
+	}
+}
+
 // sort_key is the server's list order, not something a person wrote: a rename
 // logs it as the hidden name_key is logged, a redacted change, never the raw key.
 func TestAudit_RedactsTheSortKey(t *testing.T) {

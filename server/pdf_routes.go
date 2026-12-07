@@ -8,7 +8,6 @@ import (
 	"strconv"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"github.com/pocketbase/dbx"
 
 	"tinycld.org/core/docfonts"
@@ -71,7 +70,7 @@ func servePDF(re *core.RequestEvent, slug, id string) error {
 	}
 	var record *core.Record
 	if kind.Collection == "" {
-		record, err = pdfBookSettings(re, info)
+		record, err = pdfBookSettings(re)
 		if err != nil {
 			return err
 		}
@@ -94,22 +93,13 @@ func servePDF(re *core.RequestEvent, slug, id string) error {
 	return writePDF(re, kind, record)
 }
 
-const msgPDFChooseBook = "Choose a book."
-
 // pdfBookSettings is the settings row of the book a kind printed from no
 // record (the sample) prints with: ?book=, else the caller's only readable
 // book. The caller must be able to read it.
-func pdfBookSettings(re *core.RequestEvent, info *core.RequestInfo) (*core.Record, error) {
-	book, err := requestBook(re.App, info)
-	var admit *reports.AdmitError
-	if errors.As(err, &admit) {
-		return nil, router.NewApiError(admit.Status, admit.Message, nil)
-	}
+func pdfBookSettings(re *core.RequestEvent) (*core.Record, error) {
+	book, err := routeBook(re)
 	if err != nil {
 		return nil, err
-	}
-	if book == "" {
-		return nil, re.BadRequestError(msgPDFChooseBook, nil)
 	}
 	level, err := levelInBook(re.App, re.Auth, book)
 	if err != nil {

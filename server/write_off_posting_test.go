@@ -265,12 +265,12 @@ func TestVerifyDocumentBalances_ReadsTheWriteOffs(t *testing.T) {
 	if err := voidWriteOffAs(we.app, voided.Id, we.actor); err != nil {
 		t.Fatalf("void the write-off: %v", err)
 	}
-	if drifts, err := verifyDocumentBalances(we.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(we.app, defaultBookID(t, we.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("verifyDocumentBalances with a posted and a void write-off = %+v, err %v; want none", drifts, err)
 	}
 
 	setWrittenOffRaw(t, we.app, inv.Id, 1234)
-	drifts, err := verifyDocumentBalances(we.app)
+	drifts, err := verifyDocumentBalances(we.app, defaultBookID(t, we.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
@@ -278,24 +278,24 @@ func TestVerifyDocumentBalances_ReadsTheWriteOffs(t *testing.T) {
 		drifts[0].Stored != 1234 || drifts[0].Want != 50000 {
 		t.Fatalf("drifts = %+v, want one invoice drift of written_off on %s, stored 1234, want 50000", drifts, inv.Id)
 	}
-	if fixed, err := rebuildDocumentBalances(we.app); err != nil || fixed != 1 {
+	if fixed, err := rebuildDocumentBalances(we.app, defaultBookID(t, we.app)); err != nil || fixed != 1 {
 		t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 	}
 	requireWrittenOff(t, we.app, inv, 0, 50000)
 	requireWrittenOff(t, we.app, voidedInv, 20000, 0)
-	if drifts, err := verifyDocumentBalances(we.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(we.app, defaultBookID(t, we.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("after the rebuild: %+v, err %v; want none", drifts, err)
 	}
 
 	setInvoiceBalanceRaw(t, we.app, inv.Id, 50000)
-	drifts, err = verifyDocumentBalances(we.app)
+	drifts, err = verifyDocumentBalances(we.app, defaultBookID(t, we.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
 	if len(drifts) != 1 || drifts[0].Document != inv.Id || drifts[0].Field != "balance" || drifts[0].Want != 0 {
 		t.Fatalf("drifts = %+v, want one drift of balance on %s that wants 0", drifts, inv.Id)
 	}
-	if fixed, err := rebuildDocumentBalances(we.app); err != nil || fixed != 1 {
+	if fixed, err := rebuildDocumentBalances(we.app, defaultBookID(t, we.app)); err != nil || fixed != 1 {
 		t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 	}
 	requireWrittenOff(t, we.app, inv, 0, 50000)

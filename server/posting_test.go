@@ -347,7 +347,7 @@ func TestPost_EachMonthKeepsItsOwnBalanceRow(t *testing.T) {
 		}
 	}
 	requireNoDrift(t, env.app)
-	if fixed, err := rebuildBalances(env.app); err != nil || fixed != 0 {
+	if fixed, err := rebuildBalances(env.app, defaultBookID(t, env.app)); err != nil || fixed != 0 {
 		t.Fatalf("rebuild after posting fixed %d, err %v; want 0", fixed, err)
 	}
 }

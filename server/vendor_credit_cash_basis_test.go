@@ -222,7 +222,7 @@ func TestVendorCreditCashBasis_ApplicationsBringBackTheirShares(t *testing.T) {
 		cashRowsOf(t, bp.app, dbx.HashExp{"payment_entry": entry}), []cashRow{})
 	requireCashRowsBalancePerDate(t, bp.app)
 	requireNoCashDrift(t, bp.app)
-	if n, err := rebuildCashBasis(bp.app); err != nil || n != 0 {
+	if n, err := rebuildCashBasis(bp.app, defaultBookID(t, bp.app)); err != nil || n != 0 {
 		t.Errorf("rebuildCashBasis = %d changes (err %v), want 0", n, err)
 	}
 }
@@ -315,7 +315,7 @@ func TestVendorCreditCashBasis_ACreditAppliedInFullShowsTheBillLessTheCredit(t *
 			t.Errorf("Profit and Loss on Accrual through the credit date: 6210 = %d, want 7000", got)
 		}
 		requireNoCashDrift(t, bp.app)
-		if n, err := rebuildCashBasis(bp.app); err != nil || n != 0 {
+		if n, err := rebuildCashBasis(bp.app, defaultBookID(t, bp.app)); err != nil || n != 0 {
 			t.Errorf("rebuildCashBasis = %d changes (err %v), want 0", n, err)
 		}
 	})

@@ -68,7 +68,7 @@ func TestVendorRefundCashBasis_ARefundBringsBackItsShare(t *testing.T) {
 	}
 	requireCashRowsBalancePerDate(t, re.app)
 	requireNoCashDrift(t, re.app)
-	if n, err := rebuildCashBasis(re.app); err != nil || n != 0 {
+	if n, err := rebuildCashBasis(re.app, defaultBookID(t, re.app)); err != nil || n != 0 {
 		t.Errorf("rebuildCashBasis = %d changes (err %v), want 0", n, err)
 	}
 

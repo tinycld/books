@@ -206,13 +206,17 @@ func TestRebuildRoute_RepairsPayables(t *testing.T) {
 	wrong := apBill(t, b, v, "2026-08-21", "2026-09-20", 50000)
 	goneRow := apOne(t, "the first bill's rows", apOfItem(apRows(t, b.app, ""), gone.Id))
 	wrongRow := apOne(t, "the second bill's rows", apOfItem(apRows(t, b.app, ""), wrong.Id))
+	params := dbx.Params{
+		"gone": goneRow.id, "wrong": wrongRow.id, "vendor": v.Id, "entry": wrong.GetString("entry"),
+		"open": openItemDay, "book": defaultBookID(t, b.app),
+	}
 	for _, sql := range []string{
-		"DELETE FROM books_payable_items WHERE id = '" + goneRow.id + "'",
-		"INSERT INTO books_payable_items (id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date, settled) " +
-			"VALUES ('straypayable001', 'line', '" + v.Id + "', '" + wrong.GetString("entry") + "', '2026-08-22', 'USD', 0, 100, 'strayitem000001', 'entry', 'X', 1, '2026-08-22', '" + openItemDay + "')",
-		"UPDATE books_payable_items SET settled = '1999-01-01' WHERE id = '" + wrongRow.id + "'",
+		"DELETE FROM books_payable_items WHERE id = {:gone}",
+		"INSERT INTO books_payable_items (id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date, settled, book) " +
+			"VALUES ('straypayable001', 'line', {:vendor}, {:entry}, '2026-08-22', 'USD', 0, 100, 'strayitem000001', 'entry', 'X', 1, '2026-08-22', {:open}, {:book})",
+		"UPDATE books_payable_items SET settled = '1999-01-01' WHERE id = {:wrong}",
 	} {
-		if _, err := b.app.DB().NewQuery(sql).Execute(); err != nil {
+		if _, err := b.app.DB().NewQuery(sql).Bind(params).Execute(); err != nil {
 			t.Fatalf("%s: %v", sql, err)
 		}
 	}
