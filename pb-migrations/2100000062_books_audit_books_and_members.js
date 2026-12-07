@@ -17,8 +17,18 @@
 // deleted book's id; no reader has access to a book that does not exist, so
 // only a superuser reads them (the human's ruling on Q39).
 //
+// One kind of row with no book has an exact one: a row written before the
+// first book was made dates from before books were split (2100000053), when
+// there was one book, so it is the first book's. The first book is the live
+// book made first, unless a deleted book could have been made before it: a
+// deleted book with no create row after the live oldest book's (the first
+// book is made by 2100000053, which writes no audit row). Then the row gets
+// no book, as above, rather than a book that did not hold it.
+//
 // The delete row is found by idx_audit_resource (resource_type,
-// resource_id), one seek for each row, never a read of audit_logs whole.
+// resource_id), one seek for each row, never a read of audit_logs whole. The
+// first book's terms do not read the row, so SQLite works each out one time
+// per statement; idx_books_books_created makes each a seek.
 //
 // The query is read from the view and changed in place, as 2100000055 did: it
 // was built from line lists a migration would otherwise have to copy.
@@ -36,6 +46,15 @@ const OLDEST = '(SELECT b.id FROM books_books b ORDER BY b.created, b.id LIMIT 1
 const DELETE_SNAPSHOT_BOOK =
     "(SELECT NULLIF(json_extract(d.snapshot, '$.book'), '') FROM audit_logs d " +
     "WHERE d.resource_type = a.resource_type AND d.resource_id = a.resource_id AND d.action = 'deleted' LIMIT 1)"
+const FIRST_CREATED = '(SELECT MIN(f.created) FROM books_books f)'
+const FIRST_BOOK = `(SELECT f.id FROM books_books f WHERE f.created = ${FIRST_CREATED} ORDER BY f.id LIMIT 1)`
+const NO_EARLIER_DELETED_BOOK =
+    "NOT EXISTS (SELECT 1 FROM audit_logs g WHERE g.resource_type = 'books_books' AND g.action = 'deleted' " +
+    "AND NOT EXISTS (SELECT 1 FROM audit_logs c WHERE c.resource_type = 'books_books' AND c.resource_id = g.resource_id " +
+    `AND c.action = 'created' AND c.created > ${FIRST_CREATED}))`
+const BEFORE_SPLIT_BOOK = `CASE WHEN a.created < ${FIRST_CREATED} AND ${NO_EARLIER_DELETED_BOOK} THEN ${FIRST_BOOK} END`
+const NO_BOOK_FALLBACK = `${DELETE_SNAPSHOT_BOOK}, ${BEFORE_SPLIT_BOOK}`
+const CREATED_INDEX = 'CREATE INDEX idx_books_books_created ON books_books (created, id)'
 const QUERY_BOOK = ') && (@request.query.book = "" || @collection.books_access:me.book ?= @request.query.book)'
 const ADMIN_ONLY =
     ' && ((record_type != "books_books" && record_type != "books_book_members") || @collection.books_access:me.is_admin ?= true)'
@@ -45,13 +64,17 @@ const holdsOnce = (text, part) => text.split(part).length === 2
 
 migrate(
     app => {
+        const books = app.findCollectionByNameOrId('books_books')
+        books.indexes = [...books.indexes, CREATED_INDEX]
+        app.save(books)
+
         const view = app.findCollectionByNameOrId('books_audit_log')
         for (const part of [ANCHOR, OLDEST]) {
             if (!holdsOnce(view.viewQuery, part)) {
                 throw new Error(`2100000062: the books_audit_log query does not hold "${part}" once`)
             }
         }
-        view.viewQuery = view.viewQuery.replace(OLDEST, DELETE_SNAPSHOT_BOOK).replace(ANCHOR, ANCHOR + BRANCHES)
+        view.viewQuery = view.viewQuery.replace(OLDEST, NO_BOOK_FALLBACK).replace(ANCHOR, ANCHOR + BRANCHES)
         app.save(view)
 
         const col = app.findCollectionByNameOrId('books_audit_log')
@@ -72,7 +95,11 @@ migrate(
         app.save(col)
 
         const view = app.findCollectionByNameOrId('books_audit_log')
-        view.viewQuery = view.viewQuery.replace(ANCHOR + BRANCHES, ANCHOR).replace(DELETE_SNAPSHOT_BOOK, OLDEST)
+        view.viewQuery = view.viewQuery.replace(ANCHOR + BRANCHES, ANCHOR).replace(NO_BOOK_FALLBACK, OLDEST)
         app.save(view)
+
+        const books = app.findCollectionByNameOrId('books_books')
+        books.indexes = books.indexes.filter(i => i !== CREATED_INDEX)
+        app.save(books)
     }
 )

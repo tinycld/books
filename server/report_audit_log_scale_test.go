@@ -171,11 +171,14 @@ func TestAuditLogQueryPlan(t *testing.T) {
 	checkAuditPlan(t, b, auditRunStatements(t, b, b.users.admin))
 }
 
-// auditScaleBar is the most the median run of a bookkeeper may take at
-// auditScaleRows rows. The column form measured 120 to 125 ms on a developer
-// machine at this size; the id-list form, which the rule fell back to before
-// core kept the column form for its admin term, measured 310 to 380 ms. The
-// bar leaves room for a slower machine and fails a change back to that form.
+// auditScaleBar is the most the median run of a bookkeeper or an admin may
+// take at auditScaleRows rows. With seedAuditRows' pairs, half the rows take
+// their book by a seek of their record's delete row, once for each row. The
+// column form measured 163 ms for the bookkeeper and 198 ms for the admin
+// (two lists) on a developer machine at this size; the id-list form, which
+// the rule fell back to before core kept the column form for its admin term,
+// measured 394 and 402 ms on the same seed. The bar leaves room for a slower
+// machine and fails a change back to that form.
 const (
 	auditScaleRows = 20000
 	auditScaleBar  = 300 * time.Millisecond
@@ -187,17 +190,22 @@ func TestAuditLogScale(t *testing.T) {
 	}
 	b := newAuditBook(t)
 	seedAuditRows(t, b.app, auditScaleRows)
-	checkAuditPlan(t, b, auditRunStatements(t, b, b.users.bookkeeper))
-	var rows int
-	median := arMedian(func() {
-		res := runAudit(t, b.app, b.users.bookkeeper, nil, reports.Options{Today: auditToday})
-		rows = len(auditDetails(res))
-	})
-	t.Logf("%d audit rows: a bookkeeper's run takes %v (median of 5), %d rows on its page", auditScaleRows, median, rows)
-	if rows == 0 {
-		t.Fatal("the bookkeeper's run shows no rows")
-	}
-	if median > auditScaleBar {
-		t.Errorf("a bookkeeper's run at %d audit rows takes %v (median), want at most %v", auditScaleRows, median, auditScaleBar)
+	for _, reader := range []struct {
+		name string
+		user *core.Record
+	}{{"bookkeeper", b.users.bookkeeper}, {"admin", b.users.admin}} {
+		checkAuditPlan(t, b, auditRunStatements(t, b, reader.user))
+		var rows int
+		median := arMedian(func() {
+			res := runAudit(t, b.app, reader.user, nil, reports.Options{Today: auditToday})
+			rows = len(auditDetails(res))
+		})
+		t.Logf("%d audit rows: a %s's run takes %v (median of 5), %d rows on its page", auditScaleRows, reader.name, median, rows)
+		if rows == 0 {
+			t.Fatalf("the %s's run shows no rows", reader.name)
+		}
+		if median > auditScaleBar {
+			t.Errorf("a %s's run at %d audit rows takes %v (median), want at most %v", reader.name, auditScaleRows, median, auditScaleBar)
+		}
 	}
 }

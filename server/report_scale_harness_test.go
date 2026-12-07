@@ -260,15 +260,11 @@ func explainStatements(t testing.TB, app core.App, statements []string) []planSt
 	return steps
 }
 
-// stepsRunPerRow is steps without the subtrees of a LIST SUBQUERY or a
-// SCALAR SUBQUERY that SQLite builds once for its statement (core's cut of
-// the rows to the open sections reads gord in one; the Audit Log view's
-// oldest book is one value), so a scan inside it reads no table again for
-// each row. A subquery the plan names CORRELATED runs once per outer row: its
-// steps stay, also under a list, because each of its runs reads its tables.
-// The nearest of these subqueries above a step decides: SQLite runs a
-// subquery that is not correlated one time per statement (OP_Once), also
-// when it sits inside a correlated one.
+// stepsRunPerRow is steps without the subtrees of a LIST SUBQUERY that SQLite
+// builds once for its statement (core's cut of the rows to the open sections
+// reads gord in one), so a scan inside it reads no table again for each row.
+// A subquery the plan names CORRELATED runs once per outer row: its steps stay,
+// also under a list, because each of its runs reads its tables.
 func stepsRunPerRow(steps []planStep) []planStep {
 	type node struct{ statement, id int }
 	byID := map[node]planStep{}
@@ -276,15 +272,14 @@ func stepsRunPerRow(steps []planStep) []planStep {
 		byID[node{s.Statement, s.ID}] = s
 	}
 	builtOnce := func(s planStep) bool {
+		once := false
 		for cur, ok := s, true; ok; cur, ok = byID[node{s.Statement, cur.Parent}] {
-			switch {
-			case strings.HasPrefix(cur.Detail, "CORRELATED "):
+			if strings.HasPrefix(cur.Detail, "CORRELATED ") {
 				return false
-			case strings.HasPrefix(cur.Detail, "LIST SUBQUERY"), strings.HasPrefix(cur.Detail, "SCALAR SUBQUERY"):
-				return true
 			}
+			once = once || strings.HasPrefix(cur.Detail, "LIST SUBQUERY")
 		}
-		return false
+		return once
 	}
 	var out []planStep
 	for _, s := range steps {

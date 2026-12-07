@@ -65,8 +65,10 @@ func Register(app *pocketbase.PocketBase) {
 		creditMemoApplicationsCollection)
 	// The audit log view reads core's audit rows, the actor's name from users,
 	// a line row's document from the live line, and a row's book from the
-	// live record of any scoped collection (else the oldest book), so a write
-	// to any of them can change its rows.
+	// live record of any scoped collection (else from audit rows: the
+	// record's delete snapshot, or the first book in books_books for a row
+	// from before books were split), so a write to any of them can change its
+	// rows.
 	changesignal.RegisterView("books_audit_log", auditLogSources()...)
 	// The sale-lines view reads the refund lines and, for the payout filter,
 	// their refund's credit_memo.

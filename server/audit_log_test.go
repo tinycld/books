@@ -674,3 +674,56 @@ func TestAuditLog_ADeletedRecordsRowsStayInItsBook(t *testing.T) {
 		token: tokenFor(t, mkSuperuser(t, app)), want: http.StatusOK, content: labels,
 	}.run(t, app)
 }
+
+// A row with no book written before the first book was made is from before
+// books were split, when there was one book, so it is the first book's: a
+// reader of the first book reads it. A row with no book written after it is
+// read only by a superuser. A deleted book with no create row after the
+// first book's could be the first book, so then the early row has no book
+// either.
+func TestAuditLog_ARowFromBeforeTheSplitIsTheFirstBooks(t *testing.T) {
+	app, _ := newAuditedApp(t)
+	registerBooksSources(t)
+	first := defaultBookID(t, app)
+	b := mkBook(t, app, "Second", "second", "none")
+	reader := mkUser(t, app, "member")
+	addMember(t, app, first, reader, "bookkeeper")
+	adminB := mkUser(t, app, "member")
+	addMember(t, app, b.Id, adminB, "admin")
+
+	const early, late = "Vendor edited before the split", "Product edited after the split"
+	beforeSplit := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+	mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: "books_vendors", resourceID: "presplitvendor1", label: early, created: beforeSplit})
+	mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: "books_products", resourceID: "postsplitprod01", label: late})
+
+	sees := func(name string, r *core.Record, book string, want map[auditRowKey]bool) {
+		t.Helper()
+		requireAuditVisibility(t, app, name, r, book, want)
+	}
+	firstReads := func(earlyVisible bool) map[auditRowKey]bool {
+		return map[auditRowKey]bool{{"books_vendors", early}: earlyVisible, {"books_products", late}: false}
+	}
+	sees("reader of the first book", reader, first, firstReads(true))
+	// B's admin also reads the first book (its default level), so B is
+	// checked by the ?book= run only.
+	if reportAuditLabels(t, app, adminB, b.Id)[early] {
+		t.Errorf("a run of B lists %q, a row of the first book", early)
+	}
+
+	// A deleted book whose create row is not after the first book's: it may
+	// be the first book, so the early row no longer has one.
+	mkAuditRow(t, app, auditRowInput{action: "deleted", resourceType: "books_books", resourceID: "deletedbook0001", label: "Deleted book",
+		snapshot: map[string]any{"name": "Deleted book"}})
+	sees("reader of the first book, a book deleted", reader, first, firstReads(false))
+
+	// Its create row is after the first book's: it was made later, so the
+	// first book is still the live oldest one.
+	mkAuditRow(t, app, auditRowInput{action: "created", resourceType: "books_books", resourceID: "deletedbook0001", label: "Deleted book made"})
+	sees("reader of the first book, a later book deleted", reader, first, firstReads(true))
+
+	apiReq{
+		method: http.MethodGet, url: "/api/collections/" + auditLogView + "/records?perPage=500&fields=record_label",
+		token: tokenFor(t, mkSuperuser(t, app)), want: http.StatusOK,
+		content: []string{fmt.Sprintf(`"record_label":%q`, early), fmt.Sprintf(`"record_label":%q`, late)},
+	}.run(t, app)
+}
