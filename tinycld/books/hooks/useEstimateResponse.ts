@@ -126,11 +126,11 @@ export function useEstimateResponse(
 
     const send = useMutation({
         mutationFn: function* (input: ResponseInput) {
-            // The page is outside sign-in, so it cannot read the books: the response goes
-            // under the book of the estimate it answers.
+            // The page is outside sign-in and its view shows no book: an empty book makes
+            // the server file the response under the book of the estimate it answers.
             yield responsesCollection.insert({
                 id: newRecordId(),
-                book: row.book,
+                book: '',
                 estimate: row.id,
                 ...input,
             })

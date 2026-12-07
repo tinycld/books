@@ -31,7 +31,7 @@ const (
 
 // The columns of books_invoice_public (spec §4.3).
 var invoicePublicColumns = []string{
-	"balance", "book", "business_email", "business_name", "business_phone", "credited", "currency",
+	"balance", "business_email", "business_name", "business_phone", "credited", "currency",
 	"customer_name", "date", "due_date", "id", "message", "number", "replaced_by_number",
 	"replaced_by_token", "status", "token", "total", "written_off",
 }

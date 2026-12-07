@@ -1,12 +1,14 @@
 /// <reference path="../../tinycld/server/pb_data/types.d.ts" />
-// Every Books view gets a book column.
+// Every Books view but the two public views gets a book column.
 //
 // 2100000056 makes each view's rules match the caller's books_access row of
 // the row's book, so every view must say which book a row is in. A grouped view
 // groups by book as well, so two books never share a total row; its id gains
 // the book where the group key alone could repeat across books. The public
 // views read the branding of the document's own book, not the fixed settings
-// row.
+// row. They show no book column: their rules read the share token, not a book,
+// and a signed-out reader gets only what the page shows. A response that the
+// public page sends takes the book of the estimate it answers (server/book_scope.go).
 //
 // Each query below is the view's current query, copied from the migration that
 // last set it, with only the book added. The previous query is the down value.
@@ -197,7 +199,6 @@ JOIN books_customers c ON c.id = e.customer
 LEFT JOIN books_settings s ON s.id = 'bookssettings01'`
 const ESTIMATE_PUBLIC_NEW = `SELECT
     e.id,
-    e.book AS book,
     e.public_token AS token,
     e.number,
     e.status,
@@ -245,7 +246,6 @@ LEFT JOIN books_settings s ON s.id = 'bookssettings01'
 WHERE i.status IN ('posted', 'void')`
 const INVOICE_PUBLIC_NEW = `SELECT
     i.id,
-    i.book AS book,
     i.public_token AS token,
     i.number,
     i.status,

@@ -474,7 +474,6 @@ function publicRow(
     if (row.status === 'draft') throw new Error(`email share fixture: ${row.id} is a draft`)
     return {
         id: row.id,
-        book: FIXTURE_BOOK_ID,
         token,
         number: row.number,
         status: row.status,

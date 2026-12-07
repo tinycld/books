@@ -80,7 +80,6 @@ function publicRow(id: string, tag: string, extra: Partial<EstimatePublicRow> = 
     const row = estimateRow(id)
     return {
         id: row.id,
-        book: FIXTURE_BOOK_ID,
         token: tokenOf(tag),
         number: row.number,
         status: row.status,

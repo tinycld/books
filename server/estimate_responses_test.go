@@ -136,6 +136,11 @@ func TestEstimateResponse_AcceptSetsTheEstimateAccepted(t *testing.T) {
 			t.Errorf("stored response name %q decision %q, want the trimmed name and accepted",
 				rows[0].GetString("name"), rows[0].GetString("decision"))
 		}
+		// The public view shows no book, so the page sends none: the response
+		// takes the book of the estimate it answers.
+		if got, want := rows[0].GetString(bookField), pe.a.GetString(bookField); want == "" || got != want {
+			t.Errorf("stored response book %q, want the estimate's book %q", got, want)
+		}
 	}
 	req.run(t, pe.app)
 }
