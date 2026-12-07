@@ -279,3 +279,64 @@ func mustSetFields(t testing.TB, app core.App, collection, id string, fields map
 		t.Fatalf("update %s %s: %v", collection, id, err)
 	}
 }
+
+// An archived book is read-only for its admins too (Q39): the admin-only write
+// rules refuse, the member rules stay open, and after a books admin
+// unarchives the book its admin writes again.
+func TestBookLifecycle_AnArchivedBookRefusesItsAdmin(t *testing.T) {
+	app := newBooksApp(t)
+	b := mkBook(t, app, "Second", "second", "none")
+	bookAdmin := mkUser(t, app, "member")
+	addMember(t, app, b.Id, bookAdmin, "admin")
+	newcomer := mkUser(t, app, "member")
+	booksAdmin := mkUser(t, app, "member")
+	makeBooksAdmin(t, app, booksAdmin)
+	mustSetFields(t, app, "books_books", b.Id, map[string]any{"archived": true})
+
+	settings := settingsOf(t, app, b.Id)
+	seq := rowIn(t, app, "books_doc_sequences", b.Id, "doc_type", "invoice")
+	token := tokenFor(t, bookAdmin)
+	override := `{"book":"` + b.Id + `","user":"` + bookAdmin.Id + `","reason":"Late fix","expires_at":"2099-01-01 00:00:00.000Z"}`
+	apiSeq(t, app,
+		apiReq{method: http.MethodPatch, url: "/api/collections/books_settings/records/" + settings.Id, token: token,
+			body: `{"business_name":"Archived Co"}`, want: http.StatusNotFound},
+		apiReq{method: http.MethodPatch, url: "/api/collections/books_doc_sequences/records/" + seq.Id, token: token,
+			body: `{"next_number":5000}`, want: http.StatusNotFound},
+		apiReq{method: http.MethodPost, url: "/api/collections/books_close_overrides/records", token: token,
+			body: override, want: http.StatusBadRequest},
+		apiReq{method: http.MethodPost, url: "/api/collections/books_book_members/records", token: token,
+			body: `{"book":"` + b.Id + `","user":"` + newcomer.Id + `","role":"read_only"}`, want: http.StatusOK},
+		apiReq{method: http.MethodPatch, url: booksRecordsURL + "/" + b.Id, token: tokenFor(t, booksAdmin),
+			body: `{"archived":false}`, want: http.StatusOK},
+		apiReq{method: http.MethodPatch, url: "/api/collections/books_settings/records/" + settings.Id, token: token,
+			body: `{"business_name":"Back Co"}`, want: http.StatusOK, content: []string{`"business_name":"Back Co"`}},
+		apiReq{method: http.MethodPost, url: "/api/collections/books_close_overrides/records", token: token,
+			body: override, want: http.StatusOK},
+	)
+}
+
+// Only a books admin changes a book, and nobody changes its copy request after
+// the create.
+func TestBookLifecycle_BookWritesFollowTheRules(t *testing.T) {
+	app := newBooksApp(t)
+	b := mkBook(t, app, "Second", "second", "none")
+	bookAdmin := mkUser(t, app, "member")
+	addMember(t, app, b.Id, bookAdmin, "admin")
+	booksAdmin := mkUser(t, app, "member")
+	makeBooksAdmin(t, app, booksAdmin)
+	url := booksRecordsURL + "/" + b.Id
+	member, admin := tokenFor(t, bookAdmin), tokenFor(t, booksAdmin)
+	apiSeq(t, app,
+		apiReq{method: http.MethodPatch, url: url, token: member, body: `{"name":"Renamed"}`, want: http.StatusNotFound},
+		apiReq{method: http.MethodPatch, url: url, token: member, body: `{"archived":true}`, want: http.StatusNotFound},
+		apiReq{method: http.MethodDelete, url: url, token: member, want: http.StatusNotFound},
+		apiReq{method: http.MethodPatch, url: url, token: admin,
+			body: `{"copy_from":"` + defaultBookID(t, app) + `"}`, want: http.StatusNotFound},
+		apiReq{method: http.MethodPatch, url: url, token: admin, body: `{"copy_kinds":["accounts"]}`, want: http.StatusNotFound},
+	)
+	stored := reload(t, app, "books_books", b.Id)
+	if stored.GetString("name") != "Second" || stored.GetBool("archived") || stored.GetString("copy_from") != "" ||
+		len(stored.GetStringSlice("copy_kinds")) != 0 {
+		t.Errorf("a refused write changed the book: %v", stored.PublicExport())
+	}
+}

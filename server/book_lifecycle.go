@@ -14,7 +14,7 @@ var bookSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 // The book's slug is the first part of every Books URL, so it may not be a
 // name the Books routes already use.
 var reservedBookSlugs = map[string]bool{
-	"_layout": true, "accounts": true, "banking": true, "bill-payments": true, "bills": true, "bins": true,
+	"accounts": true, "banking": true, "bill-payments": true, "bills": true, "bins": true,
 	"credit-memos": true, "customers": true, "dashboard": true, "deposits": true, "entries": true,
 	"estimates": true, "expenses": true, "history": true, "index": true, "inventory-adjustments": true,
 	"invoices": true, "lists": true, "opening-balances": true, "pay-bills": true, "payments": true,

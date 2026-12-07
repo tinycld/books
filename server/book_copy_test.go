@@ -145,25 +145,72 @@ func TestBookCopy_ProductsDropVendorBinAndStock(t *testing.T) {
 	requireAllInBook(t, env.app, "books_bins", b, 0)
 }
 
-// A books admin reads every book, so the create rule's source term refuses
-// only a source that is not a book the caller can read: one that does not
-// exist.
-func TestBookCopy_ACallerWhoCannotReadTheSourceIsRefused(t *testing.T) {
+// Only a books admin creates a book, and a books admin reads every book, so no
+// caller can name an existing book it cannot read: the create rule's source
+// term refuses a copy_from that names no book.
+func TestBookCopy_ACopyFromAMissingBookIsRefusedByTheRule(t *testing.T) {
 	app := newBooksApp(t)
 	admin := mkUser(t, app, "member")
 	makeBooksAdmin(t, app, admin)
 	apiReq{
-		method: http.MethodPost,
-		url:    booksRecordsURL,
-		token:  tokenFor(t, admin),
-		body:   `{"name":"Copy","slug":"copy","default_level":"none","copy_from":"nosuchbook0000a","copy_kinds":["accounts"]}`,
-		want:   http.StatusBadRequest,
+		method:  http.MethodPost,
+		url:     booksRecordsURL,
+		token:   tokenFor(t, admin),
+		body:    `{"name":"Copy","slug":"copy","default_level":"none","copy_from":"nosuchbook0000a","copy_kinds":["accounts"]}`,
+		want:    http.StatusBadRequest,
+		content: []string{"Failed to create record."},
 		after: func(t testing.TB, app *tests.TestApp) {
 			if bookBySlug(t, app, "copy") != nil {
-				t.Fatal("a book was made from a source the caller cannot read")
+				t.Fatal("a book was made from a missing source")
 			}
 		},
 	}.run(t, app)
+}
+
+// A guard that refuses a row partway through the copy rolls back the whole
+// create: no book, settings, sequences or copied rows are left.
+func TestBookCopy_AFailedCopyLeavesNothing(t *testing.T) {
+	env := newCopyEnv(t)
+	service := mkService(t, env.app, "Consulting", env.revenue)
+	// A row a guard refuses, written past the hooks: a product whose income
+	// account is an expense account.
+	if _, err := env.app.DB().NewQuery("UPDATE books_products SET income_account = {:a} WHERE id = {:id}").
+		Bind(dbx.Params{"a": env.rent.Id, "id": service.Id}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	count := func(table string) int {
+		var n int
+		// table is one of the literal names below.
+		if err := env.app.DB().NewQuery("SELECT count(*) FROM " + table).Row(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	tables := []string{"books_books", "books_settings", "books_doc_sequences", "books_accounts", "books_products"}
+	before := map[string]int{}
+	for _, table := range tables {
+		before[table] = count(table)
+	}
+	col, err := env.app.FindCollectionByNameOrId("books_books")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := core.NewRecord(col)
+	r.Load(map[string]any{
+		"name": "Copy", "slug": "copy", "default_level": "none",
+		"copy_from": defaultBookID(t, env.app), "copy_kinds": []string{"products"},
+	})
+	if err := env.app.Save(r); err == nil {
+		t.Fatal("the copy of a product with an expense income account was accepted")
+	}
+	for _, table := range tables {
+		if got := count(table); got != before[table] {
+			t.Errorf("%s holds %d rows after the failed copy, want %d", table, got, before[table])
+		}
+	}
+	if bookBySlug(t, env.app, "copy") != nil {
+		t.Error("the failed copy left its book")
+	}
 }
 
 // Go and a superuser skip the rule, so the hook refuses a missing source.

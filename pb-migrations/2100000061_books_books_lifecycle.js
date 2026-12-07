@@ -14,10 +14,13 @@
 // Delete: a books admin deletes an empty book that is not the last one (the
 // Go hook refuses the others and removes the rows every book gets).
 //
-// Archive: an archived book is read-only for everyone. books_access caps the
-// level at read_only and can_write at false, so the rules and the Go writers
-// (levelInBook reads the same view) agree. is_admin stays, so a book admin
-// still manages the members and a books admin can unarchive it.
+// Archive: an archived book is read-only for everyone, its admins included.
+// books_access caps the level at read_only and can_write at false, so the
+// rules and the Go writers (levelInBook reads the same view) agree. is_admin
+// stays, so a book admin still manages the members (books_book_members keeps
+// its rules); every other per-book write rule that tests is_admin also tests
+// can_write on the same row. A books admin unarchives through the books_books
+// update rule (is_books_admin).
 //
 // books_access lists the caller's own rows only for books they can read, so a
 // private book's id is not listed to someone who has no access to it.
@@ -34,6 +37,20 @@ const PIN_CREATE_ONLY =
 const BOOK_ADMIN_TERM = `${ME} && @collection.books_access:me.book ?= book && @collection.books_access:me.is_admin ?= true`
 const ACCESS_RULE_56 = `${AUTH} && (user = @request.auth.id || (${BOOK_ADMIN_TERM}))`
 const ACCESS_RULE = `${AUTH} && ((user = @request.auth.id && can_read = true) || (${BOOK_ADMIN_TERM}))`
+
+// An admin-only write rule (settings, number sequences, close overrides) gains
+// can_write on the same alias row, which is false in an archived book.
+const IS_ADMIN = '@collection.books_access:me.is_admin ?= true'
+const IS_ADMIN_WRITER = `${IS_ADMIN} && @collection.books_access:me.can_write ?= true`
+const WRITE_RULES = ['createRule', 'updateRule', 'deleteRule']
+const ORG_WIDE = ['books_admins', 'books_books', 'books_book_members', 'books_access']
+const perBookCollections = app =>
+    app
+        .findAllCollections()
+        .filter(col => col.name.startsWith('books_') && !ORG_WIDE.includes(col.name) && col.fields.getByName('book'))
+const isSet = rule => rule !== null && rule !== undefined
+const adminOnlyWrite = rule =>
+    isSet(rule) && rule.includes(IS_ADMIN) && !rule.includes('@collection.books_access:me.can_write')
 
 // The level SQL of 2100000056, unchanged.
 const CORE_ACCESS = `COALESCE(
@@ -99,8 +116,29 @@ migrate(
         access.listRule = ACCESS_RULE
         access.viewRule = ACCESS_RULE
         app.save(access)
+
+        for (const col of perBookCollections(app)) {
+            let changed = false
+            for (const key of WRITE_RULES) {
+                if (!adminOnlyWrite(col[key])) continue
+                col[key] = col[key].split(IS_ADMIN).join(IS_ADMIN_WRITER)
+                changed = true
+            }
+            if (changed) app.save(col)
+        }
     },
     app => {
+        for (const col of perBookCollections(app)) {
+            let changed = false
+            for (const key of WRITE_RULES) {
+                const rule = col[key]
+                if (!isSet(rule) || !rule.includes(IS_ADMIN_WRITER)) continue
+                col[key] = rule.split(IS_ADMIN_WRITER).join(IS_ADMIN)
+                changed = true
+            }
+            if (changed) app.save(col)
+        }
+
         const access = app.findCollectionByNameOrId('books_access')
         access.listRule = ACCESS_RULE_56
         access.viewRule = ACCESS_RULE_56
