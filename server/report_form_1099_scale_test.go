@@ -640,16 +640,15 @@ func TestForm1099QueryPlans(t *testing.T) {
 	})
 
 	t.Run("L statistics", func(t *testing.T) {
-		if _, err := os.Stat(filepath.Join("testdata", f1099StatsFileName)); err != nil {
-			t.Skipf("testdata/%s is not there yet (%v): the BOOKS_SCALE run of TestForm1099Scale writes it", f1099StatsFileName, err)
-		}
+		// A missing or stale file fails: the plan bars would go unchecked under
+		// real statistics. The BOOKS_SCALE run of TestForm1099Scale writes it.
 		lStats := arLStatReading(t, "L statistics", f1099StatsFileName)
 		if len(lStats.stats) == 0 || len(lStats.stat4) == 0 {
 			t.Fatalf("testdata/%s has %d sqlite_stat1 rows and %d sqlite_stat4 rows, want both above 0",
 				f1099StatsFileName, len(lStats.stats), len(lStats.stat4))
 		}
 		if stale := f1099StaleIndexStats(t, b.app, lStats.stats); stale != "" {
-			t.Skipf("testdata/%s holds the statistics of an older book (%s): the BOOKS_SCALE run of TestForm1099Scale writes it again", f1099StatsFileName, stale)
+			t.Fatalf("testdata/%s holds the statistics of an older book (%s): run TestForm1099Scale with BOOKS_SCALE=1 to write it again", f1099StatsFileName, stale)
 		}
 		f1099CheckRunsInto(t, b, runs, false, []arReading{lStats}, nil, nil)
 		f1099CheckRun3Reads(t, b, runs[2], lStats)
