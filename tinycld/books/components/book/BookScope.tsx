@@ -39,8 +39,15 @@ function ResolvedBookScope({
 }) {
     const { books } = useReadableBooks()
     const { user } = useAuth()
+    const hasHydrated = useBookStore(s => s.hasHydrated)
     const lastSlug = useBookStore(s => s.lastSlugByUser[user.id])
-    const book = scopeBook(books, { slug, lastSlug, pick })
+    const book = hasHydrated ? scopeBook(books, { slug, lastSlug, pick }) : null
     if (!book) return null
-    return <BookProvider book={book}>{children}</BookProvider>
+    // Keyed by book so a switch (storage arriving, the URL's book changing) remounts the
+    // children instead of leaving one book's form and query state under another book's id.
+    return (
+        <BookProvider key={book.id} book={book}>
+            {children}
+        </BookProvider>
+    )
 }

@@ -7,6 +7,9 @@ import { asyncStorage, create, persist } from '@tinycld/core/lib/store'
 interface BookState {
     lastSlugByUser: Record<string, string>
     current: { id: string; slug: string } | null
+    // False until the persisted last books are read from storage. A choice made before then
+    // sees no last book, picks the oldest, and switches book once storage arrives.
+    hasHydrated: boolean
     enter: (userId: string, book: { id: string; slug: string }) => void
 }
 
@@ -15,6 +18,7 @@ export const useBookStore = create<BookState>()(
         set => ({
             lastSlugByUser: {},
             current: null,
+            hasHydrated: false,
             enter: (userId, book) =>
                 set(state => ({
                     current: { id: book.id, slug: book.slug },
@@ -25,6 +29,8 @@ export const useBookStore = create<BookState>()(
             name: 'tinycld_books_book',
             storage: asyncStorage,
             partialize: state => ({ lastSlugByUser: state.lastSlugByUser }),
+            // Also runs after a failed read, so a broken storage cannot hold Books blank.
+            onRehydrateStorage: () => () => useBookStore.setState({ hasHydrated: true }),
         }
     )
 )

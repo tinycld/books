@@ -11,4 +11,15 @@ describe('book store', () => {
         expect(s.lastSlugByUser).toEqual({ u1: 'main', u2: 'second' })
         expect(s.current).toEqual({ id: 'b2', slug: 'second' })
     })
+
+    it('reports hydrated only after the persisted last books are read', async () => {
+        expect(useBookStore.getState().hasHydrated).toBe(false)
+        await useBookStore.persist.rehydrate()
+        expect(useBookStore.getState().hasHydrated).toBe(true)
+    })
+
+    it('does not persist the hydrated flag', () => {
+        const persisted = useBookStore.persist.getOptions().partialize?.(useBookStore.getState())
+        expect(persisted).toEqual({ lastSlugByUser: {} })
+    })
 })
