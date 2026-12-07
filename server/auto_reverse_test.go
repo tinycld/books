@@ -57,6 +57,30 @@ func TestAutoReverse_PostsOnTheDateOnce(t *testing.T) {
 	requireNoDrift(t, env.app)
 }
 
+// An archived book is read-only (Q39), so the sweep posts nothing in it; a
+// reversal that fell due while it was archived posts on the first sweep after
+// it is unarchived, still dated its auto-reverse date.
+func TestAutoReverse_SkipsAnArchivedBookUntilItIsUnarchived(t *testing.T) {
+	env := newLedgerEnv(t)
+	entry := accrual(t, env, "2026-05-31", "2026-06-01")
+	setArchived := func(archived bool) {
+		t.Helper()
+		book := reload(t, env.app, "books_books", defaultBookID(t, env.app))
+		book.Set("archived", archived)
+		if err := env.app.Save(book); err != nil {
+			t.Fatalf("set archived %v: %v", archived, err)
+		}
+	}
+	setArchived(true)
+	requireSweep(t, env.app, at("2026-06-01", 1), 0)
+	setArchived(false)
+	requireSweep(t, env.app, at("2026-06-03", 1), 1)
+	if rev := findReversal(t, env.app, entry.Id); rev.GetString("date") != "2026-06-01" {
+		t.Errorf("the reversal is dated %s, want its auto-reverse date 2026-06-01", rev.GetString("date"))
+	}
+	requireNoDrift(t, env.app)
+}
+
 func TestAutoReverse_SkipsVoidedAndReversed(t *testing.T) {
 	env := newLedgerEnv(t)
 	voided := accrual(t, env, "2026-05-31", "2026-06-01")
