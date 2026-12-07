@@ -1,6 +1,7 @@
 package books
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"net/http"
@@ -363,10 +364,61 @@ func visibleAuditTypes(t testing.TB, app core.App, reader *core.Record) map[stri
 	return seen
 }
 
+// reportAuditLabels are the Record cells of the shipped Audit Log that reader
+// runs with ?book=bookID over all dates, as core's run endpoint passes the
+// query string.
+func reportAuditLabels(t *testing.T, app core.App, reader *core.Record, bookID string) map[string]bool {
+	t.Helper()
+	spec, loaded, err := reports.Load(auditLogShipped().Spec)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	period, err := json.Marshal(auditAllDates)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := reports.Run(context.Background(), app, reports.Request{
+		Spec: spec, Loaded: loaded, Auth: reader, Live: auditLogShipped().Live,
+		Params:  map[string]json.RawMessage{"period": period},
+		Query:   map[string]string{"book": bookID},
+		Options: reports.Options{Today: auditToday},
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, label := range auditRecords(res) {
+		seen[label] = true
+	}
+	return seen
+}
+
+// requireAuditVisibility checks, through the view's list rule and through a
+// ?book= run of the Audit Log, that reader sees each row in want (by record
+// label, with its record type for the rule check) exactly when want says.
+func requireAuditVisibility(t *testing.T, app core.App, name string, reader *core.Record, bookID string, want map[auditRowKey]bool) {
+	t.Helper()
+	byRule := visibleAuditTypes(t, app, reader)
+	byReport := reportAuditLabels(t, app, reader, bookID)
+	for row, visible := range want {
+		if byRule[row.recordType] != visible {
+			t.Errorf("%s: the list rule shows %s rows = %v, want %v", name, row.recordType, byRule[row.recordType], visible)
+		}
+		if byReport[row.label] != visible {
+			t.Errorf("%s: the Audit Log run with ?book= shows %q (%s) = %v, want %v", name, row.label, row.recordType, byReport[row.label], visible)
+		}
+	}
+}
+
+// auditRowKey names one audit row of a visibility test: its record type and
+// its label, unique in the test.
+type auditRowKey struct{ recordType, label string }
+
 // Q42: the audit rows of a book and of its memberships are shown only to an
 // admin of that book; its other rows to every reader of it.
 func TestAuditLog_OnlyABooksAdminsSeeMembershipRows(t *testing.T) {
 	app := newBooksApp(t)
+	registerBooksSources(t)
 	a := defaultBookID(t, app)
 	b := mkBook(t, app, "Second", "second", "read_only")
 	bookkeeperB := mkUser(t, app, "member")
@@ -385,11 +437,11 @@ func TestAuditLog_OnlyABooksAdminsSeeMembershipRows(t *testing.T) {
 	customer := saveRecord(t, app, "books_customers", map[string]any{"book": b.Id, "display_name": "Acme", "code": "ACME"})
 
 	mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: "books_books", resourceID: b.Id, label: "Second"})
-	mkAuditRow(t, app, auditRowInput{action: "created", resourceType: "books_book_members", resourceID: membership.Id, label: "member"})
+	mkAuditRow(t, app, auditRowInput{action: "created", resourceType: "books_book_members", resourceID: membership.Id, label: "Member added"})
 	mkAuditRow(t, app, auditRowInput{action: "created", resourceType: "books_customers", resourceID: customer.Id, label: "Acme"})
 	// A removed membership keeps its book in the delete snapshot.
 	mkAuditRow(t, app, auditRowInput{
-		action: "deleted", resourceType: "books_book_members", resourceID: "bkgonemember001", label: "gone",
+		action: "deleted", resourceType: "books_book_members", resourceID: "bkgonemember001", label: "Member removed",
 		snapshot: map[string]any{"id": "bkgonemember001", "book": b.Id, "user": adminA.Id, "role": "read_only"},
 	})
 
@@ -403,14 +455,51 @@ func TestAuditLog_OnlyABooksAdminsSeeMembershipRows(t *testing.T) {
 		{"admin of A only", adminA, false},
 	}
 	for _, c := range cases {
-		seen := visibleAuditTypes(t, app, c.reader)
-		if !seen["books_customers"] {
-			t.Errorf("%s does not see B's customer row: %v", c.name, seen)
-		}
-		for _, typ := range []string{"books_books", "books_book_members"} {
-			if seen[typ] != c.members {
-				t.Errorf("%s sees %s rows = %v, want %v", c.name, typ, seen[typ], c.members)
-			}
-		}
+		requireAuditVisibility(t, app, c.name, c.reader, b.Id, map[auditRowKey]bool{
+			{"books_customers", "Acme"}:              true,
+			{"books_books", "Second"}:                c.members,
+			{"books_book_members", "Member added"}:   c.members,
+			{"books_book_members", "Member removed"}: c.members,
+		})
+	}
+}
+
+// Q42 through REST: a Books admin (a books_admins row, admin in every book)
+// who is not a member of B renames B. The row is B's: B's admins, the Books
+// admin and an org owner who is not a member of B see it; a bookkeeper of B
+// does not.
+func TestAuditLog_BooksAdminsRenameIsSeenByBAdmins(t *testing.T) {
+	app, _ := newAuditedApp(t)
+	registerBooksSources(t)
+	b := mkBook(t, app, "Second", "second", "none")
+	booksAdmin := mkUser(t, app, "member")
+	makeBooksAdmin(t, app, booksAdmin)
+	bookkeeperB := mkUser(t, app, "member")
+	addMember(t, app, b.Id, bookkeeperB, "bookkeeper")
+	adminB := mkUser(t, app, "member")
+	addMember(t, app, b.Id, adminB, "admin")
+	owner := mkUser(t, app, "owner")
+	if n := countOf(t, app, "books_book_members", dbx.HashExp{"book": b.Id, "user": booksAdmin.Id}); n != 0 {
+		t.Fatalf("the Books admin has %d memberships of B, want 0", n)
+	}
+
+	apiSeq(t, app, apiReq{
+		method: http.MethodPatch, url: "/api/collections/books_books/records/" + b.Id,
+		token: tokenFor(t, booksAdmin), body: `{"name":"Second renamed"}`, want: http.StatusOK,
+	})
+	awaitAuditRow(t, app, "books_books", "updated", b.Id)
+
+	rename := auditRowKey{"books_books", "Second renamed"}
+	for _, c := range []struct {
+		name    string
+		reader  *core.Record
+		visible bool
+	}{
+		{"admin of B", adminB, true},
+		{"Books admin, not a member of B", booksAdmin, true},
+		{"org owner, not a member of B", owner, true},
+		{"bookkeeper of B", bookkeeperB, false},
+	} {
+		requireAuditVisibility(t, app, c.name, c.reader, b.Id, map[auditRowKey]bool{rename: c.visible})
 	}
 }
