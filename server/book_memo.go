@@ -10,8 +10,12 @@ import (
 // a write that saves many rows linking to the same rows (the applications of
 // one payment, the cash-basis rows of its invoices) reads each linked row one
 // time. A row's book never changes (checkBookScope refuses a move), so a book
-// read once stays right while the row exists, and a link to a row that is
-// gone fails the relation check of the save. Only a row that was found is
+// read once stays right while the row exists. A row the transaction deletes
+// after its book was read stays held. A relation link to it then fails the
+// save's relation check, which every Books save runs (none skips its field
+// checks). A text link has no relation check: the held book is the one the
+// row had, and addTextLinkBooks checks the link against it, where a fresh
+// read would find no row and check nothing. Only a row that was found is
 // held: a later write may create a row that was missing.
 //
 // A nil memo holds nothing and reads every time.
