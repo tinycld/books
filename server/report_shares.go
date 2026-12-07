@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
@@ -281,9 +283,7 @@ func registerReportShares(app core.App) {
 
 	// A membership and the admin grant change one user's level in a book. The
 	// after-success hooks run once the write commits, so the sync reads the
-	// level the write gave. A record this process created has no original
-	// after its create (Original() is blank), so an update of it cannot name
-	// the user the row had: every user is synced then.
+	// level the write gave.
 	onGrant := func(e *core.RecordEvent) error {
 		if err := e.Next(); err != nil {
 			return err
@@ -291,18 +291,25 @@ func registerReportShares(app core.App) {
 		syncUser(e, e.Record.GetString("user"))
 		return nil
 	}
+	// An update can move a membership to another user, so the user the
+	// stored row had is synced too. It is read from the stored row before the
+	// write (storedBeforeUpdate), not from Original(): PocketBase does not
+	// refresh Original() after a save, so an object saved twice (moved to a
+	// user, then back) would name the wrong one.
+	memberUsers := bindStoredBeforeUpdate(app, "books_book_members", func(stored *core.Record) string {
+		return stored.GetString("user")
+	})
 	onGrantUpdate := func(e *core.RecordEvent) error {
 		if err := e.Next(); err != nil {
 			return err
 		}
-		before := e.Record.Original()
-		if before.Id == "" {
-			reconcile(e)
-			return nil
-		}
+		synced := map[string]bool{e.Record.GetString("user"): true}
 		syncUser(e, e.Record.GetString("user"))
-		if user := before.GetString("user"); user != e.Record.GetString("user") {
-			syncUser(e, user)
+		for _, user := range memberUsers.take(e.Record) {
+			if !synced[user] {
+				synced[user] = true
+				syncUser(e, user)
+			}
 		}
 		return nil
 	}
@@ -324,17 +331,62 @@ func registerReportShares(app core.App) {
 	}
 	app.OnRecordAfterCreateSuccess("books_books").BindFunc(onBook)
 	app.OnRecordAfterDeleteSuccess("books_books").BindFunc(onBook)
-	// An update with no original (see onGrant) cannot tell what changed, so
-	// it reconciles.
+	// An update reconciles when it changes what a book grants: its default
+	// level or whether it is archived, compared with the stored row (as a
+	// membership's user is, above).
+	bookGrants := func(r *core.Record) string {
+		return fmt.Sprintf("%s|%t", r.GetString("default_level"), r.GetBool("archived"))
+	}
+	storedGrants := bindStoredBeforeUpdate(app, "books_books", bookGrants)
 	app.OnRecordAfterUpdateSuccess("books_books").BindFunc(func(e *core.RecordEvent) error {
 		if err := e.Next(); err != nil {
 			return err
 		}
-		before := e.Record.Original()
-		if before.Id == "" || before.GetString("default_level") != e.Record.GetString("default_level") ||
-			before.GetBool("archived") != e.Record.GetBool("archived") {
+		now := bookGrants(e.Record)
+		if slices.ContainsFunc(storedGrants.take(e.Record), func(stored string) bool { return stored != now }) {
 			reconcile(e)
 		}
 		return nil
 	})
+}
+
+// storedBeforeUpdate holds, for each record object an update saves, a value
+// read from its stored row just before each save, until the update's
+// after-success hook takes them. PocketBase does not refresh Original() after
+// a save, so for an object saved twice it no longer holds the stored values;
+// these do. One object saved twice in one transaction has both of its values
+// held, and its first after-success hook takes them all.
+type storedBeforeUpdate struct {
+	mu     sync.Mutex
+	values map[*core.Record][]string
+}
+
+// bindStoredBeforeUpdate binds the read of value from the stored row of each
+// update of collection, before the write. A failed update drops what it held.
+func bindStoredBeforeUpdate(app core.App, collection string, value func(stored *core.Record) string) *storedBeforeUpdate {
+	s := &storedBeforeUpdate{values: map[*core.Record][]string{}}
+	app.OnRecordUpdate(collection).BindFunc(func(e *core.RecordEvent) error {
+		stored, err := e.App.FindRecordById(collection, e.Record.Id)
+		if err != nil {
+			return fmt.Errorf("books: read the stored %s row: %w", collection, err)
+		}
+		s.mu.Lock()
+		s.values[e.Record] = append(s.values[e.Record], value(stored))
+		s.mu.Unlock()
+		return e.Next()
+	})
+	app.OnRecordAfterUpdateError(collection).BindFunc(func(e *core.RecordErrorEvent) error {
+		s.take(e.Record)
+		return e.Next()
+	})
+	return s
+}
+
+// take returns and forgets the values held for r.
+func (s *storedBeforeUpdate) take(r *core.Record) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	values := s.values[r]
+	delete(s.values, r)
+	return values
 }

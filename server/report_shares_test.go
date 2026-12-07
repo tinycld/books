@@ -516,9 +516,13 @@ func TestReportShares_AMemberOfANewBookGetsShares(t *testing.T) {
 	saveOrFail(t, app, membership)
 	requireNoShare(t, app, report, user, "the first user after the membership moved")
 	requireViewer(t, app, report, other, "the second user after the membership moved")
+	// The same object moves back. PocketBase does not refresh Original()
+	// after a save, so it still names the first user: the second must be
+	// synced from the stored row.
 	membership.Set("user", user.Id)
 	saveOrFail(t, app, membership)
 	requireViewer(t, app, report, user, "the first user after the membership moved back")
+	requireNoShare(t, app, report, other, "the second user after the membership moved back")
 
 	if err := app.Delete(membership); err != nil {
 		t.Fatalf("delete the membership: %v", err)
@@ -538,15 +542,19 @@ func TestReportShares_AMemberOfANewBookGetsShares(t *testing.T) {
 
 	// An archived book is still readable, so archiving keeps the share; a
 	// share deleted by hand comes back, which shows the archive reconciled.
-	// The book is read again so its original is known: an object this process
-	// created has none, and then every update reconciles.
+	// The book is read again so its original is known, and the same object
+	// is then unarchived: its Original() still says not archived, so the
+	// unarchive must be seen from the stored row.
 	deleteViewerRows(t, app)
 	loaded := reload(t, app, "books_books", b.Id)
 	loaded.Set("archived", true)
 	saveOrFail(t, app, loaded)
 	requireViewer(t, app, report, user, "a reader of a book that was archived")
-	b.Set("archived", false)
-	saveOrFail(t, app, b)
+	deleteViewerRows(t, app)
+	loaded.Set("archived", false)
+	saveOrFail(t, app, loaded)
+	requireViewer(t, app, report, user, "a reader of a book that was unarchived")
+	b = loaded
 
 	third := mkBook(t, app, "Third", "third", "read_only")
 	b.Set("default_level", "none")
