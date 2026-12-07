@@ -28,6 +28,55 @@ const slugOf = name => {
     return slug || 'main'
 }
 
+// A book's slug is the first part of its URLs, so the default book may not take a name
+// the Books routes use (server/book_lifecycle.go reservedBookSlugs; tests/book-slug.test.ts
+// keeps the lists equal). This migration makes the only book, so no other book can hold
+// "<slug>-books".
+const RESERVED = [
+    'accounts',
+    'banking',
+    'bill-payments',
+    'bills',
+    'bins',
+    'credit-memos',
+    'customers',
+    'dashboard',
+    'deposits',
+    'entries',
+    'estimates',
+    'expenses',
+    'history',
+    'index',
+    'inventory-adjustments',
+    'invoices',
+    'lists',
+    'opening-balances',
+    'pay-bills',
+    'payments',
+    'products',
+    'purchase-orders',
+    'purchases',
+    'reconcile',
+    'refund-receipts',
+    'reports',
+    'sales',
+    'sales-receipts',
+    'settings',
+    'setup',
+    'statements',
+    'taxes',
+    'transfers',
+    'vendor-credits',
+    'vendor-refunds',
+    'vendors',
+    'write-offs',
+    'new',
+    'p',
+    'public',
+]
+
+const freeSlug = slug => (RESERVED.includes(slug) ? `${slug}-books` : slug)
+
 migrate(
     app => {
         app.save(
@@ -94,7 +143,7 @@ migrate(
         const name = settings.getString('business_name')
         const book = new Record(app.findCollectionByNameOrId('books_books'))
         book.set('name', name || 'Books')
-        book.set('slug', slugOf(name))
+        book.set('slug', freeSlug(slugOf(name)))
         book.set('default_level', 'bookkeeper')
         book.set('sort', 0)
         app.save(book)
