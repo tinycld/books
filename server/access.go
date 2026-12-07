@@ -58,20 +58,7 @@ var levelRank = map[Level]int{LevelNone: 0, LevelReadOnly: 1, LevelBookkeeper: 2
 // highestLevel is the user's best level in any book. Search and report shares
 // are not per book until phase 2 gives them the current book.
 func highestLevel(app core.App, userID string) (Level, error) {
-	if userID == "" {
-		return LevelNone, nil
-	}
-	rows, err := app.FindRecordsByFilter("books_access", "user = {:u}", "", 0, 0, dbx.Params{"u": userID})
-	if err != nil {
-		return "", fmt.Errorf("books: read access levels for %s: %w", userID, err)
-	}
-	best := LevelNone
-	for _, row := range rows {
-		if l := Level(row.GetString("level")); levelRank[l] > levelRank[best] {
-			best = l
-		}
-	}
-	return best, nil
+	return pickLevel(app, userID, func(l, kept Level) bool { return levelRank[l] > levelRank[kept] })
 }
 
 // highestLevelFor is highestLevel for a request's caller: a superuser is admin.
@@ -95,18 +82,27 @@ func lowestLevelFor(app core.App, auth *core.Record) (Level, error) {
 	if auth.IsSuperuser() {
 		return LevelAdmin, nil
 	}
-	rows, err := app.FindRecordsByFilter("books_access", "user = {:u}", "", 0, 0, dbx.Params{"u": auth.Id})
+	return pickLevel(app, auth.Id, func(l, kept Level) bool { return levelRank[l] < levelRank[kept] })
+}
+
+// pickLevel reads the user's level in every book and keeps the one that wins
+// over the others. A user with no row has no access.
+func pickLevel(app core.App, userID string, wins func(l, kept Level) bool) (Level, error) {
+	if userID == "" {
+		return LevelNone, nil
+	}
+	rows, err := app.FindRecordsByFilter("books_access", "user = {:u}", "", 0, 0, dbx.Params{"u": userID})
 	if err != nil {
-		return "", fmt.Errorf("books: read access levels for %s: %w", auth.Id, err)
+		return "", fmt.Errorf("books: read access levels for %s: %w", userID, err)
 	}
 	if len(rows) == 0 {
 		return LevelNone, nil
 	}
-	worst := LevelAdmin
-	for _, row := range rows {
-		if l := Level(row.GetString("level")); levelRank[l] < levelRank[worst] {
-			worst = l
+	kept := Level(rows[0].GetString("level"))
+	for _, row := range rows[1:] {
+		if l := Level(row.GetString("level")); wins(l, kept) {
+			kept = l
 		}
 	}
-	return worst, nil
+	return kept, nil
 }

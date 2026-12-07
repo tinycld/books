@@ -100,7 +100,7 @@ func syncUserReportShares(app core.App, userID string) error {
 
 // shareBooksReport gives every user who can read Books a viewer share on
 // report. books_access has one row for each book, so a reader of two books is
-// shared once.
+// checked once; addViewerShare also adds nothing to a share that exists.
 func shareBooksReport(app core.App, report *core.Record) error {
 	readers, err := app.FindRecordsByFilter("books_access", "can_read = true", "", 0, 0)
 	if err != nil {
