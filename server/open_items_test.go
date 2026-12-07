@@ -18,7 +18,28 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
+
+	"tinycld.org/core/changesignal"
 )
+
+// rebuild makes the stored rows equal the queries over every book, for a
+// test that writes raw rows past the hooks. It deletes every book's rows, so
+// no server path calls it: a repair rebuilds one book (rebuildBook).
+func (t openItemsTable) rebuild(tx core.App) error {
+	if _, err := tx.DB().NewQuery("DELETE FROM " + t.Collection).Execute(); err != nil {
+		return fmt.Errorf("books: clear %s rows: %w", t.Noun, err)
+	}
+	for _, query := range t.Queries {
+		if _, err := t.insert(tx, query, "", nil); err != nil {
+			return err
+		}
+	}
+	if _, err := t.settle(tx, nil); err != nil {
+		return err
+	}
+	changesignal.Touch(tx, t.Collection)
+	return nil
+}
 
 const (
 	receivableStatementsFile = "testdata/receivable_statements.json"

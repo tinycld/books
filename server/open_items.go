@@ -127,24 +127,6 @@ func (t openItemsTable) settle(tx core.App, pairs []itemPair) (int64, error) {
 	return changed, nil
 }
 
-// rebuild makes the stored rows equal the queries over the whole book, for a
-// book written past the hooks (a test's raw rows, a repair).
-func (t openItemsTable) rebuild(tx core.App) error {
-	if _, err := tx.DB().NewQuery("DELETE FROM " + t.Collection).Execute(); err != nil {
-		return fmt.Errorf("books: clear %s rows: %w", t.Noun, err)
-	}
-	for _, query := range t.Queries {
-		if _, err := t.insert(tx, query, "", nil); err != nil {
-			return err
-		}
-	}
-	if _, err := t.settle(tx, nil); err != nil {
-		return err
-	}
-	changesignal.Touch(tx, t.Collection)
-	return nil
-}
-
 // ItemDrift is one stored open-item row that disagrees with the book. Problem
 // is "stale" (stored, and the queries give no such row), "missing" (the
 // queries give it, and it is not stored so) or "settled" (its settled day is
@@ -164,8 +146,8 @@ const maxItemDriftsReported = 100
 // so it keeps each party and item whole.
 const inBook = "WHERE book = {:book}"
 
-// rebuildBook is rebuild for the rows of one book: the other books' rows stay
-// as they are.
+// rebuildBook makes the stored rows of one book equal the queries, for a book
+// written past the hooks (a repair): the other books' rows stay as they are.
 func (t openItemsTable) rebuildBook(tx core.App, book string) error {
 	params := dbx.Params{"book": book}
 	if _, err := tx.DB().NewQuery("DELETE FROM " + t.Collection + " " + inBook).Bind(params).Execute(); err != nil {
@@ -291,21 +273,28 @@ func (t openItemsTable) repair(tx core.App, book string) error {
 // written before a reversal's line named its root line (reverses_line,
 // migration 2100000050): a row of such a line can still carry the item the
 // old lookup by position gave it. The migration fills reverses_line but cannot
-// run the rebuild, so Books runs this when the server starts. It reads one row
-// and writes nothing once the stored rows are right. It reports whether it
-// rebuilt.
+// run the rebuild, so Books runs this when the server starts. Only the books
+// that hold such a row are rebuilt, each by itself; it writes nothing once the
+// stored rows are right. It reports whether it rebuilt.
 func (t openItemsTable) repairReversalItems(app core.App) (bool, error) {
-	var stale int
-	err := app.DB().NewQuery("SELECT COUNT(*) FROM (SELECT 1 FROM " + t.Collection + " i " +
+	var books []string
+	err := app.DB().NewQuery("SELECT DISTINCT i.book FROM " + t.Collection + " i " +
 		"JOIN books_journal_lines l ON l.id = i.id " +
-		"WHERE i.source = 'line' AND i.item_kind = 'entry' AND l.reverses_line != '' AND i.item != l.reverses_line LIMIT 1)").Row(&stale)
+		"WHERE i.source = 'line' AND i.item_kind = 'entry' AND l.reverses_line != '' AND i.item != l.reverses_line").Column(&books)
 	if err != nil {
 		return false, fmt.Errorf("books: read the %s rows of reversal lines: %w", t.Noun, err)
 	}
-	if stale == 0 {
+	if len(books) == 0 {
 		return false, nil
 	}
-	return true, app.RunInTransaction(t.rebuild)
+	return true, app.RunInTransaction(func(tx core.App) error {
+		for _, book := range books {
+			if err := t.rebuildBook(tx, book); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // registerReversalItemRepair runs repairReversalItems for both tables when
