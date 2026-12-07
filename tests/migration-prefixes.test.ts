@@ -123,6 +123,8 @@ const AFTER_AUDIT_FIELDS: string[] = [
     '2100000058_books_rules_read_query_book.js',
     // Indexes for the lookups that name a book; indexes only, no collection.
     '2100000059_books_per_book_lookup_indexes.js',
+    // A book's own logo: one file field on the settings row, no collection.
+    '2100000060_books_settings_logo.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

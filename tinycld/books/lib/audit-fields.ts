@@ -1025,6 +1025,8 @@ const AUDIT_FIELD_MAPS = {
         sales_deposit_account: relation('Sales deposit account', 'books_accounts'),
         costing_method: select('Inventory costing method', COSTING_METHOD),
         costing_locked: bool('Costing method locked'),
+        logo: text('Logo'),
+        logo_size: internal('Logo size'),
         ...STAMPS,
     },
     books_doc_sequences: {

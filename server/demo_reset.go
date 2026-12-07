@@ -24,7 +24,7 @@ func registerDemoReset() {
 }
 
 // freshSettings is the books_settings row of a new install (migrations
-// 2100000001, 2100000011, 2100000038). demo_reset_test.go compares it with a
+// 2100000001, 2100000011, 2100000038, 2100000060). demo_reset_test.go compares it with a
 // newly migrated database, so a migration that adds a field fails the test
 // until the field is added here.
 var freshSettings = dbx.Params{
@@ -46,6 +46,8 @@ var freshSettings = dbx.Params{
 	"sales_deposit_account":    "",
 	"costing_method":           "fifo",
 	"costing_locked":           false,
+	"logo":                     "",
+	"logo_size":                0,
 }
 
 type freshSequence struct {
@@ -107,8 +109,11 @@ func resetTable(txApp core.App, c *core.Collection) error {
 	switch c.Name {
 	case "books_settings":
 		// Every book's row: the reset keeps the books, and each is new again.
-		_, err := txApp.DB().Update(c.Name, freshSettings, nil).Execute()
-		return err
+		if _, err := txApp.DB().Update(c.Name, freshSettings, nil).Execute(); err != nil {
+			return err
+		}
+		// The rows no longer name their logos, so nothing else would delete the files.
+		return deleteFiles(txApp, c)
 	case "books_doc_sequences":
 		for _, seq := range freshSequences {
 			params := dbx.Params{"prefix": seq.prefix, "next_number": seq.nextNumber}

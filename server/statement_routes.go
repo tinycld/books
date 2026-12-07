@@ -164,6 +164,8 @@ func serveStatementPreview(re *core.RequestEvent) error {
 	}
 	ctx := re.Request.Context()
 	docs := make([]pdfDocument, 0, len(body.Customers))
+	// One PDF prints one book's brand, so its statements must all be of that book.
+	book := ""
 	for _, id := range body.Customers {
 		customer, err := reports.FindViewableRecord(re.App, info, "books_customers", id)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -179,6 +181,11 @@ func serveStatementPreview(re *core.RequestEvent) error {
 		if !canWrite {
 			return re.ForbiddenError(msgStatementNoAccess, nil)
 		}
+		if book == "" {
+			book = customer.GetString(bookField)
+		} else if customer.GetString(bookField) != book {
+			return re.BadRequestError(msgDocumentsOfTwoBooks, nil)
+		}
 		data, err := buildStatementData(ctx, re.App, re.Auth, statementInput{
 			Type: body.Type, StatementDate: body.StatementDate, StartDate: body.StartDate, EndDate: body.EndDate,
 			Customer: customer,
@@ -188,7 +195,7 @@ func serveStatementPreview(re *core.RequestEvent) error {
 		}
 		docs = append(docs, statementPDFDocument(data))
 	}
-	pdf, err := renderDocumentsPDF(re, docs)
+	pdf, err := renderDocumentsPDF(re, docs, book)
 	if err != nil {
 		return re.InternalServerError("Could not create the PDF.", err)
 	}
@@ -297,7 +304,7 @@ func sendStatement(
 		return nil, msgStatementNotSent, false
 	}
 	doc := statementPDFDocument(data)
-	pdf, err := renderDocumentsPDF(re, []pdfDocument{doc})
+	pdf, err := renderDocumentsPDF(re, []pdfDocument{doc}, record.GetString(bookField))
 	if err != nil {
 		log.ErrorContext(ctx, "render a statement to send", "statement", item.ID, "err", err)
 		return nil, msgStatementNotSent, false

@@ -260,7 +260,7 @@ func sendDocument(
 		log.ErrorContext(ctx, "build a document to send", "kind", item.Kind, "document", item.ID, "err", err)
 		return nil, msgDocumentNotSent, false
 	}
-	pdf, err := renderDocumentsPDF(re, []pdfDocument{pdfDoc})
+	pdf, err := renderDocumentsPDF(re, []pdfDocument{pdfDoc}, doc.GetString(bookField))
 	if err != nil {
 		log.ErrorContext(ctx, "render a document to send", "kind", item.Kind, "document", item.ID, "err", err)
 		return nil, msgDocumentNotSent, false

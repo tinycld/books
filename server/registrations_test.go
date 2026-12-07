@@ -912,6 +912,7 @@ func TestQuota_EveryFileCollectionIsASource(t *testing.T) {
 	want := []quota.Source{
 		{Slug: "books", Collection: "books_bank_files", SizeField: "size", OwnerField: ""},
 		{Slug: "books", Collection: "books_attachments", SizeField: "size", OwnerField: ""},
+		{Slug: "books", Collection: "books_settings", SizeField: "logo_size", OwnerField: ""},
 	}
 	if got := quotaSources(); !reflect.DeepEqual(got, want) {
 		t.Errorf("quotaSources() = %+v, want %+v", got, want)
@@ -1024,11 +1025,12 @@ func TestRegister_WiresEverything(t *testing.T) {
 			booksSources = append(booksSources, s)
 		}
 	}
-	// The bank files and the attachments are the company's records, so they
-	// have no owner and count toward the organization total only.
+	// The bank files, the attachments and the book logos are the company's
+	// records, so they have no owner and count toward the organization total only.
 	wantSources := []quota.Source{
 		{Slug: "books", Collection: "books_bank_files", SizeField: "size", OwnerField: ""},
 		{Slug: "books", Collection: "books_attachments", SizeField: "size", OwnerField: ""},
+		{Slug: "books", Collection: "books_settings", SizeField: "logo_size", OwnerField: ""},
 	}
 	if !reflect.DeepEqual(booksSources, wantSources) {
 		t.Errorf("Books quota sources = %+v, want exactly %+v", booksSources, wantSources)

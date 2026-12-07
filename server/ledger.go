@@ -10,6 +10,7 @@ import "ganigeorgiev.com/pocketbase/pocketbase/core"
 // itself makes through the model path: the lines of a reversal.
 func registerLedger(app core.App) {
 	registerSettingsGuard(app)
+	registerBookLogoSize(app)
 	registerSequenceGuard(app)
 	registerCloseOverrideHooks(app)
 	registerAccountGuard(app)
