@@ -13,7 +13,8 @@ type documentKind struct {
 	// checks that record's view rule. "" is a kind printed from no record,
 	// served at /api/books/pdf/{kind} with no id.
 	Collection string
-	// Build makes the document; record is nil when Collection is "".
+	// Build makes the document. When Collection is "", record is the
+	// books_settings row of the book the request names (pdfBookSettings).
 	Build func(app core.App, record *core.Record) (pdfDocument, error)
 	// BuildAs makes the document as the reader who asks, for a kind whose
 	// content is a report run under the reader's rules (a statement). writePDF

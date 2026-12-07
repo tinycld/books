@@ -45,7 +45,7 @@ type invoicePublicEnv struct {
 func newInvoicePublicEnv(t *testing.T) *invoicePublicEnv {
 	t.Helper()
 	pe := newPostingEnv(t)
-	if err := setFields(t, pe.app, "books_settings", settingsID, map[string]any{
+	if err := setFields(t, pe.app, "books_settings", mainSettings(t, pe.app).Id, map[string]any{
 		"business_name": publicBusinessName, "email": publicBusinessEmail, "phone": publicBusinessPhone,
 	}); err != nil {
 		t.Fatalf("fill the settings row: %v", err)

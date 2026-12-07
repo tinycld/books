@@ -20,8 +20,11 @@ import (
 //
 // The row is saved through tx.Save, not raw SQL, so the sequence guard runs
 // and a client showing "next number" gets the realtime update.
-func allocateNumber(tx core.App, docType string) (int, string, error) {
-	row, err := tx.FindFirstRecordByFilter("books_doc_sequences", "doc_type = {:type}", dbx.Params{"type": docType})
+//
+// Each book numbers its documents on its own sequence row.
+func allocateNumber(tx core.App, bookID, docType string) (int, string, error) {
+	row, err := tx.FindFirstRecordByFilter("books_doc_sequences",
+		"book = {:book} && doc_type = {:type}", dbx.Params{"book": bookID, "type": docType})
 	if err != nil {
 		return 0, "", fmt.Errorf("books: no number sequence for %s: %w", docType, err)
 	}

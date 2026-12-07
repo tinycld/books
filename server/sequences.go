@@ -27,7 +27,7 @@ func registerSequenceGuard(app core.App) {
 			if stored.GetString("doc_type") != e.Record.GetString("doc_type") {
 				return refuse(msgSequenceDocTypeFixed)
 			}
-			highest, err := highestSequence(tx, e.Record.GetString("doc_type"))
+			highest, err := highestSequence(tx, stored.GetString(bookField), e.Record.GetString("doc_type"))
 			if err != nil {
 				return err
 			}
@@ -42,18 +42,18 @@ func registerSequenceGuard(app core.App) {
 	})
 }
 
-// highestSequenceSQL reads the highest number issued, by any entry that
-// holds one: posted, void, or a void's reversal. It repeats the partial
+// highestSequenceSQL reads the highest number a book issued, by any entry
+// that holds one: posted, void, or a void's reversal. It repeats the partial
 // index's condition (sequence > 0), so SQLite seeks the last row of
-// idx_books_je_doc_sequence instead of reading every entry.
-const highestSequenceSQL = "SELECT CAST(COALESCE(MAX(sequence), 0) AS INTEGER) FROM books_journal_entries WHERE doc_type = {:type} AND sequence > 0"
+// idx_books_je_book_doc_sequence instead of reading every entry.
+const highestSequenceSQL = "SELECT CAST(COALESCE(MAX(sequence), 0) AS INTEGER) FROM books_journal_entries WHERE book = {:book} AND doc_type = {:type} AND sequence > 0"
 
-// highestStatementSequenceSQL reads the highest statement number issued. A
-// statement is not a journal entry: its number is on its own row, and the
-// unique index on sequence serves the MAX.
-const highestStatementSequenceSQL = "SELECT CAST(COALESCE(MAX(sequence), 0) AS INTEGER) FROM " + statementsCollection
+// highestStatementSequenceSQL reads the highest statement number a book
+// issued. A statement is not a journal entry: its number is on its own row,
+// and idx_books_statements_book_sequence serves the MAX.
+const highestStatementSequenceSQL = "SELECT CAST(COALESCE(MAX(sequence), 0) AS INTEGER) FROM " + statementsCollection + " WHERE book = {:book}"
 
-func highestSequence(app core.App, docType string) (int, error) {
+func highestSequence(app core.App, bookID, docType string) (int, error) {
 	query := highestSequenceSQL
 	if docType == docTypeStatement {
 		query = highestStatementSequenceSQL
@@ -61,7 +61,7 @@ func highestSequence(app core.App, docType string) (int, error) {
 	var highest int
 	err := app.DB().
 		NewQuery(query).
-		Bind(dbx.Params{"type": docType}).
+		Bind(dbx.Params{"book": bookID, "type": docType}).
 		Row(&highest)
 	if err != nil {
 		return 0, fmt.Errorf("books: read highest %s number: %w", docType, err)

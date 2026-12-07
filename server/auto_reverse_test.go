@@ -89,13 +89,13 @@ func TestAutoReverse_ClosedPeriodIsSkippedNotForced(t *testing.T) {
 func TestCloseDate_RefusedOverAPendingAutoReversal(t *testing.T) {
 	env := newLedgerEnv(t)
 	accrual(t, env, "2026-05-31", "2026-06-01")
-	s := reload(t, env.app, "books_settings", settingsID)
+	s := mainSettings(t, env.app)
 	s.Set("close_date", "2026-06-30")
 	requireRefused(t, env.app.Save(s), "reverses automatically on 2026-06-01")
 	if _, err := runAutoReversals(context.Background(), env.app, at("2026-06-01", 1)); err != nil {
 		t.Fatal(err)
 	}
-	setCloseDate(t, env.app, "2026-06-30")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-06-30")
 }
 
 // The reversal is an ordinary posted entry: the original's document type, a
@@ -169,10 +169,10 @@ func TestAutoReverse_SettledOriginalsAreNeitherSweptNorBlockTheCloseDate(t *test
 		}
 	}
 	requireSweep(t, env.app, at("2026-06-10", 0), 0)
-	if err := checkPendingAutoReversals(env.app, "2026-06-30"); err != nil {
+	if err := checkPendingAutoReversals(env.app, defaultBookID(t, env.app), "2026-06-30"); err != nil {
 		t.Fatalf("a settled original blocks the close date: %v", err)
 	}
-	setCloseDate(t, env.app, "2026-06-30")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-06-30")
 	requireRebuildFixesNothing(t, env.app)
 }
 
@@ -248,7 +248,7 @@ func TestAutoReverse_WaitsWhileReadOnly(t *testing.T) {
 // so posting refuses one, override or not.
 func TestPost_AutoReverseDateInTheClosedPeriodIsRefused(t *testing.T) {
 	env := newLedgerEnv(t)
-	setCloseDate(t, env.app, "2026-06-30")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-06-30")
 	grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
 	e := mkDraft(t, env.app, "2026-06-10", ln{env.rent, 2000, 0}, ln{env.checking, 0, 2000})
 	e.Set("auto_reverse_on", "2026-06-30")
@@ -328,13 +328,13 @@ func TestAutoReverse_ADraftReversalDoesNotSettleTheEntry(t *testing.T) {
 	env := newLedgerEnv(t)
 	entry := accrual(t, env, "2026-05-31", "2026-06-01")
 	draft := reversalDraft(t, env.app, entry, "2026-05-31")
-	requireRefused(t, checkPendingAutoReversals(env.app, "2026-06-30"), "reverses automatically on 2026-06-01")
+	requireRefused(t, checkPendingAutoReversals(env.app, defaultBookID(t, env.app), "2026-06-30"), "reverses automatically on 2026-06-01")
 	requireSweep(t, env.app, at("2026-06-01", 0), 1)
 	if rev, err := postedReversalOf(env.app, entry.Id); err != nil || rev == nil || rev.GetString("origin") != originAutoReversal {
 		t.Fatalf("posted reversal = %v (err %v), want the automatic one", rev, err)
 	}
 	requireRefused(t, setStatus(env.app, draft.Id, statusPosted, ""), "already reversed")
-	setCloseDate(t, env.app, "2026-06-30")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-06-30")
 }
 
 // The terminate cancels the background job's ctx; the sweep then posts
@@ -404,8 +404,9 @@ func TestReverse_PostedReversalLookupUsesItsIndex(t *testing.T) {
 // highest issued number, so that read must seek an index.
 func TestSequence_HighestIssuedLookupUsesItsIndex(t *testing.T) {
 	env := newLedgerEnv(t)
-	requirePlanStep(t, env.app, highestSequenceSQL, dbx.Params{"type": "journal"}, "SCAN books_journal_entries",
-		"SEARCH books_journal_entries USING COVERING INDEX idx_books_je_doc_sequence")
+	requirePlanStep(t, env.app, highestSequenceSQL, dbx.Params{"book": defaultBookID(t, env.app), "type": "journal"},
+		"SCAN books_journal_entries",
+		"SEARCH books_journal_entries USING COVERING INDEX idx_books_je_book_doc_sequence")
 }
 
 // The close-date guard runs when the close date changes. Another settings
@@ -417,12 +418,12 @@ func TestCloseDate_OtherSettingsEditsSkipTheCloseDateGuard(t *testing.T) {
 	if _, err := env.app.DB().NewQuery("UPDATE books_settings SET close_date = '2026-06-30'").Execute(); err != nil {
 		t.Fatal(err)
 	}
-	s := reload(t, env.app, "books_settings", settingsID)
+	s := mainSettings(t, env.app)
 	s.Set("fiscal_year_start_month", 4)
 	if err := env.app.Save(s); err != nil {
 		t.Fatalf("fiscal year edit refused: %v", err)
 	}
-	s = reload(t, env.app, "books_settings", settingsID)
+	s = mainSettings(t, env.app)
 	s.Set("close_date", "2026-07-31")
 	requireRefused(t, env.app.Save(s), "reverses automatically on 2026-06-01")
 }

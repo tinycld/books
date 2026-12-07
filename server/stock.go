@@ -93,14 +93,14 @@ func qtyFromHundredths(h int64) float64 {
 
 // addStockMoves writes the moves, in order, after every move already stored.
 // Their value is 0 until recomputeStock prices them. The first move ever
-// locks the costing method. Each product must be an Inventory item.
-func addStockMoves(tx core.App, moves []stockMoveInput) error {
+// locks the costing method of the book. Each product must be an Inventory item.
+func addStockMoves(tx core.App, bookID string, moves []stockMoveInput) error {
 	if len(moves) == 0 {
 		return nil
 	}
-	settingsRow, err := tx.FindRecordById("books_settings", settingsID)
+	settingsRow, err := settingsRecord(tx, bookID)
 	if err != nil {
-		return fmt.Errorf("books: read settings: %w", err)
+		return err
 	}
 	if err := lockCostingMethod(tx, settingsRow); err != nil {
 		return err
@@ -167,7 +167,7 @@ func lockCostingMethod(tx core.App, row *core.Record) error {
 	if row.GetBool("costing_locked") {
 		return nil
 	}
-	defer setTxMark(tx, markCostingLock, settingsID)()
+	defer setTxMark(tx, markCostingLock, row.Id)()
 	row.Set("costing_locked", true)
 	if err := tx.Save(row); err != nil {
 		return fmt.Errorf("books: lock the costing method: %w", err)
@@ -303,11 +303,12 @@ func deleteStockLayers(tx core.App, product string) error {
 // after it, the product's open layers, and its quantity on hand and stock
 // value. It does not touch posted_value: driftedStockMoves then answers the
 // moves whose value the ledger does not hold yet. A move the engine cannot
-// price refuses the whole transaction with a text a person can act on.
-func recomputeStock(tx core.App, products []string) error {
-	row, err := tx.FindRecordById("books_settings", settingsID)
+// price refuses the whole transaction with a text a person can act on. The
+// products are all of book bookID, whose method and currency apply.
+func recomputeStock(tx core.App, bookID string, products []string) error {
+	row, err := settingsRecord(tx, bookID)
 	if err != nil {
-		return fmt.Errorf("books: read settings: %w", err)
+		return err
 	}
 	method, currency := row.GetString("costing_method"), row.GetString("currency")
 	seen := map[string]bool{}

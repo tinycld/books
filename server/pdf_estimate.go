@@ -1,8 +1,6 @@
 package books
 
 import (
-	"fmt"
-
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
@@ -20,9 +18,9 @@ func estimateFileName(doc pdfDocument) string {
 // memo never print, and there is no Balance due: an estimate asks for no
 // payment.
 func buildEstimateDocument(app core.App, estimate *core.Record) (pdfDocument, error) {
-	settings, err := app.FindRecordById("books_settings", settingsID)
+	settings, err := settingsRecord(app, estimate.GetString(bookField))
 	if err != nil {
-		return pdfDocument{}, fmt.Errorf("books: read settings: %w", err)
+		return pdfDocument{}, err
 	}
 	party, err := documentPDFParty(app, estimate, "Bill to")
 	if err != nil {

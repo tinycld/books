@@ -170,16 +170,12 @@ func serveDocumentSend(re *core.RequestEvent) error {
 	if !ok {
 		return re.BadRequestError(msgDocumentEmailNotSetUp, nil)
 	}
-	business, err := loadDocumentBusiness(re.App)
-	if err != nil {
-		return err
-	}
 	// Once one document has failed all its tries, the outage is known: each
 	// later document gets one try, so a request of 200 answers inside the
 	// server's write timeout (statements spec §3.5 "Retries").
 	tries := emailSendTries
 	for _, item := range body.Documents {
-		row, msg, outage := sendDocument(re, info, sender, business, item, tries)
+		row, msg, outage := sendDocument(re, info, sender, item, tries)
 		if outage {
 			tries = 1
 		}
@@ -217,7 +213,7 @@ type documentSendTexts struct {
 // hour's 500 emails.
 func sendDocument(
 	re *core.RequestEvent, info *core.RequestInfo, sender mailer.FullSender,
-	business documentBusiness, item documentSendItem, tries int,
+	item documentSendItem, tries int,
 ) (row *core.Record, msg string, outage bool) {
 	ctx := re.Request.Context()
 	kind := documentKinds[item.Kind]
@@ -244,6 +240,12 @@ func sendDocument(
 	cc, ok := documentCc(item.Cc)
 	if !isOneBareAddress(to) || !ok {
 		return nil, msgDocumentAddress, false
+	}
+	// A batch may hold documents of several books, each sent as its own book.
+	business, err := loadDocumentBusiness(re.App, doc.GetString(bookField))
+	if err != nil {
+		log.ErrorContext(ctx, "read the business of a document to send", "kind", item.Kind, "document", item.ID, "err", err)
+		return nil, msgDocumentNotSent, false
 	}
 	texts, msg := documentTextsOf(re.App, item, doc, business)
 	if msg != "" {

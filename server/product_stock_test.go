@@ -138,7 +138,7 @@ func stockIn(t *testing.T, env *ledgerEnv, widget *core.Record) {
 	t.Helper()
 	err := env.app.RunInTransaction(func(tx core.App) error {
 		_, err := newSystemAdjustment(tx, systemAdjustment{
-			Kind: adjustmentKindManual, Date: "2026-07-01", Actor: env.users.bookkeeper.Id,
+			Book: widget.GetString(bookField), Kind: adjustmentKindManual, Date: "2026-07-01", Actor: env.users.bookkeeper.Id,
 			Lines: []adjustmentLineInput{{Product: widget.Id, Quantity: 10, Value: 1000}},
 		})
 		return err
@@ -206,7 +206,7 @@ func moveItemStock(t testing.TB, env *ledgerEnv, product *core.Record, qty float
 	}
 	err := env.app.RunInTransaction(func(tx core.App) error {
 		_, err := newSystemAdjustment(tx, systemAdjustment{
-			Kind: adjustmentKindManual, Date: "2026-07-01", Actor: env.users.bookkeeper.Id,
+			Book: product.GetString(bookField), Kind: adjustmentKindManual, Date: "2026-07-01", Actor: env.users.bookkeeper.Id,
 			Lines: []adjustmentLineInput{line},
 		})
 		return err
@@ -376,7 +376,7 @@ func TestInventoryItem_AStaleWriteKeepsTheStoredTotals(t *testing.T) {
 	stale := reload(t, env.app, "books_products", widget.Id)
 	err = env.app.RunInTransaction(func(tx core.App) error {
 		_, err := newSystemAdjustment(tx, systemAdjustment{
-			Kind: adjustmentKindManual, Date: "2026-07-01", Actor: env.users.bookkeeper.Id,
+			Book: widget.GetString(bookField), Kind: adjustmentKindManual, Date: "2026-07-01", Actor: env.users.bookkeeper.Id,
 			Lines: []adjustmentLineInput{{Product: widget.Id, Quantity: 10, Value: 1000}},
 		})
 		return err

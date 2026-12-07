@@ -204,7 +204,7 @@ func checkBankCategorize(tx core.App, r *core.Record) (*bankCategorizePlan, erro
 		total += line.Amount
 	}
 	if total != want {
-		s, err := loadSettings(tx)
+		s, err := loadSettings(tx, txn.GetString(bookField))
 		if err != nil {
 			return nil, err
 		}

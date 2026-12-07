@@ -69,7 +69,7 @@ func newDSEnv(t *testing.T) *dsEnv {
 	bindHostsByKey(t, app, invoiceHostKey, estimateHostKey, salesReceiptHostKey, creditMemoHostKey, refundReceiptHostKey,
 		purchaseOrderHostKey)
 	rr := refundReceiptEnvOn(t, app)
-	s := reload(t, app, "books_settings", settingsID)
+	s := mainSettings(t, app)
 	s.Set("business_name", dsBusiness)
 	s.Set("phone", dsPhone)
 	s.Set("email", dsBusinessEmail)
@@ -453,7 +453,7 @@ func TestDocumentSend_SingleSendCarriesTheRequestTexts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sanitizeDocumentMessage: %v", err)
 	}
-	business, err := loadDocumentBusiness(env.app)
+	business, err := loadDocumentBusiness(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatalf("loadDocumentBusiness: %v", err)
 	}
@@ -554,7 +554,7 @@ func (env *dsEnv) requireStartingTexts(t *testing.T, kind string, record *core.R
 	if len(requests) != 1 {
 		t.Fatalf("%d requests to %s, want 1", len(requests), address)
 	}
-	business, err := loadDocumentBusiness(env.app)
+	business, err := loadDocumentBusiness(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatalf("loadDocumentBusiness: %v", err)
 	}
@@ -670,7 +670,7 @@ func TestDocumentSend_StoredRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	business, err := loadDocumentBusiness(env.app)
+	business, err := loadDocumentBusiness(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1066,7 +1066,7 @@ func TestDocumentSend_CaptureLog(t *testing.T) {
 	if !strings.Contains(m.HTML, "<p>Hello <strong>Ana</strong></p>") || !strings.Contains(m.HTML, dsBusiness) {
 		t.Errorf("html = %q, want the frame with the message", m.HTML)
 	}
-	business, err := loadDocumentBusiness(env.app)
+	business, err := loadDocumentBusiness(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ func allocate(t testing.TB, app core.App) (int, string) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, "journal")
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), "journal")
 		return err
 	})
 	if err != nil {
@@ -26,6 +26,7 @@ func allocate(t testing.TB, app core.App) (int, string) {
 
 func TestAllocateNumber_ConcurrentCallersGetDistinctContiguousNumbers(t *testing.T) {
 	app := newBooksApp(t)
+	book := defaultBookID(t, app)
 	const n = 20
 	got := make(chan int, n)
 	var wg sync.WaitGroup
@@ -34,7 +35,7 @@ func TestAllocateNumber_ConcurrentCallersGetDistinctContiguousNumbers(t *testing
 		go func() {
 			defer wg.Done()
 			err := app.RunInTransaction(func(tx core.App) error {
-				seq, _, err := allocateNumber(tx, "journal")
+				seq, _, err := allocateNumber(tx, book, "journal")
 				if err == nil {
 					got <- seq
 				}
@@ -65,7 +66,7 @@ func TestAllocateNumber_RolledBackPostConsumesNoNumber(t *testing.T) {
 	app := newBooksApp(t)
 	refused := errors.New("refused")
 	err := app.RunInTransaction(func(tx core.App) error {
-		if _, _, err := allocateNumber(tx, "journal"); err != nil {
+		if _, _, err := allocateNumber(tx, defaultBookID(t, tx), "journal"); err != nil {
 			return err
 		}
 		return refused
@@ -111,7 +112,7 @@ func TestAllocateNumber_TransferSequenceStartsAtTR1(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, "transfer")
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), "transfer")
 		return err
 	})
 	if err != nil {
@@ -145,7 +146,7 @@ func TestAllocateNumber_InvoiceSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, "invoice")
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), "invoice")
 		return err
 	})
 	if err != nil {
@@ -197,7 +198,7 @@ func TestAllocateNumber_PaymentSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, "payment")
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), "payment")
 		return err
 	})
 	if err != nil {
@@ -224,7 +225,7 @@ func TestAllocateNumber_BillPaymentSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, "bill_payment")
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), "bill_payment")
 		return err
 	})
 	if err != nil {
@@ -252,7 +253,7 @@ func TestAllocateNumber_CreditMemoSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, docTypeCreditMemo)
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), docTypeCreditMemo)
 		return err
 	})
 	if err != nil {
@@ -279,7 +280,7 @@ func TestAllocateNumber_VendorCreditSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, docTypeVendorCredit)
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), docTypeVendorCredit)
 		return err
 	})
 	if err != nil {
@@ -306,7 +307,7 @@ func TestAllocateNumber_VendorRefundSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, docTypeVendorRefund)
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), docTypeVendorRefund)
 		return err
 	})
 	if err != nil {
@@ -336,7 +337,7 @@ func TestAllocateNumber_RefundReceiptSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, docTypeRefundReceipt)
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), docTypeRefundReceipt)
 		return err
 	})
 	if err != nil {
@@ -365,7 +366,7 @@ func TestAllocateNumber_WriteOffSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, docTypeWriteOff)
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), docTypeWriteOff)
 		return err
 	})
 	if err != nil {
@@ -397,7 +398,7 @@ func TestAllocateNumber_DepositSequenceStartsAt1001(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, docTypeDeposit)
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), docTypeDeposit)
 		return err
 	})
 	if err != nil {
@@ -425,7 +426,7 @@ func TestAllocateNumber_InventoryAdjustmentSequenceStartsAtIA1(t *testing.T) {
 	var number string
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		seq, number, err = allocateNumber(tx, docTypeInventoryAdjustment)
+		seq, number, err = allocateNumber(tx, defaultBookID(t, tx), docTypeInventoryAdjustment)
 		return err
 	})
 	if err != nil {
@@ -487,7 +488,7 @@ func TestDocTypes_MatchTheMigrations(t *testing.T) {
 func TestAllocateNumber_UnknownTypeFails(t *testing.T) {
 	app := newBooksApp(t)
 	err := app.RunInTransaction(func(tx core.App) error {
-		_, _, err := allocateNumber(tx, "no_such_doc_type")
+		_, _, err := allocateNumber(tx, defaultBookID(t, tx), "no_such_doc_type")
 		return err
 	})
 	if err == nil {

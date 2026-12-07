@@ -213,7 +213,7 @@ func requireSameJSON(t *testing.T, what string, got, want any) {
 
 func TestAuditLogSpecLoads(t *testing.T) {
 	b := newAuditBook(t)
-	if err := setFields(t, b.app, "books_settings", settingsID, map[string]any{"business_name": "Harbor Lane Design LLC"}); err != nil {
+	if err := setFields(t, b.app, "books_settings", mainSettings(t, b.app).Id, map[string]any{"business_name": "Harbor Lane Design LLC"}); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}
 	if err := reports.CheckSources(b.app); err != nil {

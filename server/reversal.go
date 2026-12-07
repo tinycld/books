@@ -258,5 +258,5 @@ func numberFor(tx core.App, entry, reversed *core.Record, now time.Time) (int, s
 		}
 		return original.GetInt("sequence"), original.GetString("number"), nil
 	}
-	return allocateNumber(tx, entry.GetString("doc_type"))
+	return allocateNumber(tx, entry.GetString(bookField), entry.GetString("doc_type"))
 }

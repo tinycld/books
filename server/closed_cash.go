@@ -50,7 +50,7 @@ func guardClosedCash(tx core.App, collection string, original *core.Record) (*cl
 	if !ok {
 		return nil, nil
 	}
-	s, err := loadSettings(tx)
+	s, err := loadSettings(tx, original.GetString(bookField))
 	if err != nil || s.CloseDate == "" {
 		return nil, err
 	}

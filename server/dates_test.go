@@ -21,7 +21,7 @@ func TestDayBound_TheFirstDayOf1900Posts(t *testing.T) {
 
 func TestDayBound_TheCloseDate(t *testing.T) {
 	env := newLedgerEnv(t)
-	s := reload(t, env.app, "books_settings", settingsID)
+	s := mainSettings(t, env.app)
 	s.Set("close_date", "1899-12-31")
 	requireRefused(t, env.app.Save(s), "is before 1900")
 }

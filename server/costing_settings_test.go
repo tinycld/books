@@ -8,7 +8,7 @@ import (
 
 func costingSettings(t testing.TB, app core.App) (method string, locked bool) {
 	t.Helper()
-	row := reload(t, app, "books_settings", settingsID)
+	row := mainSettings(t, app)
 	return row.GetString("costing_method"), row.GetBool("costing_locked")
 }
 
@@ -19,7 +19,7 @@ func TestCostingMethod_ChangesUntilTheFirstStockMove(t *testing.T) {
 	}
 	setCostingMethod(t, se.app, costingAverage)
 	setCostingMethod(t, se.app, costingFIFO)
-	requireFieldRefusal(t, setFields(t, se.app, "books_settings", settingsID, map[string]any{"costing_method": ""}),
+	requireFieldRefusal(t, setFields(t, se.app, "books_settings", mainSettings(t, se.app).Id, map[string]any{"costing_method": ""}),
 		"costing_method", "Choose a costing method: FIFO or average cost.")
 
 	// A draft moves no stock, so it does not lock the method.
@@ -34,10 +34,10 @@ func TestCostingMethod_ChangesUntilTheFirstStockMove(t *testing.T) {
 	if _, locked := costingSettings(t, se.app); !locked {
 		t.Fatal("the first stock move did not lock the costing method")
 	}
-	requireFieldRefusal(t, setFields(t, se.app, "books_settings", settingsID, map[string]any{"costing_method": costingAverage}),
+	requireFieldRefusal(t, setFields(t, se.app, "books_settings", mainSettings(t, se.app).Id, map[string]any{"costing_method": costingAverage}),
 		"costing_method", "The costing method cannot change after the first inventory transaction posts.")
 	// The lock does not block another setting, or a write of the same method.
-	if err := setFields(t, se.app, "books_settings", settingsID, map[string]any{"close_date": "2026-06-30", "costing_method": costingFIFO}); err != nil {
+	if err := setFields(t, se.app, "books_settings", mainSettings(t, se.app).Id, map[string]any{"close_date": "2026-06-30", "costing_method": costingFIFO}); err != nil {
 		t.Errorf("a write that keeps the method is refused: %v", err)
 	}
 
@@ -48,17 +48,18 @@ func TestCostingMethod_ChangesUntilTheFirstStockMove(t *testing.T) {
 	if _, locked := costingSettings(t, se.app); !locked {
 		t.Error("the void cleared the lock")
 	}
-	requireMessageOnlyRefusal(t, setFields(t, se.app, "books_settings", settingsID, map[string]any{"costing_locked": false}),
+	requireMessageOnlyRefusal(t, setFields(t, se.app, "books_settings", mainSettings(t, se.app).Id, map[string]any{"costing_locked": false}),
 		"Books locks the costing method itself.")
 }
 
 // The mark lets the store set the lock, never clear it: nothing unlocks.
 func TestCostingMethod_TheMarkCannotClearTheLock(t *testing.T) {
 	env := newLedgerEnv(t)
+	id := mainSettings(t, env.app).Id
 	writeLock := func(locked bool) error {
 		return env.app.RunInTransaction(func(tx core.App) error {
-			defer setTxMark(tx, markCostingLock, settingsID)()
-			row, err := tx.FindRecordById("books_settings", settingsID)
+			defer setTxMark(tx, markCostingLock, id)()
+			row, err := tx.FindRecordById("books_settings", id)
 			if err != nil {
 				return err
 			}
@@ -77,7 +78,7 @@ func TestCostingMethod_TheMarkCannotClearTheLock(t *testing.T) {
 
 func TestCostingMethod_ThePersonCannotSetTheLock(t *testing.T) {
 	env := newLedgerEnv(t)
-	requireMessageOnlyRefusal(t, setFields(t, env.app, "books_settings", settingsID, map[string]any{"costing_locked": true}),
+	requireMessageOnlyRefusal(t, setFields(t, env.app, "books_settings", mainSettings(t, env.app).Id, map[string]any{"costing_locked": true}),
 		"Books locks the costing method itself.")
 	if _, locked := costingSettings(t, env.app); locked {
 		t.Error("the refused write locked the method")

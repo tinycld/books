@@ -341,7 +341,7 @@ func TestCreditMemoApplication_DeleteOnTheCloseDate(t *testing.T) {
 	inv := me.invoice(t, me.customer, 40000)
 	memo := me.postedMemo(t, me.customer, memoApplyCreditDay, 25000)
 	application := me.apply(t, memo, inv, 15000, memoApplyDay)
-	setCloseDate(t, me.app, memoApplyDay)
+	setCloseDate(t, me.app, defaultBookID(t, me.app), memoApplyDay)
 
 	me.removeAs(t, me.users.bookkeeper, application).requireMessage(t, wantClosedThrough(memoApplyDay))
 	requireMemoApplicationCount(t, me.app, 1)

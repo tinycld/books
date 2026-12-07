@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/dbx"
 
 	"tinycld.org/core/reports"
 )
@@ -102,7 +103,7 @@ func twoBookReader(t *testing.T) (app core.App, reader *core.Record, a, b string
 	registerLedger(ta)
 	registerBooksSources(t)
 	a = defaultBookID(t, ta)
-	b = mkBook(t, ta, "Second", "second", "none").Id
+	b = mkBookWithSettings(t, ta, "Second", "second", "none").Id
 	// A post that touches income makes the install's one retained earnings
 	// account when there is none, a row with no link to pick its book by
 	// while there are two books. Give it one up front.
@@ -171,15 +172,18 @@ func TestReportBook_AnUnreadableBookIsRefused(t *testing.T) {
 
 func TestReportBook_HeadingFiscalYearAndCurrencyComeFromTheQueryBook(t *testing.T) {
 	app, user, a, b := twoBookReader(t)
-	if err := setFields(t, app, "books_settings", settingsID, map[string]any{
+	if err := setFields(t, app, "books_settings", settingsOf(t, app, a).Id, map[string]any{
 		"business_name": "Alpha", "fiscal_year_start_month": 1,
 	}); err != nil {
 		t.Fatalf("save book A settings: %v", err)
 	}
-	saveRecord(t, app, "books_settings", map[string]any{
-		"book": b, "business_name": "Beta", "fiscal_year_start_month": 7, "currency": "EUR",
-		"purchase_lines": "both", "costing_method": "fifo",
-	})
+	// The settings guard refuses a change of the currency, so it is written
+	// past the hooks, as a book made with EUR would hold it.
+	if _, err := app.DB().Update("books_settings", dbx.Params{
+		"business_name": "Beta", "fiscal_year_start_month": 7, "currency": "EUR",
+	}, dbx.HashExp{"book": b}).Execute(); err != nil {
+		t.Fatalf("save book B settings: %v", err)
+	}
 
 	cases := []struct {
 		book, heading, from, currency string

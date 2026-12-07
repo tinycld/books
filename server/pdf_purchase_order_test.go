@@ -96,7 +96,7 @@ func (pe *poEnv) pdfOrder(t testing.TB) *core.Record {
 		Bind(dbx.Params{"id": poSequenceID}).Execute(); err != nil {
 		t.Fatalf("move the purchase order sequence to 1004: %v", err)
 	}
-	if err := setFields(t, pe.app, "books_settings", settingsID, map[string]any{"business_name": poPDFBusiness}); err != nil {
+	if err := setFields(t, pe.app, "books_settings", mainSettings(t, pe.app).Id, map[string]any{"business_name": poPDFBusiness}); err != nil {
 		t.Fatalf("name the business: %v", err)
 	}
 	if err := setFields(t, pe.app, "books_products", pe.accessPoint.Id, map[string]any{"vendor_part_no": poPDFPartNo}); err != nil {

@@ -233,7 +233,7 @@ func TestRefundReceiptPost_RefusesAnInactiveRefundFrom(t *testing.T) {
 func TestRefundReceiptPost_HonorsCloseDate(t *testing.T) {
 	rr := newRefundReceiptEnv(t)
 	r := rr.denverRefund(t, nil)
-	setCloseDate(t, rr.app, refundReceiptDay)
+	setCloseDate(t, rr.app, defaultBookID(t, rr.app), refundReceiptDay)
 
 	err := postRefundReceiptAs(rr.app, r.Id, rr.users.bookkeeper.Id)
 	requireRefusalText(t, err,

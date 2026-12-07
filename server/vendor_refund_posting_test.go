@@ -260,7 +260,7 @@ func TestVendorRefundPost_RefusesAnInactiveVendorOrAccount(t *testing.T) {
 func TestVendorRefundPost_HonorsCloseDate(t *testing.T) {
 	re := newRefundEnv(t)
 	c := newPostRefundCase(t, re)
-	setCloseDate(t, re.app, refundDay)
+	setCloseDate(t, re.app, defaultBookID(t, re.app), refundDay)
 
 	requireRefusalText(t, postRefundAs(re.app, c.draft.Id, re.users.bookkeeper.Id), wantClosedThrough(refundDay))
 	requireRefundNotPosted(t, re.app, c.draft.Id)

@@ -448,6 +448,7 @@ func TestAudit_RedactsADeletedVendorsTaxID(t *testing.T) {
 // The company's own tax ID in Books settings is logged the same way.
 func TestAudit_RedactsTheCompanyTaxID(t *testing.T) {
 	app, users := newAuditedApp(t)
+	settingsID := mainSettings(t, app).Id
 	apiReq{
 		method: http.MethodPatch,
 		url:    "/api/collections/books_settings/records/" + settingsID,
@@ -886,6 +887,7 @@ func TestOAuth_AdminsTokenCannotChangeSettings(t *testing.T) {
 	app, pb := newRegisteredApp(t)
 	oauth.Register(pb)
 	users := newLevelUsers(t, app)
+	settingsID := mainSettings(t, app).Id
 	apiReq{
 		method:  http.MethodPatch,
 		url:     "/api/collections/books_settings/records/" + settingsID,
@@ -894,7 +896,7 @@ func TestOAuth_AdminsTokenCannotChangeSettings(t *testing.T) {
 		want:    http.StatusForbidden,
 		content: []string{"not available to API tokens"},
 		after: func(t testing.TB, app *tests.TestApp) {
-			if got := reload(t, app, "books_settings", settingsID).GetString("close_date"); got != "" {
+			if got := mainSettings(t, app).GetString("close_date"); got != "" {
 				t.Errorf("close_date = %q after a token's write", got)
 			}
 		},

@@ -13,7 +13,7 @@ import (
 func TestDemoResetFreshValuesMatchANewInstall(t *testing.T) {
 	app := newBooksApp(t)
 
-	settings := reload(t, app, "books_settings", settingsID)
+	settings := mainSettings(t, app)
 	fields := map[string]bool{}
 	for _, f := range settings.Collection().Fields {
 		name := f.GetName()
@@ -44,14 +44,22 @@ func TestDemoResetFreshValuesMatchANewInstall(t *testing.T) {
 	if len(rows) != len(freshSequences) {
 		t.Errorf("%d sequences in a new install, freshSequences has %d", len(rows), len(freshSequences))
 	}
+	fresh := map[string]freshSequence{}
+	for _, seq := range freshSequences {
+		fresh[seq.docType] = seq
+	}
+	if len(fresh) != len(freshSequences) {
+		t.Errorf("freshSequences names a document type twice")
+	}
 	for _, r := range rows {
-		want, ok := freshSequences[r.Id]
+		docType := r.GetString("doc_type")
+		want, ok := fresh[docType]
 		if !ok {
-			t.Errorf("freshSequences has no %s", r.Id)
+			t.Errorf("freshSequences has no %s", docType)
 			continue
 		}
 		if r.GetString("prefix") != want.prefix || r.GetInt("next_number") != want.nextNumber {
-			t.Errorf("%s: new install %q %d, freshSequences %q %d", r.Id,
+			t.Errorf("%s: new install %q %d, freshSequences %q %d", docType,
 				r.GetString("prefix"), r.GetInt("next_number"), want.prefix, want.nextNumber)
 		}
 	}
@@ -72,9 +80,9 @@ func TestDemoResetEmptiesTheBook(t *testing.T) {
 	app := ae.app
 	bill := ae.postedBill(t)
 	file := mustStoreAttachment(t, app, map[string]any{"bill": bill.Id}, "bill", "receipt.pdf")
-	setCloseDate(t, app, "2020-12-31")
+	setCloseDate(t, app, defaultBookID(t, app), "2020-12-31")
 	if _, err := app.DB().Update("books_settings", dbx.Params{"business_name": "Visitor Co", "setup_completed": true},
-		dbx.HashExp{"id": settingsID}).Execute(); err != nil {
+		dbx.HashExp{"book": defaultBookID(t, app)}).Execute(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := app.DB().Update("books_doc_sequences", dbx.Params{"prefix": "X-", "next_number": 77},
@@ -107,7 +115,7 @@ func TestDemoResetEmptiesTheBook(t *testing.T) {
 		t.Error("the attachment's file is still in storage")
 	}
 
-	settings := reload(t, app, "books_settings", settingsID)
+	settings := mainSettings(t, app)
 	if settings.GetString("book") != defaultBookID(t, app) {
 		t.Errorf("settings book = %q, want the book the install had", settings.GetString("book"))
 	}

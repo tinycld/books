@@ -26,9 +26,9 @@ func invoiceFileName(doc pdfDocument) string {
 // message. The memo is internal and never prints. A draft has no number and
 // prints "Draft invoice"; a void prints "Invoice 1004 (void)".
 func buildInvoiceDocument(app core.App, invoice *core.Record) (pdfDocument, error) {
-	settings, err := app.FindRecordById("books_settings", settingsID)
+	settings, err := settingsRecord(app, invoice.GetString(bookField))
 	if err != nil {
-		return pdfDocument{}, fmt.Errorf("books: read settings: %w", err)
+		return pdfDocument{}, err
 	}
 	party, err := documentPDFParty(app, invoice, "Bill to")
 	if err != nil {

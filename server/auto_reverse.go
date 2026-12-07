@@ -162,10 +162,13 @@ func logAutoReversal(tx core.App, original *core.Record, reversalID string) erro
 }
 
 // checkPendingAutoReversals refuses a close date on or after an auto-reverse
-// date that has not been reversed yet: the sweep could then never post it.
-func checkPendingAutoReversals(app core.App, closeDate string) error {
+// date that has not been reversed yet in the same book: the sweep could then
+// never post it.
+func checkPendingAutoReversals(app core.App, bookID, closeDate string) error {
 	entry := &core.Record{}
-	err := pendingAutoReversals(app, closeDate).Limit(1).One(entry)
+	err := pendingAutoReversals(app, closeDate).
+		AndWhere(dbx.HashExp{"books_journal_entries.book": bookID}).
+		Limit(1).One(entry)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

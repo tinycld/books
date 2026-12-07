@@ -49,31 +49,32 @@ var freshSettings = dbx.Params{
 }
 
 type freshSequence struct {
+	docType    string
 	prefix     string
 	nextNumber int
 }
 
-// freshSequences are the books_doc_sequences rows of a new install, by id.
-// Checked against a newly migrated database as freshSettings is.
-var freshSequences = map[string]freshSequence{
-	"booksseqjournal": {"", 1},
-	"booksseqtransfr": {"TR-", 1},
-	"booksseqinvoice": {"", 1001},
-	"booksseqsalesrc": {"", 1001},
-	"booksseqestimat": {"", 1001},
-	"booksseqbill000": {"", 1001},
-	"booksseqexpense": {"", 1001},
-	"booksseqpayment": {"", 1001},
-	"booksseqbillpay": {"", 1001},
-	"booksseqcreditm": {"", 1001},
-	"booksseqvcredit": {"", 1001},
-	"booksseqvrefund": {"", 1001},
-	"booksseqrefundr": {"", 1001},
-	"booksseqwriteof": {"", 1001},
-	"booksseqdeposit": {"", 1001},
-	"booksseqinvadjt": {"IA-", 1},
-	"booksseqstatemt": {"ST-", 1001},
-	"booksseqpurchor": {"", 1001},
+// freshSequences are the books_doc_sequences rows of a new install, one per
+// document type. Checked against a newly migrated database as freshSettings is.
+var freshSequences = []freshSequence{
+	{"journal", "", 1},
+	{"transfer", "TR-", 1},
+	{"invoice", "", 1001},
+	{"sales_receipt", "", 1001},
+	{"estimate", "", 1001},
+	{"bill", "", 1001},
+	{"expense", "", 1001},
+	{"payment", "", 1001},
+	{"bill_payment", "", 1001},
+	{"credit_memo", "", 1001},
+	{"vendor_credit", "", 1001},
+	{"vendor_refund", "", 1001},
+	{"refund_receipt", "", 1001},
+	{"write_off", "", 1001},
+	{"deposit", "", 1001},
+	{"inventory_adjustment", "IA-", 1},
+	{"statement", "ST-", 1001},
+	{"purchase_order", "", 1001},
 }
 
 // resetBook empties the book. A view needs nothing: it reads the tables.
@@ -105,12 +106,13 @@ func resetBook(txApp core.App) error {
 func resetTable(txApp core.App, c *core.Collection) error {
 	switch c.Name {
 	case "books_settings":
-		_, err := txApp.DB().Update(c.Name, freshSettings, dbx.HashExp{"id": settingsID}).Execute()
+		// Every book's row: the reset keeps the books, and each is new again.
+		_, err := txApp.DB().Update(c.Name, freshSettings, nil).Execute()
 		return err
 	case "books_doc_sequences":
-		for id, seq := range freshSequences {
+		for _, seq := range freshSequences {
 			params := dbx.Params{"prefix": seq.prefix, "next_number": seq.nextNumber}
-			if _, err := txApp.DB().Update(c.Name, params, dbx.HashExp{"id": id}).Execute(); err != nil {
+			if _, err := txApp.DB().Update(c.Name, params, dbx.HashExp{"doc_type": seq.docType}).Execute(); err != nil {
 				return err
 			}
 		}

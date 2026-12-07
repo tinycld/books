@@ -403,7 +403,7 @@ func TestVendorCreditApplication_RefusesABadDate(t *testing.T) {
 		requireField(t, "date", wantApplyBeforeCreditDate)
 	ae.requireOpen(t, 5000, 3000, 10000)
 
-	setCloseDate(t, ae.app, applyDay)
+	setCloseDate(t, ae.app, defaultBookID(t, ae.app), applyDay)
 	ae.applyAs(t, ae.users.bookkeeper, ae.credit, ae.large, 1000, applyDay).
 		requireField(t, "date", wantClosedThrough(applyDay))
 	ae.requireOpen(t, 5000, 3000, 10000)
@@ -434,7 +434,7 @@ func TestVendorCreditApplication_RulesRefuseAppliedByAndAReader(t *testing.T) {
 
 	// close_override is server-written: a client value naming another user's
 	// override is refused by the rule or replaced by the writer's own override.
-	setCloseDate(t, ae.app, applyDay)
+	setCloseDate(t, ae.app, defaultBookID(t, ae.app), applyDay)
 	own := grantOverride(t, ae.app, ae.users.bookkeeper, time.Now().Add(time.Hour))
 	others := grantOverride(t, ae.app, ae.users.admin, time.Now().Add(time.Hour))
 	body = applicationBody(ae.credit, ae.large, 1000, applyDay)
@@ -520,7 +520,7 @@ func TestVendorCreditApplication_DeleteRestoresBothBalances(t *testing.T) {
 func TestVendorCreditApplication_DeleteOnOrBeforeTheCloseDateIsRefused(t *testing.T) {
 	ae := newApplyEnv(t)
 	application := ae.apply(t, ae.credit, ae.small, 3000, applyDay)
-	setCloseDate(t, ae.app, applyDay)
+	setCloseDate(t, ae.app, defaultBookID(t, ae.app), applyDay)
 
 	ae.removeAs(t, ae.users.bookkeeper, application).requireMessage(t, wantClosedThrough(applyDay))
 	requireCreditApplicationCount(t, ae.app, 1)

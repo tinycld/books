@@ -307,7 +307,7 @@ func TestVendorCreditPost_RefusesAProductsInactiveExpenseAccount(t *testing.T) {
 func TestVendorCreditPost_HonorsCloseDate(t *testing.T) {
 	pe := newVendorCreditPostingEnv(t)
 	vc := pe.officeSupplyCredit(t)
-	setCloseDate(t, pe.app, vendorCreditDay)
+	setCloseDate(t, pe.app, defaultBookID(t, pe.app), vendorCreditDay)
 
 	err := postVendorCreditAs(pe.app, vc.Id, pe.users.bookkeeper.Id)
 	requireRefusalText(t, err,
@@ -319,7 +319,7 @@ func TestVendorCreditPost_HonorsCloseDate(t *testing.T) {
 // both kinds posts while the setting says Accounts only.
 func TestVendorCreditPost_IgnoresThePurchaseLinesSetting(t *testing.T) {
 	pe := newVendorCreditPostingEnv(t)
-	if err := setFields(t, pe.app, "books_settings", settingsID, map[string]any{"purchase_lines": "accounts"}); err != nil {
+	if err := setFields(t, pe.app, "books_settings", mainSettings(t, pe.app).Id, map[string]any{"purchase_lines": "accounts"}); err != nil {
 		t.Fatalf("set purchase_lines to accounts: %v", err)
 	}
 	vc := pe.officeSupplyCredit(t)

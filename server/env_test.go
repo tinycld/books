@@ -367,9 +367,9 @@ func balanceOf(t testing.TB, app core.App, account *core.Record, period string) 
 	return row.GetInt("debit_total"), row.GetInt("credit_total")
 }
 
-func setCloseDate(t testing.TB, app core.App, day string) {
+func setCloseDate(t testing.TB, app core.App, bookID, day string) {
 	t.Helper()
-	s := reload(t, app, "books_settings", settingsID)
+	s := settingsOf(t, app, bookID)
 	s.Set("close_date", day)
 	if err := app.Save(s); err != nil {
 		t.Fatalf("set close date %s: %v", day, err)
@@ -458,6 +458,40 @@ func defaultBookID(t testing.TB, app core.App) string {
 func mkBook(t testing.TB, app core.App, name, slug, defaultLevel string) *core.Record {
 	t.Helper()
 	return saveRecord(t, app, "books_books", map[string]any{"name": name, "slug": slug, "default_level": defaultLevel})
+}
+
+// mkBookWithSettings creates a book with the settings row and the number
+// sequences of a new install, as the migrations give the first book.
+func mkBookWithSettings(t testing.TB, app core.App, name, slug, defaultLevel string) *core.Record {
+	t.Helper()
+	book := mkBook(t, app, name, slug, defaultLevel)
+	fields := map[string]any{"book": book.Id}
+	for k, v := range freshSettings {
+		fields[k] = v
+	}
+	saveRecord(t, app, "books_settings", fields)
+	for _, seq := range freshSequences {
+		saveRecord(t, app, "books_doc_sequences", map[string]any{
+			"book": book.Id, "doc_type": seq.docType, "prefix": seq.prefix, "next_number": seq.nextNumber,
+		})
+	}
+	return book
+}
+
+// settingsOf is the settings row of a book.
+func settingsOf(t testing.TB, app core.App, bookID string) *core.Record {
+	t.Helper()
+	r, err := settingsRecord(app, bookID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// mainSettings is the settings row of the book the migrations create.
+func mainSettings(t testing.TB, app core.App) *core.Record {
+	t.Helper()
+	return settingsOf(t, app, defaultBookID(t, app))
 }
 
 func addMember(t testing.TB, app core.App, bookID string, user *core.Record, role string) {

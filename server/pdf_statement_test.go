@@ -28,7 +28,7 @@ var psBilling = map[string]any{
 // and a billing address, and returns Aspen Co as stored.
 func psPrepare(t *testing.T, b stBook) *core.Record {
 	t.Helper()
-	settings := reload(t, b.app, "books_settings", settingsID)
+	settings := mainSettings(t, b.app)
 	settings.Set("business_name", psBusiness)
 	if err := b.app.Save(settings); err != nil {
 		t.Fatalf("save the business name: %v", err)

@@ -316,7 +316,7 @@ func TestDepositPost_RefusedOnOrBeforeTheCloseDate(t *testing.T) {
 	de := newDepositEnv(t)
 	d := de.mkDeposit(t, nil)
 	mkDepositItem(t, de.app, d, de.undepositedItem(t, de.undeposited, depositItemDay, 5000, "Check one"), 0)
-	setCloseDate(t, de.app, depositDay)
+	setCloseDate(t, de.app, defaultBookID(t, de.app), depositDay)
 	requireRefused(t, postDepositAs(de.app, d.Id, de.users.bookkeeper.Id), wantClosedThrough(depositDay))
 	requireDepositNotPosted(t, de.app, d.Id, 1001)
 }
@@ -537,7 +537,7 @@ func TestDepositVoid_ReversesAndReleasesTheItems(t *testing.T) {
 func TestDepositVoid_RefusedOnOrBeforeTheCloseDate(t *testing.T) {
 	de := newDepositEnv(t)
 	d := de.postedDeposit(t, []*core.Record{de.undepositedItem(t, de.undeposited, depositItemDay, 5000, "Check one")})
-	setCloseDate(t, de.app, "2026-11-30")
+	setCloseDate(t, de.app, defaultBookID(t, de.app), "2026-11-30")
 	requireRefused(t, voidDepositAs(de.app, d.Id, de.users.bookkeeper.Id), "closed through 2026-11-30")
 	if s := reload(t, de.app, depositsCol, d.Id).GetString("status"); s != statusPosted {
 		t.Errorf("a refused void left status %q, want posted", s)

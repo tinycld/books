@@ -30,9 +30,9 @@ func refundReceiptFileName(doc pdfDocument) string {
 // internal and never print. A draft has no number and prints "Draft refund
 // receipt"; a void prints "Refund receipt 1001 (void)".
 func buildRefundReceiptDocument(app core.App, refund *core.Record) (pdfDocument, error) {
-	settings, err := app.FindRecordById("books_settings", settingsID)
+	settings, err := settingsRecord(app, refund.GetString(bookField))
 	if err != nil {
-		return pdfDocument{}, fmt.Errorf("books: read settings: %w", err)
+		return pdfDocument{}, err
 	}
 	var parties []pdfParty
 	if refund.GetString("customer") != "" {

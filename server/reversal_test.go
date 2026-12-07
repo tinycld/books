@@ -119,7 +119,7 @@ func TestVoid_Refusals(t *testing.T) {
 func TestVoid_ClosedPeriodNeedsAnOverride(t *testing.T) {
 	env := newLedgerEnv(t)
 	sale := mustPost(t, env.app, env.sale(t, "2026-03-10", 100).Id, "")
-	setCloseDate(t, env.app, "2026-03-31")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
 	requireRefused(t, setStatus(env.app, sale.Id, statusVoid, env.users.bookkeeper.Id), "closed through 2026-03-31")
 	if s := reload(t, env.app, "books_journal_entries", sale.Id).GetString("status"); s != statusPosted {
 		t.Fatalf("a refused void left status %s", s)
@@ -329,7 +329,7 @@ func TestEdit_PostsTheCorrectionUnderTheSameNumber(t *testing.T) {
 func TestEdit_ClosedPeriodChecksTheOriginalDate(t *testing.T) {
 	env := newLedgerEnv(t)
 	original := mustPost(t, env.app, env.sale(t, "2026-03-10", 5000).Id, "")
-	setCloseDate(t, env.app, "2026-03-31")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
 	draft := correctionDraft(t, env, original, "2026-04-02", 5500)
 	requireRefused(t, setStatus(env.app, draft.Id, statusPosted, env.users.bookkeeper.Id), "closed through 2026-03-31")
 	grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))

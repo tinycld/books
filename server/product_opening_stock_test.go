@@ -135,7 +135,7 @@ func TestInventoryItem_OpeningStockRepostLinksNoReplacement(t *testing.T) {
 // refused opening leaves no item behind.
 func TestInventoryItem_OpeningStockInAClosedPeriodIsRefused(t *testing.T) {
 	env := newItemEnv(t)
-	if err := setFields(t, env.app, "books_settings", settingsID, map[string]any{"close_date": "2026-03-31"}); err != nil {
+	if err := setFields(t, env.app, "books_settings", mainSettings(t, env.app).Id, map[string]any{"close_date": "2026-03-31"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := newProduct(env.app, inventoryItem(env, map[string]any{
@@ -154,7 +154,7 @@ func removalOf(t testing.TB, env *ledgerEnv, product *core.Record, date string, 
 	err := env.app.RunInTransaction(func(tx core.App) error {
 		var err error
 		out, err = newSystemAdjustment(tx, systemAdjustment{
-			Kind: adjustmentKindManual, Date: date, Actor: env.users.bookkeeper.Id,
+			Book: product.GetString(bookField), Kind: adjustmentKindManual, Date: date, Actor: env.users.bookkeeper.Id,
 			Lines: []adjustmentLineInput{{Product: product.Id, Quantity: -units}},
 		})
 		return err
@@ -301,7 +301,7 @@ func TestInventoryItem_CostChangeRecostsAClosedPeriodOnTheDayOfTheChange(t *test
 		t.Fatal(err)
 	}
 	out := removalOf(t, env, widget, "2026-02-01", 4)
-	if err := setFields(t, env.app, "books_settings", settingsID, map[string]any{"close_date": "2026-03-31"}); err != nil {
+	if err := setFields(t, env.app, "books_settings", mainSettings(t, env.app).Id, map[string]any{"close_date": "2026-03-31"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -329,7 +329,7 @@ func TestInventoryItem_CostChangeInAClosedPeriodKeepsTheOldCost(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := removalOf(t, env, widget, "2026-02-01", 4)
-	if err := setFields(t, env.app, "books_settings", settingsID, map[string]any{"close_date": "2999-12-31"}); err != nil {
+	if err := setFields(t, env.app, "books_settings", mainSettings(t, env.app).Id, map[string]any{"close_date": "2999-12-31"}); err != nil {
 		t.Fatal(err)
 	}
 

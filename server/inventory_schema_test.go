@@ -54,10 +54,7 @@ func TestInventorySchema(t *testing.T) {
 		t.Errorf("books_products.type does not hold inventory")
 	}
 
-	row, err := app.FindRecordById("books_settings", settingsID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	row := mainSettings(t, app)
 	if row.GetString("costing_method") != "fifo" || row.GetBool("costing_locked") {
 		t.Errorf("settings start with method %q locked %v, want fifo and not locked",
 			row.GetString("costing_method"), row.GetBool("costing_locked"))

@@ -16,10 +16,10 @@ import (
 // receipt it creates, updates or posts, whatever the client sent.
 
 // salesDepositAccount is the account "Sales deposited to" names, "" for Ask.
-// It reads the settings row through tx, so a guard sees the setting of its
-// own transaction.
-func salesDepositAccount(tx core.App) (string, error) {
-	s, err := tx.FindRecordById("books_settings", settingsID)
+// It reads the book's settings row through tx, so a guard sees the setting of
+// its own transaction.
+func salesDepositAccount(tx core.App, bookID string) (string, error) {
+	s, err := settingsRecord(tx, bookID)
 	if err != nil {
 		return "", fmt.Errorf("books: read the sales deposit setting: %w", err)
 	}
@@ -65,7 +65,7 @@ func checkReceiptDepositToPost(tx core.App, doc *core.Record) error {
 // stampSetDeposit writes the account "Sales deposited to" names to r's
 // deposit_to and reports whether one is set. With Ask it changes nothing.
 func stampSetDeposit(tx core.App, r *core.Record) (bool, error) {
-	set, err := salesDepositAccount(tx)
+	set, err := salesDepositAccount(tx, r.GetString(bookField))
 	if err != nil || set == "" {
 		return false, err
 	}

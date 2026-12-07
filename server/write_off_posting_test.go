@@ -213,7 +213,7 @@ func TestWriteOffPost_HonorsTheCloseDate(t *testing.T) {
 	t.Run("refused without an override", func(t *testing.T) {
 		we := newWriteOffEnv(t)
 		inv := we.postedInvoice(t, 50000)
-		setCloseDate(t, we.app, writeOffDay)
+		setCloseDate(t, we.app, defaultBookID(t, we.app), writeOffDay)
 		_, err := we.newWriteOff(inv, nil)
 		if err == nil {
 			t.Fatal("a write-off dated on the close date was posted with no override")
@@ -228,7 +228,7 @@ func TestWriteOffPost_HonorsTheCloseDate(t *testing.T) {
 	t.Run("taken with an override", func(t *testing.T) {
 		we := newWriteOffEnv(t)
 		inv := we.postedInvoice(t, 50000)
-		setCloseDate(t, we.app, writeOffDay)
+		setCloseDate(t, we.app, defaultBookID(t, we.app), writeOffDay)
 		ov := grantOverride(t, we.app, we.users.bookkeeper, time.Now().Add(time.Hour))
 		wo := we.mkWriteOff(t, inv, nil)
 		if got := wo.GetString("close_override"); got != ov.Id {
@@ -244,7 +244,7 @@ func TestWriteOffPost_HonorsTheCloseDate(t *testing.T) {
 		we := newWriteOffEnv(t)
 		inv := we.postedInvoice(t, 50000)
 		wo := we.mkWriteOff(t, inv, nil)
-		setCloseDate(t, we.app, "2026-11-30")
+		setCloseDate(t, we.app, defaultBookID(t, we.app), "2026-11-30")
 		requireRefused(t, voidWriteOffAs(we.app, wo.Id, we.actor), "closed through")
 		if s := reload(t, we.app, writeOffsTable, wo.Id).GetString("status"); s != statusPosted {
 			t.Errorf("write-off status %q after the refused void, want posted", s)

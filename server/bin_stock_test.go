@@ -108,7 +108,7 @@ func requireMoveNumbered(t testing.TB, app core.App, product, source, document s
 	}
 	check("after the post")
 	if err := app.RunInTransaction(func(tx core.App) error {
-		return recomputeStock(tx, []string{product})
+		return recomputeStock(tx, defaultBookID(t, tx), []string{product})
 	}); err != nil {
 		t.Fatalf("replay the item: %v", err)
 	}

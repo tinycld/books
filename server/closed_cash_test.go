@@ -58,7 +58,7 @@ func TestInvoiceCorrection_ClosedMonthCashNeedsAnOverride(t *testing.T) {
 	b := newARBook(t)
 	original := arInvoice(t, b, b.docs.customer, "2026-07-01", "2026-07-01", 10000)
 	arPayment(t, b, b.docs.customer, "2026-06-25", 10000, map[string]int{original.Id: 10000})
-	setCloseDate(t, b.app, "2026-06-30")
+	setCloseDate(t, b.app, defaultBookID(t, b.app), "2026-06-30")
 	other, otherIncome := otherService(t, b)
 	oldJune, newJune := closedCashOf(t, b.app, b.income, "2026-06-30"), closedCashOf(t, b.app, otherIncome, "2026-06-30")
 	if oldJune != -10000 || newJune != 0 {
@@ -96,7 +96,7 @@ func TestInvoiceCorrection_ClosedMonthCashOfAPartPayment(t *testing.T) {
 	b := newARBook(t)
 	original := arInvoice(t, b, b.docs.customer, "2026-07-01", "2026-07-01", 10000)
 	arPayment(t, b, b.docs.customer, "2026-06-25", 4000, map[string]int{original.Id: 4000})
-	setCloseDate(t, b.app, "2026-06-30")
+	setCloseDate(t, b.app, defaultBookID(t, b.app), "2026-06-30")
 	other, _ := otherService(t, b)
 	actor := b.docs.users.bookkeeper.Id
 
@@ -123,7 +123,7 @@ func TestInvoiceCorrection_OpenMonthCashNeedsNoOverride(t *testing.T) {
 	b := newARBook(t)
 	original := arInvoice(t, b, b.docs.customer, "2026-07-01", "2026-07-01", 10000)
 	arPayment(t, b, b.docs.customer, "2026-07-05", 10000, map[string]int{original.Id: 10000})
-	setCloseDate(t, b.app, "2026-06-30")
+	setCloseDate(t, b.app, defaultBookID(t, b.app), "2026-06-30")
 	other, otherIncome := otherService(t, b)
 
 	mustPostInvoice(t, b.app, correctionOn(t, b, original, other, "2026-07-01", 10000).Id, b.docs.users.bookkeeper.Id)
@@ -140,7 +140,7 @@ func TestBillCorrection_ClosedMonthCashNeedsAnOverride(t *testing.T) {
 	office := mkNumberedAccount(t, bp.app, "Office Expenses", "6100", "expense", "office_general")
 	original := bp.postedBillOn(t, bp.summit, "2026-07-01", billAmount{bp.software, 10000})
 	bp.payOn(t, bp.summit, "2026-06-25", payLine{original, 10000})
-	setCloseDate(t, bp.app, "2026-06-30")
+	setCloseDate(t, bp.app, defaultBookID(t, bp.app), "2026-06-30")
 	actor := bp.users.bookkeeper.Id
 
 	draft := mkBill(t, bp.app, bp.summit, map[string]any{"date": "2026-07-01", "due_date": "2026-07-01", "replaces": original.Id})

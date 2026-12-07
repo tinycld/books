@@ -8,19 +8,26 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-// settingsID is the one books_settings row (pb-migrations/2100000001).
-const settingsID = "bookssettings01"
-
 type settings struct {
 	CloseDate            string
 	FiscalYearStartMonth int
 	Currency             string
 }
 
-func loadSettings(app core.App) (settings, error) {
-	r, err := app.FindRecordById("books_settings", settingsID)
+// settingsRecord is the settings row of a book (one per book, unique index
+// idx_books_settings_book).
+func settingsRecord(app core.App, bookID string) (*core.Record, error) {
+	r, err := app.FindFirstRecordByData("books_settings", "book", bookID)
 	if err != nil {
-		return settings{}, fmt.Errorf("books: read settings: %w", err)
+		return nil, fmt.Errorf("books: read the settings of book %s: %w", bookID, err)
+	}
+	return r, nil
+}
+
+func loadSettings(app core.App, bookID string) (settings, error) {
+	r, err := settingsRecord(app, bookID)
+	if err != nil {
+		return settings{}, err
 	}
 	return settings{
 		CloseDate:            r.GetString("close_date"),
@@ -29,11 +36,12 @@ func loadSettings(app core.App) (settings, error) {
 	}, nil
 }
 
-// stampCurrency gives a new money-bearing row the books currency and refuses
-// any other. v0 keeps one currency; every row carries the column so
-// multi-currency needs no migration.
+// stampCurrency gives a new money-bearing row the currency of its book and
+// refuses any other. v0 keeps one currency per book; every row carries the
+// column so multi-currency needs no migration. The book scope hook is bound
+// first, so r's book is already filled.
 func stampCurrency(app core.App, r *core.Record) error {
-	s, err := loadSettings(app)
+	s, err := loadSettings(app, r.GetString(bookField))
 	if err != nil {
 		return err
 	}
@@ -70,7 +78,7 @@ const (
 // and it holds for a person, Go and a superuser alike.
 func checkCostingSettings(tx core.App, stored, r *core.Record) error {
 	if r.GetBool("costing_locked") != stored.GetBool("costing_locked") {
-		if stored.GetBool("costing_locked") || !hasTxMark(tx, markCostingLock, settingsID) {
+		if stored.GetBool("costing_locked") || !hasTxMark(tx, markCostingLock, stored.Id) {
 			return refuse(msgCostingLockFixed)
 		}
 	}
@@ -94,6 +102,7 @@ func registerSettingsGuard(app core.App) {
 	// auto-reversal check would otherwise slip under the new close date.
 	app.OnRecordUpdate("books_settings").BindFunc(func(e *core.RecordEvent) error {
 		completing := false
+		bookID := ""
 		return serializedThen(e, func(tx core.App) error {
 			// The stored row, not Original(): a caller that saved and changed
 			// the record again without reloading carries a stale Original().
@@ -109,7 +118,7 @@ func registerSettingsGuard(app core.App) {
 			}
 			closeDate := e.Record.GetString("close_date")
 			if closeDate != stored.GetString("close_date") {
-				if err := checkCloseDate(tx, closeDate); err != nil {
+				if err := checkCloseDate(tx, stored.GetString(bookField), closeDate); err != nil {
 					return err
 				}
 			}
@@ -123,6 +132,7 @@ func registerSettingsGuard(app core.App) {
 				}
 			}
 			completing = !stored.GetBool("setup_completed") && e.Record.GetBool("setup_completed")
+			bookID = stored.GetString(bookField)
 			return nil
 		}, func(tx core.App) error {
 			// A skipped starter chart, or one made by hand or imported, may
@@ -132,7 +142,7 @@ func registerSettingsGuard(app core.App) {
 			if !completing {
 				return nil
 			}
-			return ensureRetainedEarnings(tx)
+			return ensureRetainedEarnings(tx, bookID)
 		})
 	})
 	app.OnRecordDelete("books_settings").BindFunc(func(e *core.RecordEvent) error {
@@ -165,12 +175,12 @@ func checkSalesDepositSetting(tx core.App, id string) error {
 }
 
 // checkCloseDate validates a new close date. Empty means no period is closed.
-func checkCloseDate(app core.App, closeDate string) error {
+func checkCloseDate(app core.App, bookID, closeDate string) error {
 	if closeDate == "" {
 		return nil
 	}
 	if _, err := parseDay(closeDate); err != nil {
 		return refuse("Close date: %v.", err)
 	}
-	return checkPendingAutoReversals(app, closeDate)
+	return checkPendingAutoReversals(app, bookID, closeDate)
 }

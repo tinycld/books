@@ -875,7 +875,7 @@ func box1099Options() []reports.Option {
 
 func TestReportSourcesCatalog(t *testing.T) {
 	app := newBooksApp(t)
-	if err := setFields(t, app, "books_settings", settingsID, map[string]any{
+	if err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{
 		"business_name": "Harbor Lane Design LLC", "fiscal_year_start_month": 7,
 	}); err != nil {
 		t.Fatalf("save settings: %v", err)
@@ -1151,7 +1151,7 @@ func TestReportSourcesHeadingAndFiscalStart(t *testing.T) {
 	// Books can_read rule); Books access none may not.
 	reader := readerInfo(users.readOnly)
 	outsider := readerInfo(users.none)
-	if err := setFields(t, app, "books_settings", settingsID, map[string]any{
+	if err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{
 		"business_name": "Harbor Lane Design LLC", "fiscal_year_start_month": 7,
 	}); err != nil {
 		t.Fatalf("save settings: %v", err)
@@ -1175,14 +1175,14 @@ func TestReportSourcesHeadingAndFiscalStart(t *testing.T) {
 		t.Errorf("currency for a user with Books access none = %q, want \"\" (they may not view books_settings)", got)
 	}
 
-	if err := setFields(t, app, "books_settings", settingsID, map[string]any{"business_name": ""}); err != nil {
+	if err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{"business_name": ""}); err != nil {
 		t.Fatalf("clear business name: %v", err)
 	}
 	if got := booksHeading(app, reader); got != "" {
 		t.Errorf("heading with no business name = %q, want \"\" (core prints the organization's name)", got)
 	}
 
-	if err := app.Delete(reload(t, app, "books_settings", settingsID)); err != nil {
+	if err := app.Delete(mainSettings(t, app)); err != nil {
 		t.Fatalf("delete settings: %v", err)
 	}
 	if got := booksFiscalStart(app, reader); got != 1 {
@@ -1233,7 +1233,7 @@ func splitRows(t *testing.T, res *reports.Result) ([]reports.Row, *reports.Row) 
 func TestReportSourcesRun(t *testing.T) {
 	env := newLedgerEnv(t)
 	app := env.app
-	if err := setFields(t, app, "books_settings", settingsID, map[string]any{"business_name": "Harbor Lane Design LLC"}); err != nil {
+	if err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{"business_name": "Harbor Lane Design LLC"}); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}
 	registerBooksSources(t)
@@ -1748,7 +1748,7 @@ func TestSettingsSource(t *testing.T) {
 		t.Errorf("currency = %s, SameCurrencyAs %q; want text, the same currency as books.journal_lines.currency", f.Type, f.SameCurrencyAs)
 	}
 
-	if err := setFields(t, app, "books_settings", settingsID, map[string]any{"threshold_1099": 250000}); err != nil {
+	if err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{"threshold_1099": 250000}); err != nil {
 		t.Fatalf("save the threshold: %v", err)
 	}
 	mkNumberedAccount(t, app, "Design Tools", "6210", "expense", "dues_subscriptions")

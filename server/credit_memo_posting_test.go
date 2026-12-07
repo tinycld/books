@@ -284,7 +284,7 @@ func TestCreditMemoPost_RefusesInactiveCustomer(t *testing.T) {
 func TestCreditMemoPost_HonorsCloseDate(t *testing.T) {
 	ce := newCreditMemoEnv(t)
 	memo := ce.denverMemo(t, nil)
-	setCloseDate(t, ce.app, creditMemoDay)
+	setCloseDate(t, ce.app, defaultBookID(t, ce.app), creditMemoDay)
 
 	err := postCreditMemoAs(ce.app, memo.Id, ce.users.bookkeeper.Id)
 	requireRefusalText(t, err,

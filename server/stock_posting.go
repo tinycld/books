@@ -119,7 +119,7 @@ func (c inventoryAccountCache) of(tx core.App, product *core.Record) (asset, cog
 // re-costs every other posted document whose cost the replay changed. actor
 // posts the re-costs; date is the document's day (recostDrifted's cause). No
 // moves and nothing to take away is no work.
-func postDocumentStock(tx core.App, actor, source, document, replaces, date string, moves []stockMoveInput) ([]*core.Record, error) {
+func postDocumentStock(tx core.App, bookID, actor, source, document, replaces, date string, moves []stockMoveInput) ([]*core.Record, error) {
 	// A move of another document would be written but never read back nor
 	// marked posted: that is a fault in the caller, not a person's refusal.
 	for _, m := range moves {
@@ -143,7 +143,7 @@ func postDocumentStock(tx core.App, actor, source, document, replaces, date stri
 		gone = append(gone, removed...)
 		products = appendMissing(products, stockMoveProducts(removed)...)
 	}
-	if err := addStockMoves(tx, moves); err != nil {
+	if err := addStockMoves(tx, bookID, moves); err != nil {
 		return nil, err
 	}
 	if err := repointStockReturns(tx, gone, source, document); err != nil {
@@ -157,10 +157,10 @@ func postDocumentStock(tx core.App, actor, source, document, replaces, date stri
 	}
 	// Before the replay: a document dated in the closed period is refused for
 	// its own day, as its entry would be, not for a re-cost it would cause.
-	if err := checkStockDay(tx, actor, date, time.Now()); err != nil {
+	if err := checkStockDay(tx, bookID, actor, date, time.Now()); err != nil {
 		return nil, err
 	}
-	if err := recomputeStock(tx, products); err != nil {
+	if err := recomputeStock(tx, bookID, products); err != nil {
 		return nil, err
 	}
 	own, err := documentStockMoves(tx, source, document)
@@ -196,7 +196,7 @@ func withdrawDocumentStock(tx core.App, actor, source, document string) error {
 	if err := repointStockReturns(tx, gone, "", ""); err != nil {
 		return err
 	}
-	if err := recomputeStock(tx, products); err != nil {
+	if err := recomputeStock(tx, gone[0].GetString(bookField), products); err != nil {
 		return err
 	}
 	// The void's day is the document's: its reversal posts there.
@@ -345,7 +345,8 @@ func recostDrifted(tx core.App, actor, cause string, products []string) error {
 			return err
 		}
 		if s == nil {
-			loaded, err := loadSettings(tx)
+			// One call re-costs the products of one book.
+			loaded, err := loadSettings(tx, group[0].GetString(bookField))
 			if err != nil {
 				return err
 			}
@@ -363,7 +364,7 @@ func recostDrifted(tx core.App, actor, cause string, products []string) error {
 			}
 		}
 		recost, err := newSystemAdjustment(tx, systemAdjustment{
-			Kind: adjustmentKindRecost, Date: date, Actor: actor,
+			Book: group[0].GetString(bookField), Kind: adjustmentKindRecost, Date: date, Actor: actor,
 			Source: source, Document: document, Memo: "Re-cost of " + name, Lines: lines,
 		})
 		if err != nil {
@@ -413,11 +414,11 @@ func addRecostTiming(tx core.App, recost *core.Record, group []*core.Record, lin
 	if len(rows) == 0 {
 		return nil
 	}
-	if err := addStockMoves(tx, rows); err != nil {
+	if err := addStockMoves(tx, recost.GetString(bookField), rows); err != nil {
 		return err
 	}
 	// The replay gives the rows their value and every move its value after.
-	if err := recomputeStock(tx, stockMoveProducts(group)); err != nil {
+	if err := recomputeStock(tx, recost.GetString(bookField), stockMoveProducts(group)); err != nil {
 		return err
 	}
 	written, err := documentStockMoves(tx, inventoryAdjustmentsCollection, recost.Id)
@@ -437,7 +438,7 @@ func removeRecostTiming(tx core.App, recost *core.Record) error {
 	if err != nil || len(gone) == 0 {
 		return err
 	}
-	return recomputeStock(tx, stockMoveProducts(gone))
+	return recomputeStock(tx, recost.GetString(bookField), stockMoveProducts(gone))
 }
 
 // recostDay is the day the re-cost of a document's moves (group, the

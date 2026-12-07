@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"github.com/pocketbase/dbx"
 
 	"tinycld.org/core/branding"
@@ -58,12 +59,17 @@ func servePDF(re *core.RequestEvent, slug, id string) error {
 	if !ok || (kind.Collection == "") != (id == "") {
 		return re.NotFoundError("Document not found.", nil)
 	}
+	info, err := re.RequestInfo()
+	if err != nil {
+		return err
+	}
 	var record *core.Record
-	if kind.Collection != "" {
-		info, err := re.RequestInfo()
+	if kind.Collection == "" {
+		record, err = pdfBookSettings(re, info)
 		if err != nil {
 			return err
 		}
+	} else {
 		record, err = reports.FindViewableRecord(re.App, info, kind.Collection, id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return re.NotFoundError("Document not found.", nil)
@@ -80,6 +86,33 @@ func servePDF(re *core.RequestEvent, slug, id string) error {
 		}
 	}
 	return writePDF(re, kind, record)
+}
+
+const msgPDFChooseBook = "Choose a book."
+
+// pdfBookSettings is the settings row of the book a kind printed from no
+// record (the sample) prints with: ?book=, else the caller's only readable
+// book. The caller must be able to read it.
+func pdfBookSettings(re *core.RequestEvent, info *core.RequestInfo) (*core.Record, error) {
+	book, err := requestBook(re.App, info)
+	var admit *reports.AdmitError
+	if errors.As(err, &admit) {
+		return nil, router.NewApiError(admit.Status, admit.Message, nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if book == "" {
+		return nil, re.BadRequestError(msgPDFChooseBook, nil)
+	}
+	level, err := levelInBook(re.App, re.Auth, book)
+	if err != nil {
+		return nil, err
+	}
+	if !level.CanRead() {
+		return nil, re.ForbiddenError(msgPDFNoAccess, nil)
+	}
+	return settingsRecord(re.App, book)
 }
 
 // servePublicEstimatePDF serves an estimate's PDF to the holder of its
@@ -137,10 +170,10 @@ func servePublicInvoicePDF(re *core.RequestEvent) error {
 // §3.8).
 const statementAmountDueHeader = "X-Books-Statement-Amount-Due"
 
-// writePDF renders kind's document of record (nil for a kind printed from no
-// record) and sends it as a download. A kind with BuildAs is built as the
-// signed-in reader; the public estimate and invoice routes have no reader and
-// never reach such a kind.
+// writePDF renders kind's document of record (the book's settings row for a
+// kind printed from no record) and sends it as a download. A kind with BuildAs
+// is built as the signed-in reader; the public estimate and invoice routes
+// have no reader and never reach such a kind.
 func writePDF(re *core.RequestEvent, kind documentKind, record *core.Record) error {
 	var doc pdfDocument
 	var err error

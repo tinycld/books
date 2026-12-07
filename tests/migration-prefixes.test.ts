@@ -121,6 +121,8 @@ const AFTER_AUDIT_FIELDS: string[] = [
     '2100000057_add_book_to_books_covering_indexes.js',
     // A report's ?book= term on every per-book read rule; rules only, no collection.
     '2100000058_books_rules_read_query_book.js',
+    // Indexes for the lookups that name a book; indexes only, no collection.
+    '2100000059_books_per_book_lookup_indexes.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

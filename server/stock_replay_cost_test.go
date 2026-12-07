@@ -57,10 +57,11 @@ func longStockHistory(t *testing.T, se *stockEnv) {
 		})
 	}
 	err = se.app.RunInTransaction(func(tx core.App) error {
-		if err := addStockMoves(tx, moves); err != nil {
+		book := se.widget.GetString(bookField)
+		if err := addStockMoves(tx, book, moves); err != nil {
 			return err
 		}
-		if err := recomputeStock(tx, []string{se.widget.Id}); err != nil {
+		if err := recomputeStock(tx, book, []string{se.widget.Id}); err != nil {
 			return err
 		}
 		stored, err := tx.FindRecordsByFilter(stockMovesCollection, "product = {:p}", "", 0, 0, dbx.Params{"p": se.widget.Id})
@@ -80,7 +81,7 @@ func longStockHistory(t *testing.T, se *stockEnv) {
 }
 
 func (se *stockEnv) method() string {
-	s, err := se.app.FindRecordById("books_settings", settingsID)
+	s, err := settingsRecord(se.app, se.widget.GetString(bookField))
 	if err != nil {
 		return ""
 	}

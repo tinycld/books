@@ -178,7 +178,7 @@ func TestOpening_ACorrectionMustKeepTheOrigin(t *testing.T) {
 // (6)
 func TestOpening_AClosedPeriodRefusesTheDate(t *testing.T) {
 	env := newLedgerEnv(t)
-	setCloseDate(t, env.app, "2025-12-31")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2025-12-31")
 	entry := env.opening(t, "2025-12-31", "", 5000)
 	requireRefused(t, setStatus(env.app, entry.Id, statusPosted, env.users.bookkeeper.Id), "closed through 2025-12-31")
 	requireNothingPosted(t, env.app, entry.Id, 5000)

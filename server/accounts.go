@@ -278,7 +278,7 @@ func restampChildren(tx core.App, id string) error {
 // ownership, and is left empty when another account holds it; its name
 // steps past a top-level account that already holds it. It reads the stored
 // settings row, so the settings guard runs it after that row is written.
-func ensureRetainedEarnings(tx core.App) error {
+func ensureRetainedEarnings(tx core.App, bookID string) error {
 	existing, err := tx.CountRecords("books_accounts", dbx.HashExp{"detail_type": detailRetainedEarnings})
 	if err != nil {
 		return fmt.Errorf("books: count retained-earnings accounts: %w", err)
@@ -286,9 +286,9 @@ func ensureRetainedEarnings(tx core.App) error {
 	if existing > 0 {
 		return nil
 	}
-	s, err := tx.FindRecordById("books_settings", settingsID)
+	s, err := settingsRecord(tx, bookID)
 	if err != nil {
-		return fmt.Errorf("books: read settings: %w", err)
+		return err
 	}
 	number := "3900"
 	if s.GetString("ownership") == "corporation" {
@@ -310,6 +310,7 @@ func ensureRetainedEarnings(tx core.App) error {
 		return fmt.Errorf("books: find accounts: %w", err)
 	}
 	r := core.NewRecord(col)
+	r.Set(bookField, bookID)
 	r.Set("name", name)
 	r.Set("type", "equity")
 	r.Set("detail_type", detailRetainedEarnings)
@@ -547,7 +548,7 @@ func checkSetDepositAccountChange(app core.App, stored, next *core.Record) error
 	if !deactivated && !retyped {
 		return nil
 	}
-	set, err := salesDepositAccount(app)
+	set, err := salesDepositAccount(app, next.GetString(bookField))
 	if err != nil {
 		return err
 	}
@@ -582,7 +583,7 @@ func checkAccountDelete(app core.App, r *core.Record) error {
 	}
 	// Before the journal lines check: the set account usually has postings,
 	// and that text says to make it inactive, which is also refused while set.
-	set, err := salesDepositAccount(app)
+	set, err := salesDepositAccount(app, r.GetString(bookField))
 	if err != nil {
 		return err
 	}

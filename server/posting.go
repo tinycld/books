@@ -41,7 +41,7 @@ func postEntry(tx core.App, entry *core.Record, now time.Time) error {
 	if _, err := parseDay(day); err != nil {
 		return refuse("Date: %v.", err)
 	}
-	s, err := loadSettings(tx)
+	s, err := loadSettings(tx, entry.GetString(bookField))
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func postEntry(tx core.App, entry *core.Record, now time.Time) error {
 		return err
 	}
 	if touchesPL {
-		if err := ensureRetainedEarnings(tx); err != nil {
+		if err := ensureRetainedEarnings(tx, entry.GetString(bookField)); err != nil {
 			return err
 		}
 	}

@@ -168,7 +168,7 @@ func createQuote(tx core.App, kind salesDocKind, r *core.Record) error {
 	if err := stampCurrency(tx, r); err != nil {
 		return err
 	}
-	sequence, number, err := allocateNumber(tx, kind.DocType)
+	sequence, number, err := allocateNumber(tx, r.GetString(bookField), kind.DocType)
 	if err != nil {
 		return err
 	}

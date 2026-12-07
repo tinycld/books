@@ -213,7 +213,7 @@ func TestBuyStock_RefusedPostMovesNoStock(t *testing.T) {
 func TestBuyStock_ABillInAClosedPeriodIsRefusedOnItsDate(t *testing.T) {
 	e := newBuyStockEnv(t, costingFIFO)
 	out := e.stock.mustAdjust(t, "2026-07-01", e.stock.stockOut(4))
-	if err := setFields(t, e.app, "books_settings", settingsID, map[string]any{"close_date": "2026-07-15"}); err != nil {
+	if err := setFields(t, e.app, "books_settings", mainSettings(t, e.app).Id, map[string]any{"close_date": "2026-07-15"}); err != nil {
 		t.Fatalf("close the books: %v", err)
 	}
 	bill := mkBill(t, e.app, e.summit, map[string]any{"date": "2026-07-10", "due_date": "2026-07-20"})

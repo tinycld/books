@@ -23,9 +23,9 @@ func purchaseOrderFileName(doc pdfDocument) string {
 // message under Notes. The memo is internal, and the received quantities and
 // the status are the book's, so none of them prints.
 func buildPurchaseOrderDocument(app core.App, order *core.Record) (pdfDocument, error) {
-	settings, err := app.FindRecordById("books_settings", settingsID)
+	settings, err := settingsRecord(app, order.GetString(bookField))
 	if err != nil {
-		return pdfDocument{}, fmt.Errorf("books: read settings: %w", err)
+		return pdfDocument{}, err
 	}
 	vendor, err := app.FindRecordById("books_vendors", order.GetString("vendor"))
 	if err != nil {

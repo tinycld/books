@@ -768,6 +768,7 @@ func TestAudit_LogsAnAttachmentCreateAndDelete(t *testing.T) {
 func TestAudit_LogsASalesDepositAccountChange(t *testing.T) {
 	app, users := newAuditedApp(t)
 	undeposited := mkNumberedAccount(t, app, "Undeposited funds", "1200", "other_current_asset", "undeposited_funds")
+	settingsID := mainSettings(t, app).Id
 	apiReq{
 		method: http.MethodPatch,
 		url:    "/api/collections/books_settings/records/" + settingsID,

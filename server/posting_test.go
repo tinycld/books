@@ -120,7 +120,7 @@ func TestPost_LineAndDateRules(t *testing.T) {
 
 func TestPost_ClosedPeriod(t *testing.T) {
 	env := newLedgerEnv(t)
-	setCloseDate(t, env.app, "2026-03-31")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
 	requireRefused(t, setStatus(env.app, env.sale(t, "2026-03-31", 100).Id, statusPosted, env.users.bookkeeper.Id),
 		"closed through 2026-03-31")
 	mustPost(t, env.app, env.sale(t, "2026-04-01", 100).Id, env.users.bookkeeper.Id)
@@ -128,7 +128,7 @@ func TestPost_ClosedPeriod(t *testing.T) {
 
 func TestPost_ClosedPeriodWithAnOverride(t *testing.T) {
 	env := newLedgerEnv(t)
-	setCloseDate(t, env.app, "2026-03-31")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
 	ov := grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
 	entry := env.sale(t, "2026-03-15", 100)
 	apiReq{
@@ -143,7 +143,7 @@ func TestPost_ClosedPeriodWithAnOverride(t *testing.T) {
 
 func TestPost_ExpiredOverrideDoesNotOpenThePeriod(t *testing.T) {
 	env := newLedgerEnv(t)
-	setCloseDate(t, env.app, "2026-03-31")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
 	ov := grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
 	ov.Set("expires_at", time.Now().Add(-time.Minute))
 	if err := env.app.Save(ov); err != nil {

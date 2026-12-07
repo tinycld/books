@@ -234,10 +234,6 @@ func serveStatementSend(re *core.RequestEvent) error {
 	if !ok {
 		return re.BadRequestError(msgStatementEmailNotSetUp, nil)
 	}
-	business, err := loadStatementBusiness(re.App)
-	if err != nil {
-		return err
-	}
 	sent := []*core.Record{}
 	failed := []statementSendFailure{}
 	// Once one statement has failed all its tries, the outage is known: each later
@@ -245,7 +241,7 @@ func serveStatementSend(re *core.RequestEvent) error {
 	// write timeout (spec §3.5 "Retries").
 	tries := emailSendTries
 	for _, item := range body.Statements {
-		record, msg, outage := sendStatement(re, info, sender, business, item, tries)
+		record, msg, outage := sendStatement(re, info, sender, item, tries)
 		if outage {
 			tries = 1
 		}
@@ -266,7 +262,7 @@ func serveStatementSend(re *core.RequestEvent) error {
 // every try of the delivery failed with a sender error.
 func sendStatement(
 	re *core.RequestEvent, info *core.RequestInfo, sender mailer.FullSender,
-	business statementBusiness, item statementSendItem, tries int,
+	item statementSendItem, tries int,
 ) (record *core.Record, msg string, outage bool) {
 	ctx := re.Request.Context()
 	record, err := reports.FindViewableRecord(re.App, info, statementsCollection, item.ID)
@@ -292,6 +288,12 @@ func sendStatement(
 	data, err := buildStoredStatementData(ctx, re.App, re.Auth, record)
 	if err != nil {
 		log.ErrorContext(ctx, "build a statement to send", "statement", item.ID, "err", err)
+		return nil, msgStatementNotSent, false
+	}
+	// A batch may hold statements of several books, each sent as its own book.
+	business, err := loadStatementBusiness(re.App, record.GetString(bookField))
+	if err != nil {
+		log.ErrorContext(ctx, "read the business of a statement to send", "statement", item.ID, "err", err)
 		return nil, msgStatementNotSent, false
 	}
 	doc := statementPDFDocument(data)

@@ -233,7 +233,7 @@ func TestBankCategorize_Refusals(t *testing.T) {
 		}},
 		{"a bank date on or before the close date", func(t *testing.T, c *catEnv) built {
 			txn := c.bankTxn(t, catDay, -8647, "for_review")
-			setCloseDate(t, c.app, "2026-09-30")
+			setCloseDate(t, c.app, defaultBookID(t, c.app), "2026-09-30")
 			return built{txn, "categorize", one(c.rent, 8647), nil, wantCatClosed("2026-09-30", catDay), "for_review"}
 		}},
 	}
@@ -575,7 +575,7 @@ func TestBankCategorize_Undo(t *testing.T) {
 		txn := c.bankTxn(t, catDay, -8647, "for_review")
 		cat := c.mustCategorize(t, txn, "categorize", []catLine{{Account: c.rent.Id, Amount: 8647}}, nil)
 		entry := c.entryOf(t, cat)
-		setCloseDate(t, c.app, "2026-09-30")
+		setCloseDate(t, c.app, defaultBookID(t, c.app), "2026-09-30")
 
 		c.send(t, c.users.bookkeeper, http.MethodDelete, collectionURL(catCollection)+"/"+cat.Id, "").
 			requireRefusal(t, wantCatClosed("2026-09-30", catDay))

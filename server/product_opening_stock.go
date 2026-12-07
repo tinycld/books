@@ -67,7 +67,7 @@ func syncOpeningStock(tx core.App, r *core.Record) error {
 	}
 	if qty > 0 {
 		_, err := newSystemAdjustment(tx, systemAdjustment{
-			Kind: adjustmentKindOpening, Date: r.GetString("opening_date"), Actor: actor,
+			Book: r.GetString(bookField), Kind: adjustmentKindOpening, Date: r.GetString("opening_date"), Actor: actor,
 			Source: "books_products", Document: r.Id, Memo: "Opening stock of " + r.GetString("name"),
 			Replaces: replaces,
 			// The default bin of this save: the stored row still holds the
@@ -141,7 +141,7 @@ func recostForCost(tx core.App, r *core.Record) error {
 		return err
 	}
 	products := []string{r.Id}
-	if err := recomputeStock(tx, products); err != nil {
+	if err := recomputeStock(tx, r.GetString(bookField), products); err != nil {
 		return err
 	}
 	if err := recostDrifted(tx, productActor(r), todayUTC(time.Now()), products); err != nil {

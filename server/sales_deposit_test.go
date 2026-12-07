@@ -13,7 +13,7 @@ import (
 
 func setSalesDepositAccount(t testing.TB, app core.App, accountID string) {
 	t.Helper()
-	s := reload(t, app, "books_settings", settingsID)
+	s := mainSettings(t, app)
 	s.Set("sales_deposit_account", accountID)
 	if err := app.Save(s); err != nil {
 		t.Fatalf("set Sales deposited to %q: %v", accountID, err)
@@ -177,7 +177,7 @@ func TestIsDepositAccount(t *testing.T) {
 
 func TestSalesDepositAccount_ReadsTheSetting(t *testing.T) {
 	re := newReceiptEnv(t)
-	got, err := salesDepositAccount(re.app)
+	got, err := salesDepositAccount(re.app, defaultBookID(t, re.app))
 	if err != nil {
 		t.Fatalf("salesDepositAccount: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestSalesDepositAccount_ReadsTheSetting(t *testing.T) {
 		t.Errorf("salesDepositAccount with the field empty = %q, want \"\" (Ask)", got)
 	}
 	setSalesDepositAccount(t, re.app, re.undeposited.Id)
-	got, err = salesDepositAccount(re.app)
+	got, err = salesDepositAccount(re.app, defaultBookID(t, re.app))
 	if err != nil {
 		t.Fatalf("salesDepositAccount: %v", err)
 	}
