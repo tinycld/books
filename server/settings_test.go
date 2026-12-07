@@ -163,19 +163,20 @@ func TestOverride_ActiveOverrideIsTheNewestUnexpired(t *testing.T) {
 	app := newGuardedApp(t)
 	user := mkUser(t, app, "member")
 	now := time.Now()
-	if got, err := activeOverride(app, user.Id, now); err != nil || got != nil {
+	book := defaultBookID(t, app)
+	if got, err := activeOverride(app, user.Id, book, now); err != nil || got != nil {
 		t.Fatalf("no override: %v, %v", got, err)
 	}
 	saveRecord(t, app, "books_close_overrides", map[string]any{"user": user.Id, "reason": "First", "expires_at": now.Add(time.Hour)})
 	later := saveRecord(t, app, "books_close_overrides", map[string]any{"user": user.Id, "reason": "Second", "expires_at": now.Add(2 * time.Hour)})
-	got, err := activeOverride(app, user.Id, now)
+	got, err := activeOverride(app, user.Id, book, now)
 	if err != nil || got == nil || got.Id != later.Id {
 		t.Fatalf("activeOverride = %v, %v; want %s", got, err, later.Id)
 	}
-	if got, _ := activeOverride(app, user.Id, now.Add(3*time.Hour)); got != nil {
+	if got, _ := activeOverride(app, user.Id, book, now.Add(3*time.Hour)); got != nil {
 		t.Fatal("an expired override was active")
 	}
-	if got, _ := activeOverride(app, "", now); got != nil {
+	if got, _ := activeOverride(app, "", book, now); got != nil {
 		t.Fatal("an empty user had an override")
 	}
 }

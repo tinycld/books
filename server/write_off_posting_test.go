@@ -229,7 +229,7 @@ func TestWriteOffPost_HonorsTheCloseDate(t *testing.T) {
 		we := newWriteOffEnv(t)
 		inv := we.postedInvoice(t, 50000)
 		setCloseDate(t, we.app, defaultBookID(t, we.app), writeOffDay)
-		ov := grantOverride(t, we.app, we.users.bookkeeper, time.Now().Add(time.Hour))
+		ov := grantOverride(t, we.app, defaultBookID(t, we.app), we.users.bookkeeper, time.Now().Add(time.Hour))
 		wo := we.mkWriteOff(t, inv, nil)
 		if got := wo.GetString("close_override"); got != ov.Id {
 			t.Errorf("write-off close_override = %q, want the override %s", got, ov.Id)

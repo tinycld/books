@@ -249,7 +249,7 @@ func TestAutoReverse_WaitsWhileReadOnly(t *testing.T) {
 func TestPost_AutoReverseDateInTheClosedPeriodIsRefused(t *testing.T) {
 	env := newLedgerEnv(t)
 	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-06-30")
-	grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
+	grantOverride(t, env.app, defaultBookID(t, env.app), env.users.bookkeeper, time.Now().Add(time.Hour))
 	e := mkDraft(t, env.app, "2026-06-10", ln{env.rent, 2000, 0}, ln{env.checking, 0, 2000})
 	e.Set("auto_reverse_on", "2026-06-30")
 	if err := env.app.Save(e); err != nil {

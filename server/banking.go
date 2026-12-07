@@ -161,10 +161,12 @@ func checkDisconnect(tx core.App, r *core.Record) error {
 }
 
 // checkBankFileCreate refuses a file whose connection does not exist, and a
-// file whose bytes are already stored anywhere in Books, since importing the
-// same statement twice would post its transactions twice.
+// file whose bytes are already stored in the connection's book, since
+// importing the same statement twice would post its transactions twice.
+// Another book may hold the same statement; its refusal would also name an
+// account of that book.
 func checkBankFileCreate(tx core.App, r *core.Record) error {
-	_, err := tx.FindRecordById("books_bank_connections", r.GetString("connection"))
+	connection, err := tx.FindRecordById("books_bank_connections", r.GetString("connection"))
 	if errors.Is(err, sql.ErrNoRows) {
 		return refuse(msgBankConnectionMissing)
 	}
@@ -175,7 +177,8 @@ func checkBankFileCreate(tx core.App, r *core.Record) error {
 	if hash == "" {
 		return nil
 	}
-	stored, err := tx.FindFirstRecordByData("books_bank_files", "content_hash", hash)
+	stored, err := tx.FindFirstRecordByFilter("books_bank_files", "content_hash = {:hash} && book = {:book}",
+		dbx.Params{"hash": hash, "book": connection.GetString(bookField)})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

@@ -227,9 +227,10 @@ func payablesAccounts(t testing.TB, app core.App) []*core.Record {
 func ensurePayablesIn(t *testing.T, app core.App) *core.Record {
 	t.Helper()
 	var got *core.Record
+	book := defaultBookID(t, app)
 	if err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		got, err = ensurePayables(tx)
+		got, err = ensurePayables(tx, book)
 		return err
 	}); err != nil {
 		t.Fatalf("ensurePayables: %v", err)
@@ -306,8 +307,9 @@ func TestEnsurePayables_CreatesOneWhenTheChartHasNone(t *testing.T) {
 			t.Fatal(err)
 		}
 		rollback := errors.New("roll back")
+		book := defaultBookID(t, app)
 		err = app.RunInTransaction(func(tx core.App) error {
-			created, err := ensurePayables(tx)
+			created, err := ensurePayables(tx, book)
 			if err != nil {
 				return err
 			}
@@ -350,9 +352,10 @@ func TestEnsureUndepositedFunds_ReturnsTheFirstActiveInChartOrder(t *testing.T) 
 	mkAccount(t, app, "Unnumbered funds", "other_current_asset", "undeposited_funds")
 
 	var got *core.Record
+	book := defaultBookID(t, app)
 	err := app.RunInTransaction(func(tx core.App) error {
 		var err error
-		got, err = ensureUndepositedFunds(tx)
+		got, err = ensureUndepositedFunds(tx, book)
 		return err
 	})
 	if err != nil {
@@ -374,9 +377,10 @@ func TestEnsureUndepositedFunds_CreatesOneWhenTheChartHasNone(t *testing.T) {
 	ensure := func(t *testing.T, app core.App) *core.Record {
 		t.Helper()
 		var got *core.Record
+		book := defaultBookID(t, app)
 		if err := app.RunInTransaction(func(tx core.App) error {
 			var err error
-			got, err = ensureUndepositedFunds(tx)
+			got, err = ensureUndepositedFunds(tx, book)
 			return err
 		}); err != nil {
 			t.Fatalf("ensureUndepositedFunds: %v", err)
@@ -416,8 +420,9 @@ func TestEnsureUndepositedFunds_CreatesOneWhenTheChartHasNone(t *testing.T) {
 			t.Fatal(err)
 		}
 		rollback := errors.New("roll back")
+		book := defaultBookID(t, app)
 		err = app.RunInTransaction(func(tx core.App) error {
-			created, err := ensureUndepositedFunds(tx)
+			created, err := ensureUndepositedFunds(tx, book)
 			if err != nil {
 				return err
 			}

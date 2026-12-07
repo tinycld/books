@@ -28,8 +28,8 @@ import (
 // item with none of its own takes: the first in chart order with the detail
 // type inventory. A chart with none gets "Inventory asset", an other current
 // asset numbered 1300 when no account holds that number.
-func ensureInventoryAsset(tx core.App) (*core.Record, error) {
-	return ensureControlAccount(tx, controlAccount{
+func ensureInventoryAsset(tx core.App, bookID string) (*core.Record, error) {
+	return ensureControlAccount(tx, bookID, controlAccount{
 		match: dbx.HashExp{"detail_type": "inventory"},
 		name:  "Inventory asset", typ: "other_current_asset", detailType: "inventory", number: "1300",
 	})
@@ -39,8 +39,8 @@ func ensureInventoryAsset(tx core.App) (*core.Record, error) {
 // Inventory item with none of its own takes: the first Supplies and materials
 // account in chart order (the starter chart's 5000). A chart with none gets
 // "Cost of goods sold", numbered 5000 when no account holds that number.
-func ensureCostOfGoodsSold(tx core.App) (*core.Record, error) {
-	return ensureControlAccount(tx, controlAccount{
+func ensureCostOfGoodsSold(tx core.App, bookID string) (*core.Record, error) {
+	return ensureControlAccount(tx, bookID, controlAccount{
 		match: dbx.HashExp{"type": "cost_of_goods_sold", "detail_type": "supplies_materials"},
 		name:  "Cost of goods sold", typ: "cost_of_goods_sold", detailType: "supplies_materials", number: "5000",
 	})
@@ -50,8 +50,8 @@ func ensureCostOfGoodsSold(tx core.App) (*core.Record, error) {
 // with no account of its own posts against: the first with the detail type
 // inventory_shrinkage. A chart with none gets "Inventory shrinkage", a cost of
 // goods sold account numbered 5100 when no account holds that number.
-func ensureInventoryShrinkage(tx core.App) (*core.Record, error) {
-	return ensureControlAccount(tx, controlAccount{
+func ensureInventoryShrinkage(tx core.App, bookID string) (*core.Record, error) {
+	return ensureControlAccount(tx, bookID, controlAccount{
 		match: dbx.HashExp{"detail_type": "inventory_shrinkage"},
 		name:  "Inventory shrinkage", typ: "cost_of_goods_sold", detailType: "inventory_shrinkage", number: "5100",
 	})
@@ -63,8 +63,8 @@ func ensureInventoryShrinkage(tx core.App) (*core.Record, error) {
 // account holds that number. The name is the one the Opening balances screen
 // gives the account (OPENING_BALANCE_EQUITY_NAME), so the chart shows one name
 // whichever side made it.
-func ensureOpeningBalanceEquity(tx core.App) (*core.Record, error) {
-	return ensureControlAccount(tx, controlAccount{
+func ensureOpeningBalanceEquity(tx core.App, bookID string) (*core.Record, error) {
+	return ensureControlAccount(tx, bookID, controlAccount{
 		match: dbx.HashExp{"detail_type": "opening_balance_equity"},
 		name:  "Opening Balance Equity", typ: "equity", detailType: "opening_balance_equity", number: "3000",
 	})
@@ -77,14 +77,14 @@ func ensureOpeningBalanceEquity(tx core.App) (*core.Record, error) {
 func inventoryAccounts(tx core.App, product *core.Record) (asset, cogs string, err error) {
 	asset, cogs = product.GetString("asset_account"), product.GetString("expense_account")
 	if asset == "" {
-		account, err := ensureInventoryAsset(tx)
+		account, err := ensureInventoryAsset(tx, product.GetString(bookField))
 		if err != nil {
 			return "", "", err
 		}
 		asset = account.Id
 	}
 	if cogs == "" {
-		account, err := ensureCostOfGoodsSold(tx)
+		account, err := ensureCostOfGoodsSold(tx, product.GetString(bookField))
 		if err != nil {
 			return "", "", err
 		}

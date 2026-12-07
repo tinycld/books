@@ -26,11 +26,13 @@ import (
 // and takes its number. Customer (a sales document's) or Vendor (a purchase
 // document's) is named on every line that names no party of its own; the
 // other is empty. CardPayment is the entry's card mark (isCardPayment): only an
-// expense, a bill payment and a vendor refund set it.
+// expense, a bill payment and a vendor refund set it. Book is the document's
+// book, which the entry takes: the entry's document field is text, so the
+// scope hook cannot take the book from it.
 type documentPost struct {
-	DocType, DocumentID, Date, Memo, Actor, Customer, Vendor, Replaces string
-	Lines                                                              []postingLine
-	CardPayment                                                        bool
+	Book, DocType, DocumentID, Date, Memo, Actor, Customer, Vendor, Replaces string
+	Lines                                                                    []postingLine
+	CardPayment                                                              bool
 }
 
 // postingLine is one line of a document's entry: one side is 0. Memo is the
@@ -63,6 +65,7 @@ func postDocument(tx core.App, p documentPost) (*core.Record, error) {
 			return err
 		}
 		entry := core.NewRecord(entries)
+		entry.Set(bookField, p.Book)
 		entry.Set("date", p.Date)
 		entry.Set("status", statusDraft)
 		entry.Set("doc_type", p.DocType)
@@ -176,8 +179,8 @@ func creditLine(account string, amount int64) postingLine {
 // when an inactive one holds the name), numbered 1100 when no account holds
 // that number, as ensureRetainedEarnings gives one retained earnings. It
 // runs inside the posting transaction, so a refused post rolls it back.
-func ensureReceivables(tx core.App) (*core.Record, error) {
-	return ensureControlAccount(tx, controlAccount{
+func ensureReceivables(tx core.App, bookID string) (*core.Record, error) {
+	return ensureControlAccount(tx, bookID, controlAccount{
 		match: dbx.HashExp{"type": "accounts_receivable"},
 		name:  "Accounts receivable", typ: "accounts_receivable", detailType: "accounts_receivable", number: "1100",
 	})
@@ -188,8 +191,8 @@ func ensureReceivables(tx core.App) (*core.Record, error) {
 // "Accounts payable" (or "Accounts payable 2" when an inactive one holds the
 // name), numbered 2000 when no account holds that number. It runs inside the
 // posting transaction, so a refused post rolls it back.
-func ensurePayables(tx core.App) (*core.Record, error) {
-	return ensureControlAccount(tx, controlAccount{
+func ensurePayables(tx core.App, bookID string) (*core.Record, error) {
+	return ensureControlAccount(tx, bookID, controlAccount{
 		match: dbx.HashExp{"type": "accounts_payable"},
 		name:  "Accounts payable", typ: "accounts_payable", detailType: "accounts_payable", number: "2000",
 	})
@@ -222,13 +225,13 @@ type controlAccount struct {
 	name, typ, detailType, number string
 }
 
-// ensureControlAccount returns the first active account that matches a, in
-// chart order (by number, unnumbered last, then id; accounts have no sort
-// key), or creates one in tx: named a.name (a.name 2 when an inactive
-// top-level account keeps the name), numbered a.number when no account holds
-// that number, else unnumbered.
-func ensureControlAccount(tx core.App, a controlAccount) (*core.Record, error) {
-	match := dbx.HashExp{"inactive": false}
+// ensureControlAccount returns the first active account of the book that
+// matches a, in chart order (by number, unnumbered last, then id; accounts
+// have no sort key), or creates one in the book in tx: named a.name (a.name 2
+// when an inactive top-level account of the book keeps the name), numbered
+// a.number when no account of the book holds that number, else unnumbered.
+func ensureControlAccount(tx core.App, bookID string, a controlAccount) (*core.Record, error) {
+	match := dbx.HashExp{"inactive": false, bookField: bookID}
 	for k, v := range a.match {
 		match[k] = v
 	}
@@ -245,15 +248,11 @@ func ensureControlAccount(tx core.App, a controlAccount) (*core.Record, error) {
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("books: read the %s account: %w", label, err)
 	}
-	number := a.number
-	taken, err := tx.CountRecords("books_accounts", dbx.HashExp{"number": number})
+	number, err := freeAccountNumber(tx, bookID, a.number)
 	if err != nil {
-		return nil, fmt.Errorf("books: read account numbers: %w", err)
+		return nil, err
 	}
-	if taken > 0 {
-		number = ""
-	}
-	name, err := freeTopLevelName(tx, a.name)
+	name, err := freeTopLevelName(tx, bookID, a.name)
 	if err != nil {
 		return nil, err
 	}
@@ -262,6 +261,7 @@ func ensureControlAccount(tx core.App, a controlAccount) (*core.Record, error) {
 		return nil, err
 	}
 	r := core.NewRecord(col)
+	r.Set(bookField, bookID)
 	r.Set("name", name)
 	r.Set("type", a.typ)
 	r.Set("detail_type", a.detailType)
@@ -281,8 +281,8 @@ func ensureControlAccount(tx core.App, a controlAccount) (*core.Record, error) {
 // back. Receive payment and bank deposit (later units) call it; no sales
 // receipt path does: a sales receipt posts to its Deposit to account and never
 // creates one.
-func ensureUndepositedFunds(tx core.App) (*core.Record, error) {
-	return ensureControlAccount(tx, controlAccount{
+func ensureUndepositedFunds(tx core.App, bookID string) (*core.Record, error) {
+	return ensureControlAccount(tx, bookID, controlAccount{
 		match: dbx.HashExp{"detail_type": "undeposited_funds"},
 		name:  "Undeposited funds", typ: "other_current_asset", detailType: "undeposited_funds", number: "1200",
 	})

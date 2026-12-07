@@ -293,7 +293,7 @@ func TestInventoryAccounts_OwnAccountsThenTheChart(t *testing.T) {
 func TestEnsureInventoryAccounts_CreateEachOnce(t *testing.T) {
 	env := newLedgerEnv(t)
 	cases := []struct {
-		ensure                        func(tx core.App) (*core.Record, error)
+		ensure                        func(tx core.App, bookID string) (*core.Record, error)
 		name, typ, detailType, number string
 	}{
 		{ensureInventoryAsset, "Inventory asset", "other_current_asset", "inventory", "1300"},
@@ -301,8 +301,9 @@ func TestEnsureInventoryAccounts_CreateEachOnce(t *testing.T) {
 		{ensureInventoryShrinkage, "Inventory shrinkage", "cost_of_goods_sold", "inventory_shrinkage", "5100"},
 		{ensureOpeningBalanceEquity, "Opening Balance Equity", "equity", "opening_balance_equity", "3000"},
 	}
+	book := defaultBookID(t, env.app)
 	for _, tc := range cases {
-		first, err := tc.ensure(env.app)
+		first, err := tc.ensure(env.app, book)
 		if err != nil {
 			t.Fatalf("ensure %s: %v", tc.name, err)
 		}
@@ -310,7 +311,7 @@ func TestEnsureInventoryAccounts_CreateEachOnce(t *testing.T) {
 		if got != [4]string{tc.name, tc.typ, tc.detailType, tc.number} {
 			t.Errorf("account = %v, want %s", got, tc.name)
 		}
-		again, err := tc.ensure(env.app)
+		again, err := tc.ensure(env.app, book)
 		if err != nil || again.Id != first.Id {
 			t.Errorf("the second ensure of %s made another account (err %v)", tc.name, err)
 		}

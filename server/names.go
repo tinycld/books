@@ -35,7 +35,8 @@ func cherokeeUpper(s string) string {
 }
 
 // nameKeyTaken reports whether a row of collection other than id already
-// holds key as its name_key, inside scope when scope is not empty.
+// holds key as its name_key, inside scope when scope is not empty. Every
+// caller's scope names the row's book: a name is taken only inside its book.
 func nameKeyTaken(app core.App, collection, key, id string, scope dbx.HashExp) (bool, error) {
 	exprs := []dbx.Expression{dbx.HashExp{"name_key": key}, dbx.Not(dbx.HashExp{"id": id})}
 	if len(scope) > 0 {

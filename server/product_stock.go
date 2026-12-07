@@ -121,14 +121,14 @@ func validateDefaultBin(tx core.App, stored, r *core.Record) error {
 func validateInventoryItem(tx core.App, stored, r *core.Record) error {
 	r.Set("purchases", true)
 	if r.GetString("asset_account") == "" {
-		account, err := ensureInventoryAsset(tx)
+		account, err := ensureInventoryAsset(tx, r.GetString(bookField))
 		if err != nil {
 			return err
 		}
 		r.Set("asset_account", account.Id)
 	}
 	if r.GetString("expense_account") == "" {
-		account, err := ensureCostOfGoodsSold(tx)
+		account, err := ensureCostOfGoodsSold(tx, r.GetString(bookField))
 		if err != nil {
 			return err
 		}

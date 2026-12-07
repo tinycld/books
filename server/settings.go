@@ -9,6 +9,9 @@ import (
 )
 
 type settings struct {
+	// Book is the book the settings belong to, so a rule that reads them
+	// (closeOverrideFor) reads that book's rows too.
+	Book                 string
 	CloseDate            string
 	FiscalYearStartMonth int
 	Currency             string
@@ -30,6 +33,7 @@ func loadSettings(app core.App, bookID string) (settings, error) {
 		return settings{}, err
 	}
 	return settings{
+		Book:                 bookID,
 		CloseDate:            r.GetString("close_date"),
 		FiscalYearStartMonth: r.GetInt("fiscal_year_start_month"),
 		Currency:             r.GetString("currency"),

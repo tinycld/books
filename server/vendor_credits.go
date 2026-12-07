@@ -103,7 +103,7 @@ var vendorCreditKind = salesDocKind{
 		if kept, err := correctionControlAccount(tx, vendorCreditsCollection, doc, vendorCreditPayableOf); err != nil || kept != "" {
 			return kept, err
 		}
-		payable, err := ensurePayables(tx)
+		payable, err := ensurePayables(tx, doc.GetString(bookField))
 		if err != nil {
 			return "", err
 		}

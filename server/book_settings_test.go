@@ -42,7 +42,8 @@ func mkDraftIn(t testing.TB, env *ledgerEnv, bookID, day string) *core.Record {
 }
 
 func TestBookSettings_EachBookNumbersOnItsOwn(t *testing.T) {
-	env := newLedgerEnv(t)
+	ie := newInvoiceEnv(t)
+	env := ie.ledgerEnv
 	a := defaultBookID(t, env.app)
 	b := mkBookWithSettings(t, env.app, "Second", "second", "bookkeeper").Id
 	poster := env.users.bookkeeper.Id
@@ -51,17 +52,10 @@ func TestBookSettings_EachBookNumbersOnItsOwn(t *testing.T) {
 	if entryA.GetString("number") != "1" || entryB.GetString("number") != "1" {
 		t.Fatalf("journal numbers A=%q B=%q, want 1 each", entryA.GetString("number"), entryB.GetString("number"))
 	}
-	for _, book := range []string{a, b} {
-		err := env.app.RunInTransaction(func(tx core.App) error {
-			_, number, err := allocateNumber(tx, book, docTypeInvoice)
-			if err == nil && number != "1001" {
-				t.Errorf("first invoice number of book %s = %q, want 1001", book, number)
-			}
-			return err
-		})
-		if err != nil {
-			t.Fatalf("allocate an invoice number in %s: %v", book, err)
-		}
+	invA := postServiceInvoiceIn(t, ie, a, "A")
+	invB := postServiceInvoiceIn(t, ie, b, "B")
+	if invA.GetString("number") != "1001" || invB.GetString("number") != "1001" {
+		t.Errorf("invoice numbers A=%q B=%q, want 1001 each", invA.GetString("number"), invB.GetString("number"))
 	}
 }
 

@@ -58,12 +58,13 @@ func postPayment(tx core.App, p *core.Record, now time.Time) error {
 	if applied > amount {
 		return refuse(msgPaymentOverApplied, formatMoney(applied, currency), formatMoney(amount, currency))
 	}
-	credits, err := paymentCredits(tx, receivables, amount-applied)
+	credits, err := paymentCredits(tx, p.GetString(bookField), receivables, amount-applied)
 	if err != nil {
 		return err
 	}
 	actor := p.GetString("posted_by")
 	post := documentPost{
+		Book:       p.GetString(bookField),
 		DocType:    docTypePayment,
 		DocumentID: p.Id,
 		Date:       p.GetString("date"),
@@ -134,7 +135,7 @@ func settlePaymentDeposit(tx core.App, p *core.Record) error {
 	if id := p.GetString("deposit_to"); id != "" {
 		return checkDepositAccount(tx, id)
 	}
-	undeposited, err := ensureUndepositedFunds(tx)
+	undeposited, err := ensureUndepositedFunds(tx, p.GetString(bookField))
 	if err != nil {
 		return err
 	}
@@ -183,16 +184,16 @@ func checkPaymentApplications(tx core.App, p *core.Record) (int64, *chartSums, e
 // amount on the Accounts receivable account its invoice's entry debited,
 // summed per account, in chart order, as a bill payment's debits follow its
 // bills. The unapplied part names no invoice, so it goes on the first
-// receivable of the chart (created when the chart has none), added to that
-// account's line when an invoice is open on it. The line that holds it is
+// receivable of the book's chart (created when the chart has none), added to
+// that account's line when an invoice is open on it. The line that holds it is
 // always the last one: the stored receivable rows read the payment's credited
 // from the last Accounts receivable line (receivableLinesSQL).
-func paymentCredits(tx core.App, receivables *chartSums, unapplied int64) ([]postingLine, error) {
+func paymentCredits(tx core.App, bookID string, receivables *chartSums, unapplied int64) ([]postingLine, error) {
 	credits := receivables.lines(creditLine)
 	if unapplied == 0 {
 		return credits, nil
 	}
-	receivable, err := ensureReceivables(tx)
+	receivable, err := ensureReceivables(tx, bookID)
 	if err != nil {
 		return nil, err
 	}

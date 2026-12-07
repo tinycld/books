@@ -48,14 +48,15 @@ func registerCloseOverrideHooks(app core.App) {
 	})
 }
 
-// activeOverride returns the user's newest unexpired override, or nil.
-func activeOverride(app core.App, userID string, now time.Time) (*core.Record, error) {
+// activeOverride returns the user's newest unexpired override in the book, or
+// nil: an override opens only its own book's closed period.
+func activeOverride(app core.App, userID, bookID string, now time.Time) (*core.Record, error) {
 	if userID == "" {
 		return nil, nil
 	}
 	rows, err := app.FindRecordsByFilter("books_close_overrides",
-		"user = {:user} && expires_at > {:now}", "-expires_at", 1, 0,
-		dbx.Params{"user": userID, "now": now.UTC().Format(types.DefaultDateLayout)})
+		"user = {:user} && book = {:book} && expires_at > {:now}", "-expires_at", 1, 0,
+		dbx.Params{"user": userID, "book": bookID, "now": now.UTC().Format(types.DefaultDateLayout)})
 	if err != nil {
 		return nil, fmt.Errorf("books: read close-date overrides: %w", err)
 	}

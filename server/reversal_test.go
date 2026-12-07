@@ -124,7 +124,7 @@ func TestVoid_ClosedPeriodNeedsAnOverride(t *testing.T) {
 	if s := reload(t, env.app, "books_journal_entries", sale.Id).GetString("status"); s != statusPosted {
 		t.Fatalf("a refused void left status %s", s)
 	}
-	ov := grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
+	ov := grantOverride(t, env.app, defaultBookID(t, env.app), env.users.bookkeeper, time.Now().Add(time.Hour))
 	if err := setStatus(env.app, sale.Id, statusVoid, env.users.bookkeeper.Id); err != nil {
 		t.Fatalf("void with override: %v", err)
 	}
@@ -332,7 +332,7 @@ func TestEdit_ClosedPeriodChecksTheOriginalDate(t *testing.T) {
 	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
 	draft := correctionDraft(t, env, original, "2026-04-02", 5500)
 	requireRefused(t, setStatus(env.app, draft.Id, statusPosted, env.users.bookkeeper.Id), "closed through 2026-03-31")
-	grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
+	grantOverride(t, env.app, defaultBookID(t, env.app), env.users.bookkeeper, time.Now().Add(time.Hour))
 	mustPost(t, env.app, draft.Id, env.users.bookkeeper.Id)
 	requireNoDrift(t, env.app)
 }

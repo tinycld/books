@@ -269,7 +269,7 @@ func newBinStockEnv(t *testing.T) *binStockEnv {
 	bindHostsByKey(t, app, invoiceKind.HostKey, billKind.HostKey)
 	re := receiptEnvOn(t, app)
 	setCostingMethod(t, app, costingFIFO)
-	if _, err := ensurePayables(app); err != nil {
+	if _, err := ensurePayables(app, defaultBookID(t, app)); err != nil {
 		t.Fatalf("make Accounts payable: %v", err)
 	}
 	// The stock accounts the items take.

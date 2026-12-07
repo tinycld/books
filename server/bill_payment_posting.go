@@ -63,6 +63,7 @@ func postBillPayment(tx core.App, p *core.Record, now time.Time) error {
 	}
 	actor := p.GetString("posted_by")
 	post := documentPost{
+		Book:       p.GetString(bookField),
 		DocType:    docTypeBillPayment,
 		DocumentID: p.Id,
 		Date:       p.GetString("date"),

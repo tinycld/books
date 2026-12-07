@@ -227,7 +227,7 @@ func TestWriteOff_CreateRunsEveryCase(t *testing.T) {
 				setCloseDate(t, we.app, defaultBookID(t, we.app), c.CloseDate)
 			}
 			if c.HasOverride {
-				grantOverride(t, we.app, we.users.bookkeeper, time.Now().Add(time.Hour))
+				grantOverride(t, we.app, defaultBookID(t, we.app), we.users.bookkeeper, time.Now().Add(time.Hour))
 			}
 			r, err := we.newWriteOff(inv, map[string]any{
 				"date": c.Date, "account": we.accountOf(t, c.Account), "amount": 50000,

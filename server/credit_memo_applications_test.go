@@ -353,7 +353,7 @@ func TestCreditMemoApplication_DeleteOnTheCloseDate(t *testing.T) {
 	requireInvoiceBalance(t, me.app, inv, 25000)
 	requireMemo(t, me.app, memo, 10000, 15000)
 
-	grantOverride(t, me.app, me.users.bookkeeper, time.Now().Add(time.Hour))
+	grantOverride(t, me.app, defaultBookID(t, me.app), me.users.bookkeeper, time.Now().Add(time.Hour))
 	me.remove(t, application)
 	requireMemoApplicationCount(t, me.app, 0)
 	requireInvoiceBalance(t, me.app, inv, 40000)

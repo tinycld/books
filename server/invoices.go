@@ -109,7 +109,7 @@ var invoiceKind = salesDocKind{
 		if kept, err := correctionControlAccount(tx, "books_invoices", doc, invoiceReceivable); err != nil || kept != "" {
 			return kept, err
 		}
-		receivable, err := ensureReceivables(tx)
+		receivable, err := ensureReceivables(tx, doc.GetString(bookField))
 		if err != nil {
 			return "", err
 		}

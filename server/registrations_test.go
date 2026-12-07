@@ -951,8 +951,8 @@ func newOffboardCase(t testing.TB, app core.App, leaver, stayer *core.Record) of
 	return offboardCase{
 		leaver:   leaver,
 		stayer:   stayer,
-		leaverOv: grantOverride(t, app, leaver, expires),
-		stayerOv: grantOverride(t, app, stayer, expires),
+		leaverOv: grantOverride(t, app, defaultBookID(t, app), leaver, expires),
+		stayerOv: grantOverride(t, app, defaultBookID(t, app), stayer, expires),
 	}
 }
 

@@ -411,7 +411,7 @@ func TestVendorCreditApplication_RefusesABadDate(t *testing.T) {
 
 	// The ledger's close-date rule: a writer who holds an unexpired override
 	// applies on the close date, and the application records that override.
-	override := grantOverride(t, ae.app, ae.users.bookkeeper, time.Now().Add(time.Hour))
+	override := grantOverride(t, ae.app, defaultBookID(t, ae.app), ae.users.bookkeeper, time.Now().Add(time.Hour))
 	application := ae.apply(t, ae.credit, ae.large, 1000, applyDay)
 	requireApplicationNames(t, ae.app, application, "close_override", override.Id)
 	ae.requireOpen(t, 4000, 3000, 9000)
@@ -435,8 +435,8 @@ func TestVendorCreditApplication_RulesRefuseAppliedByAndAReader(t *testing.T) {
 	// close_override is server-written: a client value naming another user's
 	// override is refused by the rule or replaced by the writer's own override.
 	setCloseDate(t, ae.app, defaultBookID(t, ae.app), applyDay)
-	own := grantOverride(t, ae.app, ae.users.bookkeeper, time.Now().Add(time.Hour))
-	others := grantOverride(t, ae.app, ae.users.admin, time.Now().Add(time.Hour))
+	own := grantOverride(t, ae.app, defaultBookID(t, ae.app), ae.users.bookkeeper, time.Now().Add(time.Hour))
+	others := grantOverride(t, ae.app, defaultBookID(t, ae.app), ae.users.admin, time.Now().Add(time.Hour))
 	body = applicationBody(ae.credit, ae.large, 1000, applyDay)
 	body["close_override"] = others.Id
 	a := ae.applyBodyAs(t, ae.users.bookkeeper, body)
@@ -529,7 +529,7 @@ func TestVendorCreditApplication_DeleteOnOrBeforeTheCloseDateIsRefused(t *testin
 
 	// The ledger's close-date rule: a writer who holds an unexpired override
 	// removes it, and both balances go back up.
-	grantOverride(t, ae.app, ae.users.bookkeeper, time.Now().Add(time.Hour))
+	grantOverride(t, ae.app, defaultBookID(t, ae.app), ae.users.bookkeeper, time.Now().Add(time.Hour))
 	if a := ae.removeAs(t, ae.users.bookkeeper, application); a.status != http.StatusNoContent {
 		t.Fatalf("a delete by a writer with an override answered %d, want 204; body: %s", a.status, a.body)
 	}

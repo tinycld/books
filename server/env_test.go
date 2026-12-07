@@ -376,10 +376,10 @@ func setCloseDate(t testing.TB, app core.App, bookID, day string) {
 	}
 }
 
-func grantOverride(t testing.TB, app core.App, user *core.Record, expires time.Time) *core.Record {
+func grantOverride(t testing.TB, app core.App, bookID string, user *core.Record, expires time.Time) *core.Record {
 	t.Helper()
 	return saveRecord(t, app, "books_close_overrides", map[string]any{
-		"user": user.Id, "reason": "Year-end adjustment", "expires_at": expires,
+		"book": bookID, "user": user.Id, "reason": "Year-end adjustment", "expires_at": expires,
 	})
 }
 

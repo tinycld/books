@@ -26,7 +26,7 @@ func newBuyStockEnv(t *testing.T, method string) *buyStockEnv {
 	bindHostsByKey(t, env.app, billKind.HostKey, expenseKind.HostKey, vendorCreditHostKey)
 	setCostingMethod(t, env.app, method)
 	e := &buyStockEnv{expenseEnv: expenseEnvOn(t, env), stock: stockEnvOn(t, env)}
-	payables, err := ensurePayables(env.app)
+	payables, err := ensurePayables(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatalf("make Accounts payable: %v", err)
 	}

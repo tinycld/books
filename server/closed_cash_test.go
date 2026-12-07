@@ -81,7 +81,7 @@ func TestInvoiceCorrection_ClosedMonthCashNeedsAnOverride(t *testing.T) {
 	}
 	requireNoCashDrift(t, b.app)
 
-	grantOverride(t, b.app, b.docs.users.bookkeeper, time.Now().Add(time.Hour))
+	grantOverride(t, b.app, defaultBookID(t, b.app), b.docs.users.bookkeeper, time.Now().Add(time.Hour))
 	mustPostInvoice(t, b.app, draft.Id, b.docs.users.bookkeeper.Id)
 	if got := closedCashOf(t, b.app, otherIncome, "2026-06-30"); got != -10000 {
 		t.Errorf("with an override June income on the new account = %d, want -10000", got)
@@ -153,7 +153,7 @@ func TestBillCorrection_ClosedMonthCashNeedsAnOverride(t *testing.T) {
 		t.Errorf("after the refusal June expense on the old account = %d, want 10000", got)
 	}
 
-	grantOverride(t, bp.app, bp.users.bookkeeper, time.Now().Add(time.Hour))
+	grantOverride(t, bp.app, defaultBookID(t, bp.app), bp.users.bookkeeper, time.Now().Add(time.Hour))
 	mustPostBill(t, bp.app, draft.Id, actor)
 	if got := closedCashOf(t, bp.app, office, "2026-06-30"); got != 10000 {
 		t.Errorf("with an override June expense on the new account = %d, want 10000", got)

@@ -117,7 +117,7 @@ func TestInventoryAdjustment_ADraftIsEditedAndDeleted(t *testing.T) {
 
 func TestInventoryAdjustment_CreateGuards(t *testing.T) {
 	se := newAdjustmentEnv(t)
-	receivables, err := ensureReceivables(se.app)
+	receivables, err := ensureReceivables(se.app, defaultBookID(t, se.app))
 	if err != nil {
 		t.Fatal(err)
 	}

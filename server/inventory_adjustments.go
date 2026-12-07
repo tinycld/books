@@ -288,6 +288,7 @@ func postAdjustmentReplacing(tx core.App, r *core.Record, replaces string, now t
 		r.Set("sequence", seq)
 	} else {
 		entry, err := postDocument(tx, documentPost{
+			Book:    r.GetString(bookField),
 			DocType: docTypeInventoryAdjustment, DocumentID: r.Id, Date: r.GetString("date"),
 			Memo: r.GetString("memo"), Actor: actor, Lines: posting,
 		})
@@ -388,7 +389,7 @@ func adjustmentAccount(tx core.App, r *core.Record) (string, error) {
 	if r.GetString("kind") == adjustmentKindOpening {
 		ensure = ensureOpeningBalanceEquity
 	}
-	account, err := ensure(tx)
+	account, err := ensure(tx, r.GetString(bookField))
 	if err != nil {
 		return "", err
 	}
