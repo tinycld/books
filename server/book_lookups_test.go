@@ -19,7 +19,7 @@ import (
 // hook no longer fills one.
 func secondBook(t testing.TB, app core.App) (a, b string) {
 	t.Helper()
-	return defaultBookID(t, app), mkBookWithSettings(t, app, "Second", "second", "bookkeeper").Id
+	return defaultBookID(t, app), mkBook(t, app, "Second", "second", "bookkeeper").Id
 }
 
 // postServiceInvoiceIn posts an invoice of one untaxed service in a book, with

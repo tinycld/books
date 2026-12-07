@@ -136,7 +136,7 @@ func TestBookAccess_RowsAndViewsStayInTheirBook(t *testing.T) {
 			registerSalesDocGuards(app, invoiceKind)
 			bindInvoiceHost(t, app)
 			a := defaultBookID(t, app)
-			b := mkBookWithSettings(t, app, "Second", "second", "none")
+			b := mkBook(t, app, "Second", "second", "none")
 			user := mkUser(t, app, "member")
 			// A post that touches income makes the install's one retained
 			// earnings account when there is none, a row with no link to pick

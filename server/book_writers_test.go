@@ -40,6 +40,12 @@ func copyToSecondBook(t testing.TB, app core.App) bookCopy {
 	t.Helper()
 	c := bookCopy{from: defaultBookID(t, app), ids: map[string]string{}}
 	c.book = mkBook(t, app, "Second", "second", "bookkeeper").Id
+	// B takes A's settings and sequences in place of the new book's.
+	for _, table := range bookStartRows {
+		if _, err := app.DB().Delete(table, dbx.HashExp{bookField: c.book}).Execute(); err != nil {
+			t.Fatalf("empty %s of the second book: %v", table, err)
+		}
+	}
 	rowsOf := map[string][]dbx.NullStringMap{}
 	for _, table := range bookScopedCollections {
 		var rows []dbx.NullStringMap

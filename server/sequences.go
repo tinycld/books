@@ -38,6 +38,10 @@ func registerSequenceGuard(app core.App) {
 		})
 	})
 	app.OnRecordDelete("books_doc_sequences").BindFunc(func(e *core.RecordEvent) error {
+		// A book's delete removes its sequences with it (book_lifecycle.go).
+		if isBookDrop(e.App, e.Record) {
+			return e.Next()
+		}
 		return refuse("A number sequence cannot be deleted.")
 	})
 }

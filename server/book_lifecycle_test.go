@@ -1,0 +1,281 @@
+package books
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/http"
+	"testing"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
+	"github.com/pocketbase/dbx"
+)
+
+const booksRecordsURL = "/api/collections/books_books/records"
+
+// bookBySlug is the book with slug, or nil when there is none.
+func bookBySlug(t testing.TB, app core.App, slug string) *core.Record {
+	t.Helper()
+	r, err := app.FindFirstRecordByData("books_books", "slug", slug)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		t.Fatalf("find book %q: %v", slug, err)
+	}
+	return r
+}
+
+func TestBookLifecycle_ABooksAdminCreatesABookWithSettingsAndSequences(t *testing.T) {
+	app := newBooksApp(t)
+	admin := mkUser(t, app, "member")
+	makeBooksAdmin(t, app, admin)
+	apiReq{
+		method: http.MethodPost,
+		url:    booksRecordsURL,
+		token:  tokenFor(t, admin),
+		body:   `{"name":"Second","slug":"second","default_level":"none"}`,
+		want:   http.StatusOK,
+		after: func(t testing.TB, app *tests.TestApp) {
+			book := bookBySlug(t, app, "second")
+			if book == nil {
+				t.Fatal("no book was made")
+			}
+			settings, err := app.FindAllRecords("books_settings", dbx.HashExp{"book": book.Id})
+			if err != nil || len(settings) != 1 {
+				t.Fatalf("settings rows of the new book = %d (err %v), want 1", len(settings), err)
+			}
+			for field, want := range freshSettings {
+				if got := settings[0].Get(field); fmt.Sprint(got) != fmt.Sprint(want) {
+					t.Errorf("settings %s = %v, want %v", field, got, want)
+				}
+			}
+			seqs, err := app.FindAllRecords("books_doc_sequences", dbx.HashExp{"book": book.Id})
+			if err != nil || len(seqs) != len(freshSequences) || len(seqs) != 18 {
+				t.Fatalf("sequences of the new book = %d (err %v), want 18", len(seqs), err)
+			}
+			byType := map[string]*core.Record{}
+			for _, s := range seqs {
+				byType[s.GetString("doc_type")] = s
+			}
+			for _, want := range freshSequences {
+				got := byType[want.docType]
+				if got == nil {
+					t.Errorf("no %s sequence", want.docType)
+					continue
+				}
+				if got.GetString("prefix") != want.prefix || got.GetInt("next_number") != want.nextNumber {
+					t.Errorf("%s sequence = %q %d, want %q %d", want.docType,
+						got.GetString("prefix"), got.GetInt("next_number"), want.prefix, want.nextNumber)
+				}
+			}
+		},
+	}.run(t, app)
+}
+
+func TestBookLifecycle_OnlyABooksAdminCreatesABook(t *testing.T) {
+	app := newBooksApp(t)
+	bookAdmin := mkUser(t, app, "member")
+	addMember(t, app, defaultBookID(t, app), bookAdmin, "admin")
+	apiReq{
+		method: http.MethodPost,
+		url:    booksRecordsURL,
+		token:  tokenFor(t, bookAdmin),
+		body:   `{"name":"Second","slug":"second","default_level":"none"}`,
+		want:   http.StatusBadRequest,
+		after: func(t testing.TB, app *tests.TestApp) {
+			if bookBySlug(t, app, "second") != nil {
+				t.Fatal("a per-book admin made a book")
+			}
+		},
+	}.run(t, app)
+}
+
+func TestBookLifecycle_ReservedAndBadSlugsAreRefused(t *testing.T) {
+	for _, slug := range []string{"settings", "setup", "index", "Has Space", ""} {
+		t.Run(slug, func(t *testing.T) {
+			app := newBooksApp(t)
+			admin := mkUser(t, app, "member")
+			makeBooksAdmin(t, app, admin)
+			apiReq{
+				method:  http.MethodPost,
+				url:     booksRecordsURL,
+				token:   tokenFor(t, admin),
+				body:    `{"name":"Second","slug":"` + slug + `","default_level":"none"}`,
+				want:    http.StatusBadRequest,
+				content: []string{"Choose another slug."},
+			}.run(t, app)
+		})
+	}
+}
+
+func TestBookLifecycle_TheSlugCannotChange(t *testing.T) {
+	app := newBooksApp(t)
+	admin := mkUser(t, app, "member")
+	makeBooksAdmin(t, app, admin)
+	b := mkBook(t, app, "Second", "second", "none")
+	token := tokenFor(t, admin)
+	apiSeq(t, app,
+		apiReq{method: http.MethodPatch, url: booksRecordsURL + "/" + b.Id, token: token,
+			body: `{"slug":"renamed"}`, want: http.StatusNotFound},
+		apiReq{method: http.MethodPatch, url: booksRecordsURL + "/" + b.Id, token: token,
+			body: `{"name":"Renamed"}`, want: http.StatusOK, content: []string{`"name":"Renamed"`, `"slug":"second"`}},
+	)
+	// Go and a superuser skip the rule; the hook holds for them.
+	b = reload(t, app, "books_books", b.Id)
+	b.Set("slug", "renamed")
+	requireRefused(t, app.Save(b), "A book's slug cannot change.")
+}
+
+func TestBookLifecycle_AnArchivedBookIsReadOnly(t *testing.T) {
+	app := newBooksApp(t)
+	// The default book gives everyone bookkeeper; make it private so the
+	// member's only write access is in B.
+	mustSetFields(t, app, "books_books", defaultBookID(t, app), map[string]any{"default_level": "none"})
+	b := mkBook(t, app, "Second", "second", "none")
+	keeper := mkUser(t, app, "member")
+	addMember(t, app, b.Id, keeper, "bookkeeper")
+	bookAdmin := mkUser(t, app, "member")
+	addMember(t, app, b.Id, bookAdmin, "admin")
+
+	mustSetFields(t, app, "books_books", b.Id, map[string]any{"archived": true})
+	access, err := app.FindFirstRecordByFilter("books_access", "user = {:u} && book = {:b}",
+		dbx.Params{"u": keeper.Id, "b": b.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if access.GetBool("can_write") || !access.GetBool("can_read") || access.GetString("level") != string(LevelReadOnly) {
+		t.Fatalf("archived book: level %q can_read %v can_write %v, want read_only, true, false",
+			access.GetString("level"), access.GetBool("can_read"), access.GetBool("can_write"))
+	}
+	// Go writers gate on levelInBook, which reads the same view.
+	if l := userLevelOf(t, app, keeper, b.Id); l.CanWrite() {
+		t.Errorf("levelInBook in an archived book = %s, want no write", l)
+	}
+	// An admin of the book keeps is_admin, so the book can be unarchived and
+	// its members managed, but writes nothing.
+	adminRow, err := app.FindFirstRecordByFilter("books_access", "user = {:u} && book = {:b}",
+		dbx.Params{"u": bookAdmin.Id, "b": b.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !adminRow.GetBool("is_admin") || adminRow.GetBool("can_write") {
+		t.Errorf("archived book admin: is_admin %v can_write %v, want true, false",
+			adminRow.GetBool("is_admin"), adminRow.GetBool("can_write"))
+	}
+
+	token := tokenFor(t, keeper)
+	vendorBody := `{"book":"` + b.Id + `","display_name":"Archived Vendor","code":"ARCH"}`
+	apiSeq(t, app,
+		apiReq{method: http.MethodPost, url: "/api/collections/books_vendors/records", token: token,
+			body: vendorBody, want: http.StatusBadRequest},
+		apiReq{method: http.MethodGet, url: "/api/collections/books_vendors/records?filter=" + urlQuery("book='"+b.Id+"'"),
+			token: token, want: http.StatusOK},
+	)
+	if n := countIn(t, app, "books_vendors", b.Id); n != 0 {
+		t.Fatalf("%d vendors in the archived book, want 0", n)
+	}
+
+	mustSetFields(t, app, "books_books", b.Id, map[string]any{"archived": false})
+	if l := userLevelOf(t, app, keeper, b.Id); !l.CanWrite() {
+		t.Errorf("levelInBook after unarchive = %s, want write", l)
+	}
+	if _, err := newVendor(app, map[string]any{"book": b.Id, "display_name": "Back Vendor", "code": "BACK"}); err != nil {
+		t.Fatalf("create a vendor after unarchive: %v", err)
+	}
+}
+
+// A Go route that checks write access through levelInBook refuses a member
+// whose only writable book is archived.
+func TestBookLifecycle_AnArchivedBookRefusesAGoWriteRoute(t *testing.T) {
+	app := newBooksApp(t)
+	mustSetFields(t, app, "books_books", defaultBookID(t, app), map[string]any{"default_level": "none"})
+	b := mkBook(t, app, "Second", "second", "none")
+	keeper := mkUser(t, app, "member")
+	addMember(t, app, b.Id, keeper, "bookkeeper")
+	mustSetFields(t, app, "books_books", b.Id, map[string]any{"archived": true})
+	apiReq{
+		method:  http.MethodPost,
+		url:     "/api/books/statements/preview",
+		token:   tokenFor(t, keeper),
+		body:    `{}`,
+		want:    http.StatusForbidden,
+		content: []string{msgStatementNoAccess},
+		before:  func(e *core.ServeEvent) { bindStatementRoutes(e) },
+	}.run(t, app)
+}
+
+func userLevelOf(t testing.TB, app core.App, user *core.Record, bookID string) Level {
+	t.Helper()
+	l, err := levelInBook(app, user, bookID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func TestBookLifecycle_DeleteOnlyAnEmptyBookAndNeverTheLast(t *testing.T) {
+	app := newBooksApp(t)
+	// The settings and sequence guards refuse a delete; a book's delete
+	// passes them.
+	registerSettingsGuard(app)
+	registerSequenceGuard(app)
+	admin := mkUser(t, app, "member")
+	makeBooksAdmin(t, app, admin)
+	main := defaultBookID(t, app)
+	b := mkBook(t, app, "Second", "second", "none")
+	vendor, err := newVendor(app, map[string]any{"book": b.Id, "display_name": "Kept Vendor", "code": "KEPT"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := mkBook(t, app, "Third", "third", "none")
+	if countIn(t, app, "books_settings", c.Id) != 1 || countIn(t, app, "books_doc_sequences", c.Id) != 18 {
+		t.Fatal("the new book has no settings or sequences")
+	}
+	token := tokenFor(t, admin)
+	apiSeq(t, app,
+		apiReq{method: http.MethodDelete, url: booksRecordsURL + "/" + b.Id, token: token,
+			want: http.StatusBadRequest, content: []string{"Only an empty book can be deleted."}},
+		apiReq{method: http.MethodDelete, url: booksRecordsURL + "/" + c.Id, token: token, want: http.StatusNoContent},
+		apiReq{method: http.MethodDelete, url: "/api/collections/books_vendors/records/" + vendor.Id, token: token,
+			want: http.StatusNoContent},
+		apiReq{method: http.MethodDelete, url: booksRecordsURL + "/" + b.Id, token: token, want: http.StatusNoContent},
+		apiReq{method: http.MethodDelete, url: booksRecordsURL + "/" + main, token: token,
+			want: http.StatusBadRequest, content: []string{"The last book cannot be deleted."}},
+	)
+	for _, id := range []string{b.Id, c.Id} {
+		for _, col := range []string{"books_settings", "books_doc_sequences"} {
+			if n := countIn(t, app, col, id); n != 0 {
+				t.Errorf("%d %s rows of a deleted book are left", n, col)
+			}
+		}
+	}
+	if bookBySlug(t, app, "main") == nil {
+		t.Fatal("the last book was deleted")
+	}
+}
+
+func TestBookLifecycle_NoneLevelBooksAreNotListedInAccess(t *testing.T) {
+	app := newBooksApp(t)
+	member := mkUser(t, app, "member")
+	b := mkBook(t, app, "Second", "second", "none")
+	apiReq{
+		method: http.MethodGet,
+		url:    "/api/collections/books_access/records",
+		token:  tokenFor(t, member),
+		want:   http.StatusOK,
+		// The one row is the default book's: B, at none, is not listed.
+		content: []string{`"totalItems":1`, `"book":"` + defaultBookID(t, app) + `"`},
+	}.run(t, app)
+	if b.Id == defaultBookID(t, app) {
+		t.Fatal("B is the default book")
+	}
+}
+
+func mustSetFields(t testing.TB, app core.App, collection, id string, fields map[string]any) {
+	t.Helper()
+	if err := setFields(t, app, collection, id, fields); err != nil {
+		t.Fatalf("update %s %s: %v", collection, id, err)
+	}
+}

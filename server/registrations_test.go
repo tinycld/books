@@ -1052,6 +1052,7 @@ func TestRegister_BindsEachPartOnce(t *testing.T) {
 
 	parts := newBareBooksApp(t)
 	registerBookScope(parts)
+	registerBookLifecycle(parts)
 	registerLedger(parts)
 	registerSalesDocGuards(parts, invoiceKind)
 	registerSalesDocGuards(parts, salesReceiptKind)

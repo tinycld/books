@@ -1858,7 +1858,7 @@ func TestSearch_FindsBillPayments(t *testing.T) {
 func zephyrInTwoBooks(t *testing.T, env *ledgerEnv) *core.Record {
 	t.Helper()
 	main := defaultBookID(t, env.app)
-	other := mkBookWithSettings(t, env.app, "Second Company", "second", "none")
+	other := mkBook(t, env.app, "Second Company", "second", "none")
 	for _, book := range []string{main, other.Id} {
 		mkSearchVendor(t, env, map[string]any{"display_name": "Zephyr Supply", "book": book})
 		bank := saveRecord(t, env.app, "books_accounts", map[string]any{

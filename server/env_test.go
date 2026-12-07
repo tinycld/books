@@ -21,14 +21,16 @@ import (
 )
 
 // newBooksApp returns a database migrated with core's and Books' shipped
-// migrations and only the book scope bound, so a rule test measures the rules
-// alone. The scope is bound because every create rule reads book, and in
-// production it fills book on a request before the rule runs. Tests that need
-// the ledger hooks call registerLedger on it.
+// migrations and only the book scope and the book lifecycle bound, so a rule
+// test measures the rules alone. The scope is bound because every create rule
+// reads book, and in production it fills book on a request before the rule
+// runs; the lifecycle gives each new book its settings and sequences. Tests
+// that need the ledger hooks call registerLedger on it.
 func newBooksApp(t testing.TB) *tests.TestApp {
 	t.Helper()
 	app := newBareBooksApp(t)
 	registerBookScope(app)
+	registerBookLifecycle(app)
 	return app
 }
 
@@ -455,27 +457,11 @@ func defaultBookID(t testing.TB, app core.App) string {
 	return b.Id
 }
 
+// mkBook creates a book. The lifecycle hook gives it the settings row and the
+// number sequences of a new book; an app with that hook unbound gets none.
 func mkBook(t testing.TB, app core.App, name, slug, defaultLevel string) *core.Record {
 	t.Helper()
 	return saveRecord(t, app, "books_books", map[string]any{"name": name, "slug": slug, "default_level": defaultLevel})
-}
-
-// mkBookWithSettings creates a book with the settings row and the number
-// sequences of a new install, as the migrations give the first book.
-func mkBookWithSettings(t testing.TB, app core.App, name, slug, defaultLevel string) *core.Record {
-	t.Helper()
-	book := mkBook(t, app, name, slug, defaultLevel)
-	fields := map[string]any{"book": book.Id}
-	for k, v := range freshSettings {
-		fields[k] = v
-	}
-	saveRecord(t, app, "books_settings", fields)
-	for _, seq := range freshSequences {
-		saveRecord(t, app, "books_doc_sequences", map[string]any{
-			"book": book.Id, "doc_type": seq.docType, "prefix": seq.prefix, "next_number": seq.nextNumber,
-		})
-	}
-	return book
 }
 
 // settingsOf is the settings row of a book.

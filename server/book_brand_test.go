@@ -93,7 +93,7 @@ func TestBookBrand_LogoSizeIsTheStoredLogos(t *testing.T) {
 func TestBookBrand_UsesTheBooksLogoElseTheOrgLogo(t *testing.T) {
 	app := newBooksApp(t)
 	a := defaultBookID(t, app)
-	b := mkBookWithSettings(t, app, "Beta", "beta", "bookkeeper").Id
+	b := mkBook(t, app, "Beta", "beta", "bookkeeper").Id
 	orgLogo := brandPNG(t, color.RGBA{200, 0, 0, 255})
 	bLogo := brandPNG(t, color.RGBA{0, 0, 200, 255})
 	setOrgLogo(t, app, orgLogo)

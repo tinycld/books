@@ -113,7 +113,7 @@ func saveFields(app core.App, collection string, fields map[string]any) error {
 func TestBookScope_ATextLinkToAnotherBookIsRefused(t *testing.T) {
 	app := newScopedApp(t)
 	a := defaultBookID(t, app)
-	b := mkBookWithSettings(t, app, "Second", "second", "none").Id
+	b := mkBook(t, app, "Second", "second", "none").Id
 	for _, c := range textLinkCases {
 		t.Run(c.name, func(t *testing.T) {
 			fields := c.fields(t, app, a, func(table string) string { return bareRow(t, app, table, b) })
@@ -128,7 +128,7 @@ func TestBookScope_ATextLinkToAnotherBookIsRefused(t *testing.T) {
 func TestBookScope_ATextLinkInItsOwnBookSaves(t *testing.T) {
 	app := newScopedApp(t)
 	a := defaultBookID(t, app)
-	mkBookWithSettings(t, app, "Second", "second", "none")
+	mkBook(t, app, "Second", "second", "none")
 	for _, c := range textLinkCases {
 		t.Run(c.name, func(t *testing.T) {
 			fields := c.fields(t, app, a, func(table string) string { return bareRow(t, app, table, a) })
@@ -145,7 +145,7 @@ func TestBookScope_ATextLinkInItsOwnBookSaves(t *testing.T) {
 func TestBookScope_ADanglingTextLinkIsNotCrossBook(t *testing.T) {
 	app := newScopedApp(t)
 	a := defaultBookID(t, app)
-	mkBookWithSettings(t, app, "Second", "second", "none")
+	mkBook(t, app, "Second", "second", "none")
 	for _, c := range textLinkCases {
 		t.Run(c.name, func(t *testing.T) {
 			fields := c.fields(t, app, a, func(string) string { return newRecordID() })
@@ -159,7 +159,7 @@ func TestBookScope_ADanglingTextLinkIsNotCrossBook(t *testing.T) {
 func TestBookScope_ATextLinkChangedToAnotherBookIsRefused(t *testing.T) {
 	app := newScopedApp(t)
 	a := defaultBookID(t, app)
-	b := mkBookWithSettings(t, app, "Second", "second", "none").Id
+	b := mkBook(t, app, "Second", "second", "none").Id
 	entry := saveRecord(t, app, "books_journal_entries", map[string]any{
 		"book": a, "date": "2026-12-01", "status": "draft", "doc_type": "invoice", "origin": "document",
 		"document": bareRow(t, app, "books_invoices", a),
@@ -205,7 +205,7 @@ func slicesClone(links []textLink) []textLink { return append([]textLink(nil), l
 func TestBookScope_ATextLinkTargetOutsideTheListIsAnError(t *testing.T) {
 	app := newScopedApp(t)
 	a := defaultBookID(t, app)
-	mkBookWithSettings(t, app, "Second", "second", "none")
+	mkBook(t, app, "Second", "second", "none")
 	withTextLink(t, func(*core.Record) string { return "users; DROP TABLE books_books" })
 	err := saveFields(app, "books_customers", map[string]any{"book": a, "display_name": "One", "code": "ONE"})
 	if err == nil || !strings.Contains(err.Error(), "not a book-scoped collection") {

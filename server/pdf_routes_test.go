@@ -71,7 +71,7 @@ func TestPDFRoute_SampleIsAPDFForEveryBooksReader(t *testing.T) {
 func TestPDFRoute_SampleNamesItsBook(t *testing.T) {
 	t.Run("two readable books and no book named", func(t *testing.T) {
 		app := newBooksApp(t)
-		mkBookWithSettings(t, app, "Second", "second", "bookkeeper")
+		mkBook(t, app, "Second", "second", "bookkeeper")
 		user := newLevelUsers(t, app).bookkeeper
 		apiReq{
 			method: http.MethodGet, url: "/api/books/pdf/sample", token: tokenFor(t, user),
@@ -80,13 +80,13 @@ func TestPDFRoute_SampleNamesItsBook(t *testing.T) {
 	})
 	t.Run("the book named", func(t *testing.T) {
 		app := newBooksApp(t)
-		b := mkBookWithSettings(t, app, "Second", "second", "bookkeeper").Id
+		b := mkBook(t, app, "Second", "second", "bookkeeper").Id
 		user := newLevelUsers(t, app).bookkeeper
 		pdfReq(t, app, "/api/books/pdf/sample?book="+b, tokenFor(t, user), http.StatusOK)
 	})
 	t.Run("a book the reader cannot read", func(t *testing.T) {
 		app := newBooksApp(t)
-		b := mkBookWithSettings(t, app, "Second", "second", "none").Id
+		b := mkBook(t, app, "Second", "second", "none").Id
 		user := newLevelUsers(t, app).bookkeeper
 		pdfReq(t, app, "/api/books/pdf/sample?book="+b, tokenFor(t, user), http.StatusForbidden)
 	})

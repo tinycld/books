@@ -103,7 +103,7 @@ func twoBookReader(t *testing.T) (app core.App, reader *core.Record, a, b string
 	registerLedger(ta)
 	registerBooksSources(t)
 	a = defaultBookID(t, ta)
-	b = mkBookWithSettings(t, ta, "Second", "second", "none").Id
+	b = mkBook(t, ta, "Second", "second", "none").Id
 	// A post that touches income makes the install's one retained earnings
 	// account when there is none, a row with no link to pick its book by
 	// while there are two books. Give it one up front.

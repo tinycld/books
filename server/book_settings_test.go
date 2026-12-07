@@ -45,7 +45,7 @@ func TestBookSettings_EachBookNumbersOnItsOwn(t *testing.T) {
 	ie := newInvoiceEnv(t)
 	env := ie.ledgerEnv
 	a := defaultBookID(t, env.app)
-	b := mkBookWithSettings(t, env.app, "Second", "second", "bookkeeper").Id
+	b := mkBook(t, env.app, "Second", "second", "bookkeeper").Id
 	poster := env.users.bookkeeper.Id
 	entryA := mustPost(t, env.app, mkDraftIn(t, env, a, "2026-06-15").Id, poster)
 	entryB := mustPost(t, env.app, mkDraftIn(t, env, b, "2026-06-15").Id, poster)
@@ -64,7 +64,7 @@ func TestBookSettings_EachBookNumbersOnItsOwn(t *testing.T) {
 func TestBookSettings_ASequenceGuardReadsItsOwnBook(t *testing.T) {
 	env := newLedgerEnv(t)
 	a := defaultBookID(t, env.app)
-	b := mkBookWithSettings(t, env.app, "Second", "second", "bookkeeper").Id
+	b := mkBook(t, env.app, "Second", "second", "bookkeeper").Id
 	poster := env.users.bookkeeper.Id
 	mustPost(t, env.app, mkDraftIn(t, env, a, "2026-06-15").Id, poster)
 	mustPost(t, env.app, mkDraftIn(t, env, a, "2026-06-16").Id, poster)
@@ -88,7 +88,7 @@ func TestBookSettings_ASequenceGuardReadsItsOwnBook(t *testing.T) {
 func TestBookSettings_EachBookChecksItsOwnCloseDate(t *testing.T) {
 	env := newLedgerEnv(t)
 	a := defaultBookID(t, env.app)
-	b := mkBookWithSettings(t, env.app, "Second", "second", "bookkeeper").Id
+	b := mkBook(t, env.app, "Second", "second", "bookkeeper").Id
 	poster := env.users.bookkeeper.Id
 	setCloseDate(t, env.app, a, "2026-06-30")
 	mustPost(t, env.app, mkDraftIn(t, env, b, "2026-06-15").Id, poster)
@@ -98,7 +98,7 @@ func TestBookSettings_EachBookChecksItsOwnCloseDate(t *testing.T) {
 func TestBookSettings_ANewRowTakesItsBooksCurrency(t *testing.T) {
 	env := newLedgerEnv(t)
 	a := defaultBookID(t, env.app)
-	b := mkBookWithSettings(t, env.app, "Second", "second", "bookkeeper").Id
+	b := mkBook(t, env.app, "Second", "second", "bookkeeper").Id
 	// The settings guard refuses any change of the currency, so the test
 	// writes it past the hooks, as a new book would be made with it.
 	if _, err := env.app.DB().Update("books_settings", dbx.Params{"currency": "EUR"},

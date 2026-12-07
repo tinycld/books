@@ -125,6 +125,9 @@ const AFTER_AUDIT_FIELDS: string[] = [
     '2100000059_books_per_book_lookup_indexes.js',
     // A book's own logo: one file field on the settings row, no collection.
     '2100000060_books_settings_logo.js',
+    // Book lifecycle: two fields on the books, their rules and the access view's
+    // archived cap; no collection.
+    '2100000061_books_books_lifecycle.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

@@ -188,19 +188,29 @@ func TestLevel_Capabilities(t *testing.T) {
 	}
 }
 
-// A member reads only their own level row, even with no Books access, so the
-// client can tell "no access" from "still loading". An admin reads every row,
-// for the Settings screen that manages access.
+// A member reads only their own level rows, and only of the books they can
+// read (2100000061): a user with no access lists none, which the client reads
+// as level none once its query is ready. An admin reads every row, for the
+// Settings screen that manages access.
 func TestBooksAccessRules_MemberSeesOwnRowOnly(t *testing.T) {
 	app := newBooksApp(t)
 	users := newLevelUsers(t, app)
-	apiReq{
-		method:  http.MethodGet,
-		url:     "/api/collections/books_access/records",
-		token:   tokenFor(t, users.none),
-		want:    http.StatusOK,
-		content: []string{`"totalItems":1`, users.none.Id},
-	}.run(t, app)
+	apiSeq(t, app,
+		apiReq{
+			method:  http.MethodGet,
+			url:     "/api/collections/books_access/records",
+			token:   tokenFor(t, users.readOnly),
+			want:    http.StatusOK,
+			content: []string{`"totalItems":1`, users.readOnly.Id},
+		},
+		apiReq{
+			method:  http.MethodGet,
+			url:     "/api/collections/books_access/records",
+			token:   tokenFor(t, users.none),
+			want:    http.StatusOK,
+			content: []string{`"totalItems":0`},
+		},
+	)
 }
 
 func TestBooksAccessRules_AdminSeesEveryRow(t *testing.T) {

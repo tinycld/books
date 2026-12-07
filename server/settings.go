@@ -150,6 +150,10 @@ func registerSettingsGuard(app core.App) {
 		})
 	})
 	app.OnRecordDelete("books_settings").BindFunc(func(e *core.RecordEvent) error {
+		// A book's delete removes its settings with it (book_lifecycle.go).
+		if isBookDrop(e.App, e.Record) {
+			return e.Next()
+		}
 		return refuse("Books settings cannot be deleted.")
 	})
 }
