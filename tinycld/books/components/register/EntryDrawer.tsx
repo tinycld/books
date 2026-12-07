@@ -2,7 +2,6 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import {
-    Drawer,
     DrawerBackdrop,
     DrawerBody,
     DrawerCloseButton,
@@ -19,6 +18,7 @@ import { lineStatusTone } from '../../lib/reconcile-status'
 import { type EntryDetail, entryNumberLabel } from '../../lib/register'
 import { formatDay } from '../../lib/register-range'
 import { useRegisterStore } from '../../stores/register-store'
+import { BookDrawer } from '../book/BookDrawer'
 
 interface Placement {
     isWide: boolean
@@ -236,7 +236,7 @@ export function EntryDrawer({
     const closeColor = useThemeColor('foreground')
     const number = entryNumberLabel(detail?.number ?? '')
     return (
-        <Drawer isOpen={detail !== null} onClose={onClose} {...placementProps(placement)}>
+        <BookDrawer isOpen={detail !== null} onClose={onClose} {...placementProps(placement)}>
             <DrawerBackdrop testID="register-drawer-backdrop" />
             <DrawerContent
                 testID="register-entry-drawer"
@@ -263,6 +263,6 @@ export function EntryDrawer({
                     />
                 </DrawerBody>
             </DrawerContent>
-        </Drawer>
+        </BookDrawer>
     )
 }

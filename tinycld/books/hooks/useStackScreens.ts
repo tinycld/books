@@ -194,24 +194,36 @@ export function useLandOnHref(path: string | null) {
     )
 }
 
-// The Books landing's move to the book `slug` (screens/index.tsx), with useLandOnHref's
-// guard. When the outer stack already holds that book below the landing (a second
-// `/a/books` while the first was landing), it pops back to it instead of replacing, so the
-// outer stack never holds two copies of one book.
+// The Books landing's move to the book `slug` (screens/index.tsx). It replaces the landing
+// in Books' own outer stack with the book's root, which then lands on the dashboard
+// ([bookSlug]/index.tsx). A stack action, not a router call: the router queues its calls
+// and runs them in a transition, so a replace asked for while the landing was shown could
+// run after the person had pressed into another package and pull them back into Books; a
+// stack action changes only Books' own history.
+//
+// When the outer stack already holds that book below the landing (Books' home pressed from
+// inside the book, or a second `/a/books` while the first was landing), it pops back to it
+// instead, so the outer stack never holds two copies of one book, and then shows the book's
+// dashboard, as Books' home always did, with useLandOnHref's guard on that router call.
 export function useLandOnBook(slug: string | null) {
     const navigation = useNavigation()
     const orgHref = useOrgHref()
     const from = useUrl().pathname
     const readCommitted = useReadCommittedUrl()
-    const href = slug ? orgHref(bookPath(slug, 'dashboard')) : null
+    const dashboard = slug ? orgHref(bookPath(slug, 'dashboard')) : null
     useFocusEffect(
         useCallback(() => {
-            const committed = readCommitted()
-            if (!slug || !href || (committed && committed.pathname !== from)) return
+            if (!slug || !dashboard) return
             const state = navigation.getState()
             const count = state ? bookRoutePopCount(state.routes, state.index, slug) : 0
-            if (count > 0) navigation.dispatch(StackActions.pop(count))
-            else router.replace(href)
-        }, [slug, href, from, readCommitted, navigation])
+            if (count === 0) {
+                navigation.dispatch(StackActions.replace('[bookSlug]', { bookSlug: slug }))
+                return
+            }
+            const committed = readCommitted()
+            if (committed && committed.pathname !== from) return
+            navigation.dispatch(StackActions.pop(count))
+            router.dismissTo(dashboard)
+        }, [slug, dashboard, from, readCommitted, navigation])
     )
 }

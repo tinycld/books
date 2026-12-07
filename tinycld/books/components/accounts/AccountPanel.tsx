@@ -1,7 +1,6 @@
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonText, ServerActionButton } from '@tinycld/core/ui/button'
 import {
-    Drawer,
     DrawerBackdrop,
     DrawerBody,
     DrawerCloseButton,
@@ -17,6 +16,7 @@ import { useAccountForm } from '../../hooks/useAccountForm'
 import { type AccountRow, useAccountsQuery } from '../../hooks/useAccountsQuery'
 import { type DrawerPlacementInput, drawerPlacement } from '../../lib/drawer-placement'
 import { type PanelTarget, useAccountsPanelStore } from '../../stores/accounts-panel-store'
+import { BookDrawer } from '../book/BookDrawer'
 import { AccountPanelFields } from './AccountPanelFields'
 
 type Placement = DrawerPlacementInput
@@ -142,7 +142,7 @@ function AccountPanelBody({ target, accounts, isReady, onViewRegister, ...placem
     const { contentClassName, ...drawerProps } = drawerPlacement(placement)
 
     return (
-        <Drawer isOpen onClose={close} {...drawerProps}>
+        <BookDrawer isOpen onClose={close} {...drawerProps}>
             <DrawerBackdrop />
             <DrawerContent testID="account-panel" className={contentClassName}>
                 <DrawerHeader testID="account-panel-header" className="border-b border-border">
@@ -173,7 +173,7 @@ function AccountPanelBody({ target, accounts, isReady, onViewRegister, ...placem
                     onSaveAndNew={saveAndNew}
                 />
             </DrawerContent>
-        </Drawer>
+        </BookDrawer>
     )
 }
 
@@ -182,7 +182,7 @@ function LoadError({ isWide, isTablet }: Placement) {
     const closeColor = useThemeColor('foreground')
     const { contentClassName, ...drawerProps } = drawerPlacement({ isWide, isTablet })
     return (
-        <Drawer isOpen onClose={close} {...drawerProps}>
+        <BookDrawer isOpen onClose={close} {...drawerProps}>
             <DrawerBackdrop />
             <DrawerContent testID="account-panel-error" className={contentClassName}>
                 <DrawerHeader className="border-b border-border">
@@ -202,7 +202,7 @@ function LoadError({ isWide, isTablet }: Placement) {
                     </Button>
                 </DrawerFooter>
             </DrawerContent>
-        </Drawer>
+        </BookDrawer>
     )
 }
 

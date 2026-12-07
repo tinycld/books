@@ -2,7 +2,6 @@ import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonSpinner, ButtonText } from '@tinycld/core/ui/button'
 import {
-    Drawer,
     DrawerBackdrop,
     DrawerBody,
     DrawerCloseButton,
@@ -19,6 +18,7 @@ import { drawerPlacement } from '../../../lib/drawer-placement'
 import { formatMoney } from '../../../lib/money'
 import { isNearEnd, type ScrollMetrics } from '../../../lib/near-end'
 import { formatDay } from '../../../lib/register-range'
+import { BookDrawer } from '../../book/BookDrawer'
 
 type DrawerModel = ReviewDrawerModel
 type Detail = NonNullable<DrawerModel['detail']>
@@ -191,7 +191,7 @@ export function BankTxnDrawer({
     const role = placement.presentation === 'inline' ? 'complementary' : 'dialog'
     const label = drawer.detail?.description || 'Transaction'
     return (
-        <Drawer isOpen={isOpen} onClose={drawer.onClose} {...placement}>
+        <BookDrawer isOpen={isOpen} onClose={drawer.onClose} {...placement}>
             <DrawerBackdrop testID="bank-txn-drawer-backdrop" />
             <DrawerContent
                 testID="bank-txn-drawer"
@@ -215,6 +215,6 @@ export function BankTxnDrawer({
                     </TxnBody>
                 </DrawerBody>
             </DrawerContent>
-        </Drawer>
+        </BookDrawer>
     )
 }
