@@ -227,9 +227,11 @@ const maxDocumentNumber = 40
 // a validated save, so its field checks, its hooks and realtime see it. A
 // document takes its number in its post after its moves are written
 // (postDocument numbers the entry that holds their cost), so the moves get it
-// here. held are records of those moves the caller holds: each is the record
-// saved, so a held record that the post saved before carries the number too
-// when PocketBase sends its realtime update after the commit. A number longer
+// here. Each move is saved as read now, so the save writes no stale column
+// back. held are records of those moves the caller holds: each gets the
+// number set but is not saved, so a held record that the post saved before
+// carries the number too when PocketBase sends its realtime update after the
+// commit. A number longer
 // than the field holds is cut to maxDocumentNumber characters. A replay keeps
 // the number (recomputeProductStock writes only the value columns).
 func stampStockMoveNumbers(tx core.App, source, document, number string, held []*core.Record) error {
@@ -244,7 +246,7 @@ func stampStockMoveNumbers(tx core.App, source, document, number string, held []
 	}
 	for _, m := range moves {
 		if h, ok := byID[m.Id]; ok {
-			m = h
+			h.Set("document_number", stored)
 		}
 		if m.GetString("document_number") == stored {
 			continue

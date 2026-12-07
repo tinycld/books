@@ -712,3 +712,44 @@ func TestOffboard_ReassignsPurchaseOrderStamps(t *testing.T) {
 			after.GetString("created_by"), after.GetString("closed_by"), c.stayer.Id)
 	}
 }
+
+// The offboard's mark lets created_by and closed_by through and nothing else:
+// a save under it that also changes another field is refused, and the order
+// is left as it was.
+func TestOffboard_StampMarkRefusesAnyOtherField(t *testing.T) {
+	app, _ := newRegisteredApp(t)
+	successor := mkUser(t, app, "member")
+	order := mkPO(t, app, mkVendor(t, app, "Office Supply World"), nil)
+	for field, value := range map[string]any{"memo": "changed by the offboard", "ship_to": "Elsewhere"} {
+		err := app.RunInTransaction(func(tx core.App) error {
+			r, err := tx.FindRecordById(purchaseOrdersCollection, order.Id)
+			if err != nil {
+				return err
+			}
+			r.Set("created_by", successor.Id)
+			r.Set(field, value)
+			return saveOrderStamps(tx, r)
+		})
+		if err == nil {
+			t.Errorf("a stamp save that also changes %s went through", field)
+		}
+		after := reload(t, app, purchaseOrdersCollection, order.Id)
+		if after.GetString("created_by") == successor.Id || after.GetString(field) != order.GetString(field) {
+			t.Errorf("after the refused save: created_by %q, %s %q; want both unchanged", after.GetString("created_by"), field, after.GetString(field))
+		}
+	}
+	err := app.RunInTransaction(func(tx core.App) error {
+		r, err := tx.FindRecordById(purchaseOrdersCollection, order.Id)
+		if err != nil {
+			return err
+		}
+		r.Set("created_by", successor.Id)
+		return saveOrderStamps(tx, r)
+	})
+	if err != nil {
+		t.Fatalf("a save of the stamp alone: %v", err)
+	}
+	if got := reload(t, app, purchaseOrdersCollection, order.Id).GetString("created_by"); got != successor.Id {
+		t.Errorf("created_by %q after the stamp save, want %q", got, successor.Id)
+	}
+}
