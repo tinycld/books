@@ -10,8 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/filesystem"
+
+	"tinycld.org/core/quota"
 )
 
 // brandPNG is a small PNG whose one colored pixel tells two logos apart.
@@ -87,6 +90,32 @@ func TestBookBrand_LogoSizeIsTheStoredLogos(t *testing.T) {
 	}
 	if got := settingsOf(t, app, book).GetInt("logo_size"); got != 0 {
 		t.Errorf("logo_size with no logo = %d, want 0", got)
+	}
+}
+
+// A logo counts against the storage quota, bound after the Books hooks as
+// core binds it: an upload that fits what is left is stored, and one over it
+// is refused.
+func TestBookBrand_ALogoCountsAgainstTheStorageQuota(t *testing.T) {
+	app := newBooksApp(t)
+	registerLedger(app)
+	logo := brandPNG(t, color.RGBA{0, 0, 200, 255})
+	// Room for one logo and half of another.
+	if err := quota.Register(&pocketbase.PocketBase{App: app}, quotaSources(), quota.FixedLimits(int64(len(logo)*3/2))); err != nil {
+		t.Fatalf("register the quota: %v", err)
+	}
+	a := defaultBookID(t, app)
+	b := mkBook(t, app, "Second", "second", "none")
+
+	setBookLogo(t, app, a, logo)
+	s := settingsOf(t, app, b.Id)
+	s.Set("logo", logoFile(t, logo))
+	err := app.Save(s)
+	if err == nil || !strings.Contains(err.Error(), "storage limit exceeded") {
+		t.Fatalf("a logo over the quota saved with err = %v, want the quota's refusal", err)
+	}
+	if got := settingsOf(t, app, b.Id); got.GetString("logo") != "" || got.GetInt("logo_size") != 0 {
+		t.Errorf("the refused logo is stored: logo %q, logo_size %d", got.GetString("logo"), got.GetInt("logo_size"))
 	}
 }
 

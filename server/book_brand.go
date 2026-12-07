@@ -12,6 +12,12 @@ import (
 // counts (quota.go), equal to the stored logo's byte count, as the attachment
 // and bank file hooks stamp their size from the upload. Model hooks, so every
 // write (REST, a batch, Go) is stamped and a client's own value never stays.
+//
+// The quota hooks read logo_size in the same OnRecordCreate and
+// OnRecordUpdate chains, so the stamp must run first. It does because hooks
+// run in the order they are bound, and core binds quota.Register after
+// RegisterExtras, which binds these (coreserver/server.go). Bound after the
+// quota, the quota would count the client's value, or 0.
 func registerBookLogoSize(app core.App) {
 	app.OnRecordCreate("books_settings").BindFunc(func(e *core.RecordEvent) error {
 		stampLogoSize(e.Record, 0)
