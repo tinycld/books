@@ -5,6 +5,7 @@ import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type DocumentSendItem, useDocumentSend } from '../tinycld/books/hooks/useDocumentSend'
 import { DOCUMENT_SEND_PATH } from '../tinycld/books/lib/document-send'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksDocumentSends } from '../tinycld/books/types'
 import { arriveFromServer, guardedStore, messageRefusal, seedBooks } from './accounts-form-harness'
 import { silenceLog } from './silence-log'
@@ -50,6 +51,7 @@ function sendRow(id: string, document: string): BooksDocumentSends & Record<stri
         collectionId: 'pbc_document_sends',
         collectionName: 'books_document_sends',
         id,
+        book: FIXTURE_BOOK_ID,
         doc_type: 'invoice',
         document,
         number: '1004',

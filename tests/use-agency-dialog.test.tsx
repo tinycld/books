@@ -6,6 +6,7 @@ import type { FieldValues, UseFormGetFieldState } from 'react-hook-form'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAgencyDialog } from '../tinycld/books/hooks/useAgencyDialog'
 import { useFormAccounts } from '../tinycld/books/hooks/useFormAccounts'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { useTaxesStore } from '../tinycld/books/stores/taxes-store'
 import type { BooksAccounts, BooksTaxAgencies } from '../tinycld/books/types'
 import {
@@ -209,6 +210,7 @@ describe('useAgencyDialog accounts load', () => {
 
 const COLORADO: BooksTaxAgencies = {
     id: 'agency-colorado',
+    book: FIXTURE_BOOK_ID,
     name: 'Colorado Department of Revenue',
     account: 'acc-2200',
     inactive: false,

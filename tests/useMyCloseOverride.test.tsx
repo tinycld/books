@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useMyCloseOverride } from '../tinycld/books/hooks/useMyCloseOverride'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksCloseOverrides } from '../tinycld/books/types'
 import { ME, overridesStore, seedBooks } from './accounts-form-harness'
 import { expectLiveQueryError } from './silence-log'
@@ -23,6 +24,7 @@ function pbTime(ms: number) {
 function override(id: string, user: string, expiresMs: number): BooksCloseOverrides {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         user,
         reason: `reason ${id}`,
         expires_at: pbTime(expiresMs),

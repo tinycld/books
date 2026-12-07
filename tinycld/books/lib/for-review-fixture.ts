@@ -5,6 +5,7 @@
 // money in is positive. Accounts are the seeded e2e book's (lib/seed-accounts.ts), by number.
 import type { BooksBankFiles, BooksBankImports, BooksBankTransactions } from '../types'
 import { BANK_CURRENCY, BANK_USERS } from './bank-connection-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 export const REVIEW_CURRENCY = BANK_CURRENCY
 
@@ -80,6 +81,7 @@ function file(
     n: number
 ): BooksBankFiles {
     return {
+        book: FIXTURE_BOOK_ID,
         file: `${seed.id}.bin`,
         content_hash: contentHash(n),
         statement_balance: 0,
@@ -228,6 +230,7 @@ function txns(
         const id = `revtxn${serial.toString().padStart(9, '0')}`
         return {
             id,
+            book: FIXTURE_BOOK_ID,
             connection,
             file: fileId,
             bank_import: IMPORT_OF_FILE[fileId] ?? '',

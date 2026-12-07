@@ -13,6 +13,7 @@ import {
 } from '../lib/bank-connections'
 import { messageOnlyRefusal } from '../lib/refusal'
 import type { BankConnectionRow } from './useBankConnections'
+import { requireBookId, useBookId } from './useBookId'
 
 // Core's handler sets field errors only and toasts anything else, so a refusal with no
 // field data would never reach the dialog's summary: it goes to the form root by hand.
@@ -34,6 +35,7 @@ function refusalHandler<T extends FieldValues>(
 
 export function useConnectAccountForm({ onConnected }: { onConnected(id: string): void }) {
     const [connections] = useStore('books_bank_connections')
+    const bookId = useBookId()
     const inFlight = useRef(false)
     const form = useForm<ConnectionFormValues>({
         resolver: zodResolver(connectionSchema),
@@ -44,6 +46,7 @@ export function useConnectAccountForm({ onConnected }: { onConnected(id: string)
         mutationFn: function* ({ id, values }: { id: string; values: ConnectionFormValues }) {
             yield connections.insert({
                 id,
+                book: requireBookId(bookId),
                 account: values.account,
                 institution: values.institution.trim(),
                 account_mask: values.account_mask,

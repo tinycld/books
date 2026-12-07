@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useBooksAccess } from '../tinycld/books/hooks/useBooksAccess'
 import { useSetupCompleted } from '../tinycld/books/hooks/useSetupCompleted'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { useIsStepDone, useIsStepVisible } from '../tinycld/books/setup/accounting'
 import type { BooksSettings } from '../tinycld/books/types'
 import { seedBooks } from './accounts-form-harness'
@@ -23,6 +24,7 @@ function wrapper({ children }: { children: ReactNode }) {
 function settings(done: boolean): BooksSettings {
     return {
         id: 'bookssettings01',
+        book: FIXTURE_BOOK_ID,
         close_date: '',
         fiscal_year_start_month: 1,
         currency: 'USD',

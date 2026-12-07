@@ -10,6 +10,7 @@ import { FormErrorSummary, TextInput, Toggle, useForm, zodResolver } from '@tiny
 import { newRecordId } from 'pbtsdb/core'
 import { useRef } from 'react'
 import { Text, type TextInputInstance, View } from 'react-native'
+import { requireBookId, useBookId } from '../../../hooks/useBookId'
 import { type ContactPersonValues, contactPersonSchema } from '../../../lib/contact-person-schema'
 import { rootErrorOnly } from '../../../lib/root-errors'
 import type { DocumentPartyKey } from '../../../lib/sales-document-kinds'
@@ -61,6 +62,7 @@ function valuesOf(contact: BooksPartyContacts | null): ContactPersonValues {
 // request unless it has to.
 function useContactPersonDialog({ party, partyId, contact, onClose }: ContactPersonDialogProps) {
     const [contactsCollection] = useStore('books_party_contacts')
+    const bookId = useBookId()
     const contactId = contact?.id ?? ''
     const storedQuery = useLiveQuery({
         query: q =>
@@ -82,6 +84,7 @@ function useContactPersonDialog({ party, partyId, contact, onClose }: ContactPer
             if (contact === null) {
                 yield contactsCollection.insert({
                     id: newRecordId(),
+                    book: requireBookId(bookId),
                     ...ownerOf(party, partyId),
                     ...values,
                 })

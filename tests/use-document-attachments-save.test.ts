@@ -24,6 +24,7 @@ import { useAttachmentFileUpload } from '../tinycld/books/hooks/useAttachmentUpl
 import { useDocumentForm } from '../tinycld/books/hooks/useDocumentForm'
 import { useDocumentSave } from '../tinycld/books/hooks/useDocumentSave'
 import { BILL_IDS, BILLS } from '../tinycld/books/lib/bill-form-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { BILL_KIND } from '../tinycld/books/lib/sales-document-kinds'
 import { VENDOR_IDS } from '../tinycld/books/lib/vendor-form-fixture'
 import {
@@ -261,6 +262,7 @@ const DRAFT_ROW: BooksBills = (() => {
 
 const DRAFT_LINE: BooksBillLines = {
     id: 'billattdraftln1',
+    book: FIXTURE_BOOK_ID,
     bill: DRAFT_ROW.id,
     kind: 'account',
     account: EXPENSE_ACCOUNT,
@@ -304,6 +306,7 @@ function billRecordOf(row: BooksBills): DocumentRecord {
 
 const STORED_PDF: BooksAttachments = {
     id: 'attstoredpdf001',
+    book: FIXTURE_BOOK_ID,
     collectionId: 'books_attachments',
     collectionName: 'books_attachments',
     bill: DRAFT_ROW.id,

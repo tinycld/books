@@ -7,6 +7,7 @@ import { useBooksAccess } from '../tinycld/books/hooks/useBooksAccess'
 import { useBooksSetup } from '../tinycld/books/hooks/useBooksSetup'
 import { useSetupCompleted } from '../tinycld/books/hooks/useSetupCompleted'
 import { useSetupParts } from '../tinycld/books/hooks/useSetupParts'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { starterChart } from '../tinycld/books/lib/starter-chart'
 import type { BooksAccounts, BooksSettings } from '../tinycld/books/types'
 import {
@@ -37,6 +38,7 @@ const SETTINGS_ID = 'bookssettings01'
 function blankSettings(): BooksSettings {
     return {
         id: SETTINGS_ID,
+        book: FIXTURE_BOOK_ID,
         close_date: '',
         fiscal_year_start_month: 1,
         currency: 'USD',
@@ -322,6 +324,7 @@ const chartSize = starterChart('owners').length
 function startedRow(account: ReturnType<typeof starterChart>[number]): BooksAccounts {
     return {
         id: `seed_${account.number}`,
+        book: FIXTURE_BOOK_ID,
         number: account.number,
         name: account.name,
         full_name: account.name,

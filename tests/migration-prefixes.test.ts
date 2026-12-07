@@ -111,6 +111,14 @@ const AFTER_AUDIT_FIELDS: string[] = [
     // Open items: the settles field and its index on the journal lines create no
     // collection, so they run after the view.
     '2100000052_add_books_journal_line_settles.js',
+    // Multi-company: the books and their members, the book field on every row, the views,
+    // the access per book and the covering indexes that carry the book. The audit view
+    // reads no collection they create, and 2100000055 changes the view's own query.
+    '2100000053_create_books_books.js',
+    '2100000054_add_books_book_field.js',
+    '2100000055_add_book_to_books_views.js',
+    '2100000056_books_access_per_book.js',
+    '2100000057_add_book_to_books_covering_indexes.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

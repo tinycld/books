@@ -34,6 +34,7 @@ import {
     purchaseLineOps,
     usePurchaseStart,
 } from './purchase-data'
+import { requireBookId, useBookId } from './useBookId'
 
 const LOG_CONTEXT = 'books.bill'
 
@@ -337,6 +338,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
 // with its `kind`), whose insert names the bill.
 function useBillWrites(): DocumentWrites {
     const [billsCollection, linesCollection] = useStore('books_bills', 'books_bill_lines')
+    const bookId = useBookId()
     return {
         // The columns were checked by billColumnsFrom before the save started and laid
         // over EMPTY_BILL_COLUMNS (DocumentKind.emptyColumns), so they hold every column
@@ -344,6 +346,7 @@ function useBillWrites(): DocumentWrites {
         insertRecord: input =>
             billsCollection.insert({
                 ...(input.columns as BillInsertColumns),
+                book: requireBookId(bookId),
                 replaces: input.replaces,
                 id: input.id,
                 form: input.form,
@@ -372,7 +375,13 @@ function useBillWrites(): DocumentWrites {
             purchaseLineOps(mapper, {
                 // A line the form adds names no purchase order line; a line from the order
                 // carries its own (PURCHASE_LINE_MAPPER).
-                insert: record => linesCollection.insert({ po_line: '', ...record, bill: billId }),
+                insert: record =>
+                    linesCollection.insert({
+                        po_line: '',
+                        ...record,
+                        book: requireBookId(bookId),
+                        bill: billId,
+                    }),
                 update: (lineId, record) =>
                     linesCollection.update(lineId, draft => {
                         Object.assign(draft, record)

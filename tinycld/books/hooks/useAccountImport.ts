@@ -20,6 +20,7 @@ import { checkCsvLimits, parseCsv } from '../lib/csv'
 import type { CsvSource } from '../lib/csv-source'
 import { readCsvSource } from '../lib/read-csv-source'
 import type { BooksAccounts } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 
 type Step = 1 | 2 | 3 | 4
 
@@ -94,6 +95,7 @@ type Progress = { done: number; total: number }
 
 export function useAccountImport(existing: ExistingAccount[]) {
     const [accountsCollection] = useStore('books_accounts')
+    const bookId = useBookId()
     const [step, setStep] = useState<Step>(1)
     const [fileError, setFileError] = useState<string | null>(null)
     const [parsed, setParsed] = useState<Parsed | null>(null)
@@ -150,6 +152,7 @@ export function useAccountImport(existing: ExistingAccount[]) {
         mutationFn: function* ({ row, parent, id }: InsertVariables) {
             yield accountsCollection.insert({
                 id,
+                book: requireBookId(bookId),
                 name: row.name,
                 number: row.number,
                 type: row.type as BooksAccounts['type'],

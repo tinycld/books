@@ -14,6 +14,7 @@ import { type GroupValues, groupSchema } from '../lib/tax-schemas'
 import { groupFormDefaults, groupLine, groupPatch } from '../lib/tax-writes'
 import { useTaxesStore } from '../stores/taxes-store'
 import type { BooksTaxRates } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 import { useBooksSettings } from './useBooksSettings'
 
 // The group a save changes: null for an add.
@@ -23,6 +24,7 @@ type StoredGroup = BooksTaxRates | null
 // line and the save.
 export function useGroupDialog(id: string | null) {
     const [ratesCollection, agenciesCollection] = useStore('books_tax_rates', 'books_tax_agencies')
+    const bookId = useBookId()
     // The edited group through the dialog's own query, not core useRecord, which has no
     // error state: a refused load shows its error and Retry.
     const storedQuery = useLiveQuery({
@@ -76,6 +78,7 @@ export function useGroupDialog(id: string | null) {
             if (stored === null) {
                 yield ratesCollection.insert({
                     id: newRecordId(),
+                    book: requireBookId(bookId),
                     type: 'group',
                     name: saved.name,
                     rate_ppm: 0,

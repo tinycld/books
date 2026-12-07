@@ -42,6 +42,7 @@ import {
 import { fillPaymentText } from '../lib/payment-texts'
 import { todayIso } from '../lib/register-range'
 import { useApplyCreditStore } from '../stores/apply-credit-store'
+import { requireBookId, useBookId } from './useBookId'
 import { useBooksSettings } from './useBooksSettings'
 import { useMyCloseOverride } from './useMyCloseOverride'
 import { useOpenBills } from './useOpenBills'
@@ -193,6 +194,7 @@ export function useApplyCredit(target: ApplyCreditTarget, sectionRecovery: LiveR
         'books_vendor_credit_applications',
         'books_credit_memo_applications'
     )
+    const bookId = useBookId()
     const settings = useBooksSettings()
     const closeOverride = useMyCloseOverride()
     const writes = useWritesAvailable()
@@ -390,21 +392,36 @@ export function useApplyCredit(target: ApplyCreditTarget, sectionRecovery: LiveR
     // One application for an insert: from a credit, the target is the credit and the row the
     // document; from a document, the other way round. Two typed branches, one per kind's
     // collection (plan decision 4).
-    const insertApplication = (insert: ApplyInsert, date: string) => {
+    const insertApplication = (insert: ApplyInsert, date: string, book: string) => {
         const credit = from === 'credit' ? target.id : insert.rowId
         const document = from === 'credit' ? insert.rowId : target.id
         const { id, amount } = insert
         if (kind.key === 'vendor_credit') {
-            vendorApplications.insert({ id, vendor_credit: credit, bill: document, amount, date })
+            vendorApplications.insert({
+                id,
+                book,
+                vendor_credit: credit,
+                bill: document,
+                amount,
+                date,
+            })
         } else {
-            memoApplications.insert({ id, credit_memo: credit, invoice: document, amount, date })
+            memoApplications.insert({
+                id,
+                book,
+                credit_memo: credit,
+                invoice: document,
+                amount,
+                date,
+            })
         }
     }
 
     const apply = useMutation({
         mutationFn: function* ({ date, inserts }: ApplyVariables) {
+            const book = requireBookId(bookId)
             yield atomic(() => {
-                for (const insert of inserts) insertApplication(insert, date)
+                for (const insert of inserts) insertApplication(insert, date, book)
             })
         },
         onSuccess: (_data, { inserts }) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgencyWithRates, GroupRow } from '../tinycld/books/hooks/useTaxesScreen'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import {
     TAX_AGENCIES,
     TAX_GROUPS,
@@ -32,6 +33,7 @@ const LATER = '2026-02-01 00:00:00.000Z'
 function liabilityRow() {
     const columns = {
         id: ACCOUNT_2200,
+        book: FIXTURE_BOOK_ID,
         name: 'Sales tax payable',
         number: '2200',
         type: 'other_current_liability',
@@ -66,6 +68,7 @@ function agencyRow(
 ): AgencyWithRates {
     const columns = {
         id: agency.id,
+        book: agency.book,
         name: agency.name,
         account: ACCOUNT_2200,
         inactive: agency.inactive,

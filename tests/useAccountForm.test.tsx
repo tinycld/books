@@ -12,6 +12,7 @@ import { typeLockMessage } from '../tinycld/books/lib/account-messages'
 import type { AccountFormValues } from '../tinycld/books/lib/account-schema'
 import { activeChildCount, parentChoices } from '../tinycld/books/lib/account-tree'
 import { accountTypeDef } from '../tinycld/books/lib/account-types'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import {
     type PanelTarget,
     useAccountsPanelStore,
@@ -254,6 +255,28 @@ describe('useAccountForm save', () => {
         })
         expect('currency' in (row ?? {})).toBe(false)
         expect('isSubAccount' in (row ?? {})).toBe(false)
+        expect(row?.book).toBe(FIXTURE_BOOK_ID)
+    })
+
+    it('writes nothing and tells the user while the books are not loaded', async () => {
+        const emit = vi.spyOn(notify, 'emit').mockImplementation(() => {})
+        seedBooks({ books: [] })
+        const rendered = renderForm(blankNew)
+        await ready(rendered)
+        const before = storedAccounts().length
+        fill(rendered, newAccount)
+
+        await act(async () => {
+            await rendered.result.current.save()
+        })
+
+        expect(emit).toHaveBeenCalledWith(
+            expect.objectContaining({
+                body: 'The books are still loading. Try again in a moment.',
+            })
+        )
+        expect(storedAccounts()).toHaveLength(before)
+        emit.mockRestore()
     })
 
     it('calls update with only the form fields for an edit target', async () => {

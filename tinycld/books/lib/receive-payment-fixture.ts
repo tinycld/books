@@ -11,6 +11,7 @@
 
 import type { BooksInvoices, BooksPaymentApplications, BooksPayments } from '../types'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_IDS } from './invoice-form-fixture'
 import type { PaymentMethodKey } from './payment-methods'
 import { fixtureToken } from './public-token-fixture'
@@ -91,6 +92,7 @@ function invoice(seed: InvoiceSeed): OpenInvoiceRecord {
     const customer = CUSTOMERS.find(row => row.id === seed.customer)
     if (!customer) throw new Error(`payment fixture: ${seed.id} names an unknown customer`)
     return {
+        book: FIXTURE_BOOK_ID,
         status: 'posted',
         sequence: Number.parseInt(seed.number, 10) || 0,
         terms: 'net_30',
@@ -235,6 +237,7 @@ type PaymentSeed = Pick<PaymentRecord, 'id' | 'customer' | 'status' | 'date' | '
 
 function payment(seed: PaymentSeed): PaymentRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         sequence: 0,
         payment_method: '',
@@ -362,6 +365,7 @@ function applications(
 ): PaymentApplicationRecord[] {
     return seeds.map((seed, position) => ({
         id: `pmap${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         payment: paymentId,
         invoice: seed.invoice,
         amount: seed.amount,

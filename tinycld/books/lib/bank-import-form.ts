@@ -168,12 +168,13 @@ function oneOf<T extends string>(values: readonly T[], value: string): T | '' {
 
 export function bankImportRecord(input: {
     id: string
+    bookId: string
     fileId: string
     format: BooksBankFiles['format']
     values: BankImportFormValues
 }): BankImportInsert {
-    const { id, fileId, format, values } = input
-    const base = { id, file: fileId, lines: values.lines }
+    const { id, bookId, fileId, format, values } = input
+    const base = { id, book: bookId, file: fileId, lines: values.lines }
     if (format === 'ofx') return { ...base, ...OFX_IMPORT_FIELDS }
     const mapping = mappingFromForm(values)
     return {

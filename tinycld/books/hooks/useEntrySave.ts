@@ -15,6 +15,7 @@ import {
 import type { EntryFormValues } from '../lib/entry-schema'
 import { assertRevisionSeen } from '../lib/revision'
 import type { BooksJournalEntries } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 
 interface EntrySaveProps {
     entryId: string | null
@@ -76,6 +77,7 @@ export function useEntrySave({
         'books_journal_entries',
         'books_journal_lines'
     )
+    const bookId = useBookId()
     const baseline = useRef<Baseline>({
         entryId,
         revision,
@@ -138,11 +140,13 @@ export function useEntrySave({
             // A new entry is a draft first; an existing draft can post in its save.
             const postsInSave = mode === 'post' && !isNew
             const sent = isNew ? 1 : base.revision + 1
+            const book = requireBookId(bookId)
 
             await atomic(() => {
                 if (isNew) {
                     entriesCollection.insert({
                         id,
+                        book,
                         ...header,
                         status: 'draft',
                         doc_type: docType,
@@ -157,7 +161,7 @@ export function useEntrySave({
                     })
                 }
                 for (const line of plan.inserts) {
-                    linesCollection.insert({ id: line.id, ...lineFields(line) })
+                    linesCollection.insert({ id: line.id, book, ...lineFields(line) })
                 }
                 for (const lineId of plan.deletes) linesCollection.delete(lineId)
                 // Last, and once: the batch sends one operation for the entry, at the

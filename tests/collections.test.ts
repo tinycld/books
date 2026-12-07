@@ -10,6 +10,7 @@ const NAMES = [
     'books_doc_sequences',
     'books_close_overrides',
     'books_admins',
+    'books_books',
     'books_access',
     'books_customers',
     'books_vendors',

@@ -11,6 +11,7 @@ import {
     type StatementRunOutcome,
     useStatementsStore,
 } from '../stores/statements-store'
+import { requireBookId, useBookId } from './useBookId'
 import { type StatementSendRequest, useStatementSend } from './useStatementSend'
 
 type StatementsCollection = ReturnType<typeof useStore<['books_statements']>>[0]
@@ -52,11 +53,13 @@ function startInsert(
     statements: StatementsCollection,
     values: CreateStatementsValues,
     id: string,
-    recipient: Recipient
+    recipient: Recipient,
+    book: string
 ) {
     const hasPeriod = values.type === 'balance_forward'
     return statements.insert({
         id,
+        book,
         customer: recipient.customer,
         type: values.type,
         statement_date: values.statementDate,
@@ -101,6 +104,7 @@ function refusalOf({ tx, error }: StartedInsert): { error: unknown } | null {
  */
 export function useCreateStatements(options: { sendRequest?: StatementSendRequest } = {}) {
     const [statements, customers] = useStore('books_statements', 'books_customers')
+    const bookId = useBookId()
     const statementSend = useStatementSend({ request: options.sendRequest })
 
     // The name of a failed customer in the run notice, read once when the run ends; the
@@ -132,7 +136,7 @@ export function useCreateStatements(options: { sendRequest?: StatementSendReques
                 try {
                     return {
                         ...base,
-                        tx: startInsert(statements, values, id, recipient),
+                        tx: startInsert(statements, values, id, recipient, requireBookId(bookId)),
                         error: null,
                     }
                 } catch (error) {

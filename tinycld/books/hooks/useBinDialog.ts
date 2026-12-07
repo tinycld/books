@@ -10,6 +10,7 @@ import { newRecordId } from 'pbtsdb/core'
 import { type BinDialogTarget, binDialogState } from '../lib/bin-list'
 import { type BinValues, binSchema } from '../lib/bin-schema'
 import { useBinDialogStore } from '../stores/bin-dialog-store'
+import { requireBookId, useBookId } from './useBookId'
 
 type StoredBin = { id: string; name: string; note: string; inactive: boolean }
 
@@ -74,6 +75,7 @@ export type EditedBin = ReturnType<typeof useEditedBin>
  */
 export function useBinDialog(target: BinDialogTarget, edited: EditedBin) {
     const [binsCollection] = useStore('books_bins')
+    const bookId = useBookId()
     const { stored, state, retryLoad } = edited
     const close = useBinDialogStore(s => s.close)
 
@@ -92,6 +94,7 @@ export function useBinDialog(target: BinDialogTarget, edited: EditedBin) {
             if (!stored) {
                 yield binsCollection.insert({
                     id: newRecordId(),
+                    book: requireBookId(bookId),
                     name: saved.name,
                     note: saved.note,
                     inactive: false,

@@ -15,6 +15,7 @@
 
 import type { BooksEstimateLines, BooksEstimates, BooksInvoiceLines, BooksInvoices } from '../types'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { DISCOUNT_PRODUCT_ID, INVOICE_PRODUCTS } from './invoice-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
 import { fixtureToken } from './public-token-fixture'
@@ -74,6 +75,7 @@ function estimate(seed: EstimateSeed): EstimateRecord {
     const customer = CUSTOMERS.find(row => row.id === seed.customer)
     if (!customer) throw new Error(`estimate fixture: ${seed.id} names an unknown customer`)
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         sequence: 0,
         bill_to: customer.billing_address,
@@ -207,6 +209,7 @@ type LineSeed = Pick<EstimateLineRecord, 'kind'> & Partial<EstimateLineRecord>
 function lines(estimateId: string, tag: string, seeds: LineSeed[]): EstimateLineRecord[] {
     return seeds.map((seed, position) => ({
         id: `estl${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         estimate: estimateId,
         product: '',
         description: '',
@@ -358,6 +361,7 @@ if (!stJude) throw new Error('estimate fixture: the St. Jude customer is missing
 
 export const CONVERTED_INVOICE = {
     id: CONVERTED_INVOICE_ID,
+    book: FIXTURE_BOOK_ID,
     customer: CUSTOMER_IDS.stJude,
     status: 'draft',
     number: '',
@@ -396,6 +400,7 @@ export const CONVERTED_INVOICE = {
 
 export const CONVERTED_INVOICE_LINES = GALA_LINES.map((seed, position) => ({
     id: `invle1005${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+    book: FIXTURE_BOOK_ID,
     invoice: CONVERTED_INVOICE_ID,
     product: '',
     description: '',

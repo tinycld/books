@@ -28,6 +28,7 @@ import {
     type AuditLogRow,
     recordTypeLabel,
 } from './audit-log'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 export const AUDIT_LOG_SHIPPED_KEY = 'books.audit_log'
 export const AUDIT_LOG_TITLE = 'Audit Log'
@@ -148,6 +149,7 @@ export function auditRow(input: RowInput): AuditLogRow {
     const parent = input.parent ?? { type: '', id: '' }
     return {
         id: `auditlog${String(input.n).padStart(7, '0')}`,
+        book: FIXTURE_BOOK_ID,
         created: central(input.day, input.at[0], input.at[1]),
         actor: user.id,
         actor_name: user.name,

@@ -19,6 +19,7 @@ import type {
     BooksPayments,
 } from '../types'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_USER_IDS, INVOICE_USER_NAMES } from './invoice-form-fixture'
 import { fixtureToken } from './public-token-fixture'
 
@@ -95,6 +96,7 @@ function invoice(seed: InvoiceSeed): ApplyCreditInvoiceRecord {
     const customer = CUSTOMERS.find(row => row.id === seed.customer)
     if (!customer) throw new Error(`apply-credit fixture: ${seed.id} names an unknown customer`)
     return {
+        book: FIXTURE_BOOK_ID,
         status: 'posted',
         sequence: Number.parseInt(seed.number, 10) || 0,
         terms: 'net_30',
@@ -234,6 +236,7 @@ function memo(seed: MemoSeed): ApplyCreditMemoRecord {
     const customer = CUSTOMERS.find(row => row.id === seed.customer)
     if (!customer) throw new Error(`apply-credit fixture: ${seed.id} names an unknown customer`)
     return {
+        book: FIXTURE_BOOK_ID,
         status: 'posted',
         sequence: Number.parseInt(seed.number, 10) || 0,
         bill_to: customer.billing_address,
@@ -353,6 +356,7 @@ function application(
     seed: Pick<CreditMemoApplicationRecord, 'id' | 'credit_memo' | 'invoice' | 'amount' | 'date'>
 ): CreditMemoApplicationRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         applied_by: APPLY_CREDIT_USER_IDS.ana,
         close_override: '',
         created: `${seed.date} 18:00:00.000Z`,
@@ -420,6 +424,7 @@ type PaymentSeed = Pick<
 
 function payment(seed: PaymentSeed): ApplyCreditPaymentRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         status: 'posted',
         sequence: Number.parseInt(seed.number, 10) || 0,
         payment_method: 'check',

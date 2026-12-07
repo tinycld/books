@@ -27,6 +27,7 @@ import type {
     OrgPkgAccess,
 } from '@tinycld/core/types/pbSchema'
 import { ACCOUNTS, BALANCES } from '../tinycld/books/lib/chart-of-accounts-fixture'
+import { FIXTURE_BOOK, FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type {
     BooksAccess,
     BooksAccountBalances,
@@ -42,6 +43,7 @@ import type {
     BooksBankMatchSuggestions,
     BooksBankTransactions,
     BooksBillLines,
+    BooksBooks,
     BooksCloseOverrides,
     BooksCustomers,
     BooksDocSequences,
@@ -508,10 +510,12 @@ function refreshLevelsFromWrites(collection: ReturnType<typeof local<BooksAccess
         const next = {
             id: row.user,
             user: row.user,
+            book: FIXTURE_BOOK_ID,
             level,
             can_read: level !== 'none',
             can_write: level === 'bookkeeper' || level === 'admin',
             is_admin: level === 'admin',
+            is_books_admin: false,
         } satisfies BooksAccess
         if (collection.has(row.user))
             collection.update(row.user, draft => Object.assign(draft, next))
@@ -796,6 +800,7 @@ function entriesCollectionFor(
 function journalLine(account: string, position: number): BooksJournalLines {
     return {
         id: `line_${account}_${position}`,
+        book: FIXTURE_BOOK_ID,
         entry: 'entry_1',
         account,
         debit: 100,
@@ -1091,6 +1096,9 @@ export function seedBooks(
         // As entriesOnDemand, but the first read whose filter names this entry id is refused
         // with a 403, as pbtsdb refuses it; later reads of it succeed.
         entriesReadFailsOnceFor?: string
+        // The books the signed-in user can read; the one fixture book by default. An empty
+        // list stands for books not loaded yet, so a write has no book to file under.
+        books?: BooksBooks[]
         // Replaces the journal lines, entries, balances and settings rows, for the register tests.
         // `accounts`, when given, replaces the seeded accounts.
         ledger?: {
@@ -1109,10 +1117,12 @@ export function seedBooks(
     const access: BooksAccess = {
         id: 'access_1',
         user: ME,
+        book: FIXTURE_BOOK_ID,
         level,
         can_read: true,
         can_write: level !== 'read_only',
         is_admin: level === 'admin',
+        is_books_admin: false,
     }
     state.refusal = opts.refusal ?? null
     // A held write of an earlier test may never settle, or settle later; it must not count
@@ -1142,6 +1152,7 @@ export function seedBooks(
     state.steps = null
     state.afterBatch = null
     state.registry = recordCleanups({
+        books_books: local<BooksBooks>('books_books', opts.books ?? [FIXTURE_BOOK]),
         books_accounts: accountsCollectionFor(opts),
         books_account_balances: balancesCollectionFor(opts, opts.ledger?.balances ?? BALANCES),
         books_journal_lines: linesCollectionFor(opts, opts.ledger?.lines ?? lines),

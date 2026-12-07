@@ -192,6 +192,7 @@ describe('books:expense forms host', () => {
         })
         expect(host?.columns).toEqual([
             'id',
+            'book',
             'vendor',
             'paid_from',
             'payment_method',

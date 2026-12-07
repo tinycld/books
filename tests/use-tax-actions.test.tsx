@@ -44,6 +44,7 @@ const ACTIVE_RATES_FIRST = 'Make its 2 active rates inactive first.'
 function agencyRow(agency: TaxAgencyFixtureRecord): BooksTaxAgencies {
     return {
         id: agency.id,
+        book: agency.book,
         name: agency.name,
         account: 'acc-2200',
         inactive: agency.inactive,

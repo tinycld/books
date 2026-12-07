@@ -6,6 +6,7 @@ import {
     LINES,
     REGISTER_ACCOUNT_ID,
 } from '../tinycld/books/lib/account-register-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import {
     RECONCILIATION_EMPTY,
     RECONCILIATION_SAVINGS_FINISHED,
@@ -37,6 +38,7 @@ export function registerLine(
 ): BooksJournalLines {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         debit: 1_000,
         credit: 0,
         memo: '',
@@ -81,6 +83,7 @@ export function reconcileViewRow(
 ): BooksReconcileLines {
     return {
         id: line.id,
+        book: line.book,
         line: line.id,
         account: line.account,
         entry: line.entry,
@@ -156,6 +159,7 @@ export function reconciledViewRow(
 ): BooksReconciledLines {
     return {
         id: clearedId,
+        book: line.book,
         reconciliation: reconciliation.id,
         account: line.account,
         entry: line.entry,

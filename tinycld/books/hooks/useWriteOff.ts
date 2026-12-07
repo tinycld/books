@@ -26,6 +26,7 @@ import {
     writeOffSchema,
 } from '../lib/write-off-schema'
 import { useWriteOffStore } from '../stores/write-off-store'
+import { requireBookId, useBookId } from './useBookId'
 import { useBooksSettings } from './useBooksSettings'
 import { useMyCloseOverride } from './useMyCloseOverride'
 
@@ -274,6 +275,7 @@ export type WriteOffReady = NonNullable<WriteOffDialogModel['ready']>
  */
 export function useWriteOffForm(ready: WriteOffReady) {
     const [writeOffsCollection] = useStore('books_write_offs')
+    const bookId = useBookId()
     const { invoiceDate, closeDate, hasOverride } = ready.schemaInput
     const resolver = useMemo(
         () => zodResolver(writeOffSchema({ invoiceDate, closeDate, hasOverride })),
@@ -302,6 +304,7 @@ export function useWriteOffForm(ready: WriteOffReady) {
         mutationFn: function* (variables: WriteOffVariables) {
             yield writeOffsCollection.insert({
                 id: newRecordId(),
+                book: requireBookId(bookId),
                 invoice: variables.invoice,
                 date: variables.date,
                 account: variables.account,

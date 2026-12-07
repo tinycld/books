@@ -5,6 +5,7 @@
 // lines: position 0 credits the From account, position 1 debits the To account.
 // Accounts are the seeded e2e book's (lib/seed-accounts.ts), by number.
 import type { BooksAccounts, BooksJournalEntries, BooksJournalLines } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import type { TransferFormValues } from './transfer'
 
 export const TRANSFER_CURRENCY = 'USD'
@@ -18,6 +19,7 @@ function account(
         Partial<Pick<BooksAccounts, 'inactive' | 'parent'>>
 ): BooksAccounts {
     return {
+        book: FIXTURE_BOOK_ID,
         description: '',
         inactive: false,
         currency: TRANSFER_CURRENCY,
@@ -143,6 +145,7 @@ function transfer(seed: EntrySeed): BooksJournalEntries {
     const status = seed.status ?? 'posted'
     const isDraft = status === 'draft'
     return {
+        book: FIXTURE_BOOK_ID,
         doc_type: 'transfer',
         status,
         origin: 'manual',
@@ -238,6 +241,7 @@ function lines(
 ): [BooksJournalLines, BooksJournalLines] {
     const isPosted = entry.status !== 'draft'
     const base = {
+        book: entry.book,
         entry: entry.id,
         memo: '',
         customer: '',

@@ -1,6 +1,7 @@
 import type { Transaction } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import type { PaymentMethodKey } from '../lib/payment-methods'
+import { requireBookId, useBookId } from './useBookId'
 import { useDeleteDraftDocument } from './useDeleteDraftDocument'
 
 // A payment header as a save writes it, its party and account by role (vendor refund spec
@@ -53,6 +54,7 @@ export function usePaymentWrites(): PaymentWrites {
         'books_payments',
         'books_payment_applications'
     )
+    const bookId = useBookId()
     const deleteDraft = useDeleteDraftDocument()
     const fieldsOf = (header: Omit<PaymentHeaderWrite, 'replaces'>) => ({
         customer: header.party,
@@ -67,6 +69,7 @@ export function usePaymentWrites(): PaymentWrites {
         insertHeader: (id, header) =>
             paymentsCollection.insert({
                 id,
+                book: requireBookId(bookId),
                 status: 'draft',
                 replaces: header.replaces,
                 ...fieldsOf(header),
@@ -83,6 +86,7 @@ export function usePaymentWrites(): PaymentWrites {
         insertLine: line =>
             applicationsCollection.insert({
                 id: line.id,
+                book: requireBookId(bookId),
                 payment: line.header,
                 invoice: line.document,
                 amount: line.amount,

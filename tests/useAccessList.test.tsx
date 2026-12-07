@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useAccessList } from '../tinycld/books/hooks/useAccessList'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksAccess } from '../tinycld/books/types'
 import { accessStore, seedBooks, usersStore } from './accounts-form-harness'
 import { expectLiveQueryError, silenceLog } from './silence-log'
@@ -28,6 +29,8 @@ function row(user: string, level: string): BooksAccess {
     return {
         id: user,
         user,
+        book: FIXTURE_BOOK_ID,
+        is_books_admin: false,
         level,
         can_read: level !== 'none',
         can_write: level === 'bookkeeper' || level === 'admin',

@@ -16,6 +16,7 @@ import {
 import { useBankingUIStore } from '../stores/banking-ui-store'
 import type { AddedShown } from './useBankAdded'
 import type { MatchedView } from './useBankMatch'
+import { requireBookId, useBookId } from './useBookId'
 
 // Writes in flight at once: enough to move a large choice quickly, few enough that the
 // browser's connection limit and the server see a steady flow.
@@ -86,6 +87,7 @@ export function useReviewBatch() {
         'books_bank_matches',
         'books_bank_categorizations'
     )
+    const bookId = useBookId()
 
     // Starts the write of one id, or throws when there is nothing to send: a moved or
     // categorized row that is no longer in the store (it left by realtime), a match id with
@@ -103,6 +105,7 @@ export function useReviewBatch() {
             if (!txn || !target?.account) throw new Error('nothing to categorize')
             return categorizations.insert({
                 id: newRecordId(),
+                book: requireBookId(bookId),
                 bank_transaction: id,
                 kind: 'categorize',
                 customer: target.customer,
@@ -122,6 +125,7 @@ export function useReviewBatch() {
             if (first === undefined) throw new Error('no lines to match')
             return matches.insert({
                 id: newRecordId(),
+                book: requireBookId(bookId),
                 bank_transaction: id,
                 lines: [first, ...rest],
             })

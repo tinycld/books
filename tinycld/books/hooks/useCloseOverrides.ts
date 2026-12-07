@@ -13,6 +13,7 @@ import { useMemo, useRef } from 'react'
 import { expiryFrom, parseExpiry, splitOverrides, toPocketBaseTime } from '../lib/overrides'
 import { messageOnlyRefusal } from '../lib/refusal'
 import type { OverrideValues } from '../lib/settings-schema'
+import { requireBookId, useBookId } from './useBookId'
 import { useClockTick } from './useClockTick'
 
 export type GrantableUser = { id: string; name: string; email: string }
@@ -48,6 +49,7 @@ export function useCloseOverrides() {
         'users',
         'books_access'
     )
+    const bookId = useBookId()
 
     const overridesQuery = useLiveQuery({
         query: query =>
@@ -115,7 +117,13 @@ export function useCloseOverrides() {
             reason,
             expires_at,
         }: Pick<OverrideValues, 'user' | 'reason'> & { expires_at: string }) {
-            yield overridesCollection.insert({ id: newRecordId(), user, reason, expires_at })
+            yield overridesCollection.insert({
+                id: newRecordId(),
+                book: requireBookId(bookId),
+                user,
+                reason,
+                expires_at,
+            })
         },
         onError: logUnexpected,
     })

@@ -33,6 +33,7 @@ import {
     purchaseLineOps,
     usePurchaseStart,
 } from './purchase-data'
+import { requireBookId, useBookId } from './useBookId'
 import { usePaidFromAccounts } from './usePaidFromAccounts'
 
 const LOG_CONTEXT = 'books.expense'
@@ -248,6 +249,7 @@ function useExpenseScreenReads(
 // with its `kind`), whose insert names the expense.
 function useExpenseWrites(): DocumentWrites {
     const [expensesCollection, linesCollection] = useStore('books_expenses', 'books_expense_lines')
+    const bookId = useBookId()
     return {
         // The columns were checked by expenseColumnsFrom before the save started and laid
         // over EMPTY_EXPENSE_COLUMNS (DocumentKind.emptyColumns), so they hold every
@@ -256,6 +258,7 @@ function useExpenseWrites(): DocumentWrites {
         insertRecord: input =>
             expensesCollection.insert({
                 ...(input.columns as ExpenseInsertColumns),
+                book: requireBookId(bookId),
                 replaces: input.replaces,
                 id: input.id,
                 form: input.form,
@@ -282,7 +285,12 @@ function useExpenseWrites(): DocumentWrites {
         },
         lineOps: (expenseId, mapper) =>
             purchaseLineOps(mapper, {
-                insert: record => linesCollection.insert({ ...record, expense: expenseId }),
+                insert: record =>
+                    linesCollection.insert({
+                        ...record,
+                        book: requireBookId(bookId),
+                        expense: expenseId,
+                    }),
                 update: (lineId, record) =>
                     linesCollection.update(lineId, draft => {
                         Object.assign(draft, record)

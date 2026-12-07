@@ -35,6 +35,7 @@ import {
     purchaseLineOps,
     usePurchaseStart,
 } from './purchase-data'
+import { requireBookId, useBookId } from './useBookId'
 
 const LOG_CONTEXT = 'books.vendor-credit'
 
@@ -230,6 +231,7 @@ function useVendorCreditWrites(): DocumentWrites {
         'books_vendor_credits',
         'books_vendor_credit_lines'
     )
+    const bookId = useBookId()
     return {
         // The columns were checked by vendorCreditColumnsFrom before the save started and
         // laid over EMPTY_VENDOR_CREDIT_COLUMNS (DocumentKind.emptyColumns), so they hold
@@ -237,6 +239,7 @@ function useVendorCreditWrites(): DocumentWrites {
         insertRecord: input =>
             creditsCollection.insert({
                 ...(input.columns as VendorCreditInsertColumns),
+                book: requireBookId(bookId),
                 replaces: input.replaces,
                 id: input.id,
                 form: input.form,
@@ -263,7 +266,12 @@ function useVendorCreditWrites(): DocumentWrites {
         },
         lineOps: (creditId, mapper) =>
             purchaseLineOps(mapper, {
-                insert: record => linesCollection.insert({ ...record, vendor_credit: creditId }),
+                insert: record =>
+                    linesCollection.insert({
+                        ...record,
+                        book: requireBookId(bookId),
+                        vendor_credit: creditId,
+                    }),
                 update: (lineId, record) =>
                     linesCollection.update(lineId, draft => {
                         Object.assign(draft, record)

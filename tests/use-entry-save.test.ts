@@ -7,6 +7,7 @@ import { useEntrySave } from '../tinycld/books/hooks/useEntrySave'
 import { SETTINGS } from '../tinycld/books/lib/account-register-fixture'
 import type { EntryFormLine } from '../tinycld/books/lib/entry-lines'
 import type { EntryFormValues } from '../tinycld/books/lib/entry-schema'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksJournalEntries, BooksJournalLines } from '../tinycld/books/types'
 import {
     enteredWrites,
@@ -93,6 +94,7 @@ const NOW = '2026-10-01 00:00:00.000Z'
 
 const savedEntry: BooksJournalEntries = {
     id: 'je_draft',
+    book: FIXTURE_BOOK_ID,
     doc_type: 'journal',
     status: 'draft',
     origin: 'manual',
@@ -138,6 +140,7 @@ function savedLine(id: string, position: number, over: Partial<BooksJournalLines
         doc_type: 'journal',
         created: NOW,
         updated: NOW,
+        book: FIXTURE_BOOK_ID,
         ...over,
     } satisfies BooksJournalLines
 }

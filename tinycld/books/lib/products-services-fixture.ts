@@ -11,6 +11,7 @@
 // Inventory item's (INVENTORY below).
 
 import type { BooksBundleItems, BooksProducts } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import type { ColumnOf } from './fixture-columns'
 import { SEED_ACCOUNTS } from './seed-accounts'
 
@@ -97,6 +98,7 @@ function checkedRow(row: ProductFixtureRecord): ProductFixtureRecord {
 function product(seed: ProductSeed): ProductFixtureRecord {
     const isBundle = seed.type === 'bundle'
     return checkedRow({
+        book: FIXTURE_BOOK_ID,
         // The server makes the code from the name (server/record_codes.go).
         code: '',
         vendor_part_no: '',
@@ -415,6 +417,7 @@ function item(
     }
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         bundle,
         product,
         quantity,

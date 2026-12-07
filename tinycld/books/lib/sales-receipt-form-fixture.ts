@@ -18,6 +18,7 @@ import type {
 } from '../types'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
 import type { DepositAccountRow } from './deposit-accounts'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { DISCOUNT_PRODUCT_ID, INVOICE_PRODUCTS } from './invoice-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
 import { TAX_IDS, TAX_RATE_ROWS } from './tax-rates-fixture'
@@ -117,6 +118,7 @@ function receipt(seed: ReceiptSeed): SalesReceiptRecord {
         throw new Error(`sales receipt fixture: ${seed.id} names an unknown customer`)
     }
     return {
+        book: FIXTURE_BOOK_ID,
         customer: customerId,
         number: '',
         sequence: 0,
@@ -277,6 +279,7 @@ type LineSeed = Pick<SalesReceiptLineRecord, 'kind'> & Partial<SalesReceiptLineR
 function lines(receiptId: string, tag: string, seeds: LineSeed[]): SalesReceiptLineRecord[] {
     return seeds.map((seed, position) => ({
         id: `srcl${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         sales_receipt: receiptId,
         product: '',
         description: '',
@@ -434,6 +437,7 @@ function denverTaxLines(
     }
     return DENVER_COMPONENTS.map((part, position) => ({
         id: `srct${tag}${position}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         sales_receipt: receiptId,
         rate: TAX_IDS.denverCombined,
         ...part,

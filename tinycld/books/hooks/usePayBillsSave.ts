@@ -21,6 +21,7 @@ import { entryCents, type Payments } from '../lib/payment-allocation'
 import { writeRefusalText } from '../lib/refusal'
 import { usePayBillsStore } from '../stores/pay-bills-store'
 import type { BooksBillPayments } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 import { useStoredDocumentKey } from './useRouteRecordId'
 import { useReplaceRecordBelow } from './useStackScreens'
 
@@ -109,6 +110,7 @@ export function usePayBillsSave({
         'books_bill_payment_lines',
         'books_bills'
     )
+    const bookId = useBookId()
     const orgHref = useOrgHref()
     const replaceRecordBelow = useReplaceRecordBelow('bill-payments')
     const keyOf = useStoredDocumentKey('books_bill_payments')
@@ -130,10 +132,12 @@ export function usePayBillsSave({
         mutationFn: async ({ values, plan }: PayVariables) => {
             const method = values.payment_method
             if (method === '') throw new Error('a Pay needs a payment method')
+            const book = requireBookId(bookId)
             await atomic(() => {
                 for (const vendor of writeOrder(plan)) {
                     paymentsCollection.insert({
                         id: vendor.paymentId,
+                        book,
                         status: 'posted',
                         vendor: vendor.vendor,
                         paid_from: values.paid_from,
@@ -146,6 +150,7 @@ export function usePayBillsSave({
                     for (const line of vendor.lines) {
                         linesCollection.insert({
                             id: line.id,
+                            book,
                             payment: vendor.paymentId,
                             bill: line.bill,
                             amount: line.amount,

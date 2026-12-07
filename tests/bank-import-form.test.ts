@@ -18,6 +18,7 @@ import {
     BANK_IMPORT_CARD_MAPPING,
     BANK_IMPORT_GUESSED_MAPPING,
 } from '../tinycld/books/lib/bank-import-mapping-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 
 const GUESSED: BankMapping = { ...BANK_IMPORT_GUESSED_MAPPING }
 const CARD: BankMapping = { ...BANK_IMPORT_CARD_MAPPING }
@@ -119,6 +120,7 @@ describe('bankImportRecord', () => {
         expect(
             bankImportRecord({
                 id: 'bankimport00001',
+                bookId: FIXTURE_BOOK_ID,
                 fileId: 'bankfile0000001',
                 format: 'ofx',
                 values: {
@@ -130,6 +132,7 @@ describe('bankImportRecord', () => {
             })
         ).toEqual({
             id: 'bankimport00001',
+            book: FIXTURE_BOOK_ID,
             file: 'bankfile0000001',
             lines: [1, 3],
             header_row: false,
@@ -148,12 +151,14 @@ describe('bankImportRecord', () => {
         expect(
             bankImportRecord({
                 id: 'bankimport00002',
+                bookId: FIXTURE_BOOK_ID,
                 fileId: 'bankfile0000002',
                 format: 'csv',
                 values: csvValues({ lines: [2, 5] }),
             })
         ).toEqual({
             id: 'bankimport00002',
+            book: FIXTURE_BOOK_ID,
             file: 'bankfile0000002',
             lines: [2, 5],
             header_row: true,

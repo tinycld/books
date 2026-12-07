@@ -409,6 +409,7 @@ const hosts: FormHostDefInput[] = [
         // never shadow a column.
         columns: [
             'id',
+            'book',
             'display_name',
             'code',
             'company',
@@ -601,6 +602,7 @@ const hosts: FormHostDefInput[] = [
         // never shadow a column.
         columns: [
             'id',
+            'book',
             'display_name',
             'code',
             'company',
@@ -791,6 +793,7 @@ const hosts: FormHostDefInput[] = [
         // must never shadow a column.
         columns: [
             'id',
+            'book',
             'type',
             'name',
             'code',
@@ -1010,6 +1013,7 @@ const hosts: FormHostDefInput[] = [
         // column.
         columns: [
             'id',
+            'book',
             'customer',
             'status',
             'number',
@@ -1139,6 +1143,7 @@ const hosts: FormHostDefInput[] = [
         // column.
         columns: [
             'id',
+            'book',
             'customer',
             'status',
             'number',
@@ -1279,6 +1284,7 @@ const hosts: FormHostDefInput[] = [
         // writes it.
         columns: [
             'id',
+            'book',
             'customer',
             'status',
             'number',
@@ -1391,6 +1397,7 @@ const hosts: FormHostDefInput[] = [
         // form's link row writes them.
         columns: [
             'id',
+            'book',
             'customer',
             'status',
             'number',
@@ -1534,6 +1541,7 @@ const hosts: FormHostDefInput[] = [
         // column.
         columns: [
             'id',
+            'book',
             'customer',
             'status',
             'number',
@@ -1682,6 +1690,7 @@ const hosts: FormHostDefInput[] = [
         // column.
         columns: [
             'id',
+            'book',
             'vendor',
             'status',
             'number',
@@ -1793,6 +1802,7 @@ const hosts: FormHostDefInput[] = [
         // column.
         columns: [
             'id',
+            'book',
             'vendor',
             'status',
             'number',
@@ -1898,6 +1908,7 @@ const hosts: FormHostDefInput[] = [
         // column.
         columns: [
             'id',
+            'book',
             'vendor',
             'paid_from',
             'payment_method',
@@ -1998,6 +2009,7 @@ const hosts: FormHostDefInput[] = [
         // column.
         columns: [
             'id',
+            'book',
             'vendor',
             'status',
             'number',

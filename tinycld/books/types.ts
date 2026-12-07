@@ -28,6 +28,8 @@ export type {
     BooksBinStock,
     BooksBins,
     BooksBinTransfers,
+    BooksBookMembers,
+    BooksBooks,
     BooksBundleItems,
     BooksCashBasisLines,
     BooksCashBasisTaxLines,

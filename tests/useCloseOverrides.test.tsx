@@ -5,6 +5,7 @@ import { useConnectivityStore } from '@tinycld/core/lib/stores/connectivity-stor
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { useCloseOverrides } from '../tinycld/books/hooks/useCloseOverrides'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { splitOverrides } from '../tinycld/books/lib/overrides'
 import type { BooksAccess, BooksCloseOverrides } from '../tinycld/books/types'
 import {
@@ -38,6 +39,7 @@ function pbTime(ms: number) {
 function override(id: string, user: string, grantedBy: string, expiresMs: number) {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         user,
         reason: `reason ${id}`,
         expires_at: pbTime(expiresMs),
@@ -50,11 +52,13 @@ function override(id: string, user: string, grantedBy: string, expiresMs: number
 function access(id: string, user: string, level: string): BooksAccess {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         user,
         level,
         can_read: level !== 'none',
         can_write: level === 'bookkeeper' || level === 'admin',
         is_admin: level === 'admin',
+        is_books_admin: false,
     }
 }
 

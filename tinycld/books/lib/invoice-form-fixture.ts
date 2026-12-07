@@ -11,6 +11,7 @@
 
 import type { BooksInvoiceLines, BooksInvoices, BooksInvoiceTaxLines } from '../types'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import type { PaymentTermKey } from './payment-terms'
 import { PRODUCT_IDS, PRODUCTS, type ProductFixtureRecord } from './products-services-fixture'
 import { fixtureToken } from './public-token-fixture'
@@ -42,6 +43,7 @@ export const DISCOUNT_PRODUCT_ID = 'proddiscount001'
 export const INVOICE_PRODUCTS = [
     {
         id: DISCOUNT_PRODUCT_ID,
+        book: FIXTURE_BOOK_ID,
         type: 'service',
         name: 'Discount',
         code: '',
@@ -121,6 +123,7 @@ function invoice(
     const customer = CUSTOMERS.find(row => row.id === seed.customer)
     if (!customer) throw new Error(`invoice fixture: ${seed.id} names an unknown customer`)
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         sequence: 0,
         terms: '',
@@ -280,6 +283,7 @@ type LineSeed = Pick<BooksInvoiceLines, 'kind'> & Partial<BooksInvoiceLines>
 function lines(invoiceId: string, tag: string, seeds: LineSeed[]): BooksInvoiceLines[] {
     return seeds.map((seed, position) => ({
         id: `invl${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         invoice: invoiceId,
         product: '',
         description: '',
@@ -446,6 +450,7 @@ function denverTaxLines(
     if (!invoice) throw new Error(`invoice fixture: tax lines name an unknown invoice ${invoiceId}`)
     return DENVER_COMPONENTS.map((part, position) => ({
         id: `invt${tag}${position}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         invoice: invoiceId,
         rate: TAX_IDS.denverCombined,
         ...part,

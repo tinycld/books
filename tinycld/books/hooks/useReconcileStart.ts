@@ -21,6 +21,7 @@ import {
 import { todayIso } from '../lib/register-range'
 import { useReconcileStore } from '../stores/reconcile-store'
 import type { BooksReconciliations } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 import type { ReconcileAccountRowData } from './useReconcileAccounts'
 
 const LOG_CONTEXT = 'books.reconcile'
@@ -124,6 +125,7 @@ export function useReconcileStart(
     prefill: StartPrefill | null
 ) {
     const [reconciliationsCollection] = useStore('books_reconciliations')
+    const bookId = useBookId()
     const orgHref = useOrgHref()
     const isStarting = useReconcileStore(s => s.isStarting)
     const lastDate = last?.statement_date ?? ''
@@ -143,6 +145,7 @@ export function useReconcileStart(
         mutationFn: function* ({ id, values }: StartVariables) {
             yield reconciliationsCollection.insert({
                 id,
+                book: requireBookId(bookId),
                 account: account.id,
                 ...reconcileStartFields(values),
                 status: 'in_progress',

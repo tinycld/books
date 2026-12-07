@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { entryInitialValues } from '../tinycld/books/lib/entry-initial'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { amountText } from '../tinycld/books/lib/money'
 import type { BooksJournalEntries, BooksJournalLines } from '../tinycld/books/types'
 
@@ -14,6 +15,7 @@ const entry: Pick<BooksJournalEntries, 'date' | 'memo' | 'auto_reverse_on'> = {
 function row(id: string, position: number, over: Partial<BooksJournalLines>): BooksJournalLines {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         entry: 'je_1',
         account: 'acct_a',
         debit: 0,

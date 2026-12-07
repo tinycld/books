@@ -19,6 +19,7 @@ import type {
 } from '../types'
 import { CUSTOMER_IDS } from './customer-form-fixture'
 import type { DepositAccountRow } from './deposit-accounts'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { VENDOR_IDS } from './vendor-form-fixture'
 
 export const DEPOSIT_CURRENCY = 'USD'
@@ -182,6 +183,7 @@ type ItemSeed = Pick<UndepositedItemRecord, 'id' | 'date' | 'doc_type' | 'number
 
 function item(seed: ItemSeed): UndepositedItemRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         line: seed.id,
         entry: `je${seed.id.slice(2)}`,
         account: ACCT.undeposited,
@@ -290,6 +292,7 @@ type DepositSeed = Pick<DepositRecord, 'id' | 'status' | 'date'> & Partial<Depos
 
 function deposit(seed: DepositSeed): DepositRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         sequence: 0,
         deposit_to: ACCT.checking,
@@ -377,6 +380,7 @@ function depositItems(
 ): DepositItemRecord[] {
     return seeds.map((seed, position) => ({
         id: `dpit${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         deposit: depositId,
         position,
         entry: `je${seed.line.slice(2)}`,
@@ -494,6 +498,7 @@ function depositLines(
 ): DepositLineRecord[] {
     return seeds.map((seed, position) => ({
         id: `dpln${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         deposit: depositId,
         customer: '',
         vendor: '',

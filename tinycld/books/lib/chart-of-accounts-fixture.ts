@@ -2,12 +2,14 @@
 // Typed against the generated record types so tsc checks every field.
 // Amounts are integer minor units (cents).
 import type { BooksAccountBalances, BooksAccounts } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 type AccountSeed = Pick<BooksAccounts, 'id' | 'name' | 'type' | 'detail_type'> &
     Partial<Pick<BooksAccounts, 'number' | 'description' | 'inactive' | 'parent'>>
 
 function account(seed: AccountSeed): Omit<BooksAccounts, 'full_name'> {
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         description: '',
         inactive: false,
@@ -346,6 +348,7 @@ type BalanceSeed = Pick<BooksAccountBalances, 'account' | 'period' | 'debit_tota
 function balance(seed: BalanceSeed): BooksAccountBalances {
     return {
         id: `bal_${seed.account.slice(-8)}_${seed.period.replace('-', '')}`,
+        book: FIXTURE_BOOK_ID,
         month_start: `${seed.period}-01`,
         currency: 'USD',
         created: '2026-01-01 00:00:00.000Z',

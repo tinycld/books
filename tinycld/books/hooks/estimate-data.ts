@@ -28,6 +28,7 @@ import {
     useHeldRecord,
 } from './document-data'
 import { customerPartyRead } from './party-read'
+import { requireBookId, useBookId } from './useBookId'
 
 const LOG_CONTEXT = 'books.estimate'
 
@@ -241,6 +242,7 @@ function useEstimateWrites(): DocumentWrites {
         'books_estimates',
         'books_estimate_lines'
     )
+    const bookId = useBookId()
     return {
         // The columns were checked by estimateColumnsFrom before the save started and laid
         // over EMPTY_ESTIMATE_COLUMNS (DocumentKind.emptyColumns), so they hold every
@@ -249,6 +251,7 @@ function useEstimateWrites(): DocumentWrites {
         insertRecord: input =>
             estimatesCollection.insert({
                 ...(input.columns as EstimateInsertColumns),
+                book: requireBookId(bookId),
                 id: input.id,
                 form: input.form,
                 fields: input.fields,
@@ -277,6 +280,7 @@ function useEstimateWrites(): DocumentWrites {
                 insert: write =>
                     linesCollection.insert({
                         id: write.row.id,
+                        book: requireBookId(bookId),
                         estimate: estimateId,
                         ...lineRecord(write),
                     }),

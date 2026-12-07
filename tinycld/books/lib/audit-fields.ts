@@ -207,10 +207,17 @@ const RECONCILIATION_STATUS = [
 
 // --- Fields every collection shares. ---
 
-const STAMPS = {
+const ROW_STAMPS = {
     id: internal('Record ID'),
     created: internal('Created'),
     updated: internal('Updated'),
+}
+
+// Every collection filed under a book. A row never moves to another book, so its book
+// is not a change a person makes.
+const STAMPS = {
+    ...ROW_STAMPS,
+    book: internal('Book'),
 }
 
 // A posting document's header (invoice, sales receipt, credit memo, bill, expense).
@@ -439,6 +446,7 @@ const AUDIT_FIELD_MAPS = {
         applied_by: relation('Applied by', 'users'),
         close_override: relation('Close date override', 'books_close_overrides'),
         id: STAMPS.id,
+        book: STAMPS.book,
         created: STAMPS.created,
     },
     books_credit_memo_applications: {
@@ -449,6 +457,7 @@ const AUDIT_FIELD_MAPS = {
         applied_by: relation('Applied by', 'users'),
         close_override: relation('Close date override', 'books_close_overrides'),
         id: STAMPS.id,
+        book: STAMPS.book,
         created: STAMPS.created,
     },
     books_payments: {
@@ -581,6 +590,7 @@ const AUDIT_FIELD_MAPS = {
         body_text: text('Message'),
         sent_by: relation('Sent by', 'users'),
         id: STAMPS.id,
+        book: STAMPS.book,
         created: STAMPS.created,
     },
     books_vendor_refund_lines: {
@@ -696,8 +706,9 @@ const AUDIT_FIELD_MAPS = {
         quantity: text('Quantity'),
         memo: text('Memo'),
         created_by: relation('Moved by', 'users'),
-        id: internal('Record ID'),
-        created: internal('Created'),
+        id: STAMPS.id,
+        book: STAMPS.book,
+        created: STAMPS.created,
     },
     books_attachments: {
         bill: relation('Bill', 'books_bills'),
@@ -1029,9 +1040,10 @@ const AUDIT_FIELD_MAPS = {
         granted_by: relation('Granted by', 'users'),
         ...STAMPS,
     },
+    // Books admins hold every book, so the row has no book.
     books_admins: {
         user: relation('User', 'users'),
-        ...STAMPS,
+        ...ROW_STAMPS,
     },
 } satisfies Record<string, AuditFieldMap>
 

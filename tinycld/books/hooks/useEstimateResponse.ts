@@ -126,7 +126,14 @@ export function useEstimateResponse(
 
     const send = useMutation({
         mutationFn: function* (input: ResponseInput) {
-            yield responsesCollection.insert({ id: newRecordId(), estimate: row.id, ...input })
+            // The page is outside sign-in, so it cannot read the books: the response goes
+            // under the book of the estimate it answers.
+            yield responsesCollection.insert({
+                id: newRecordId(),
+                book: row.book,
+                estimate: row.id,
+                ...input,
+            })
         },
         // The page shows the answer's outcome only once the view is read again; the step
         // stays in its sending state until then.

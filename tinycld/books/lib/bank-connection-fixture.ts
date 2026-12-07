@@ -3,6 +3,7 @@
 // (tests/seed-node.test.ts). Amounts are integer minor units (cents); sizes are bytes.
 // Accounts are the seeded e2e book's (lib/seed-accounts.ts), by number.
 import type { BooksAccounts, BooksBankConnections, BooksBankFiles } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 export type BankConnectionRecord = BooksBankConnections
 export type BankFileRecord = BooksBankFiles
@@ -29,6 +30,7 @@ function account(
     seed: Pick<BooksAccounts, 'id' | 'name' | 'number' | 'type' | 'detail_type'>
 ): BooksAccounts {
     return {
+        book: FIXTURE_BOOK_ID,
         description: '',
         inactive: false,
         currency: BANK_CURRENCY,
@@ -92,6 +94,7 @@ export const BANK_CONNECTION_IDS = {
 export const BANK_CONNECTIONS = [
     {
         id: BANK_CONNECTION_IDS.checking,
+        book: FIXTURE_BOOK_ID,
         account: ACCOUNTS.checking,
         institution: 'First Community Bank',
         account_mask: '4821',
@@ -101,6 +104,7 @@ export const BANK_CONNECTIONS = [
     },
     {
         id: BANK_CONNECTION_IDS.card,
+        book: FIXTURE_BOOK_ID,
         account: ACCOUNTS.card,
         institution: 'Northwind Card Services',
         account_mask: '0937',
@@ -122,6 +126,7 @@ function bankFile(
     n: number
 ): BankFileRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         connection: BANK_CONNECTION_IDS.checking,
         file: `${seed.id}.bin`,
         content_hash: contentHash(n),

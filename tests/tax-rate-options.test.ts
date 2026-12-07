@@ -139,6 +139,7 @@ function rateColumns(row: TaxRateFixtureRecord): BooksTaxRates {
 function agencyColumns(agency: (typeof TAX_AGENCIES)[number]): BooksTaxAgencies {
     return {
         id: agency.id,
+        book: agency.book,
         name: agency.name,
         account: 'acct2200salestx',
         inactive: agency.inactive,

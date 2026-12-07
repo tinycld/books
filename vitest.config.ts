@@ -7,11 +7,11 @@ import { mergeConfig } from 'vitest/config'
 // `~/*` source alias and scope the run to this package's tests/.
 export default mergeConfig(appConfig, {
     resolve: {
-        alias: [{ find: /^~\/(.+)$/, replacement: path.resolve(__dirname, '$1') }],
+        alias: [{ find: /^~\/(.+)$/, replacement: path.resolve(import.meta.dirname, '$1') }],
     },
     test: {
-        root: __dirname,
+        root: import.meta.dirname,
         include: ['tests/**/*.test.{ts,tsx}'],
-        setupFiles: [path.resolve(__dirname, 'tests/setup-cleanup.ts')],
+        setupFiles: [path.resolve(import.meta.dirname, 'tests/setup-cleanup.ts')],
     },
 })

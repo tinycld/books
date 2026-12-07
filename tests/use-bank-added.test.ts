@@ -7,6 +7,7 @@ import { useBankAdded } from '../tinycld/books/hooks/useBankAdded'
 import { useReviewBatch } from '../tinycld/books/hooks/useReviewBatch'
 import { useReviewDrawer } from '../tinycld/books/hooks/useReviewDrawer'
 import { ENTRIES } from '../tinycld/books/lib/account-register-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { useBankingUIStore } from '../tinycld/books/stores/banking-ui-store'
 import type {
     BooksBankCategorizations,
@@ -33,6 +34,7 @@ const BOOKS_LOCKED = 'The books are locked.'
 
 const TXN: BooksBankTransactions = {
     id: 'banktxn_dropbox',
+    book: FIXTURE_BOOK_ID,
     connection: 'bankconncheckng',
     file: 'bankfile_oct_01',
     bank_import: 'bankimport_0001',
@@ -51,6 +53,7 @@ const TXN: BooksBankTransactions = {
 
 const FILE: BooksBankFiles = {
     id: 'bankfile_oct_01',
+    book: FIXTURE_BOOK_ID,
     connection: 'bankconncheckng',
     file: 'oct_2026_abc.csv',
     name: 'oct-2026.csv',
@@ -67,6 +70,7 @@ const FILE: BooksBankFiles = {
 
 const IMPORT: BooksBankImports = {
     id: 'bankimport_0001',
+    book: FIXTURE_BOOK_ID,
     file: FILE.id,
     header_row: true,
     date_column: 0,
@@ -96,6 +100,7 @@ const ENTRY: BooksJournalEntries = {
 
 const CATEGORIZATION: BooksBankCategorizations = {
     id: 'cat_dropbox0001',
+    book: FIXTURE_BOOK_ID,
     bank_transaction: TXN.id,
     kind: 'categorize',
     customer: '',

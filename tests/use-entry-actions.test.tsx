@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEntryActions } from '../tinycld/books/hooks/useEntryActions'
 import { SETTINGS } from '../tinycld/books/lib/account-register-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksJournalEntries, BooksJournalLines } from '../tinycld/books/types'
 import {
     enteredWrites,
@@ -40,6 +41,7 @@ const NOW = '2026-10-01 00:00:00.000Z'
 function entryRow(id: string): BooksJournalEntries {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         doc_type: 'journal',
         status: 'draft',
         origin: 'manual',
@@ -69,6 +71,7 @@ function entryRow(id: string): BooksJournalEntries {
 function lineRow(id: string, entry: string, position: number): BooksJournalLines {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         entry,
         account: 'acct_bank_0001',
         debit: 100,

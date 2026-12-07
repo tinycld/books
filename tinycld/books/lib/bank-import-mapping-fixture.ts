@@ -5,6 +5,7 @@
 // books_bank_file_contents.rows: one { line, cells } per non-blank line, counted from 1.
 import type { BooksBankFileContents, BooksBankFiles, BooksBankImports } from '../types'
 import { BANK_CONNECTION_IDS, BANK_USERS } from './bank-connection-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 type ContentRow = { line: number; cells: string[] }
 
@@ -151,6 +152,7 @@ export const BANK_IMPORT_HEADER_ONLY_ROWS: ContentRow[] = [
 function contents(id: string, file: string, rows: ContentRow[]): BooksBankFileContents {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         file,
         columns: Math.max(...rows.map(row => row.cells.length)),
         rows,
@@ -171,6 +173,7 @@ function bankFile(
         Partial<Pick<BooksBankFiles, 'status' | 'statement_balance' | 'statement_date'>>
 ): BooksBankFiles {
     return {
+        book: FIXTURE_BOOK_ID,
         file: `${seed.id}.bin`,
         content_hash: seed.id.padStart(64, '0'),
         status: 'uploaded',
@@ -273,10 +276,24 @@ function bankImport(
     seed: Pick<BooksBankImports, 'id' | 'file' | 'lines' | 'imported' | 'duplicates' | 'created'>,
     mapping: Omit<
         BooksBankImports,
-        'id' | 'file' | 'lines' | 'imported' | 'duplicates' | 'created_by' | 'created' | 'updated'
+        | 'id'
+        | 'book'
+        | 'file'
+        | 'lines'
+        | 'imported'
+        | 'duplicates'
+        | 'created_by'
+        | 'created'
+        | 'updated'
     >
 ): BooksBankImports {
-    return { created_by: BANK_USERS.ana.id, updated: seed.created, ...mapping, ...seed }
+    return {
+        book: FIXTURE_BOOK_ID,
+        created_by: BANK_USERS.ana.id,
+        updated: seed.created,
+        ...mapping,
+        ...seed,
+    }
 }
 
 const OFX_IMPORT_MAPPING = {

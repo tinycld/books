@@ -14,6 +14,7 @@ import { type PanelTarget, useAccountsPanelStore } from '../stores/accounts-pane
 import type { BooksAccounts } from '../types'
 import type { AccountRow } from './useAccountsQuery'
 import { useAccountUsage } from './useAccountUsage'
+import { requireBookId, useBookId } from './useBookId'
 import { useBooksAccess } from './useBooksAccess'
 
 const BLANK: AccountFormValues = {
@@ -67,6 +68,7 @@ function typeLockHint(usage: ReturnType<typeof useAccountUsage>) {
 
 export function useAccountForm(target: PanelTarget, accounts: AccountRow[], isReady: boolean) {
     const [accountsCollection] = useStore('books_accounts')
+    const bookId = useBookId()
     const access = useBooksAccess()
     const close = useAccountsPanelStore(s => s.close)
     const isEditing = target.mode === 'edit'
@@ -134,6 +136,7 @@ export function useAccountForm(target: PanelTarget, accounts: AccountRow[], isRe
             if (id === null) {
                 yield accountsCollection.insert({
                     id: newRecordId(),
+                    book: requireBookId(bookId),
                     inactive: false,
                     form_1099_box: '',
                     ...fields,

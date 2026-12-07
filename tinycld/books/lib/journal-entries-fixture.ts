@@ -2,6 +2,7 @@
 // Typed against the generated record types so tsc checks every field.
 // Amounts are integer minor units (cents).
 import type { BooksJournalEntries, BooksJournalLines } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 export const ENTRIES_CURRENCY = 'USD'
 // "Today" for the reference captures, so default dates are stable.
@@ -46,6 +47,7 @@ type EntrySeed = Pick<BooksJournalEntries, 'id' | 'date' | 'number' | 'memo' | '
 function entry(seed: EntrySeed): BooksJournalEntries {
     const status = seed.status ?? 'posted'
     return {
+        book: FIXTURE_BOOK_ID,
         doc_type: 'journal',
         status,
         origin: 'manual',
@@ -144,6 +146,7 @@ type LineSeed = Pick<BooksJournalLines, 'entry' | 'account' | 'position'> &
 function line(seed: LineSeed, isPosted: boolean): BooksJournalLines {
     return {
         id: `line_${seed.entry}_${seed.position}`,
+        book: FIXTURE_BOOK_ID,
         debit: 0,
         credit: 0,
         memo: '',

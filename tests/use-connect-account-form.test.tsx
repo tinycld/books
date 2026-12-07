@@ -8,6 +8,7 @@ import {
     useBankDetailsForm,
     useConnectAccountForm,
 } from '../tinycld/books/hooks/useConnectAccountForm'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksBankConnections } from '../tinycld/books/types'
 import {
     bankConnectionsStore,
@@ -35,6 +36,7 @@ const CONNECTION_ID = 'bankconncheckng'
 
 const STORED: BooksBankConnections = {
     id: CONNECTION_ID,
+    book: FIXTURE_BOOK_ID,
     account: CONNECTED_ACCOUNT,
     institution: 'First Community Bank',
     account_mask: '4821',

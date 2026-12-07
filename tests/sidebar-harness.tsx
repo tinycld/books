@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { OverlayProvider } from '@tinycld/core/ui/overlay'
 import type { ReactNode } from 'react'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { Shortcut } from '../tinycld/books/lib/sidebar-shortcuts'
 import BooksSidebar from '../tinycld/books/sidebar'
 import type { BooksSidebarShortcuts } from '../tinycld/books/types'
@@ -48,7 +49,14 @@ export const ZOO_REPORT: SeedReport = {
 }
 
 export function shortcutsRow(items: unknown, user = ME): BooksSidebarShortcuts {
-    return { id: 'shortcutrow0001', user, items, created: STAMP, updated: STAMP }
+    return {
+        id: 'shortcutrow0001',
+        book: FIXTURE_BOOK_ID,
+        user,
+        items,
+        created: STAMP,
+        updated: STAMP,
+    }
 }
 
 interface SeedSidebar {

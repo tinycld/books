@@ -14,6 +14,7 @@ import type {
     BooksJournalLines,
 } from '../types'
 import { BANK_USERS } from './bank-connection-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import {
     REVIEW_ACCOUNTS,
     REVIEW_CONNECTION_IDS,
@@ -119,6 +120,7 @@ function txns(status: Status, lines: readonly BankLine[]): BooksBankTransactions
         txnSerial += 1
         return {
             id: serialId('cattxn0', txnSerial),
+            book: FIXTURE_BOOK_ID,
             connection: CAT_CONNECTION_ID,
             file: FILE_ID,
             bank_import: 'revimpchk0oct00',
@@ -411,6 +413,7 @@ function partyField(entryId: string, kind: 'customer' | 'vendor'): string {
 
 export const CAT_CATEGORIZATIONS = ADDED.map((added, index) => ({
     id: serialId('catcat0', index + 1),
+    book: FIXTURE_BOOK_ID,
     bank_transaction: added.txn,
     kind: added.kind,
     customer: partyField(added.entry, 'customer'),
@@ -434,6 +437,7 @@ const MATCHED_ENTRIES: readonly (readonly [string, string])[] = [
 
 export const CAT_MATCHES = MATCHED_ENTRIES.map(([bankTransaction, entryId], index) => ({
     id: serialId('catmat0', index + 1),
+    book: FIXTURE_BOOK_ID,
     bank_transaction: bankTransaction,
     lines: [bankLineIdOf(entryId)],
     connection: CAT_CONNECTION_ID,

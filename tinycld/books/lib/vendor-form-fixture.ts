@@ -11,6 +11,7 @@
 
 import type { BooksVendors } from '../types'
 import type { CustomerAddress } from './address'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import type { ColumnOf } from './fixture-columns'
 import { SEED_ACCOUNTS } from './seed-accounts'
 
@@ -48,6 +49,7 @@ function checkedAccountNumber(number: string, vendorId: string): string {
 
 function vendor(seed: VendorSeed): VendorFixtureRecord {
     const row: VendorFixtureRecord = {
+        book: FIXTURE_BOOK_ID,
         // The server makes the code from the name (server/record_codes.go).
         code: '',
         company: '',

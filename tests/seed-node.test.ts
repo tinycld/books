@@ -15,6 +15,7 @@ import { AR_AGING_SEED } from '../tinycld/books/lib/ar-aging-fixture'
 import { DEPOSIT_SEED } from '../tinycld/books/lib/bank-deposit-fixture'
 import { CUSTOMER_BALANCE_SEED } from '../tinycld/books/lib/customer-balance-fixture'
 import { CUSTOMERS } from '../tinycld/books/lib/customer-form-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { REVIEW_SEED_ENTRIES, REVIEW_SEED_STATEMENT } from '../tinycld/books/lib/for-review-fixture'
 import { GENERAL_LEDGER_LONG_SECTION } from '../tinycld/books/lib/general-ledger-fixture'
 import {
@@ -163,7 +164,7 @@ describe('seed graph', () => {
 describe('seedVendorRefunds', () => {
     it('runs after the vendor credit applications in the seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const applications = body.indexOf('seedVendorCreditApplications(')
         const refunds = body.indexOf('seedVendorRefunds(')
         expect(applications).toBeGreaterThan(-1)
@@ -424,7 +425,7 @@ function createdIdOf(customerIds: Map<string, string>, displayName: string): str
 describe('seedArAging', () => {
     it('runs after the sales reports seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const salesReports = body.indexOf('seedSalesReports(')
         const arAging = body.indexOf('seedArAging(')
         expect(salesReports).toBeGreaterThan(-1)
@@ -543,7 +544,7 @@ describe('seedArAging', () => {
 describe('seedWriteOffs', () => {
     it('runs after the refund receipts in the seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const refunds = body.indexOf('seedRefundReceipts(')
         const writeOffs = body.indexOf('seedWriteOffs(')
         expect(refunds).toBeGreaterThan(-1)
@@ -631,7 +632,7 @@ describe('seedWriteOffs', () => {
 describe('seedApplyCredit', () => {
     it('runs after the A/R Aging seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const arAging = body.indexOf('seedArAging(')
         const applyCredit = body.indexOf('seedApplyCredit(')
         expect(arAging).toBeGreaterThan(-1)
@@ -693,7 +694,7 @@ describe('seedApplyCredit', () => {
 describe('seedApAging', () => {
     it('runs after the apply credit seed and before the bank match seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const applyCredit = body.indexOf('seedApplyCredit(')
         const apAging = body.indexOf('seedApAging(')
         const bankMatch = body.indexOf('seedBankMatch(')
@@ -958,7 +959,7 @@ function vendorBalancePb(payable: string | null) {
 describe('seedVendorBalance', () => {
     it('runs after the A/P Aging seed and before the bank match seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const apAging = body.indexOf('seedApAging(')
         const vendorBalance = body.indexOf('seedVendorBalance(')
         const bankMatch = body.indexOf('seedBankMatch(')
@@ -1195,7 +1196,7 @@ const EBV_VENDORS = [VENDOR_IDS.coastalCoffee, VENDOR_IDS.willamette]
 describe('seedExpensesByVendor', () => {
     it('runs directly after the Vendor Balance seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const start = source.indexOf('export default async function seed(')
+        const start = source.indexOf('async function seedBook(')
         const body = source.slice(start, source.indexOf('\n}\n', start))
         const calls = [...body.matchAll(/\bseed[A-Z]\w*\(/g)].map(match => match[0])
         const vendorBalance = calls.indexOf('seedVendorBalance(')
@@ -1331,7 +1332,7 @@ function seedForm1099Fn(): unknown {
 describe('seedForm1099', () => {
     it('runs directly after the Expenses by Vendor seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const start = source.indexOf('export default async function seed(')
+        const start = source.indexOf('async function seedBook(')
         const body = source.slice(start, source.indexOf('\n}\n', start))
         const calls = [...body.matchAll(/\bseed[A-Z]\w*\(/g)].map(match => match[0])
         const ebv = calls.indexOf('seedExpensesByVendor(')
@@ -1561,7 +1562,7 @@ describe('REPORT_1099_SEED', () => {
 describe('seedRefundReceipts', () => {
     it('runs after the sales receipts and the credit memos in the seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const receipts = body.indexOf('seedSalesReceipts(')
         const memos = body.indexOf('seedCreditMemos(')
         const refunds = body.indexOf('seedRefundReceipts(')
@@ -1764,7 +1765,7 @@ describe('seedDeposits', () => {
 
     it('runs after the sales receipts in the seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const receipts = body.indexOf('seedSalesReceipts(')
         const deposits = body.indexOf('seedDeposits(')
         expect(receipts).toBeGreaterThan(-1)
@@ -1951,7 +1952,7 @@ const ORDER_LINE_SERVER_FIELDS = ['received', 'billed', 'open_quantity', 'open_a
 describe('seedPurchaseOrders', () => {
     it('runs after seedBills in the seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const bills = body.indexOf('seedBills(')
         const orders = body.indexOf('seedPurchaseOrders(')
         expect(bills).toBeGreaterThan(-1)
@@ -2062,7 +2063,7 @@ describe('seedPurchaseOrders', () => {
 describe('seedPurchaseOrderBills', () => {
     it('runs after seedPurchaseOrders in the seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const orders = body.indexOf('seedPurchaseOrders(')
         const bills = body.indexOf('seedPurchaseOrderBills(')
         expect(orders).toBeGreaterThan(-1)
@@ -2237,7 +2238,7 @@ const STATEMENT_SERVER_FIELDS = ['number', 'sequence', 'balance', 'currency', 's
 describe('seedStatements', () => {
     it('is the last seed call of the seed body', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const start = source.indexOf('export default async function seed(')
+        const start = source.indexOf('async function seedBook(')
         const body = source.slice(start, source.indexOf('\n}\n', start))
         const calls = [...body.matchAll(/\bseed[A-Z]\w*\(/g)].map(match => match[0])
         expect(calls.at(-1)).toBe('seedStatements(')
@@ -2346,7 +2347,7 @@ const RECONCILE_STAMPED = [
 describe('seedReconcile', () => {
     it('runs after the bank match seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const bankMatch = body.indexOf('seedBankMatch(')
         expect(bankMatch).toBeGreaterThan(-1)
         expect(body.indexOf('seedReconcile(')).toBeGreaterThan(bankMatch)
@@ -2601,7 +2602,7 @@ const paymentOf = (entry: ReportSeedEntry | undefined) =>
 describe('seedReconciliationReport', () => {
     it('runs directly after seedReconcile in the seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const reconcile = body.indexOf('seedReconcile(')
         expect(reconcile).toBeGreaterThan(-1)
         const report = body.indexOf('seedReconciliationReport(')
@@ -2758,7 +2759,7 @@ describe('seedReconciliationReport', () => {
 describe('seedInventory', () => {
     it('runs after seedPurchaseOrderBills and before seedBankMatch in the seed', () => {
         const source = readFileSync(seedPath, 'utf8')
-        const body = source.slice(source.indexOf('export default async function seed('))
+        const body = source.slice(source.indexOf('async function seedBook('))
         const bills = body.indexOf('seedPurchaseOrderBills(')
         const inventory = body.indexOf('seedInventory(')
         const bankMatch = body.indexOf('seedBankMatch(')
@@ -2902,5 +2903,30 @@ describe('seedInventory', () => {
             backRoom?.id,
             true,
         ])
+    })
+})
+
+describe('withoutFixtureBook', () => {
+    it("drops the fixture's book, so the server files the row under the install's book", () => {
+        expect(seedModule.withoutFixtureBook({ book: FIXTURE_BOOK_ID, name: 'Rent' })).toEqual({
+            name: 'Rent',
+        })
+    })
+
+    it('keeps a real book id and a body with no book', () => {
+        expect(seedModule.withoutFixtureBook({ book: 'realbook0000001' })).toEqual({
+            book: 'realbook0000001',
+        })
+        expect(seedModule.withoutFixtureBook({ name: 'Rent' })).toEqual({ name: 'Rent' })
+    })
+
+    it('drops the fixture book from a multipart body', () => {
+        const form = new FormData()
+        form.append('book', FIXTURE_BOOK_ID)
+        form.append('name', 'receipt.pdf')
+        const sent = seedModule.withoutFixtureBook(form)
+        expect(sent).toBe(form)
+        expect(form.has('book')).toBe(false)
+        expect(form.get('name')).toBe('receipt.pdf')
     })
 })

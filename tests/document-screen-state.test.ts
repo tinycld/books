@@ -16,6 +16,7 @@ import { shownDocumentTotals } from '../tinycld/books/lib/document-tax'
 import { CREDIT_MEMO_MESSAGES, PURCHASE_ORDER_MESSAGES } from '../tinycld/books/lib/document-texts'
 import { lineTableSubtotals } from '../tinycld/books/lib/document-values'
 import { EXPENSE_IDS, EXPENSE_LINES, EXPENSES } from '../tinycld/books/lib/expense-form-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { maxStoredAmount } from '../tinycld/books/lib/money-text'
 import {
     PURCHASE_ORDER_IDS,
@@ -527,6 +528,7 @@ describe('useDocumentScreen(BILL_DOCUMENT)', () => {
         status: BooksBillPayments['status']
     ): BooksBillPayments => ({
         id,
+        book: FIXTURE_BOOK_ID,
         vendor: postedVendorId,
         paid_from: 'acct_bank_0001',
         payment_method: 'check',
@@ -554,6 +556,7 @@ describe('useDocumentScreen(BILL_DOCUMENT)', () => {
     ]
     const paymentLineRow = (id: string, payment: string): BooksBillPaymentLines => ({
         id,
+        book: FIXTURE_BOOK_ID,
         payment,
         bill: BILL_IDS.posted,
         amount: 10_000,
