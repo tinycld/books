@@ -93,14 +93,14 @@ func qtyFromHundredths(h int64) float64 {
 
 // addStockMoves writes the moves, in order, after every move already stored.
 // Their value is 0 until recomputeStock prices them. The first move ever
-// locks the costing method. Each product must be an Inventory item.
-func addStockMoves(tx core.App, moves []stockMoveInput) error {
+// locks the costing method of the book. Each product must be an Inventory item.
+func addStockMoves(tx core.App, bookID string, moves []stockMoveInput) error {
 	if len(moves) == 0 {
 		return nil
 	}
-	settingsRow, err := tx.FindRecordById("books_settings", settingsID)
+	settingsRow, err := settingsRecord(tx, bookID)
 	if err != nil {
-		return fmt.Errorf("books: read settings: %w", err)
+		return err
 	}
 	if err := lockCostingMethod(tx, settingsRow); err != nil {
 		return err
@@ -136,6 +136,7 @@ func addStockMoves(tx core.App, moves []stockMoveInput) error {
 			bin = product.GetString("default_bin")
 		}
 		r := core.NewRecord(col)
+		r.Set(bookField, bookID)
 		r.Set("product", m.Product)
 		r.Set("date", m.Date)
 		r.Set("seq", seq+i+1)
@@ -167,7 +168,7 @@ func lockCostingMethod(tx core.App, row *core.Record) error {
 	if row.GetBool("costing_locked") {
 		return nil
 	}
-	defer setTxMark(tx, markCostingLock, settingsID)()
+	defer setTxMark(tx, markCostingLock, row.Id)()
 	row.Set("costing_locked", true)
 	if err := tx.Save(row); err != nil {
 		return fmt.Errorf("books: lock the costing method: %w", err)
@@ -222,48 +223,50 @@ func removeStockMoves(tx core.App, source, document string) ([]*core.Record, err
 const maxDocumentNumber = 40
 
 // stampStockMoveNumbers writes number on every stock move of the document (a
-// row of the collection source) in one bound UPDATE
-// (books_stock_moves.document_number). A document takes its number in its post
-// after its moves are written (postDocument numbers the entry that holds their
-// cost), so the moves get it here: one statement for the document, not one for
-// each move (purchase_stock_cost_test.go). A number longer than the field holds
-// is cut to maxDocumentNumber characters. A replay keeps the number
-// (recomputeProductStock writes only the value columns).
-func stampStockMoveNumbers(tx core.App, source, document, number string) error {
-	_, err := tx.DB().NewQuery("UPDATE books_stock_moves SET document_number = {:number} WHERE source = {:source} AND document = {:document}").
-		Bind(dbx.Params{"number": storedDocumentNumber(number), "source": source, "document": document}).
-		Execute()
+// row of the collection source) (books_stock_moves.document_number), each by
+// a validated save, so its field checks, its hooks and realtime see it. A
+// document takes its number in its post after its moves are written
+// (postDocument numbers the entry that holds their cost), so the moves get it
+// here. Each move is saved as read now, so the save writes no stale column
+// back. held are records of those moves the caller holds: each gets the
+// number set but is not saved, so a held record that the post saved before
+// carries the number too when PocketBase sends its realtime update after the
+// commit. A number longer
+// than the field holds is cut to maxDocumentNumber characters. A replay keeps
+// the number (recomputeProductStock writes only the value columns).
+func stampStockMoveNumbers(tx core.App, source, document, number string, held []*core.Record) error {
+	stored := storedDocumentNumber(number)
+	moves, err := documentStockMoves(tx, source, document)
 	if err != nil {
-		return fmt.Errorf("books: write the document number of the stock moves of %s %s: %w", source, document, err)
+		return err
+	}
+	byID := make(map[string]*core.Record, len(held))
+	for _, m := range held {
+		byID[m.Id] = m
+	}
+	for _, m := range moves {
+		if h, ok := byID[m.Id]; ok {
+			h.Set("document_number", stored)
+		}
+		if m.GetString("document_number") == stored {
+			continue
+		}
+		m.Set("document_number", stored)
+		if err := tx.Save(m); err != nil {
+			return fmt.Errorf("books: write the document number of a stock move of %s %s: %w", source, document, err)
+		}
 	}
 	return nil
 }
 
 // numberPostedMoves stamps the number of the posted document on its stock
-// moves (stampStockMoveNumbers) and on moves, the records of them the post
-// holds (postDocumentStock's answer). markStockPosted saved each of those
-// records whose value is not 0 in this transaction, and PocketBase sends that
-// realtime update after the commit with the record as it is then, so the
-// update carries the number. The bound UPDATE sends no realtime event, so a
-// move of value 0, which markStockPosted did not save, is saved here with its
-// number: a client that holds it gets the number live too.
+// moves (stampStockMoveNumbers), moves being the records of them the post
+// holds (postDocumentStock's answer).
 func numberPostedMoves(tx core.App, moves []*core.Record, source, document, number string) error {
 	if len(moves) == 0 {
 		return nil
 	}
-	if err := stampStockMoveNumbers(tx, source, document, number); err != nil {
-		return err
-	}
-	for _, m := range moves {
-		m.Set("document_number", storedDocumentNumber(number))
-		if m.GetInt("value") != 0 {
-			continue
-		}
-		if err := tx.SaveNoValidate(m); err != nil {
-			return fmt.Errorf("books: write the document number of a stock move: %w", err)
-		}
-	}
-	return nil
+	return stampStockMoveNumbers(tx, source, document, number, moves)
 }
 
 // storedDocumentNumber is number as books_stock_moves.document_number holds
@@ -303,11 +306,12 @@ func deleteStockLayers(tx core.App, product string) error {
 // after it, the product's open layers, and its quantity on hand and stock
 // value. It does not touch posted_value: driftedStockMoves then answers the
 // moves whose value the ledger does not hold yet. A move the engine cannot
-// price refuses the whole transaction with a text a person can act on.
-func recomputeStock(tx core.App, products []string) error {
-	row, err := tx.FindRecordById("books_settings", settingsID)
+// price refuses the whole transaction with a text a person can act on. The
+// products are all of book bookID, whose method and currency apply.
+func recomputeStock(tx core.App, bookID string, products []string) error {
+	row, err := settingsRecord(tx, bookID)
 	if err != nil {
-		return fmt.Errorf("books: read settings: %w", err)
+		return err
 	}
 	method, currency := row.GetString("costing_method"), row.GetString("currency")
 	seen := map[string]bool{}
@@ -463,6 +467,7 @@ func writeStockLayers(tx core.App, product *core.Record, currency string, moves 
 				}
 			}
 			r = core.NewRecord(col)
+			r.Set(bookField, product.GetString(bookField))
 			r.Set("product", product.Id)
 			r.Set("move", l.MoveID)
 		}

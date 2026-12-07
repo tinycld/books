@@ -181,7 +181,7 @@ func validateTaxAgency(app core.App, stored, r *core.Record) error {
 	if stored != nil && stored.GetString("name_key") == key {
 		return nil
 	}
-	taken, err := nameKeyTaken(app, "books_tax_agencies", key, r.Id, nil)
+	taken, err := nameKeyTaken(app, "books_tax_agencies", key, r.Id, dbx.HashExp{bookField: r.GetString(bookField)})
 	if err != nil {
 		return fmt.Errorf("books: look up agency names: %w", err)
 	}
@@ -335,7 +335,7 @@ func checkTaxRateName(app core.App, stored, r *core.Record, name string) error {
 	if stored != nil && stored.GetString("name_key") == key {
 		return nil
 	}
-	taken, err := nameKeyTaken(app, "books_tax_rates", key, r.Id, nil)
+	taken, err := nameKeyTaken(app, "books_tax_rates", key, r.Id, dbx.HashExp{bookField: r.GetString(bookField)})
 	if err != nil {
 		return fmt.Errorf("books: look up tax rate names: %w", err)
 	}
@@ -345,14 +345,16 @@ func checkTaxRateName(app core.App, stored, r *core.Record, name string) error {
 	return nil
 }
 
-// clearOtherDefault takes is_default off the row that holds it, other than r.
+// clearOtherDefault takes is_default off the row of r's book that holds it,
+// other than r: each book has its own default.
 // It runs inside r's serialized write and before r is written, so the swap is
 // one write: no reader ever sees two defaults or none in between, and the
 // partial unique index never sees two. The nested save runs this guard for
 // the previous default, which does nothing (rekeySubCustomers is the precedent
 // for a save inside a guard).
 func clearOtherDefault(tx core.App, r *core.Record) error {
-	prev, err := tx.FindFirstRecordByFilter("books_tax_rates", "is_default = true && id != {:id}", dbx.Params{"id": r.Id})
+	prev, err := tx.FindFirstRecordByFilter("books_tax_rates", "is_default = true && book = {:book} && id != {:id}",
+		dbx.Params{"id": r.Id, "book": r.GetString(bookField)})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

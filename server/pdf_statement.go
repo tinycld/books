@@ -78,25 +78,28 @@ func buildStatementData(ctx context.Context, app core.App, auth *core.Record, in
 	if in.Customer == nil {
 		return statementData{}, fmt.Errorf("books: statement: no customer")
 	}
-	settingsRecord, err := app.FindRecordById("books_settings", settingsID)
+	// A statement and its preview are in the customer's book; the preview has
+	// no statement row to read it from.
+	book := in.Customer.GetString(bookField)
+	settings, err := settingsRecord(app, book)
 	if err != nil {
-		return statementData{}, fmt.Errorf("books: read settings: %w", err)
+		return statementData{}, err
 	}
 	party, err := customerPDFParty(in.Customer, "To", in.Customer.GetString("billing_address"), "the customer's billing address")
 	if err != nil {
 		return statementData{}, err
 	}
 	data := statementData{
-		Type: in.Type, Number: in.Number, Currency: settingsRecord.GetString("currency"),
+		Type: in.Type, Number: in.Number, Currency: settings.GetString("currency"),
 		StatementDate: in.StatementDate, StartDate: in.StartDate, EndDate: in.EndDate,
 		CustomerName: in.Customer.GetString("display_name"),
 		Party:        party,
-		Company:      documentPDFCompany(settingsRecord),
+		Company:      documentPDFCompany(settings),
 	}
 	customers := mustJSON([]string{in.Customer.Id})
 	switch in.Type {
 	case statementTypeBalanceForward:
-		res, err := reportRowsFor(ctx, app, auth, statementBalanceForwardSpec(), map[string]json.RawMessage{
+		res, err := reportRowsFor(ctx, app, book, auth, statementBalanceForwardSpec(), map[string]json.RawMessage{
 			"period":    mustJSON(map[string]string{"from": in.StartDate, "to": in.EndDate}),
 			"customers": customers,
 		}, in.StatementDate)
@@ -106,7 +109,7 @@ func buildStatementData(ctx context.Context, app core.App, auth *core.Record, in
 		err = data.readForward(res, in.Customer.Id)
 		return data, err
 	case statementTypeOpenItems:
-		res, err := reportRowsFor(ctx, app, auth, statementOpenItemsSpec(), map[string]json.RawMessage{
+		res, err := reportRowsFor(ctx, app, book, auth, statementOpenItemsSpec(), map[string]json.RawMessage{
 			"asOf":      mustJSON(in.StatementDate),
 			"customers": customers,
 		}, in.StatementDate)

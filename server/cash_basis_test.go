@@ -176,7 +176,7 @@ func requireCashRowsBalancePerDate(t testing.TB, app core.App) {
 // requireNoCashDrift fails when the stored rows differ from a full rebuild.
 func requireNoCashDrift(t testing.TB, app core.App) {
 	t.Helper()
-	drifts, err := verifyCashBasis(app)
+	drifts, err := verifyCashBasis(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verifyCashBasis: %v", err)
 	}
@@ -658,7 +658,7 @@ func TestRebuildCashBasis_MatchesTheIncrementalRows(t *testing.T) {
 		t.Fatal("the book has no cash-basis rows")
 	}
 
-	n, err := rebuildCashBasis(ce.app)
+	n, err := rebuildCashBasis(ce.app, defaultBookID(t, ce.app))
 	if err != nil {
 		t.Fatalf("rebuildCashBasis: %v", err)
 	}
@@ -676,7 +676,7 @@ func TestRebuildCashBasis_MatchesTheIncrementalRows(t *testing.T) {
 		Bind(dbx.Params{"id": recs[0].Id}).Execute(); err != nil {
 		t.Fatalf("delete a cash-basis row: %v", err)
 	}
-	drifts, err := verifyCashBasis(ce.app)
+	drifts, err := verifyCashBasis(ce.app, defaultBookID(t, ce.app))
 	if err != nil {
 		t.Fatalf("verifyCashBasis: %v", err)
 	}
@@ -684,7 +684,7 @@ func TestRebuildCashBasis_MatchesTheIncrementalRows(t *testing.T) {
 		t.Error("verifyCashBasis reports no drift after a row was deleted")
 	}
 
-	n, err = rebuildCashBasis(ce.app)
+	n, err = rebuildCashBasis(ce.app, defaultBookID(t, ce.app))
 	if err != nil {
 		t.Fatalf("rebuildCashBasis: %v", err)
 	}
@@ -706,7 +706,7 @@ func TestRebuildBalances_RebuildsTheCashRows(t *testing.T) {
 		Bind(dbx.Params{"b": ce.bill.Id}).Execute(); err != nil {
 		t.Fatalf("delete the bill's cash-basis rows: %v", err)
 	}
-	if _, err := rebuildBalances(ce.app); err != nil {
+	if _, err := rebuildBalances(ce.app, defaultBookID(t, ce.app)); err != nil {
 		t.Fatalf("rebuildBalances: %v", err)
 	}
 	requireCashRows(t, "the rows after rebuildBalances", cashRowsOf(t, ce.app, nil), before)

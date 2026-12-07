@@ -39,8 +39,12 @@ func registerBookScope(app core.App) {
 		if err != nil {
 			return apis.NewInternalServerError("Could not read the books.", err)
 		}
+		// The rows the creates link to are read once for the whole batch: the
+		// lines of one document link to the same rows. The fill only names
+		// the book; checkBookScope checks it again in the transaction.
+		memo := newBookMemo()
 		for _, ir := range e.Batch {
-			if err := fillBatchCreateBook(e.App, ir, books); err != nil {
+			if err := fillBatchCreateBook(e.App, ir, books, memo); err != nil {
 				return err
 			}
 		}
@@ -237,7 +241,7 @@ func fillCreateRequestBook(e *core.RequestEvent) error {
 	if err != nil {
 		return e.InternalServerError("Could not read the books.", err)
 	}
-	if err := fillBodyBook(e.App, col, info.Body, books); err != nil {
+	if err := fillBodyBook(e.App, col, info.Body, books, nil); err != nil {
 		return err
 	}
 	return e.Next()
@@ -247,7 +251,7 @@ func fillCreateRequestBook(e *core.RequestEvent) error {
 // whose id names no row yet (PocketBase's batch upsert creates then). With
 // two or more books, a line whose document the same batch creates finds no
 // linked row yet, so it must send its book.
-func fillBatchCreateBook(app core.App, ir *core.InternalRequest, books *bookSet) error {
+func fillBatchCreateBook(app core.App, ir *core.InternalRequest, books *bookSet, memo *bookMemo) error {
 	m := recordsPath.FindStringSubmatch(ir.URL)
 	if m == nil {
 		return nil
@@ -273,12 +277,12 @@ func fillBatchCreateBook(app core.App, ir *core.InternalRequest, books *bookSet)
 	default:
 		return nil
 	}
-	return fillBodyBook(app, col, ir.Body, books)
+	return fillBodyBook(app, col, ir.Body, books, memo)
 }
 
 // fillBodyBook fills an empty book on a submitted body. With one book every
 // row belongs to it, so no link is read.
-func fillBodyBook(app core.App, col *core.Collection, body map[string]any, books *bookSet) error {
+func fillBodyBook(app core.App, col *core.Collection, body map[string]any, books *bookSet, memo *bookMemo) error {
 	if book, _ := body[bookField].(string); book != "" {
 		return nil
 	}
@@ -288,7 +292,7 @@ func fillBodyBook(app core.App, col *core.Collection, body map[string]any, books
 	}
 	r := core.NewRecord(col)
 	r.Load(body)
-	if err := fillBook(app, r, books); err != nil {
+	if err := fillBook(app, r, books, memo); err != nil {
 		return err
 	}
 	body[bookField] = r.GetString(bookField)
@@ -307,8 +311,9 @@ func checkBookScope(app core.App, r *core.Record, isNew bool) error {
 	if err != nil {
 		return err
 	}
+	memo := txBookMemo(app)
 	if isNew && r.GetString(bookField) == "" {
-		if err := fillBook(app, r, books); err != nil {
+		if err := fillBook(app, r, books, memo); err != nil {
 			return err
 		}
 	}
@@ -320,11 +325,15 @@ func checkBookScope(app core.App, r *core.Record, isNew bool) error {
 		if stored != r.GetString(bookField) {
 			return refuseField(bookField, "A row cannot move to another book.")
 		}
+		// The stored row is in this book, so a later row of the transaction
+		// that links to it (a cash-basis row to the invoice a payment pays)
+		// does not read it.
+		memo.put(r.Collection().Name, r.Id, stored)
 	}
 	book := r.GetString(bookField)
 	if book == "" {
 		// A linked row with no book (written past the hooks) gives none.
-		return refuseField(bookField, "Choose a book.")
+		return refuseField(bookField, msgChooseBook)
 	}
 	if book == books.only {
 		return nil
@@ -340,7 +349,7 @@ func checkBookScope(app core.App, r *core.Record, isNew bool) error {
 	// checked when they were saved. A row whose Original() has no book (saved
 	// again in the flow that created it) is checked in full.
 	changedOnly := !isNew && r.Original().GetString(bookField) != ""
-	linked, err := linkedBooks(app, r, changedOnly)
+	linked, err := linkedBooks(app, r, changedOnly, memo)
 	if err != nil {
 		return err
 	}
@@ -353,12 +362,12 @@ func checkBookScope(app core.App, r *core.Record, isNew bool) error {
 }
 
 // fillBook gives r the one book, or else the book of the rows it links to.
-func fillBook(app core.App, r *core.Record, books *bookSet) error {
+func fillBook(app core.App, r *core.Record, books *bookSet, memo *bookMemo) error {
 	if books.only != "" {
 		r.Set(bookField, books.only)
 		return nil
 	}
-	linked, err := linkedBooks(app, r, false)
+	linked, err := linkedBooks(app, r, false, memo)
 	if err != nil {
 		return err
 	}
@@ -370,13 +379,14 @@ func fillBook(app core.App, r *core.Record, books *bookSet) error {
 		r.Set(bookField, book)
 		return nil
 	}
-	return refuseField(bookField, "Choose a book.")
+	return refuseField(bookField, msgChooseBook)
 }
 
 // linkedBooks maps each book that r's links reach to the first field that
-// reaches it. Only links to other book-scoped collections count. With
-// changedOnly, a link field that holds its stored ids is not read.
-func linkedBooks(app core.App, r *core.Record, changedOnly bool) (map[string]string, error) {
+// reaches it: its relations, then its text links (bookTextLinks). Only links
+// to other book-scoped collections count. With changedOnly, a link field that
+// holds its stored ids is not read. A row that memo holds is not read again.
+func linkedBooks(app core.App, r *core.Record, changedOnly bool, memo *bookMemo) (map[string]string, error) {
 	books := map[string]string{}
 	for _, f := range r.Collection().Fields {
 		rel, ok := f.(*core.RelationField)
@@ -397,15 +407,18 @@ func linkedBooks(app core.App, r *core.Record, changedOnly bool) (map[string]str
 		if !isBookScoped(target.Name) {
 			continue
 		}
-		rows, err := app.FindRecordsByIds(target, ids)
+		rowBooks, err := memo.relationBooks(app, target, ids)
 		if err != nil {
 			return nil, err
 		}
-		for _, row := range rows {
-			if _, seen := books[row.GetString(bookField)]; !seen {
-				books[row.GetString(bookField)] = rel.Name
+		for _, book := range rowBooks {
+			if _, seen := books[book]; !seen {
+				books[book] = rel.Name
 			}
 		}
+	}
+	if err := addTextLinkBooks(app, r, changedOnly, books, memo); err != nil {
+		return nil, err
 	}
 	return books, nil
 }

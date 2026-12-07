@@ -61,7 +61,7 @@ func createStatement(tx core.App, r *core.Record) error {
 	if err != nil {
 		return err
 	}
-	s, err := loadSettings(tx)
+	s, err := loadSettings(tx, r.GetString(bookField))
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func createStatement(tx core.App, r *core.Record) error {
 	r.Set("currency", s.Currency)
 	r.Set("sent_at", "")
 	r.Set("sent_to", "")
-	sequence, number, err := allocateNumber(tx, docTypeStatement)
+	sequence, number, err := allocateNumber(tx, r.GetString(bookField), docTypeStatement)
 	if err != nil {
 		return err
 	}

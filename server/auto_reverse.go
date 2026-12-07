@@ -48,6 +48,19 @@ func pendingAutoReversals(app core.App, through string) *dbx.SelectQuery {
 		OrderBy("books_journal_entries.auto_reverse_on", "books_journal_entries.id")
 }
 
+// sweepableAutoReversals is pendingAutoReversals without the entries of an
+// archived book: an archived book is read-only (Q39), so the sweep posts
+// nothing in it. Its due reversals post on the first sweep after it is
+// unarchived, dated their auto-reverse date. The close-date check still reads
+// them (checkPendingAutoReversals), as they are still pending.
+func sweepableAutoReversals(app core.App, through string) *dbx.SelectQuery {
+	return pendingAutoReversals(app, through).
+		AndWhere(dbx.NewExp(`NOT EXISTS (
+			SELECT 1 FROM {{books_books}} [[b]]
+			WHERE [[b.id]] = [[books_journal_entries.book]] AND [[b.archived]] = TRUE
+		)`))
+}
+
 // runAutoReversals posts the reversal of every entry whose auto-reverse date
 // has come, each in its own transaction, and returns how many it posted. A
 // refused one (a closed period, a balance at the stored limit) is logged and
@@ -65,7 +78,7 @@ func runAutoReversals(ctx context.Context, app core.App, now time.Time) (int, er
 	}
 	today := todayUTC(now)
 	var due []*core.Record
-	if err := pendingAutoReversals(app, today).All(&due); err != nil {
+	if err := sweepableAutoReversals(app, today).All(&due); err != nil {
 		return 0, fmt.Errorf("find due auto-reversals: %w", err)
 	}
 	posted := 0
@@ -88,13 +101,13 @@ func runAutoReversals(ctx context.Context, app core.App, now time.Time) (int, er
 }
 
 // reverseIfPending posts one auto-reversal in its own transaction. It reads
-// the entry again inside the transaction, so an entry voided or reversed
-// since the sweep's query is left alone.
+// the entry again inside the transaction, so an entry voided or reversed, or
+// whose book was archived, since the sweep's query is left alone.
 func reverseIfPending(app core.App, entryID, today string) (bool, error) {
 	posted := false
 	err := app.RunInTransaction(func(tx core.App) error {
 		entry := &core.Record{}
-		err := pendingAutoReversals(tx, today).
+		err := sweepableAutoReversals(tx, today).
 			AndWhere(dbx.HashExp{"books_journal_entries.id": entryID}).
 			Limit(1).One(entry)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -162,10 +175,13 @@ func logAutoReversal(tx core.App, original *core.Record, reversalID string) erro
 }
 
 // checkPendingAutoReversals refuses a close date on or after an auto-reverse
-// date that has not been reversed yet: the sweep could then never post it.
-func checkPendingAutoReversals(app core.App, closeDate string) error {
+// date that has not been reversed yet in the same book: the sweep could then
+// never post it.
+func checkPendingAutoReversals(app core.App, bookID, closeDate string) error {
 	entry := &core.Record{}
-	err := pendingAutoReversals(app, closeDate).Limit(1).One(entry)
+	err := pendingAutoReversals(app, closeDate).
+		AndWhere(dbx.HashExp{"books_journal_entries.book": bookID}).
+		Limit(1).One(entry)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

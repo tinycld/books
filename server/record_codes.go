@@ -128,7 +128,8 @@ func validateRecordCode(app core.App, spec codeSpec, stored, r *core.Record) err
 	if code == reservedCode {
 		return refuseField("code", msgCodeReserved)
 	}
-	n, err := app.CountRecords(spec.collection, dbx.HashExp{"code": code}, dbx.Not(dbx.HashExp{"id": r.Id}))
+	n, err := app.CountRecords(spec.collection, dbx.HashExp{"code": code, bookField: r.GetString(bookField)},
+		dbx.Not(dbx.HashExp{"id": r.Id}))
 	if err != nil {
 		return fmt.Errorf("books: look up %s codes: %w", spec.label, err)
 	}
@@ -147,6 +148,7 @@ func generateRecordCode(app core.App, spec codeSpec, r *core.Record) (string, er
 	err := app.RecordQuery(spec.collection).
 		Select("code").
 		AndWhere(dbx.Like("code", codeStem(base)).Match(false, true)).
+		AndWhere(dbx.HashExp{bookField: r.GetString(bookField)}).
 		AndWhere(dbx.Not(dbx.HashExp{"id": r.Id})).
 		Column(&codes)
 	if err != nil {

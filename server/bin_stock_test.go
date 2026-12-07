@@ -108,7 +108,7 @@ func requireMoveNumbered(t testing.TB, app core.App, product, source, document s
 	}
 	check("after the post")
 	if err := app.RunInTransaction(func(tx core.App) error {
-		return recomputeStock(tx, []string{product})
+		return recomputeStock(tx, defaultBookID(t, tx), []string{product})
 	}); err != nil {
 		t.Fatalf("replay the item: %v", err)
 	}
@@ -269,7 +269,7 @@ func newBinStockEnv(t *testing.T) *binStockEnv {
 	bindHostsByKey(t, app, invoiceKind.HostKey, billKind.HostKey)
 	re := receiptEnvOn(t, app)
 	setCostingMethod(t, app, costingFIFO)
-	if _, err := ensurePayables(app); err != nil {
+	if _, err := ensurePayables(app, defaultBookID(t, app)); err != nil {
 		t.Fatalf("make Accounts payable: %v", err)
 	}
 	// The stock accounts the items take.

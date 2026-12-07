@@ -213,7 +213,7 @@ func TestWriteOffPost_HonorsTheCloseDate(t *testing.T) {
 	t.Run("refused without an override", func(t *testing.T) {
 		we := newWriteOffEnv(t)
 		inv := we.postedInvoice(t, 50000)
-		setCloseDate(t, we.app, writeOffDay)
+		setCloseDate(t, we.app, defaultBookID(t, we.app), writeOffDay)
 		_, err := we.newWriteOff(inv, nil)
 		if err == nil {
 			t.Fatal("a write-off dated on the close date was posted with no override")
@@ -228,8 +228,8 @@ func TestWriteOffPost_HonorsTheCloseDate(t *testing.T) {
 	t.Run("taken with an override", func(t *testing.T) {
 		we := newWriteOffEnv(t)
 		inv := we.postedInvoice(t, 50000)
-		setCloseDate(t, we.app, writeOffDay)
-		ov := grantOverride(t, we.app, we.users.bookkeeper, time.Now().Add(time.Hour))
+		setCloseDate(t, we.app, defaultBookID(t, we.app), writeOffDay)
+		ov := grantOverride(t, we.app, defaultBookID(t, we.app), we.users.bookkeeper, time.Now().Add(time.Hour))
 		wo := we.mkWriteOff(t, inv, nil)
 		if got := wo.GetString("close_override"); got != ov.Id {
 			t.Errorf("write-off close_override = %q, want the override %s", got, ov.Id)
@@ -244,7 +244,7 @@ func TestWriteOffPost_HonorsTheCloseDate(t *testing.T) {
 		we := newWriteOffEnv(t)
 		inv := we.postedInvoice(t, 50000)
 		wo := we.mkWriteOff(t, inv, nil)
-		setCloseDate(t, we.app, "2026-11-30")
+		setCloseDate(t, we.app, defaultBookID(t, we.app), "2026-11-30")
 		requireRefused(t, voidWriteOffAs(we.app, wo.Id, we.actor), "closed through")
 		if s := reload(t, we.app, writeOffsTable, wo.Id).GetString("status"); s != statusPosted {
 			t.Errorf("write-off status %q after the refused void, want posted", s)
@@ -265,12 +265,12 @@ func TestVerifyDocumentBalances_ReadsTheWriteOffs(t *testing.T) {
 	if err := voidWriteOffAs(we.app, voided.Id, we.actor); err != nil {
 		t.Fatalf("void the write-off: %v", err)
 	}
-	if drifts, err := verifyDocumentBalances(we.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(we.app, defaultBookID(t, we.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("verifyDocumentBalances with a posted and a void write-off = %+v, err %v; want none", drifts, err)
 	}
 
 	setWrittenOffRaw(t, we.app, inv.Id, 1234)
-	drifts, err := verifyDocumentBalances(we.app)
+	drifts, err := verifyDocumentBalances(we.app, defaultBookID(t, we.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
@@ -278,24 +278,24 @@ func TestVerifyDocumentBalances_ReadsTheWriteOffs(t *testing.T) {
 		drifts[0].Stored != 1234 || drifts[0].Want != 50000 {
 		t.Fatalf("drifts = %+v, want one invoice drift of written_off on %s, stored 1234, want 50000", drifts, inv.Id)
 	}
-	if fixed, err := rebuildDocumentBalances(we.app); err != nil || fixed != 1 {
+	if fixed, err := rebuildDocumentBalances(we.app, defaultBookID(t, we.app)); err != nil || fixed != 1 {
 		t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 	}
 	requireWrittenOff(t, we.app, inv, 0, 50000)
 	requireWrittenOff(t, we.app, voidedInv, 20000, 0)
-	if drifts, err := verifyDocumentBalances(we.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(we.app, defaultBookID(t, we.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("after the rebuild: %+v, err %v; want none", drifts, err)
 	}
 
 	setInvoiceBalanceRaw(t, we.app, inv.Id, 50000)
-	drifts, err = verifyDocumentBalances(we.app)
+	drifts, err = verifyDocumentBalances(we.app, defaultBookID(t, we.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
 	if len(drifts) != 1 || drifts[0].Document != inv.Id || drifts[0].Field != "balance" || drifts[0].Want != 0 {
 		t.Fatalf("drifts = %+v, want one drift of balance on %s that wants 0", drifts, inv.Id)
 	}
-	if fixed, err := rebuildDocumentBalances(we.app); err != nil || fixed != 1 {
+	if fixed, err := rebuildDocumentBalances(we.app, defaultBookID(t, we.app)); err != nil || fixed != 1 {
 		t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 	}
 	requireWrittenOff(t, we.app, inv, 0, 50000)

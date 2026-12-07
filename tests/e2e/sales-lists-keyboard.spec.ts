@@ -269,8 +269,11 @@ test.describe('sales-lists: keyboard', () => {
         await openBooks(page, DESKTOP)
         await openSales(page)
 
-        // On All sales N opens the New menu; Escape closes it.
+        // On All sales N opens the New menu; Escape closes it. N is offered only with
+        // write access, which the list reads after it shows, so the New button is the
+        // sign that the key is ready.
         await pressTab(page, '1', 'all')
+        await expect(visible(page, 'sales-new')).toBeVisible()
         await page.keyboard.press('n')
         await expect(page.getByTestId('sales-new-estimate')).toBeVisible()
         await page.keyboard.press('Escape')
@@ -279,6 +282,7 @@ test.describe('sales-lists: keyboard', () => {
 
         // On Invoices N opens a new invoice with the focus in its first field.
         await pressTab(page, '2', 'invoices')
+        await expect(visible(page, 'sales-new')).toBeVisible()
         await page.keyboard.press('n')
         await expect(page).toHaveURL(NEW_INVOICE_URL)
         await expect(page.getByTestId('form-input-customer')).toBeFocused()

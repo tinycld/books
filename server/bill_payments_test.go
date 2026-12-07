@@ -631,7 +631,7 @@ func TestBillPayment_RefusesABadDate(t *testing.T) {
 func TestBillPayment_HonorsCloseDate(t *testing.T) {
 	bp := newBillPayEnv(t)
 	bill := bp.postedBill(t, bp.summit, 30000)
-	setCloseDate(t, bp.app, billPayDay)
+	setCloseDate(t, bp.app, defaultBookID(t, bp.app), billPayDay)
 
 	f := bp.batch(t, bp.users.bookkeeper, payOps(t, bp.payBody(bp.summit, nil), payLine{bill, 10000})...).failure(t)
 	f.requireMessage(t, wantClosedOnPayDay)

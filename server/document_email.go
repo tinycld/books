@@ -30,11 +30,12 @@ type documentBusiness struct {
 }
 
 // loadDocumentBusiness reads the business name (books_settings.business_name,
-// else the organization's name), the business phone and the business email.
-func loadDocumentBusiness(app core.App) (documentBusiness, error) {
-	s, err := app.FindRecordById("books_settings", settingsID)
+// else the organization's name), the business phone and the business email of
+// a book.
+func loadDocumentBusiness(app core.App, bookID string) (documentBusiness, error) {
+	s, err := settingsRecord(app, bookID)
 	if err != nil {
-		return documentBusiness{}, fmt.Errorf("books: read settings: %w", err)
+		return documentBusiness{}, err
 	}
 	name := strings.TrimSpace(s.GetString("business_name"))
 	if name == "" {
@@ -184,9 +185,9 @@ func documentEmailInputOf(app core.App, kind string, record *core.Record, busine
 	if _, ok := documentEmailWords[kind]; !ok {
 		return documentEmailInput{}, fmt.Errorf("books: no document email for kind %q", kind)
 	}
-	settings, err := app.FindRecordById("books_settings", settingsID)
+	settings, err := settingsRecord(app, record.GetString(bookField))
 	if err != nil {
-		return documentEmailInput{}, fmt.Errorf("books: read settings: %w", err)
+		return documentEmailInput{}, err
 	}
 	customerName, err := documentPartyName(app, kind, record)
 	if err != nil {

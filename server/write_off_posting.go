@@ -28,6 +28,7 @@ func postWriteOff(tx core.App, r, invoice *core.Record, now time.Time) error {
 	amount := int64(r.GetInt("amount"))
 	customer := invoice.GetString("customer")
 	entry, err := postDocument(tx, documentPost{
+		Book:       r.GetString(bookField),
 		DocType:    docTypeWriteOff,
 		DocumentID: r.Id,
 		Date:       r.GetString("date"),

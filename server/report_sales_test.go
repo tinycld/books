@@ -935,7 +935,7 @@ func TestSalesReportsTopics(t *testing.T) {
 // a Total-only result and prints the empty text).
 func TestSalesByCustomerEmptyAndHeading(t *testing.T) {
 	b := newSalesBook(t)
-	if err := setFields(t, b.app, "books_settings", settingsID, map[string]any{
+	if err := setFields(t, b.app, "books_settings", mainSettings(t, b.app).Id, map[string]any{
 		"business_name": "Harbor Lane Design LLC", "fiscal_year_start_month": 7,
 	}); err != nil {
 		t.Fatalf("save settings: %v", err)
@@ -1152,7 +1152,7 @@ func TestSalesByProductSpecLoads(t *testing.T) {
 // Total, Empty, Live, the readers, and the Heading.
 func TestSalesByProductSharedBehavior(t *testing.T) {
 	b := newSalesBook(t)
-	if err := setFields(t, b.app, "books_settings", settingsID, map[string]any{
+	if err := setFields(t, b.app, "books_settings", mainSettings(t, b.app).Id, map[string]any{
 		"business_name": "Harbor Lane Design LLC", "fiscal_year_start_month": 7,
 	}); err != nil {
 		t.Fatalf("save settings: %v", err)

@@ -67,6 +67,31 @@ func TestPDFRoute_SampleIsAPDFForEveryBooksReader(t *testing.T) {
 	}
 }
 
+// The sample prints the details of one book: ?book=, or the reader's only book.
+func TestPDFRoute_SampleNamesItsBook(t *testing.T) {
+	t.Run("two readable books and no book named", func(t *testing.T) {
+		app := newBooksApp(t)
+		mkBook(t, app, "Second", "second", "bookkeeper")
+		user := newLevelUsers(t, app).bookkeeper
+		apiReq{
+			method: http.MethodGet, url: "/api/books/pdf/sample", token: tokenFor(t, user),
+			want: http.StatusBadRequest, content: []string{msgChooseBook}, before: bindPDFRoutes,
+		}.run(t, app)
+	})
+	t.Run("the book named", func(t *testing.T) {
+		app := newBooksApp(t)
+		b := mkBook(t, app, "Second", "second", "bookkeeper").Id
+		user := newLevelUsers(t, app).bookkeeper
+		pdfReq(t, app, "/api/books/pdf/sample?book="+b, tokenFor(t, user), http.StatusOK)
+	})
+	t.Run("a book the reader cannot read", func(t *testing.T) {
+		app := newBooksApp(t)
+		b := mkBook(t, app, "Second", "second", "none").Id
+		user := newLevelUsers(t, app).bookkeeper
+		pdfReq(t, app, "/api/books/pdf/sample?book="+b, tokenFor(t, user), http.StatusForbidden)
+	})
+}
+
 func TestPDFRoute_RefusesAnonymousNoAccessAndDisabled(t *testing.T) {
 	t.Run("anonymous", func(t *testing.T) {
 		app := newBooksApp(t)
@@ -350,20 +375,14 @@ func TestPublicInvoicePDF_NoPostedInvoiceIsNotFound(t *testing.T) {
 
 func TestSampleDocument_UsesTheCompanySettingsAndAddsUp(t *testing.T) {
 	app := newBooksApp(t)
-	settings, err := app.FindRecordById("books_settings", settingsID)
-	if err != nil {
-		t.Fatalf("settings: %v", err)
-	}
+	settings := mainSettings(t, app)
 	settings.Set("business_name", "Acme Books LLC")
 	settings.Set("address", "123 Main St\nSpringfield, IL 62701")
 	settings.Set("email", "billing@acme.test")
 	if err := app.Save(settings); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}
-	doc, err := sampleDocument(app, time.Date(2026, 3, 9, 10, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatalf("build: %v", err)
-	}
+	doc := sampleDocument(mainSettings(t, app), time.Date(2026, 3, 9, 10, 0, 0, 0, time.UTC))
 	if got := doc.Dates; len(got) != 2 || got[0].Day != "2026-03-09" || got[1].Day != "2026-04-08" {
 		t.Errorf("dates = %+v, want issued 2026-03-09, due 2026-04-08", got)
 	}
@@ -392,6 +411,7 @@ func TestSampleDocument_UsesTheCompanySettingsAndAddsUp(t *testing.T) {
 // a month and a year end.
 func TestSampleDocument_IsDatedTodayInTheServerZone(t *testing.T) {
 	app := newBooksApp(t)
+	settings := mainSettings(t, app)
 	local := time.FixedZone("UTC-6", -6*60*60)
 	for _, tc := range []struct {
 		now         time.Time
@@ -402,10 +422,7 @@ func TestSampleDocument_IsDatedTodayInTheServerZone(t *testing.T) {
 		{time.Date(2026, 12, 20, 9, 0, 0, 0, local), "2026-12-20", "2027-01-19"},
 		{time.Date(2028, 1, 30, 9, 0, 0, 0, time.UTC), "2028-01-30", "2028-02-29"},
 	} {
-		doc, err := sampleDocument(app, tc.now)
-		if err != nil {
-			t.Fatalf("build: %v", err)
-		}
+		doc := sampleDocument(settings, tc.now)
 		if doc.Dates[0].Day != tc.issued || doc.Dates[1].Day != tc.due {
 			t.Errorf("at %v: dates = %+v, want %s / %s", tc.now, doc.Dates, tc.issued, tc.due)
 		}

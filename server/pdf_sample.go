@@ -1,7 +1,6 @@
 package books
 
 import (
-	"fmt"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -14,20 +13,18 @@ const sampleTaxPpm = 62500
 const sampleTermDays = 30
 
 // buildSampleDocument is the "Preview PDF" invoice in Settings: fixed lines and
-// customer, printed with the real company details (books_settings) and, through
-// the renderer, the real organization branding. It is dated today.
-func buildSampleDocument(app core.App, _ *core.Record) (pdfDocument, error) {
-	return sampleDocument(app, time.Now())
+// customer, printed with the real company details of the book (s, its
+// books_settings row, which the route reads) and, through the renderer, the
+// book's brand (bookBrand: its logo and name, else the organization's). It is
+// dated today.
+func buildSampleDocument(_ core.App, s *core.Record) (pdfDocument, error) {
+	return sampleDocument(s, time.Now()), nil
 }
 
 // sampleDocument builds the sample as of now. The issue date is now's calendar
 // day in now's zone (the server's local zone in production): a preview made in
 // the evening must not show tomorrow's UTC date.
-func sampleDocument(app core.App, now time.Time) (pdfDocument, error) {
-	s, err := app.FindRecordById("books_settings", settingsID)
-	if err != nil {
-		return pdfDocument{}, fmt.Errorf("books: read settings: %w", err)
-	}
+func sampleDocument(s *core.Record, now time.Time) pdfDocument {
 	lines := []pdfLine{
 		{Kind: lineItem, Item: "Bookkeeping", Description: "Monthly bookkeeping",
 			Quantity: "1", RateCents: 45000, AmountCents: 45000},
@@ -79,5 +76,5 @@ func sampleDocument(app core.App, now time.Time) (pdfDocument, error) {
 		BigAmount: pdfAmount{Label: "Balance due", Cents: total},
 		Notes: "This is a sample invoice.\n" +
 			"It shows how your documents print with your company details, logo and brand color.",
-	}, nil
+	}
 }

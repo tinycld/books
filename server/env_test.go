@@ -21,14 +21,16 @@ import (
 )
 
 // newBooksApp returns a database migrated with core's and Books' shipped
-// migrations and only the book scope bound, so a rule test measures the rules
-// alone. The scope is bound because every create rule reads book, and in
-// production it fills book on a request before the rule runs. Tests that need
-// the ledger hooks call registerLedger on it.
+// migrations and only the book scope and the book lifecycle bound, so a rule
+// test measures the rules alone. The scope is bound because every create rule
+// reads book, and in production it fills book on a request before the rule
+// runs; the lifecycle gives each new book its settings and sequences. Tests
+// that need the ledger hooks call registerLedger on it.
 func newBooksApp(t testing.TB) *tests.TestApp {
 	t.Helper()
 	app := newBareBooksApp(t)
 	registerBookScope(app)
+	registerBookLifecycle(app)
 	return app
 }
 
@@ -367,19 +369,19 @@ func balanceOf(t testing.TB, app core.App, account *core.Record, period string) 
 	return row.GetInt("debit_total"), row.GetInt("credit_total")
 }
 
-func setCloseDate(t testing.TB, app core.App, day string) {
+func setCloseDate(t testing.TB, app core.App, bookID, day string) {
 	t.Helper()
-	s := reload(t, app, "books_settings", settingsID)
+	s := settingsOf(t, app, bookID)
 	s.Set("close_date", day)
 	if err := app.Save(s); err != nil {
 		t.Fatalf("set close date %s: %v", day, err)
 	}
 }
 
-func grantOverride(t testing.TB, app core.App, user *core.Record, expires time.Time) *core.Record {
+func grantOverride(t testing.TB, app core.App, bookID string, user *core.Record, expires time.Time) *core.Record {
 	t.Helper()
 	return saveRecord(t, app, "books_close_overrides", map[string]any{
-		"user": user.Id, "reason": "Year-end adjustment", "expires_at": expires,
+		"book": bookID, "user": user.Id, "reason": "Year-end adjustment", "expires_at": expires,
 	})
 }
 
@@ -408,35 +410,35 @@ func requireReplaced(t testing.TB, app core.App, collection, originalID, correct
 // rows.
 func requireNoDrift(t testing.TB, app core.App) {
 	t.Helper()
-	drifts, err := verifyBalances(app)
+	drifts, err := verifyBalances(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify balances: %v", err)
 	}
 	if len(drifts) > 0 {
 		t.Fatalf("balance rows drifted from the ledger: %+v", drifts)
 	}
-	lines, err := verifyLines(app)
+	lines, err := verifyLines(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify lines: %v", err)
 	}
 	if len(lines) > 0 {
 		t.Fatalf("lines disagree with their entries: %+v", lines)
 	}
-	receivables, err := receivableItems.verify(app)
+	receivables, err := receivableItems.verify(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify receivables: %v", err)
 	}
 	if len(receivables) > 0 {
 		t.Fatalf("receivable rows drifted from the book: %+v", receivables)
 	}
-	payables, err := payableItems.verify(app)
+	payables, err := payableItems.verify(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify payables: %v", err)
 	}
 	if len(payables) > 0 {
 		t.Fatalf("payable rows drifted from the book: %+v", payables)
 	}
-	cashMonths, err := verifyCashBalances(app)
+	cashMonths, err := verifyCashBalances(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatalf("verify cash months: %v", err)
 	}
@@ -455,9 +457,27 @@ func defaultBookID(t testing.TB, app core.App) string {
 	return b.Id
 }
 
+// mkBook creates a book. The lifecycle hook gives it the settings row and the
+// number sequences of a new book; an app with that hook unbound gets none.
 func mkBook(t testing.TB, app core.App, name, slug, defaultLevel string) *core.Record {
 	t.Helper()
 	return saveRecord(t, app, "books_books", map[string]any{"name": name, "slug": slug, "default_level": defaultLevel})
+}
+
+// settingsOf is the settings row of a book.
+func settingsOf(t testing.TB, app core.App, bookID string) *core.Record {
+	t.Helper()
+	r, err := settingsRecord(app, bookID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// mainSettings is the settings row of the book the migrations create.
+func mainSettings(t testing.TB, app core.App) *core.Record {
+	t.Helper()
+	return settingsOf(t, app, defaultBookID(t, app))
 }
 
 func addMember(t testing.TB, app core.App, bookID string, user *core.Record, role string) {

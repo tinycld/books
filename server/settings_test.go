@@ -54,14 +54,14 @@ func TestParseDay(t *testing.T) {
 
 func TestSettings_CloseDateMustBeARealDay(t *testing.T) {
 	app := newGuardedApp(t)
-	s := reload(t, app, "books_settings", settingsID)
+	s := mainSettings(t, app)
 	s.Set("close_date", "2026-02-30")
 	requireRefused(t, app.Save(s), "is not a date")
 	s.Set("close_date", "2026-02-28")
 	if err := app.Save(s); err != nil {
 		t.Fatalf("valid close date: %v", err)
 	}
-	got, err := loadSettings(app)
+	got, err := loadSettings(app, defaultBookID(t, app))
 	if err != nil || got.CloseDate != "2026-02-28" || got.Currency != "USD" || got.FiscalYearStartMonth != 1 {
 		t.Fatalf("loadSettings = %+v, %v", got, err)
 	}
@@ -69,13 +69,14 @@ func TestSettings_CloseDateMustBeARealDay(t *testing.T) {
 
 func TestSettings_CannotBeDeleted(t *testing.T) {
 	app := newGuardedApp(t)
-	requireRefused(t, app.Delete(reload(t, app, "books_settings", settingsID)), "cannot be deleted")
+	requireRefused(t, app.Delete(mainSettings(t, app)), "cannot be deleted")
 }
 
 func TestStampCurrency(t *testing.T) {
 	app := newGuardedApp(t)
 	col, _ := app.FindCollectionByNameOrId("books_accounts")
 	r := core.NewRecord(col)
+	r.Set(bookField, defaultBookID(t, app))
 	if err := stampCurrency(app, r); err != nil || r.GetString("currency") != "USD" {
 		t.Fatalf("empty currency: %q, %v", r.GetString("currency"), err)
 	}
@@ -162,19 +163,20 @@ func TestOverride_ActiveOverrideIsTheNewestUnexpired(t *testing.T) {
 	app := newGuardedApp(t)
 	user := mkUser(t, app, "member")
 	now := time.Now()
-	if got, err := activeOverride(app, user.Id, now); err != nil || got != nil {
+	book := defaultBookID(t, app)
+	if got, err := activeOverride(app, user.Id, book, now); err != nil || got != nil {
 		t.Fatalf("no override: %v, %v", got, err)
 	}
 	saveRecord(t, app, "books_close_overrides", map[string]any{"user": user.Id, "reason": "First", "expires_at": now.Add(time.Hour)})
 	later := saveRecord(t, app, "books_close_overrides", map[string]any{"user": user.Id, "reason": "Second", "expires_at": now.Add(2 * time.Hour)})
-	got, err := activeOverride(app, user.Id, now)
+	got, err := activeOverride(app, user.Id, book, now)
 	if err != nil || got == nil || got.Id != later.Id {
 		t.Fatalf("activeOverride = %v, %v; want %s", got, err, later.Id)
 	}
-	if got, _ := activeOverride(app, user.Id, now.Add(3*time.Hour)); got != nil {
+	if got, _ := activeOverride(app, user.Id, book, now.Add(3*time.Hour)); got != nil {
 		t.Fatal("an expired override was active")
 	}
-	if got, _ := activeOverride(app, "", now); got != nil {
+	if got, _ := activeOverride(app, "", book, now); got != nil {
 		t.Fatal("an empty user had an override")
 	}
 }
@@ -216,7 +218,7 @@ func TestSequence_CannotMoveBackOverIssuedNumbers(t *testing.T) {
 
 func saveSettings(t testing.TB, app core.App, fields map[string]any) {
 	t.Helper()
-	if err := setFields(t, app, "books_settings", settingsID, fields); err != nil {
+	if err := setFields(t, app, "books_settings", mainSettings(t, app).Id, fields); err != nil {
 		t.Fatalf("save settings %v: %v", fields, err)
 	}
 }
@@ -249,7 +251,7 @@ func newSalesDepositSettingEnv(t *testing.T) *salesDepositSettingEnv {
 
 func requireSalesDepositSetting(t testing.TB, app core.App, want string) {
 	t.Helper()
-	if got := reload(t, app, "books_settings", settingsID).GetString("sales_deposit_account"); got != want {
+	if got := mainSettings(t, app).GetString("sales_deposit_account"); got != want {
 		t.Errorf("sales_deposit_account = %q, want %q", got, want)
 	}
 }
@@ -260,7 +262,7 @@ func TestSettings_SalesDepositAccountMustBeADepositAccount(t *testing.T) {
 	env := newSalesDepositSettingEnv(t)
 
 	for _, ok := range []*core.Record{env.undeposited, env.checking} {
-		if err := setFields(t, env.app, "books_settings", settingsID, map[string]any{"sales_deposit_account": ok.Id}); err != nil {
+		if err := setFields(t, env.app, "books_settings", mainSettings(t, env.app).Id, map[string]any{"sales_deposit_account": ok.Id}); err != nil {
 			t.Fatalf("setting Sales deposited to %s was refused: %v", ok.GetString("name"), err)
 		}
 		requireSalesDepositSetting(t, env.app, ok.Id)
@@ -273,13 +275,13 @@ func TestSettings_SalesDepositAccountMustBeADepositAccount(t *testing.T) {
 	}
 	for _, tc := range refused {
 		t.Run(tc.name, func(t *testing.T) {
-			err := setFields(t, env.app, "books_settings", settingsID, map[string]any{"sales_deposit_account": tc.id})
+			err := setFields(t, env.app, "books_settings", mainSettings(t, env.app).Id, map[string]any{"sales_deposit_account": tc.id})
 			requireFieldRefusal(t, err, "sales_deposit_account", wantSalesDepositSetting)
 			requireSalesDepositSetting(t, env.app, env.checking.Id)
 		})
 	}
 
-	if err := setFields(t, env.app, "books_settings", settingsID, map[string]any{"sales_deposit_account": ""}); err != nil {
+	if err := setFields(t, env.app, "books_settings", mainSettings(t, env.app).Id, map[string]any{"sales_deposit_account": ""}); err != nil {
 		t.Fatalf("setting Sales deposited to back to Ask was refused: %v", err)
 	}
 	requireSalesDepositSetting(t, env.app, "")
@@ -296,10 +298,10 @@ func TestSettings_SalesDepositAccountCheckedOnlyWhenItChanges(t *testing.T) {
 		Bind(dbx.Params{"id": env.checking.Id}).Execute(); err != nil {
 		t.Fatalf("make 1000 Business Checking inactive: %v", err)
 	}
-	if err := setFields(t, env.app, "books_settings", settingsID, map[string]any{"business_name": "Harbor Lane Design LLC"}); err != nil {
+	if err := setFields(t, env.app, "books_settings", mainSettings(t, env.app).Id, map[string]any{"business_name": "Harbor Lane Design LLC"}); err != nil {
 		t.Fatalf("a business name edit was refused over the stored inactive deposit account: %v", err)
 	}
-	stored := reload(t, env.app, "books_settings", settingsID)
+	stored := mainSettings(t, env.app)
 	if stored.GetString("business_name") != "Harbor Lane Design LLC" || stored.GetString("sales_deposit_account") != env.checking.Id {
 		t.Errorf("business_name %q sales_deposit_account %q, want the edit saved and the account kept",
 			stored.GetString("business_name"), stored.GetString("sales_deposit_account"))
@@ -309,9 +311,9 @@ func TestSettings_SalesDepositAccountCheckedOnlyWhenItChanges(t *testing.T) {
 // Spec §3.11: the default message is at most 4000 characters (the schema).
 func TestSettings_DefaultCustomerMessageIsAtMost4000(t *testing.T) {
 	app := newGuardedApp(t)
-	err := setFields(t, app, "books_settings", settingsID, map[string]any{"default_customer_message": strings.Repeat("x", 4001)})
+	err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{"default_customer_message": strings.Repeat("x", 4001)})
 	requireSchemaRefusal(t, err, "default_customer_message")
-	if got := reload(t, app, "books_settings", settingsID).GetString("default_customer_message"); got != "" {
+	if got := mainSettings(t, app).GetString("default_customer_message"); got != "" {
 		t.Errorf("default_customer_message has %d characters after the refusal, want none", len(got))
 	}
 	saveSettings(t, app, map[string]any{"default_customer_message": strings.Repeat("x", 4000)})
@@ -401,10 +403,10 @@ func TestSetupCompletionEnsuresRetainedEarnings(t *testing.T) {
 func TestSettings_TheCurrencyCannotChange(t *testing.T) {
 	env := newLedgerEnv(t)
 	mustPost(t, env.app, env.sale(t, "2026-05-10", 100).Id, "")
-	s := reload(t, env.app, "books_settings", settingsID)
+	s := mainSettings(t, env.app)
 	s.Set("currency", "EUR")
 	requireRefused(t, env.app.Save(s), msgCurrencyFixed)
-	if got := reload(t, env.app, "books_settings", settingsID).GetString("currency"); got != "USD" {
+	if got := mainSettings(t, env.app).GetString("currency"); got != "USD" {
 		t.Fatalf("currency = %q, want USD", got)
 	}
 	// Another setting still saves.
@@ -416,7 +418,7 @@ func TestSettings_TheCurrencyCannotChange(t *testing.T) {
 func TestSettings_ASuperuserRequestCannotChangeTheCurrency(t *testing.T) {
 	app := newGuardedApp(t)
 	apiReq{
-		method: http.MethodPatch, url: "/api/collections/books_settings/records/" + settingsID,
+		method: http.MethodPatch, url: "/api/collections/books_settings/records/" + mainSettings(t, app).Id,
 		token: tokenFor(t, mkSuperuser(t, app)), body: `{"currency":"EUR"}`,
 		want: http.StatusBadRequest, content: []string{msgCurrencyFixed},
 	}.run(t, app)
@@ -425,12 +427,12 @@ func TestSettings_ASuperuserRequestCannotChangeTheCurrency(t *testing.T) {
 func TestSettings_ABatchCannotChangeTheCurrency(t *testing.T) {
 	app := newGuardedApp(t)
 	enableBatch(t, app)
-	op := `{"method":"PATCH","url":"/api/collections/books_settings/records/` + settingsID + `","body":{"currency":"EUR","business_name":"Northwind"}}`
+	op := `{"method":"PATCH","url":"/api/collections/books_settings/records/` + mainSettings(t, app).Id + `","body":{"currency":"EUR","business_name":"Northwind"}}`
 	apiReq{
 		method: http.MethodPost, url: "/api/batch", token: tokenFor(t, mkSuperuser(t, app)),
 		body: batchBody(op), want: http.StatusBadRequest, content: []string{msgCurrencyFixed},
 		after: func(t testing.TB, app *tests.TestApp) {
-			s := reload(t, app, "books_settings", settingsID)
+			s := mainSettings(t, app)
 			if s.GetString("currency") != "USD" || s.GetString("business_name") != "" {
 				t.Fatalf("settings = %v", s.PublicExport())
 			}

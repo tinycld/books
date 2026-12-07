@@ -60,7 +60,7 @@ func newPublicEnv(t *testing.T) *publicEnv {
 	t.Helper()
 	ee := newEstimateEnv(t)
 	registerEstimateResponses(ee.app)
-	if err := setFields(t, ee.app, "books_settings", settingsID, map[string]any{
+	if err := setFields(t, ee.app, "books_settings", mainSettings(t, ee.app).Id, map[string]any{
 		"business_name": publicBusinessName, "email": publicBusinessEmail, "phone": publicBusinessPhone,
 	}); err != nil {
 		t.Fatalf("fill the settings row: %v", err)
@@ -329,7 +329,7 @@ func TestEstimatePublic_WritesKeepTheToken(t *testing.T) {
 func TestEstimatePublic_ViewListsOnlyTheTokensRow(t *testing.T) {
 	pe := newPublicEnv(t)
 	tokenA := tokenOf(t, pe.app, pe.a.Id)
-	settings := reload(t, pe.app, "books_settings", settingsID)
+	settings := mainSettings(t, pe.app)
 	serveCalls(t, pe.app, func(do func(apiReq) callResult) {
 		if got := do(get(publicViewURL, "", "")).list(t); got.TotalItems != 0 || len(got.Items) != 0 {
 			t.Errorf("no header: totalItems %d, %d items, want 0", got.TotalItems, len(got.Items))
@@ -381,7 +381,7 @@ func TestEstimatePublic_TokenOpensNoOtherCollection(t *testing.T) {
 		"books_estimates":      pe.a.Id,
 		"books_estimate_lines": pe.lineA.Id,
 		"books_customers":      pe.customer.Id,
-		"books_settings":       settingsID,
+		"books_settings":       mainSettings(t, pe.app).Id,
 	}
 	serveCalls(t, pe.app, func(do func(apiReq) callResult) {
 		// The control: the token is live and opens A's row of the view.

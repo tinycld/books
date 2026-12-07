@@ -59,10 +59,6 @@ var serverOnly = map[string]bool{
 	// The bin stock is written by every stock move and every move between bins,
 	// each of which is audited or a replay of one (inventory-adjust spec §4).
 	"books_bin_stock": true,
-	// Companies and their members are written by the server only until a later
-	// migration sets their rules and audits the screens that edit them.
-	"books_books":        true,
-	"books_book_members": true,
 }
 
 // personalOnly are the collections that hold one user's own screen arrangement.
@@ -115,6 +111,11 @@ func TestAudit_CoversEveryCollectionPeopleWrite(t *testing.T) {
 	for _, c := range booksCollections(t, app, core.CollectionTypeBase) {
 		if _, ok := audited[c.Name]; !ok && !serverOnly[c.Name] && !personalOnly[c.Name] {
 			t.Errorf("%s is neither audited nor listed as server-only or personal", c.Name)
+		}
+	}
+	for name := range serverOnly {
+		if _, ok := audited[name]; ok {
+			t.Errorf("%s is audited and also listed as server-only", name)
 		}
 	}
 	for name := range audited {
@@ -448,6 +449,7 @@ func TestAudit_RedactsADeletedVendorsTaxID(t *testing.T) {
 // The company's own tax ID in Books settings is logged the same way.
 func TestAudit_RedactsTheCompanyTaxID(t *testing.T) {
 	app, users := newAuditedApp(t)
+	settingsID := mainSettings(t, app).Id
 	apiReq{
 		method: http.MethodPatch,
 		url:    "/api/collections/books_settings/records/" + settingsID,
@@ -886,6 +888,7 @@ func TestOAuth_AdminsTokenCannotChangeSettings(t *testing.T) {
 	app, pb := newRegisteredApp(t)
 	oauth.Register(pb)
 	users := newLevelUsers(t, app)
+	settingsID := mainSettings(t, app).Id
 	apiReq{
 		method:  http.MethodPatch,
 		url:     "/api/collections/books_settings/records/" + settingsID,
@@ -894,22 +897,24 @@ func TestOAuth_AdminsTokenCannotChangeSettings(t *testing.T) {
 		want:    http.StatusForbidden,
 		content: []string{"not available to API tokens"},
 		after: func(t testing.TB, app *tests.TestApp) {
-			if got := reload(t, app, "books_settings", settingsID).GetString("close_date"); got != "" {
+			if got := mainSettings(t, app).GetString("close_date"); got != "" {
 				t.Errorf("close_date = %q after a token's write", got)
 			}
 		},
 	}.run(t, app)
 }
 
-// Quota counts stored bytes. Two Books collections store files (the bank
-// statement files and the bill and expense attachments), so they are the two
-// sources, both the company's with no owner; this fails the day another
-// collection stores files without a registration.
+// Quota counts stored bytes. Three Books collections store files (the bank
+// statement files, the bill and expense attachments, and each book's logo in
+// its settings), so they are the three sources, all the company's with no
+// owner; this fails the day another collection stores files without a
+// registration.
 func TestQuota_EveryFileCollectionIsASource(t *testing.T) {
 	app := newBooksApp(t)
 	want := []quota.Source{
 		{Slug: "books", Collection: "books_bank_files", SizeField: "size", OwnerField: ""},
 		{Slug: "books", Collection: "books_attachments", SizeField: "size", OwnerField: ""},
+		{Slug: "books", Collection: "books_settings", SizeField: "logo_size", OwnerField: ""},
 	}
 	if got := quotaSources(); !reflect.DeepEqual(got, want) {
 		t.Errorf("quotaSources() = %+v, want %+v", got, want)
@@ -949,8 +954,8 @@ func newOffboardCase(t testing.TB, app core.App, leaver, stayer *core.Record) of
 	return offboardCase{
 		leaver:   leaver,
 		stayer:   stayer,
-		leaverOv: grantOverride(t, app, leaver, expires),
-		stayerOv: grantOverride(t, app, stayer, expires),
+		leaverOv: grantOverride(t, app, defaultBookID(t, app), leaver, expires),
+		stayerOv: grantOverride(t, app, defaultBookID(t, app), stayer, expires),
 	}
 }
 
@@ -1022,11 +1027,12 @@ func TestRegister_WiresEverything(t *testing.T) {
 			booksSources = append(booksSources, s)
 		}
 	}
-	// The bank files and the attachments are the company's records, so they
-	// have no owner and count toward the organization total only.
+	// The bank files, the attachments and the book logos are the company's
+	// records, so they have no owner and count toward the organization total only.
 	wantSources := []quota.Source{
 		{Slug: "books", Collection: "books_bank_files", SizeField: "size", OwnerField: ""},
 		{Slug: "books", Collection: "books_attachments", SizeField: "size", OwnerField: ""},
+		{Slug: "books", Collection: "books_settings", SizeField: "logo_size", OwnerField: ""},
 	}
 	if !reflect.DeepEqual(booksSources, wantSources) {
 		t.Errorf("Books quota sources = %+v, want exactly %+v", booksSources, wantSources)
@@ -1048,6 +1054,7 @@ func TestRegister_BindsEachPartOnce(t *testing.T) {
 
 	parts := newBareBooksApp(t)
 	registerBookScope(parts)
+	registerBookLifecycle(parts)
 	registerLedger(parts)
 	registerSalesDocGuards(parts, invoiceKind)
 	registerSalesDocGuards(parts, salesReceiptKind)
@@ -1159,6 +1166,31 @@ func TestRegister_OffboardsThroughCore(t *testing.T) {
 		t.Fatalf("offboard: %v", err)
 	}
 	c.requireOnlyTheLeaverLostAccess(t, app)
+}
+
+// A membership is access, as the admin grant is: offboarding through core
+// ends the leaver's membership of every book and keeps a colleague's.
+func TestOffboard_DropsEveryMembership(t *testing.T) {
+	app, _ := newRegisteredApp(t)
+	leaver := mkUser(t, app, "member")
+	stayer := mkUser(t, app, "member")
+	b := mkBook(t, app, "Second", "second", "none")
+	for _, book := range []string{defaultBookID(t, app), b.Id} {
+		addMember(t, app, book, leaver, "bookkeeper")
+	}
+	addMember(t, app, b.Id, stayer, "read_only")
+	if _, err := offboard.OffboardUser(app, leaver.Id, offboard.Plan{Mode: offboard.ModeKeep}, ""); err != nil {
+		t.Fatalf("offboard: %v", err)
+	}
+	for who, want := range map[*core.Record]int64{leaver: 0, stayer: 1} {
+		n, err := app.CountRecords("books_book_members", dbx.HashExp{"user": who.Id})
+		if err != nil {
+			t.Fatalf("count the memberships of %s: %v", who.Id, err)
+		}
+		if n != want {
+			t.Errorf("user %s is a member of %d books, want %d", who.Id, n, want)
+		}
+	}
 }
 
 // sort_key is the server's list order, not something a person wrote: a rename

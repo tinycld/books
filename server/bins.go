@@ -52,9 +52,9 @@ var binReferenceQueries = []string{
 	"SELECT 1 FROM books_products WHERE default_bin = {:bin} LIMIT 1",
 }
 
-// sqlBinNameTaken finds another bin with the name, compared by lower case as
-// the unique index idx_books_bins_name compares it.
-const sqlBinNameTaken = "SELECT 1 FROM books_bins WHERE lower(name) = lower({:name}) AND id != {:id} LIMIT 1"
+// sqlBinNameTaken finds another bin of the book with the name, compared by
+// lower case as the unique index idx_books_bins_name compares it.
+const sqlBinNameTaken = "SELECT 1 FROM books_bins WHERE lower(name) = lower({:name}) AND book = {:book} AND id != {:id} LIMIT 1"
 
 // registerBinGuards binds the bin guard, the bin delete guard and the guard of
 // a move between bins. Each reads inside serialized, so no other write commits
@@ -93,7 +93,7 @@ func validateBin(tx core.App, _, r *core.Record) error {
 		return nil
 	}
 	var one int
-	err := tx.DB().NewQuery(sqlBinNameTaken).Bind(dbx.Params{"name": name, "id": r.Id}).Row(&one)
+	err := tx.DB().NewQuery(sqlBinNameTaken).Bind(dbx.Params{"name": name, "book": r.GetString(bookField), "id": r.Id}).Row(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

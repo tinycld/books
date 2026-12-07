@@ -141,7 +141,7 @@ func runLifecycle(t *testing.T, in lifecycleInput) *lifecycleCompany {
 	requireSweep(t, app, at("2026-04-01", 1), 1)
 
 	// 8. Close through March. A post into the closed period is refused.
-	setCloseDate(t, app, "2026-03-31")
+	setCloseDate(t, app, defaultBookID(t, app), "2026-03-31")
 	late := mkDraft(t, app, "2026-03-15", ln{c.rent, 700, 0}, ln{c.checking, 0, 700})
 	requireRefused(t, setStatus(app, late.Id, statusPosted, ""), "closed through 2026-03-31")
 

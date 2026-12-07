@@ -201,7 +201,7 @@ func validateProduct(app core.App, stored, r *core.Record) error {
 	key := nameKey(name)
 	r.Set("name_key", key)
 	if stored == nil || stored.GetString("name_key") != key {
-		taken, err := nameKeyTaken(app, "books_products", key, r.Id, nil)
+		taken, err := nameKeyTaken(app, "books_products", key, r.Id, dbx.HashExp{bookField: r.GetString(bookField)})
 		if err != nil {
 			return fmt.Errorf("books: look up product names: %w", err)
 		}

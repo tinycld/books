@@ -494,7 +494,7 @@ func TestBankMatch_ClosedPeriod(t *testing.T) {
 	m := newBankMatchEnv(t)
 	tr := m.postedTransfer(t, "2026-09-03", m.checking, m.savings, 86815)
 	txn := m.bankTxn(t, "2026-09-04", -86815, "for_review")
-	setCloseDate(t, m.app, "2026-10-31")
+	setCloseDate(t, m.app, defaultBookID(t, m.app), "2026-10-31")
 	m.mustMatch(t, txn, lineOn(t, m.app, tr.Id, m.checking))
 	requireStatusOf(t, m.app, txn, "reviewed")
 }

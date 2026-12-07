@@ -217,7 +217,7 @@ func validateAccount(app core.App, r *core.Record) error {
 			return refuse(msgNeedsRetainedEarnings)
 		}
 		others, err := app.CountRecords("books_accounts", dbx.And(
-			dbx.HashExp{"detail_type": detailRetainedEarnings},
+			dbx.HashExp{"detail_type": detailRetainedEarnings, bookField: r.GetString(bookField)},
 			dbx.Not(dbx.HashExp{"id": r.Id}),
 		))
 		if err != nil {
@@ -278,30 +278,27 @@ func restampChildren(tx core.App, id string) error {
 // ownership, and is left empty when another account holds it; its name
 // steps past a top-level account that already holds it. It reads the stored
 // settings row, so the settings guard runs it after that row is written.
-func ensureRetainedEarnings(tx core.App) error {
-	existing, err := tx.CountRecords("books_accounts", dbx.HashExp{"detail_type": detailRetainedEarnings})
+func ensureRetainedEarnings(tx core.App, bookID string) error {
+	existing, err := tx.CountRecords("books_accounts", dbx.HashExp{"detail_type": detailRetainedEarnings, bookField: bookID})
 	if err != nil {
 		return fmt.Errorf("books: count retained-earnings accounts: %w", err)
 	}
 	if existing > 0 {
 		return nil
 	}
-	s, err := tx.FindRecordById("books_settings", settingsID)
+	s, err := settingsRecord(tx, bookID)
 	if err != nil {
-		return fmt.Errorf("books: read settings: %w", err)
+		return err
 	}
 	number := "3900"
 	if s.GetString("ownership") == "corporation" {
 		number = "3500"
 	}
-	taken, err := tx.CountRecords("books_accounts", dbx.HashExp{"number": number})
+	number, err = freeAccountNumber(tx, bookID, number)
 	if err != nil {
-		return fmt.Errorf("books: read account numbers: %w", err)
+		return err
 	}
-	if taken > 0 {
-		number = ""
-	}
-	name, err := freeRetainedEarningsName(tx)
+	name, err := freeTopLevelName(tx, bookID, "Retained earnings")
 	if err != nil {
 		return err
 	}
@@ -310,6 +307,7 @@ func ensureRetainedEarnings(tx core.App) error {
 		return fmt.Errorf("books: find accounts: %w", err)
 	}
 	r := core.NewRecord(col)
+	r.Set(bookField, bookID)
 	r.Set("name", name)
 	r.Set("type", "equity")
 	r.Set("detail_type", detailRetainedEarnings)
@@ -320,24 +318,31 @@ func ensureRetainedEarnings(tx core.App) error {
 	return nil
 }
 
-// freeRetainedEarningsName is "Retained earnings", or the first of
-// "Retained earnings 2", "Retained earnings 3", … that no top-level account
-// holds.
-func freeRetainedEarningsName(tx core.App) (string, error) {
-	return freeTopLevelName(tx, "Retained earnings")
+// freeAccountNumber is number when no account of the book holds it, else "",
+// for an account Books creates itself.
+func freeAccountNumber(tx core.App, bookID, number string) (string, error) {
+	taken, err := tx.CountRecords("books_accounts", dbx.HashExp{"number": number, bookField: bookID})
+	if err != nil {
+		return "", fmt.Errorf("books: read account numbers: %w", err)
+	}
+	if taken > 0 {
+		return "", nil
+	}
+	return number, nil
 }
 
 // freeTopLevelName is base, or the first of "<base> 2", "<base> 3", … that no
-// top-level account holds, for an account Books creates itself. The name index
-// (parent, name COLLATE NOCASE) ignores case, so the lookup does too.
-func freeTopLevelName(tx core.App, base string) (string, error) {
+// top-level account of the book holds, for an account Books creates itself.
+// The name index (parent, name COLLATE NOCASE, book) ignores case, so the
+// lookup does too.
+func freeTopLevelName(tx core.App, bookID, base string) (string, error) {
 	for i := 1; ; i++ {
 		name := base
 		if i > 1 {
 			name = fmt.Sprintf("%s %d", base, i)
 		}
 		taken, err := tx.CountRecords("books_accounts", dbx.NewExp(
-			"parent = '' AND name = {:name} COLLATE NOCASE", dbx.Params{"name": name},
+			"parent = '' AND book = {:book} AND name = {:name} COLLATE NOCASE", dbx.Params{"name": name, "book": bookID},
 		))
 		if err != nil {
 			return "", fmt.Errorf("books: read account names: %w", err)
@@ -369,7 +374,7 @@ func validateParent(app core.App, r *core.Record) error {
 		return refuse("A sub-account must have the same type as its parent (%s).", typeLabel(parent.GetString("type")))
 	}
 
-	all, err := app.FindAllRecords("books_accounts")
+	all, err := app.FindAllRecords("books_accounts", dbx.HashExp{bookField: r.GetString(bookField)})
 	if err != nil {
 		return fmt.Errorf("books: read accounts: %w", err)
 	}
@@ -547,7 +552,7 @@ func checkSetDepositAccountChange(app core.App, stored, next *core.Record) error
 	if !deactivated && !retyped {
 		return nil
 	}
-	set, err := salesDepositAccount(app)
+	set, err := salesDepositAccount(app, next.GetString(bookField))
 	if err != nil {
 		return err
 	}
@@ -582,7 +587,7 @@ func checkAccountDelete(app core.App, r *core.Record) error {
 	}
 	// Before the journal lines check: the set account usually has postings,
 	// and that text says to make it inactive, which is also refused while set.
-	set, err := salesDepositAccount(app)
+	set, err := salesDepositAccount(app, r.GetString(bookField))
 	if err != nil {
 		return err
 	}

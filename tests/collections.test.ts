@@ -11,6 +11,7 @@ const NAMES = [
     'books_close_overrides',
     'books_admins',
     'books_books',
+    'books_book_members',
     'books_access',
     'books_customers',
     'books_vendors',

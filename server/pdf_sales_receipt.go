@@ -1,7 +1,6 @@
 package books
 
 import (
-	"fmt"
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -27,9 +26,9 @@ func salesReceiptFileName(doc pdfDocument) string {
 // to and the memo are internal and never print. A draft has no number and
 // prints "Draft sales receipt"; a void prints "Sales receipt 1004 (void)".
 func buildSalesReceiptDocument(app core.App, receipt *core.Record) (pdfDocument, error) {
-	settings, err := app.FindRecordById("books_settings", settingsID)
+	settings, err := settingsRecord(app, receipt.GetString(bookField))
 	if err != nil {
-		return pdfDocument{}, fmt.Errorf("books: read settings: %w", err)
+		return pdfDocument{}, err
 	}
 	var parties []pdfParty
 	if receipt.GetString("customer") != "" {

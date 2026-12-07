@@ -131,6 +131,7 @@ func writeReversalLines(tx core.App, reversal, target *core.Record) error {
 	}
 	for _, src := range lines {
 		l := core.NewRecord(col)
+		l.Set(bookField, reversal.GetString(bookField))
 		l.Set("entry", reversal.Id)
 		l.Set("account", src.GetString("account"))
 		l.Set("debit", src.GetInt("credit"))
@@ -153,6 +154,7 @@ func newReversalDraft(tx core.App, target *core.Record, origin, date, memo, crea
 		return nil, err
 	}
 	rev := core.NewRecord(col)
+	rev.Set(bookField, target.GetString(bookField))
 	rev.Set("date", date)
 	rev.Set("status", statusDraft)
 	rev.Set("doc_type", target.GetString("doc_type"))
@@ -258,5 +260,5 @@ func numberFor(tx core.App, entry, reversed *core.Record, now time.Time) (int, s
 		}
 		return original.GetInt("sequence"), original.GetString("number"), nil
 	}
-	return allocateNumber(tx, entry.GetString("doc_type"))
+	return allocateNumber(tx, entry.GetString(bookField), entry.GetString("doc_type"))
 }

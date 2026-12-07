@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/dbx"
 )
 
 // requirePayableRebuilt rebuilds the stored payable rows and fails when they
@@ -68,9 +69,9 @@ func TestVerifyPayablesFindsDrift(t *testing.T) {
 		requirePayableRebuilt(t, b.app)
 		return b, bill, apOne(t, "the bill's rows", apRows(t, b.app, ""))
 	}
-	exec := func(t *testing.T, b apBook, sql string) {
+	exec := func(t *testing.T, b apBook, sql string, params dbx.Params) {
 		t.Helper()
-		if _, err := b.app.DB().NewQuery(sql).Execute(); err != nil {
+		if _, err := b.app.DB().NewQuery(sql).Bind(params).Execute(); err != nil {
 			t.Fatalf("%s: %v", sql, err)
 		}
 	}
@@ -79,23 +80,24 @@ func TestVerifyPayablesFindsDrift(t *testing.T) {
 		drift func(t *testing.T, b apBook, bill *core.Record, row apRow) ItemDrift
 	}{
 		{"stale", func(t *testing.T, b apBook, bill *core.Record, row apRow) ItemDrift {
-			exec(t, b, "INSERT INTO books_payable_items (id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date, settled) "+
-				"VALUES ('straypayable001', 'line', '"+row.vendor+"', '"+row.entry+"', '2026-08-22', 'USD', 0, 100, 'strayitem000001', 'entry', 'X', 1, '2026-08-22', '"+openItemDay+"')")
+			exec(t, b, "INSERT INTO books_payable_items (id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date, settled, book) "+
+				"VALUES ('straypayable001', 'line', {:vendor}, {:entry}, '2026-08-22', 'USD', 0, 100, 'strayitem000001', 'entry', 'X', 1, '2026-08-22', {:open}, {:book})",
+				dbx.Params{"vendor": row.vendor, "entry": row.entry, "open": openItemDay, "book": defaultBookID(t, b.app)})
 			return ItemDrift{ID: "straypayable001", Entry: row.entry, Item: "strayitem000001", Problem: "stale"}
 		}},
 		{"missing", func(t *testing.T, b apBook, bill *core.Record, row apRow) ItemDrift {
-			exec(t, b, "DELETE FROM books_payable_items WHERE id = '"+row.id+"'")
+			exec(t, b, "DELETE FROM books_payable_items WHERE id = {:id}", dbx.Params{"id": row.id})
 			return ItemDrift{ID: row.id, Entry: bill.GetString("entry"), Item: bill.Id, Problem: "missing"}
 		}},
 		{"settled", func(t *testing.T, b apBook, bill *core.Record, row apRow) ItemDrift {
-			exec(t, b, "UPDATE books_payable_items SET settled = '1999-01-01' WHERE id = '"+row.id+"'")
+			exec(t, b, "UPDATE books_payable_items SET settled = '1999-01-01' WHERE id = {:id}", dbx.Params{"id": row.id})
 			return ItemDrift{ID: row.id, Entry: bill.GetString("entry"), Item: bill.Id, Problem: "settled"}
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b, bill, row := setup(t)
 			want := c.drift(t, b, bill, row)
-			drifts, err := payableItems.verify(b.app)
+			drifts, err := payableItems.verify(b.app, defaultBookID(t, b.app))
 			if err != nil {
 				t.Fatalf("verify payables: %v", err)
 			}

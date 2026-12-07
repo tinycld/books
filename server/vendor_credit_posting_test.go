@@ -307,7 +307,7 @@ func TestVendorCreditPost_RefusesAProductsInactiveExpenseAccount(t *testing.T) {
 func TestVendorCreditPost_HonorsCloseDate(t *testing.T) {
 	pe := newVendorCreditPostingEnv(t)
 	vc := pe.officeSupplyCredit(t)
-	setCloseDate(t, pe.app, vendorCreditDay)
+	setCloseDate(t, pe.app, defaultBookID(t, pe.app), vendorCreditDay)
 
 	err := postVendorCreditAs(pe.app, vc.Id, pe.users.bookkeeper.Id)
 	requireRefusalText(t, err,
@@ -319,7 +319,7 @@ func TestVendorCreditPost_HonorsCloseDate(t *testing.T) {
 // both kinds posts while the setting says Accounts only.
 func TestVendorCreditPost_IgnoresThePurchaseLinesSetting(t *testing.T) {
 	pe := newVendorCreditPostingEnv(t)
-	if err := setFields(t, pe.app, "books_settings", settingsID, map[string]any{"purchase_lines": "accounts"}); err != nil {
+	if err := setFields(t, pe.app, "books_settings", mainSettings(t, pe.app).Id, map[string]any{"purchase_lines": "accounts"}); err != nil {
 		t.Fatalf("set purchase_lines to accounts: %v", err)
 	}
 	vc := pe.officeSupplyCredit(t)
@@ -449,14 +449,14 @@ func TestVerifyDocumentBalances_FindsAndRebuildFixesAVendorCreditDrift(t *testin
 	} {
 		t.Run(tc.what, func(t *testing.T) {
 			setDocumentBalanceRaw(t, pe.app, "books_vendor_credits", tc.id, 1)
-			drifts, err := verifyDocumentBalances(pe.app)
+			drifts, err := verifyDocumentBalances(pe.app, defaultBookID(t, pe.app))
 			if err != nil {
 				t.Fatalf("verifyDocumentBalances: %v", err)
 			}
 			if len(drifts) != 1 || !strings.Contains(fmt.Sprintf("%+v", drifts[0]), tc.id) {
 				t.Fatalf("drifts = %+v, want one that names vendor credit %s", drifts, tc.id)
 			}
-			fixed, err := rebuildDocumentBalances(pe.app)
+			fixed, err := rebuildDocumentBalances(pe.app, defaultBookID(t, pe.app))
 			if err != nil || fixed != 1 {
 				t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 			}
@@ -493,7 +493,7 @@ func TestVendorCreditCashBasis_PostTakesEachEntryLineOut(t *testing.T) {
 	}
 	requireCashRowsBalancePerDate(t, pe.app)
 	requireNoCashDrift(t, pe.app)
-	if n, err := rebuildCashBasis(pe.app); err != nil || n != 0 {
+	if n, err := rebuildCashBasis(pe.app, defaultBookID(t, pe.app)); err != nil || n != 0 {
 		t.Errorf("rebuildCashBasis on a book with a posted vendor credit = %d changes (err %v), want 0", n, err)
 	}
 
@@ -505,7 +505,7 @@ func TestVendorCreditCashBasis_PostTakesEachEntryLineOut(t *testing.T) {
 		Bind(dbx.Params{"id": recs[0].Id}).Execute(); err != nil {
 		t.Fatalf("delete a cash row: %v", err)
 	}
-	drifts, err := verifyCashBasis(pe.app)
+	drifts, err := verifyCashBasis(pe.app, defaultBookID(t, pe.app))
 	if err != nil {
 		t.Fatalf("verifyCashBasis: %v", err)
 	}
@@ -513,7 +513,7 @@ func TestVendorCreditCashBasis_PostTakesEachEntryLineOut(t *testing.T) {
 		!strings.Contains(fmt.Sprintf("%+v", drifts[0]), vc.Id) {
 		t.Errorf("verifyCashBasis after a vendor credit row was deleted = %+v, want one drift of kind vendor_credit naming %s", drifts, vc.Id)
 	}
-	if n, err := rebuildCashBasis(pe.app); err != nil || n != 1 {
+	if n, err := rebuildCashBasis(pe.app, defaultBookID(t, pe.app)); err != nil || n != 1 {
 		t.Errorf("rebuildCashBasis after one vendor credit row was deleted = %d changes (err %v), want 1", n, err)
 	}
 	requireNoCashDrift(t, pe.app)

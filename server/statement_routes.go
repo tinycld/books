@@ -164,6 +164,8 @@ func serveStatementPreview(re *core.RequestEvent) error {
 	}
 	ctx := re.Request.Context()
 	docs := make([]pdfDocument, 0, len(body.Customers))
+	// One PDF prints one book's brand, so its statements must all be of that book.
+	book := ""
 	for _, id := range body.Customers {
 		customer, err := reports.FindViewableRecord(re.App, info, "books_customers", id)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -179,6 +181,11 @@ func serveStatementPreview(re *core.RequestEvent) error {
 		if !canWrite {
 			return re.ForbiddenError(msgStatementNoAccess, nil)
 		}
+		if book == "" {
+			book = customer.GetString(bookField)
+		} else if customer.GetString(bookField) != book {
+			return re.BadRequestError(msgDocumentsOfTwoBooks, nil)
+		}
 		data, err := buildStatementData(ctx, re.App, re.Auth, statementInput{
 			Type: body.Type, StatementDate: body.StatementDate, StartDate: body.StartDate, EndDate: body.EndDate,
 			Customer: customer,
@@ -188,7 +195,7 @@ func serveStatementPreview(re *core.RequestEvent) error {
 		}
 		docs = append(docs, statementPDFDocument(data))
 	}
-	pdf, err := renderDocumentsPDF(re, docs)
+	pdf, err := renderDocumentsPDF(re, docs, book)
 	if err != nil {
 		return re.InternalServerError("Could not create the PDF.", err)
 	}
@@ -234,10 +241,6 @@ func serveStatementSend(re *core.RequestEvent) error {
 	if !ok {
 		return re.BadRequestError(msgStatementEmailNotSetUp, nil)
 	}
-	business, err := loadStatementBusiness(re.App)
-	if err != nil {
-		return err
-	}
 	sent := []*core.Record{}
 	failed := []statementSendFailure{}
 	// Once one statement has failed all its tries, the outage is known: each later
@@ -245,7 +248,7 @@ func serveStatementSend(re *core.RequestEvent) error {
 	// write timeout (spec §3.5 "Retries").
 	tries := emailSendTries
 	for _, item := range body.Statements {
-		record, msg, outage := sendStatement(re, info, sender, business, item, tries)
+		record, msg, outage := sendStatement(re, info, sender, item, tries)
 		if outage {
 			tries = 1
 		}
@@ -266,7 +269,7 @@ func serveStatementSend(re *core.RequestEvent) error {
 // every try of the delivery failed with a sender error.
 func sendStatement(
 	re *core.RequestEvent, info *core.RequestInfo, sender mailer.FullSender,
-	business statementBusiness, item statementSendItem, tries int,
+	item statementSendItem, tries int,
 ) (record *core.Record, msg string, outage bool) {
 	ctx := re.Request.Context()
 	record, err := reports.FindViewableRecord(re.App, info, statementsCollection, item.ID)
@@ -294,8 +297,14 @@ func sendStatement(
 		log.ErrorContext(ctx, "build a statement to send", "statement", item.ID, "err", err)
 		return nil, msgStatementNotSent, false
 	}
+	// A batch may hold statements of several books, each sent as its own book.
+	business, err := loadStatementBusiness(re.App, record.GetString(bookField))
+	if err != nil {
+		log.ErrorContext(ctx, "read the business of a statement to send", "statement", item.ID, "err", err)
+		return nil, msgStatementNotSent, false
+	}
 	doc := statementPDFDocument(data)
-	pdf, err := renderDocumentsPDF(re, []pdfDocument{doc})
+	pdf, err := renderDocumentsPDF(re, []pdfDocument{doc}, record.GetString(bookField))
 	if err != nil {
 		log.ErrorContext(ctx, "render a statement to send", "statement", item.ID, "err", err)
 		return nil, msgStatementNotSent, false

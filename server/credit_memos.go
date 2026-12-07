@@ -117,7 +117,7 @@ func creditMemoReceivable(tx core.App, memo *core.Record) (string, error) {
 			return receivable.ID, err
 		}
 	}
-	receivable, err := ensureReceivables(tx)
+	receivable, err := ensureReceivables(tx, memo.GetString(bookField))
 	if err != nil {
 		return "", err
 	}

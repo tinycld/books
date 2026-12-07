@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/dbx"
 )
 
 // Deposit to (spec §3.3, §4.3): with "Sales deposited to" on Ask (the setting
@@ -13,7 +14,7 @@ import (
 
 func setSalesDepositAccount(t testing.TB, app core.App, accountID string) {
 	t.Helper()
-	s := reload(t, app, "books_settings", settingsID)
+	s := mainSettings(t, app)
 	s.Set("sales_deposit_account", accountID)
 	if err := app.Save(s); err != nil {
 		t.Fatalf("set Sales deposited to %q: %v", accountID, err)
@@ -70,6 +71,19 @@ func TestSalesDeposit_AskWithNoDepositAccountInTheChart(t *testing.T) {
 	if n, _ := re.app.CountRecords("books_sales_receipts"); n != 0 {
 		t.Errorf("%d sales receipts stored after the refusal, want 0", n)
 	}
+}
+
+// The chart that "no deposit account" reads is the receipt's own book's: a
+// book with none gets the text that says to add one, though another book has
+// some.
+func TestSalesDeposit_NoDepositAccountIsCountedInTheReceiptsBook(t *testing.T) {
+	re := newReceiptEnv(t)
+	b := mkBook(t, re.app, "Second", "second", "none")
+	if n, err := re.app.CountRecords("books_accounts", dbx.HashExp{"book": b.Id}); err != nil || n != 0 {
+		t.Fatalf("the new book has %d accounts (err %v), want none", n, err)
+	}
+	requireFieldRefusal(t, checkDepositAccount(re.app, b.Id, ""), "deposit_to", wantDepositNone)
+	requireFieldRefusal(t, checkDepositAccount(re.app, defaultBookID(t, re.app), ""), "deposit_to", wantDepositInvalid)
 }
 
 // Only a change of Deposit to is checked on a draft save: a draft whose
@@ -177,7 +191,7 @@ func TestIsDepositAccount(t *testing.T) {
 
 func TestSalesDepositAccount_ReadsTheSetting(t *testing.T) {
 	re := newReceiptEnv(t)
-	got, err := salesDepositAccount(re.app)
+	got, err := salesDepositAccount(re.app, defaultBookID(t, re.app))
 	if err != nil {
 		t.Fatalf("salesDepositAccount: %v", err)
 	}
@@ -185,7 +199,7 @@ func TestSalesDepositAccount_ReadsTheSetting(t *testing.T) {
 		t.Errorf("salesDepositAccount with the field empty = %q, want \"\" (Ask)", got)
 	}
 	setSalesDepositAccount(t, re.app, re.undeposited.Id)
-	got, err = salesDepositAccount(re.app)
+	got, err = salesDepositAccount(re.app, defaultBookID(t, re.app))
 	if err != nil {
 		t.Fatalf("salesDepositAccount: %v", err)
 	}

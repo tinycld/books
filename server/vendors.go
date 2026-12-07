@@ -139,7 +139,7 @@ func validateVendor(app core.App, stored, r *core.Record) error {
 	if stored != nil && stored.GetString("name_key") == key {
 		return nil
 	}
-	taken, err := nameKeyTaken(app, "books_vendors", key, r.Id, nil)
+	taken, err := nameKeyTaken(app, "books_vendors", key, r.Id, dbx.HashExp{bookField: r.GetString(bookField)})
 	if err != nil {
 		return fmt.Errorf("books: look up vendor names: %w", err)
 	}

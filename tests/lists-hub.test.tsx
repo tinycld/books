@@ -49,6 +49,8 @@ function settingsRow(done: boolean): BooksSettings {
         purchase_lines: 'both',
         costing_method: 'fifo',
         costing_locked: false,
+        logo: '',
+        logo_size: 0,
         created: '2026-01-01 00:00:00.000Z',
         updated: '2026-01-01 00:00:00.000Z',
     }

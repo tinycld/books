@@ -28,6 +28,7 @@ import (
 func Register(app *pocketbase.PocketBase) {
 	// First, so every later Books hook reads a filled book.
 	registerBookScope(app)
+	registerBookLifecycle(app)
 	registerLedger(app)
 	registerSalesDocGuards(app, invoiceKind)
 	registerSalesDocGuards(app, salesReceiptKind)
@@ -64,8 +65,10 @@ func Register(app *pocketbase.PocketBase) {
 		creditMemoApplicationsCollection)
 	// The audit log view reads core's audit rows, the actor's name from users,
 	// a line row's document from the live line, and a row's book from the
-	// live record of any scoped collection (else the oldest book), so a write
-	// to any of them can change its rows.
+	// live record of any scoped collection (else from audit rows: the
+	// record's delete snapshot, or the first book in books_books for a row
+	// from before books were split), so a write to any of them can change its
+	// rows.
 	changesignal.RegisterView("books_audit_log", auditLogSources()...)
 	// The sale-lines view reads the refund lines and, for the payout filter,
 	// their refund's credit_memo.
@@ -137,9 +140,10 @@ func Register(app *pocketbase.PocketBase) {
 }
 
 // auditLogSources are the tables the books_audit_log view reads, sorted and
-// without repeats (every line collection is also a scoped one).
+// without repeats (every line collection is also a scoped one). A membership
+// row gives its audit rows their book (2100000062).
 func auditLogSources() []string {
-	sources := append([]string{"audit_logs", "users", "books_books"}, auditLineCollections()...)
+	sources := append([]string{"audit_logs", "users", "books_books", "books_book_members"}, auditLineCollections()...)
 	sources = append(sources, bookScopedCollections...)
 	slices.Sort(sources)
 	return slices.Compact(sources)

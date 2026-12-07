@@ -19,7 +19,7 @@ func TestPostDocumentStock_ReplacesTheOriginalsMoves(t *testing.T) {
 		var own []*core.Record
 		err := se.app.RunInTransaction(func(tx core.App) error {
 			var err error
-			own, err = postDocumentStock(tx, se.users.bookkeeper.Id, "books_bills", document, replaces, "2026-07-01",
+			own, err = postDocumentStock(tx, se.widget.GetString(bookField), se.users.bookkeeper.Id, "books_bills", document, replaces, "2026-07-01",
 				[]stockMoveInput{se.receipt(document, "2026-07-01", units, value)})
 			return err
 		})
@@ -52,7 +52,7 @@ func TestPostDocumentStock_RefusesAMoveOfAnotherDocument(t *testing.T) {
 	otherSource.Source = "books_invoices"
 	for name, move := range map[string]stockMoveInput{"document": other, "source": otherSource} {
 		err := se.app.RunInTransaction(func(tx core.App) error {
-			_, err := postDocumentStock(tx, se.users.bookkeeper.Id, "books_bills", "bill00000000001", "", "2026-07-01",
+			_, err := postDocumentStock(tx, se.widget.GetString(bookField), se.users.bookkeeper.Id, "books_bills", "bill00000000001", "", "2026-07-01",
 				[]stockMoveInput{move})
 			return err
 		})
@@ -70,7 +70,7 @@ func TestWithdrawDocumentStock_TakesTheMovesAway(t *testing.T) {
 	se := newStockEnv(t)
 	document := "bill00000000001"
 	err := se.app.RunInTransaction(func(tx core.App) error {
-		_, err := postDocumentStock(tx, se.users.bookkeeper.Id, "books_bills", document, "", "2026-07-01",
+		_, err := postDocumentStock(tx, se.widget.GetString(bookField), se.users.bookkeeper.Id, "books_bills", document, "", "2026-07-01",
 			[]stockMoveInput{se.receipt(document, "2026-07-01", 10, 1000)})
 		return err
 	})
@@ -241,7 +241,7 @@ func TestStampStockMoveNumbers_StampsOneDocument(t *testing.T) {
 	first, second := "bill00000000001", "bill00000000002"
 	for _, document := range []string{first, second} {
 		err := se.app.RunInTransaction(func(tx core.App) error {
-			_, err := postDocumentStock(tx, se.users.bookkeeper.Id, "books_bills", document, "", "2026-07-01",
+			_, err := postDocumentStock(tx, se.widget.GetString(bookField), se.users.bookkeeper.Id, "books_bills", document, "", "2026-07-01",
 				[]stockMoveInput{se.receipt(document, "2026-07-01", 2, 200)})
 			return err
 		})
@@ -254,7 +254,7 @@ func TestStampStockMoveNumbers_StampsOneDocument(t *testing.T) {
 	stamp := func(number string) {
 		t.Helper()
 		if err := se.app.RunInTransaction(func(tx core.App) error {
-			return stampStockMoveNumbers(tx, "books_bills", first, number)
+			return stampStockMoveNumbers(tx, "books_bills", first, number, nil)
 		}); err != nil {
 			t.Fatalf("stamp %q: %v", number, err)
 		}
@@ -293,7 +293,7 @@ func TestInventoryAccounts_OwnAccountsThenTheChart(t *testing.T) {
 func TestEnsureInventoryAccounts_CreateEachOnce(t *testing.T) {
 	env := newLedgerEnv(t)
 	cases := []struct {
-		ensure                        func(tx core.App) (*core.Record, error)
+		ensure                        func(tx core.App, bookID string) (*core.Record, error)
 		name, typ, detailType, number string
 	}{
 		{ensureInventoryAsset, "Inventory asset", "other_current_asset", "inventory", "1300"},
@@ -301,8 +301,9 @@ func TestEnsureInventoryAccounts_CreateEachOnce(t *testing.T) {
 		{ensureInventoryShrinkage, "Inventory shrinkage", "cost_of_goods_sold", "inventory_shrinkage", "5100"},
 		{ensureOpeningBalanceEquity, "Opening Balance Equity", "equity", "opening_balance_equity", "3000"},
 	}
+	book := defaultBookID(t, env.app)
 	for _, tc := range cases {
-		first, err := tc.ensure(env.app)
+		first, err := tc.ensure(env.app, book)
 		if err != nil {
 			t.Fatalf("ensure %s: %v", tc.name, err)
 		}
@@ -310,7 +311,7 @@ func TestEnsureInventoryAccounts_CreateEachOnce(t *testing.T) {
 		if got != [4]string{tc.name, tc.typ, tc.detailType, tc.number} {
 			t.Errorf("account = %v, want %s", got, tc.name)
 		}
-		again, err := tc.ensure(env.app)
+		again, err := tc.ensure(env.app, book)
 		if err != nil || again.Id != first.Id {
 			t.Errorf("the second ensure of %s made another account (err %v)", tc.name, err)
 		}

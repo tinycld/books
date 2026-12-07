@@ -18,7 +18,28 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
+
+	"tinycld.org/core/changesignal"
 )
+
+// rebuild makes the stored rows equal the queries over every book, for a
+// test that writes raw rows past the hooks. It deletes every book's rows, so
+// no server path calls it: a repair rebuilds one book (rebuildBook).
+func (t openItemsTable) rebuild(tx core.App) error {
+	if _, err := tx.DB().NewQuery("DELETE FROM " + t.Collection).Execute(); err != nil {
+		return fmt.Errorf("books: clear %s rows: %w", t.Noun, err)
+	}
+	for _, query := range t.Queries {
+		if _, err := t.insert(tx, query, "", nil); err != nil {
+			return err
+		}
+	}
+	if _, err := t.settle(tx, nil); err != nil {
+		return err
+	}
+	changesignal.Touch(tx, t.Collection)
+	return nil
+}
 
 const (
 	receivableStatementsFile = "testdata/receivable_statements.json"
@@ -108,16 +129,19 @@ func TestARAgingSpecKeepsItsJSON(t *testing.T) {
 
 // zzOpenItemsColumns are the columns of the second table's query, without
 // settled.
-const zzOpenItemsColumns = "id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date"
+const zzOpenItemsColumns = "id, source, vendor, entry, date, currency, debit, credit, item, item_kind, item_number, item_seq, due_date, book"
+
+// zzBook is the book of every row zzOpenItemsSQL gives.
+const zzBook = "zzbook"
 
 // zzOpenItemsSQL gives three rows: item A of vendor v1 is two rows that add to
 // zero on 2026-03-05; item B of v1 is one row that stays open.
 const zzOpenItemsSQL = "SELECT column1 AS id, column2 AS source, column3 AS vendor, column4 AS entry, column5 AS date, " +
 	"column6 AS currency, column7 AS debit, column8 AS credit, column9 AS item, column10 AS item_kind, " +
-	"column11 AS item_number, column12 AS item_seq, column13 AS due_date FROM (VALUES " +
-	"('zzrowa1', 'line', 'v1', 'e1', '2026-03-01', 'USD', 10000, 0, 'A', 'bill', '7', 7, '2026-03-31'), " +
-	"('zzrowa2', 'line', 'v1', 'e2', '2026-03-05', 'USD', 0, 10000, 'A', 'bill', '7', 7, '2026-03-31'), " +
-	"('zzrowb1', 'line', 'v1', 'e3', '2026-03-02', 'USD', 2500, 0, 'B', 'bill', '8', 8, '2026-04-01')" +
+	"column11 AS item_number, column12 AS item_seq, column13 AS due_date, column14 AS book FROM (VALUES " +
+	"('zzrowa1', 'line', 'v1', 'e1', '2026-03-01', 'USD', 10000, 0, 'A', 'bill', '7', 7, '2026-03-31', 'zzbook'), " +
+	"('zzrowa2', 'line', 'v1', 'e2', '2026-03-05', 'USD', 0, 10000, 'A', 'bill', '7', 7, '2026-03-31', 'zzbook'), " +
+	"('zzrowb1', 'line', 'v1', 'e3', '2026-03-02', 'USD', 2500, 0, 'B', 'bill', '8', 8, '2026-04-01', 'zzbook')" +
 	") WHERE TRUE"
 
 func TestOpenItemsEngineOnASecondTable(t *testing.T) {
@@ -132,7 +156,7 @@ func TestOpenItemsEngineOnASecondTable(t *testing.T) {
 	exec(`CREATE TABLE zz_open_items (
 		id TEXT PRIMARY KEY, source TEXT, vendor TEXT, entry TEXT, date TEXT, currency TEXT,
 		debit INTEGER, credit INTEGER, item TEXT, item_kind TEXT, item_number TEXT,
-		item_seq INTEGER, due_date TEXT, settled TEXT)`)
+		item_seq INTEGER, due_date TEXT, book TEXT, settled TEXT)`)
 	table := openItemsTable{
 		Collection: "zz_open_items",
 		Party:      "vendor",
@@ -163,7 +187,7 @@ func TestOpenItemsEngineOnASecondTable(t *testing.T) {
 	}
 	verify := func() []ItemDrift {
 		t.Helper()
-		drifts, err := table.verify(app)
+		drifts, err := table.verify(app, zzBook)
 		if err != nil {
 			t.Fatalf("verify: %v", err)
 		}
@@ -203,19 +227,24 @@ func TestOpenItemsEngineOnASecondTable(t *testing.T) {
 	exec("DELETE FROM zz_open_items WHERE id = 'zzrowb1'")
 	requireOneDrift("a deleted row", "zzrowb1", "missing")
 	exec("INSERT INTO zz_open_items (" + zzOpenItemsColumns + ", settled) VALUES " +
-		"('zzrowb1', 'line', 'v1', 'e3', '2026-03-02', 'USD', 2500, 0, 'B', 'bill', '8', 8, '2026-04-01', '" + openItemDay + "')")
+		"('zzrowb1', 'line', 'v1', 'e3', '2026-03-02', 'USD', 2500, 0, 'B', 'bill', '8', 8, '2026-04-01', 'zzbook', '" + openItemDay + "')")
 
+	// A stray row of another book: the verify and the repair of zzBook do not
+	// see it.
 	exec("INSERT INTO zz_open_items (" + zzOpenItemsColumns + ", settled) VALUES " +
-		"('zzrowc1', 'line', 'v1', 'e4', '2026-03-03', 'USD', 900, 0, 'C', 'bill', '9', 9, '2026-04-02', '" + openItemDay + "')")
+		"('zzrowd1', 'line', 'v9', 'e9', '2026-03-04', 'USD', 700, 0, 'D', 'bill', '6', 6, '2026-04-03', 'zzother', '" + openItemDay + "')")
+	exec("INSERT INTO zz_open_items (" + zzOpenItemsColumns + ", settled) VALUES " +
+		"('zzrowc1', 'line', 'v1', 'e4', '2026-03-03', 'USD', 900, 0, 'C', 'bill', '9', 9, '2026-04-02', 'zzbook', '" + openItemDay + "')")
 	requireOneDrift("a row the query does not give", "zzrowc1", "stale")
 
-	inTx("repair", table.repair)
+	inTx("repair", func(tx core.App) error { return table.repair(tx, zzBook) })
 	if drifts := verify(); len(drifts) != 0 {
 		t.Fatalf("verify after repair = %+v, want no drift", drifts)
 	}
-	if rows := stored(); len(rows) != 3 {
-		t.Fatalf("repair left %d rows %+v, want 3", len(rows), rows)
+	if rows := stored(); len(rows) != 4 || rows[3].ID != "zzrowd1" {
+		t.Fatalf("repair left %d rows %+v, want 3 and the other book's row", len(rows), rows)
 	}
+	exec("DELETE FROM zz_open_items WHERE id = 'zzrowd1'")
 
 	// A refresh of item A inside a transaction: its stored rows are stale (a
 	// wrong amount, a wrong settled day), so the refresh reads their pairs,

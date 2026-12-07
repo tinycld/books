@@ -189,7 +189,7 @@ func checkWriteOffDate(tx core.App, invoice, r *core.Record) error {
 	if day < invoice.GetString("date") {
 		return refuseField("date", msgWriteOffDate, formatDay(invoice.GetString("date")))
 	}
-	s, err := loadSettings(tx)
+	s, err := loadSettings(tx, invoice.GetString(bookField))
 	if err != nil {
 		return err
 	}

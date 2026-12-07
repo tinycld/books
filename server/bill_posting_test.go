@@ -287,7 +287,7 @@ func TestBillPost_RefusesZeroTotal(t *testing.T) {
 func TestBillPost_HonorsCloseDate(t *testing.T) {
 	pe := newBillPostingEnv(t)
 	bill := pe.officeSupplyBill(t)
-	setCloseDate(t, pe.app, billDay)
+	setCloseDate(t, pe.app, defaultBookID(t, pe.app), billDay)
 
 	err := postBillAs(pe.app, bill.Id, pe.users.bookkeeper.Id)
 	requireRefusalText(t, err,
@@ -415,10 +415,10 @@ func TestCreate_BillEntryOverRESTIsRefused(t *testing.T) {
 // kinds posts while the setting says Accounts only.
 func TestBillPost_IgnoresTheBillLinesSetting(t *testing.T) {
 	pe := newBillPostingEnv(t)
-	if got := reload(t, pe.app, "books_settings", settingsID).GetString("purchase_lines"); got != "both" {
+	if got := mainSettings(t, pe.app).GetString("purchase_lines"); got != "both" {
 		t.Fatalf("seeded purchase_lines = %q, want both", got)
 	}
-	if err := setFields(t, pe.app, "books_settings", settingsID, map[string]any{"purchase_lines": "accounts"}); err != nil {
+	if err := setFields(t, pe.app, "books_settings", mainSettings(t, pe.app).Id, map[string]any{"purchase_lines": "accounts"}); err != nil {
 		t.Fatalf("set purchase_lines to accounts: %v", err)
 	}
 	bill := pe.officeSupplyBill(t)

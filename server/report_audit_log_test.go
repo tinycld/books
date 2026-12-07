@@ -213,7 +213,7 @@ func requireSameJSON(t *testing.T, what string, got, want any) {
 
 func TestAuditLogSpecLoads(t *testing.T) {
 	b := newAuditBook(t)
-	if err := setFields(t, b.app, "books_settings", settingsID, map[string]any{"business_name": "Harbor Lane Design LLC"}); err != nil {
+	if err := setFields(t, b.app, "books_settings", mainSettings(t, b.app).Id, map[string]any{"business_name": "Harbor Lane Design LLC"}); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}
 	if err := reports.CheckSources(b.app); err != nil {
@@ -377,7 +377,9 @@ func TestAuditLogEvents(t *testing.T) {
 	}
 	mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: "books_products", resourceID: lamp.Id, label: "Reading lamp", actor: actor, created: auditAt(2),
 		changes: map[string]any{"name": map[string]any{"before": "Desk lamp", "after": "Reading lamp"}}})
-	snapshot := map[string]any{"name": "Reading lamp", "type": "service", "income_account": b.revenue.Id}
+	// Core's snapshot holds every field, the book too: it files every row of
+	// the deleted product, its earlier and later rows included, in the book.
+	snapshot := map[string]any{"name": "Reading lamp", "type": "service", "income_account": b.revenue.Id, "book": lamp.GetString("book")}
 	if err := app.Delete(reload(t, app, "books_products", lamp.Id)); err != nil {
 		t.Fatalf("delete the product: %v", err)
 	}
@@ -499,8 +501,13 @@ func TestAuditLogCreditMemoApplicationEvents(t *testing.T) {
 	app := b.app
 	const applied, removed = "Credit memo 1002: Invoice 1003", "Credit memo 1004: Invoice 1005"
 	mkAuditRow(t, app, auditRowInput{action: "created", resourceType: "books_credit_memo_applications", resourceID: "cmapplication01", label: applied, actor: b.actor.Id, created: auditAt(1)})
+	// Neither application is live, so each row takes its book from the
+	// application's delete snapshot; the applied one was removed later.
+	book := defaultBookID(t, app)
 	mkAuditRow(t, app, auditRowInput{action: "deleted", resourceType: "books_credit_memo_applications", resourceID: "cmapplication02", label: removed, actor: b.actor.Id, created: auditAt(2),
-		snapshot: map[string]any{"amount": 15000}})
+		snapshot: map[string]any{"amount": 15000, "book": book}})
+	mkAuditRow(t, app, auditRowInput{action: "deleted", resourceType: "books_credit_memo_applications", resourceID: "cmapplication01", label: "Credit memo 1002: Invoice 1003, removed later", actor: b.actor.Id, created: auditAt(4),
+		snapshot: map[string]any{"amount": 9000, "book": book}})
 	lamp := mkService(t, app, "Desk lamp", b.revenue)
 	mkAuditRow(t, app, auditRowInput{action: "created", resourceType: "books_products", resourceID: lamp.Id, label: "Desk lamp", actor: b.actor.Id, created: auditAt(3)})
 
@@ -986,7 +993,7 @@ func TestAuditLogOpenPaths(t *testing.T) {
 		t.Fatalf("delete the journal line: %v", err)
 	}
 	mkAuditRow(t, app, auditRowInput{action: "deleted", resourceType: "books_journal_lines", resourceID: entryLine.Id, label: "Deleted journal line row", actor: actor, created: auditAt(5),
-		snapshot: map[string]any{"entry": entry.Id, "account": "", "debit": 100, "position": 0}})
+		snapshot: map[string]any{"entry": entry.Id, "account": "", "debit": 100, "position": 0, "book": entryLine.GetString("book")}})
 
 	// Pay-bills cp 4 D2: a bill payment's own row and its line's row both open the bill
 	// payment's history.

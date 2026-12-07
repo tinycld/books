@@ -277,7 +277,7 @@ func TestExpensePost_RefusesZeroTotal(t *testing.T) {
 func TestExpensePost_HonorsCloseDate(t *testing.T) {
 	ee := newExpenseEnv(t)
 	exp := ee.officeSupplyExpense(t)
-	setCloseDate(t, ee.app, expenseDay)
+	setCloseDate(t, ee.app, defaultBookID(t, ee.app), expenseDay)
 
 	err := postExpenseAs(ee.app, exp.Id, ee.users.bookkeeper.Id)
 	requireRefusalText(t, err,
@@ -430,7 +430,7 @@ func TestCreate_ExpenseEntryOverRESTIsRefused(t *testing.T) {
 // both kinds posts while the setting says Accounts only.
 func TestExpensePost_IgnoresThePurchaseLinesSetting(t *testing.T) {
 	ee := newExpenseEnv(t)
-	if err := setFields(t, ee.app, "books_settings", settingsID, map[string]any{"purchase_lines": "accounts"}); err != nil {
+	if err := setFields(t, ee.app, "books_settings", mainSettings(t, ee.app).Id, map[string]any{"purchase_lines": "accounts"}); err != nil {
 		t.Fatalf("set purchase_lines to accounts: %v", err)
 	}
 	exp := ee.officeSupplyExpense(t)

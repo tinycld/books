@@ -16,6 +16,16 @@ import (
 // openItemsTable is one stored open-items table: one row per movement of an
 // item of one party, written only by Books from Queries, with the day each
 // item settles. receivableItems and payableItems are its two values.
+//
+// Every write of the table is set-based SQL (insert, settle, rebuildBook,
+// refresh), not a record save, by design (the human's ruling on the phase 2
+// audit). Each skips the field checks, the book-scope hook and per-row
+// realtime. That is safe because the table is a projection of validated
+// ledger rows: Queries take every value, the book and every relation from
+// JOINs of stored journal lines and documents, which their own saves checked;
+// registerWriteGuard refuses every REST write; verify and the rebuild route
+// find and fix a drift; and changesignal.Touch tells the live queries in
+// place of a per-row realtime event.
 type openItemsTable struct {
 	Collection string   // the stored collection: books_receivable_items or books_payable_items
 	Party      string   // the party column: customer or vendor
@@ -45,6 +55,11 @@ const itemPairChunk = 500
 
 // insert stores the rows query gives; where narrows it (" AND
 // l.entry = {:entry}"). It returns how many rows it wrote.
+//
+// An INSERT ... SELECT, past the field checks, the book-scope hook and
+// per-row realtime: each value, the book included, comes from JOINs of
+// validated ledger rows (see openItemsTable), and the caller signals the
+// table.
 func (t openItemsTable) insert(tx core.App, query, where string, params dbx.Params) (int64, error) {
 	res, err := tx.DB().NewQuery("INSERT INTO " + t.Collection + " (" + t.Columns + ", settled) SELECT " +
 		t.Columns + ", '" + t.Open + "' FROM (" + query + where + ")").Bind(params).Execute()
@@ -95,6 +110,10 @@ func (t openItemsTable) settleSQL(where string) string {
 // settle writes settled on the stored rows of pairs (a blank party is the
 // rows with no party), or of every item when pairs is nil. It returns how many
 // rows it changed.
+//
+// One UPDATE per chunk, past the field checks, the book-scope hook and
+// per-row realtime: it writes only settled, a day computed from the stored
+// rows (see openItemsTable), and the caller signals the table.
 func (t openItemsTable) settle(tx core.App, pairs []itemPair) (int64, error) {
 	update := func(where string, params dbx.Params) (int64, error) {
 		res, err := tx.DB().NewQuery(t.settleSQL(where)).Bind(params).Execute()
@@ -127,24 +146,6 @@ func (t openItemsTable) settle(tx core.App, pairs []itemPair) (int64, error) {
 	return changed, nil
 }
 
-// rebuild makes the stored rows equal the queries over the whole book, for a
-// book written past the hooks (a test's raw rows, a repair).
-func (t openItemsTable) rebuild(tx core.App) error {
-	if _, err := tx.DB().NewQuery("DELETE FROM " + t.Collection).Execute(); err != nil {
-		return fmt.Errorf("books: clear %s rows: %w", t.Noun, err)
-	}
-	for _, query := range t.Queries {
-		if _, err := t.insert(tx, query, "", nil); err != nil {
-			return err
-		}
-	}
-	if _, err := t.settle(tx, nil); err != nil {
-		return err
-	}
-	changesignal.Touch(tx, t.Collection)
-	return nil
-}
-
 // ItemDrift is one stored open-item row that disagrees with the book. Problem
 // is "stale" (stored, and the queries give no such row), "missing" (the
 // queries give it, and it is not stored so) or "settled" (its settled day is
@@ -160,18 +161,46 @@ type ItemDrift struct {
 // table; the route also answers the count of all of them.
 const maxItemDriftsReported = 100
 
-// verify compares the stored rows with the queries, both ways, and each row's
-// settled with the day its item settles. Every write path refreshes the rows
-// it changes, so a drift means one missed it.
-func (t openItemsTable) verify(app core.App) ([]ItemDrift, error) {
+// inBook keeps the rows of one book; a party and its items are in one book,
+// so it keeps each party and item whole.
+const inBook = "WHERE book = {:book}"
+
+// rebuildBook makes the stored rows of one book equal the queries, for a book
+// written past the hooks (a repair): the other books' rows stay as they are.
+//
+// The DELETE, insert and settle UPDATE skip the field checks, the book-scope
+// hook and per-row realtime: the rows are the queries' projection of
+// validated ledger rows (see openItemsTable), and the Touch below signals the
+// table.
+func (t openItemsTable) rebuildBook(tx core.App, book string) error {
+	params := dbx.Params{"book": book}
+	if _, err := tx.DB().NewQuery("DELETE FROM " + t.Collection + " " + inBook).Bind(params).Execute(); err != nil {
+		return fmt.Errorf("books: clear %s rows: %w", t.Noun, err)
+	}
+	for _, query := range t.Queries {
+		if _, err := t.insert(tx, "SELECT * FROM ("+query+")", " "+inBook, params); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.DB().NewQuery(t.settleSQL(inBook)).Bind(params).Execute(); err != nil {
+		return fmt.Errorf("books: settle %s items: %w", t.Noun, err)
+	}
+	changesignal.Touch(tx, t.Collection)
+	return nil
+}
+
+// verify compares the stored rows of book with the queries, both ways, and
+// each row's settled with the day its item settles. Every write path
+// refreshes the rows it changes, so a drift means one missed it.
+func (t openItemsTable) verify(app core.App, book string) ([]ItemDrift, error) {
 	parts := make([]string, len(t.Queries))
 	for i, query := range t.Queries {
 		parts[i] = "SELECT " + t.Columns + " FROM (" + query + ")"
 	}
 	// One SELECT over the union: a bare compound would bind the EXCEPT below to
 	// its first query only.
-	computed := "SELECT " + t.Columns + " FROM (" + strings.Join(parts, " UNION ALL ") + ")"
-	stored := "SELECT " + t.Columns + " FROM " + t.Collection
+	computed := "SELECT " + t.Columns + " FROM (" + strings.Join(parts, " UNION ALL ") + ") " + inBook
+	stored := "SELECT " + t.Columns + " FROM " + t.Collection + " " + inBook
 	drifts := []ItemDrift{}
 	err := app.DB().NewQuery(`
 		SELECT id, entry, item, problem FROM (
@@ -180,9 +209,9 @@ func (t openItemsTable) verify(app core.App) ([]ItemDrift, error) {
 			SELECT id, entry, item, 'missing' AS problem FROM (` + computed + ` EXCEPT ` + stored + `)
 			UNION ALL
 			SELECT t.id, t.entry, t.item, 'settled' AS problem FROM ` + t.Collection + ` t
-			JOIN (` + t.settledSQL("") + `) s ON s.` + t.Party + ` = t.` + t.Party + ` AND s.item = t.item
-			WHERE s.settled != t.settled
-		) ORDER BY problem, id`).All(&drifts)
+			JOIN (` + t.settledSQL(inBook) + `) s ON s.` + t.Party + ` = t.` + t.Party + ` AND s.item = t.item
+			WHERE t.book = {:book} AND s.settled != t.settled
+		) ORDER BY problem, id`).Bind(dbx.Params{"book": book}).All(&drifts)
 	if err != nil {
 		return nil, fmt.Errorf("books: compare the %s rows with the book: %w", t.Noun, err)
 	}
@@ -194,6 +223,11 @@ func (t openItemsTable) verify(app core.App) ([]ItemDrift, error) {
 // lost or gained a row. stale must match every row parts can give, so no row
 // is stored twice. It must run in the transaction of the write that changed
 // the rows: a refresh outside one could commit without that write.
+//
+// The DELETE of stale rows, the inserts and the settle skip the field checks,
+// the book-scope hook and per-row realtime: the rows are the queries'
+// projection of validated ledger rows (see openItemsTable), and the Touch
+// below signals the table.
 func (t openItemsTable) refresh(tx core.App, stale string, params dbx.Params, parts ...itemPart) error {
 	if !tx.IsTransactional() {
 		return errors.New("books: " + t.Noun + " rows are refreshed only inside the transaction of the write")
@@ -255,34 +289,41 @@ func (t openItemsTable) registerWriteGuard(app core.App) {
 	app.OnRecordDeleteRequest(t.Collection).BindFunc(refuseWrite)
 }
 
-// repair rebuilds the stored rows when they disagree with the book.
-func (t openItemsTable) repair(tx core.App) error {
-	drifts, err := t.verify(tx)
+// repair rebuilds the stored rows of book when they disagree with it.
+func (t openItemsTable) repair(tx core.App, book string) error {
+	drifts, err := t.verify(tx, book)
 	if err != nil || len(drifts) == 0 {
 		return err
 	}
-	return t.rebuild(tx)
+	return t.rebuildBook(tx, book)
 }
 
 // repairReversalItems rebuilds the stored rows of a book whose rows were
 // written before a reversal's line named its root line (reverses_line,
 // migration 2100000050): a row of such a line can still carry the item the
 // old lookup by position gave it. The migration fills reverses_line but cannot
-// run the rebuild, so Books runs this when the server starts. It reads one row
-// and writes nothing once the stored rows are right. It reports whether it
-// rebuilt.
+// run the rebuild, so Books runs this when the server starts. Only the books
+// that hold such a row are rebuilt, each by itself; it writes nothing once the
+// stored rows are right. It reports whether it rebuilt.
 func (t openItemsTable) repairReversalItems(app core.App) (bool, error) {
-	var stale int
-	err := app.DB().NewQuery("SELECT COUNT(*) FROM (SELECT 1 FROM " + t.Collection + " i " +
+	var books []string
+	err := app.DB().NewQuery("SELECT DISTINCT i.book FROM " + t.Collection + " i " +
 		"JOIN books_journal_lines l ON l.id = i.id " +
-		"WHERE i.source = 'line' AND i.item_kind = 'entry' AND l.reverses_line != '' AND i.item != l.reverses_line LIMIT 1)").Row(&stale)
+		"WHERE i.source = 'line' AND i.item_kind = 'entry' AND l.reverses_line != '' AND i.item != l.reverses_line").Column(&books)
 	if err != nil {
 		return false, fmt.Errorf("books: read the %s rows of reversal lines: %w", t.Noun, err)
 	}
-	if stale == 0 {
+	if len(books) == 0 {
 		return false, nil
 	}
-	return true, app.RunInTransaction(t.rebuild)
+	return true, app.RunInTransaction(func(tx core.App) error {
+		for _, book := range books {
+			if err := t.rebuildBook(tx, book); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // registerReversalItemRepair runs repairReversalItems for both tables when

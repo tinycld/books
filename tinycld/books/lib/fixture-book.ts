@@ -10,6 +10,8 @@ export const FIXTURE_BOOK: BooksBooks = {
     default_level: 'bookkeeper',
     archived: false,
     sort: 0,
+    copy_from: '',
+    copy_kinds: [],
     created: '2026-01-01 00:00:00.000Z',
     updated: '2026-01-01 00:00:00.000Z',
 }

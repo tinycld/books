@@ -29,9 +29,9 @@ func creditMemoFileName(doc pdfDocument) string {
 // terms and no due date. A draft has no number and prints "Draft credit
 // memo"; a void prints "Credit memo 1001 (void)".
 func buildCreditMemoDocument(app core.App, memo *core.Record) (pdfDocument, error) {
-	settings, err := app.FindRecordById("books_settings", settingsID)
+	settings, err := settingsRecord(app, memo.GetString(bookField))
 	if err != nil {
-		return pdfDocument{}, fmt.Errorf("books: read settings: %w", err)
+		return pdfDocument{}, err
 	}
 	party, err := documentPDFParty(app, memo, "Credit to")
 	if err != nil {

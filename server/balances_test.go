@@ -49,7 +49,7 @@ func TestVerifyBalances_CountsPostedAndVoidButNotDrafts(t *testing.T) {
 	rawPost(t, app, mkDraft(t, app, "2026-05-02", ln{cash, 70, 0}, ln{income, 0, 70}), "void")
 	mkDraft(t, app, "2026-05-03", ln{cash, 9, 0}, ln{income, 0, 9})
 
-	drifts, err := verifyBalances(app)
+	drifts, err := verifyBalances(app, defaultBookID(t, app))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,14 +72,14 @@ func TestRebuildBalances_FixesDriftAndIsIdempotent(t *testing.T) {
 	saveRecord(t, app, "books_account_balances", map[string]any{"account": cash.Id, "period": "2026-01", "month_start": "2026-01-01", "debit_total": 1, "currency": "USD"})
 	saveRecord(t, app, "books_account_balances", map[string]any{"account": income.Id, "period": "2026-05", "month_start": "2026-05-01", "credit_total": 499, "currency": "USD"})
 
-	fixed, err := rebuildBalances(app)
+	fixed, err := rebuildBalances(app, defaultBookID(t, app))
 	if err != nil || fixed != 3 {
 		t.Fatalf("fixed = %d, err %v; want 3", fixed, err)
 	}
-	if drifts, err := verifyBalances(app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyBalances(app, defaultBookID(t, app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("after rebuild: %+v, %v", drifts, err)
 	}
-	if fixed, err := rebuildBalances(app); err != nil || fixed != 0 {
+	if fixed, err := rebuildBalances(app, defaultBookID(t, app)); err != nil || fixed != 0 {
 		t.Fatalf("second rebuild fixed %d, err %v", fixed, err)
 	}
 }
@@ -132,7 +132,7 @@ func TestVerifyLines_ACleanLedgerHasNone(t *testing.T) {
 	if err := setStatus(env.app, posted.Id, statusVoid, ""); err != nil {
 		t.Fatal(err)
 	}
-	drifts, err := verifyLines(env.app)
+	drifts, err := verifyLines(env.app, defaultBookID(t, env.app))
 	if err != nil || len(drifts) != 0 {
 		t.Fatalf("drifts = %+v, err %v; want none", drifts, err)
 	}
@@ -156,10 +156,10 @@ func TestVerifyLines_ReportsEachDisagreement(t *testing.T) {
 	moved := mustLines(t, env.app, redated.Id)[0]
 	setLineRaw(t, env.app, moved.Id, "date = '2026-06-20'")
 
-	if balances, err := verifyBalances(env.app); err != nil || len(balances) != 0 {
+	if balances, err := verifyBalances(env.app, defaultBookID(t, env.app)); err != nil || len(balances) != 0 {
 		t.Fatalf("verifyBalances = %+v, err %v: the month rows are still right", balances, err)
 	}
-	drifts, err := verifyLines(env.app)
+	drifts, err := verifyLines(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestVerifyLines_ReportsALineWhoseEntryIsGone(t *testing.T) {
 		Bind(dbx.Params{"id": posted.Id}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	drifts, err := verifyLines(env.app)
+	drifts, err := verifyLines(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestVerifyEntries_ACleanLedgerHasNone(t *testing.T) {
 	if err := setStatus(env.app, posted.Id, statusVoid, ""); err != nil {
 		t.Fatal(err)
 	}
-	drifts, err := verifyEntries(env.app)
+	drifts, err := verifyEntries(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ func TestRebuildRoute_ReportsAnUnbalancedEntryOnEveryRun(t *testing.T) {
 				`"entryDrifts":[{"entry":"` + entry.Id + `"`, `"debits":9999`, `"credits":10000`, `"total":10000`, `"entryDriftCount":1`,
 			},
 		}.run(t, env.app)
-		drifts, err := verifyEntries(env.app)
+		drifts, err := verifyEntries(env.app, defaultBookID(t, env.app))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -331,7 +331,7 @@ func TestVerifyEntries_ReportsAWrongStoredTotal(t *testing.T) {
 		Bind(dbx.Params{"id": entry.Id}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	drifts, err := verifyEntries(env.app)
+	drifts, err := verifyEntries(env.app, defaultBookID(t, env.app))
 	if err != nil {
 		t.Fatal(err)
 	}

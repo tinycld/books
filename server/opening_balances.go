@@ -7,16 +7,16 @@ import (
 	"github.com/pocketbase/dbx"
 )
 
-// checkOpeningEntry refuses a second live opening entry. The entry being
-// replaced is the one allowed exception: it is posted, and posting the
-// replacement voids it in the same transaction.
+// checkOpeningEntry refuses a second live opening entry in the entry's book.
+// The entry being replaced is the one allowed exception: it is posted, and
+// posting the replacement voids it in the same transaction.
 func checkOpeningEntry(app core.App, entry *core.Record) error {
 	if entry.GetString("origin") != originOpeningBalance {
 		return nil
 	}
 	others, err := app.FindRecordsByFilter("books_journal_entries",
-		"origin = 'opening_balance' && status != 'void' && id != {:self} && id != {:replaces}",
-		"", 1, 0, dbx.Params{"self": entry.Id, "replaces": entry.GetString("replaces")})
+		"origin = 'opening_balance' && status != 'void' && book = {:book} && id != {:self} && id != {:replaces}",
+		"", 1, 0, dbx.Params{"self": entry.Id, "replaces": entry.GetString("replaces"), "book": entry.GetString(bookField)})
 	if err != nil {
 		return fmt.Errorf("books: read opening entries: %w", err)
 	}

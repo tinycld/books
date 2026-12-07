@@ -119,7 +119,7 @@ func checkBankMatch(tx core.App, r *core.Record) (bankMatchPlan, error) {
 		total += line.amount
 	}
 	if want := absCents(bankAmount); total != want {
-		s, err := loadSettings(tx)
+		s, err := loadSettings(tx, txn.GetString(bookField))
 		if err != nil {
 			return bankMatchPlan{}, err
 		}
@@ -186,6 +186,7 @@ func saveBankMatch(tx core.App, match *core.Record, plan bankMatchPlan) error {
 	}
 	for _, l := range plan.lines {
 		row := core.NewRecord(col)
+		row.Set(bookField, match.GetString(bookField))
 		row.Set("match", match.Id)
 		row.Set("bank_transaction", plan.txn.Id)
 		row.Set("line", l.line)

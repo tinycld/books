@@ -68,7 +68,8 @@ func paymentRowFilter() *reports.Node {
 }
 
 // thresholdLookup is the 1099 threshold setting, read when the report runs.
-// books_settings has one row, so min picks it.
+// books_settings has one row per book, and the read rule's ?book= term
+// leaves the run's book's row, so min picks it.
 func thresholdLookup() *reports.Node {
 	return &reports.Node{Op: "lookup", Source: "books.settings", Pick: "min", Value: mustJSON(fld("threshold_1099"))}
 }

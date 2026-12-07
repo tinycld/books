@@ -26,7 +26,7 @@ func requireCompanyFields(t testing.TB, app *tests.TestApp) {
 
 func TestCompanySettings_SeededRowHasEveryFieldEmpty(t *testing.T) {
 	app := newBooksApp(t)
-	s := reload(t, app, "books_settings", settingsID)
+	s := mainSettings(t, app)
 	for _, f := range companyFields {
 		if s.Collection().Fields.GetByName(f) == nil {
 			t.Fatalf("books_settings has no %q field", f)
@@ -56,7 +56,7 @@ func TestCompanySettings_AdminSetsEachField(t *testing.T) {
 				body:   fmt.Sprintf(`{%q:%q}`, f, values[f]),
 				want:   http.StatusOK,
 				after: func(t testing.TB, app *tests.TestApp) {
-					if got := reload(t, app, "books_settings", settingsID).GetString(f); got != values[f] {
+					if got := mainSettings(t, app).GetString(f); got != values[f] {
 						t.Fatalf("%s = %q, want %q", f, got, values[f])
 					}
 				},
@@ -79,7 +79,7 @@ func TestCompanySettings_OnlyAdminsWrite(t *testing.T) {
 					body:   fmt.Sprintf(`{%q:"x"}`, f),
 					want:   http.StatusNotFound,
 					after: func(t testing.TB, app *tests.TestApp) {
-						if got := reload(t, app, "books_settings", settingsID).GetString(f); got != "" {
+						if got := mainSettings(t, app).GetString(f); got != "" {
 							t.Fatalf("%s changed to %q", f, got)
 						}
 					},
@@ -120,7 +120,7 @@ func TestCompanySettings_CurrencyStaysPinned(t *testing.T) {
 		body:   `{"currency":"EUR","tax_id":"12-3456789"}`,
 		want:   http.StatusNotFound,
 		after: func(t testing.TB, app *tests.TestApp) {
-			s := reload(t, app, "books_settings", settingsID)
+			s := mainSettings(t, app)
 			if s.GetString("currency") != "USD" || s.GetString("tax_id") != "" {
 				t.Fatalf("settings = %v", s.PublicExport())
 			}
@@ -136,17 +136,17 @@ func TestCompanySettings_ThresholdIsWholeCentsInRange(t *testing.T) {
 	if got := reload(t, app, "books_settings", "bookssettings01").GetFloat("threshold_1099"); got != 200000 {
 		t.Fatalf("seeded threshold_1099 = %v, want 200000", got)
 	}
-	if err := setFields(t, app, "books_settings", settingsID, map[string]any{"threshold_1099": float64(150000)}); err != nil {
+	if err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{"threshold_1099": float64(150000)}); err != nil {
 		t.Fatalf("save threshold_1099 150000: %v", err)
 	}
-	if got := reload(t, app, "books_settings", settingsID).GetFloat("threshold_1099"); got != 150000 {
+	if got := mainSettings(t, app).GetFloat("threshold_1099"); got != 150000 {
 		t.Fatalf("threshold_1099 = %v, want 150000", got)
 	}
 	for _, refused := range []float64{-1, 1.5, 9007199254740992} {
 		t.Run(fmt.Sprint(refused), func(t *testing.T) {
-			err := setFields(t, app, "books_settings", settingsID, map[string]any{"threshold_1099": refused})
+			err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{"threshold_1099": refused})
 			requireSchemaRefusal(t, err, "threshold_1099")
-			if got := reload(t, app, "books_settings", settingsID).GetFloat("threshold_1099"); got != 150000 {
+			if got := mainSettings(t, app).GetFloat("threshold_1099"); got != 150000 {
 				t.Fatalf("threshold_1099 = %v after a refused %v, want 150000", got, refused)
 			}
 		})

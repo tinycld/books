@@ -222,7 +222,7 @@ func TestStatementsScaleBook(t *testing.T) {
 	// The stored cash months equal the cash rows, or a Cash Balance Sheet of
 	// this book would not be the book's.
 	requireCashMonthsEqualRows(t, b.app)
-	if drifts, err := verifyCashBalances(b.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyCashBalances(b.app, defaultBookID(t, b.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("verifyCashBalances on the scale book = %d drifts, err %v; want none", len(drifts), err)
 	}
 	results := map[string]*reports.Result{}

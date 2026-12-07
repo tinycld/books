@@ -80,7 +80,7 @@ func newSREnv(t *testing.T) *srEnv {
 
 func (env *srEnv) setBusiness(t *testing.T, name, phone string) {
 	t.Helper()
-	s := reload(t, env.app, "books_settings", settingsID)
+	s := mainSettings(t, env.app)
 	s.Set("business_name", name)
 	s.Set("phone", phone)
 	if err := env.app.Save(s); err != nil {

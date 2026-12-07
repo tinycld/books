@@ -45,7 +45,7 @@ func (se *stockEnv) mkInventoryItem(t testing.TB, name string, cost int) *core.R
 
 func setCostingMethod(t testing.TB, app core.App, method string) {
 	t.Helper()
-	if err := setFields(t, app, "books_settings", settingsID, map[string]any{"costing_method": method}); err != nil {
+	if err := setFields(t, app, "books_settings", mainSettings(t, app).Id, map[string]any{"costing_method": method}); err != nil {
 		t.Fatalf("set the costing method to %s: %v", method, err)
 	}
 }
@@ -70,10 +70,11 @@ func (se *stockEnv) sold(document, date string, units int64) stockMoveInput {
 func (se *stockEnv) moveStock(t testing.TB, moves ...stockMoveInput) error {
 	t.Helper()
 	return se.app.RunInTransaction(func(tx core.App) error {
-		if err := addStockMoves(tx, moves); err != nil {
+		book := se.widget.GetString(bookField)
+		if err := addStockMoves(tx, book, moves); err != nil {
 			return err
 		}
-		return recomputeStock(tx, []string{se.widget.Id})
+		return recomputeStock(tx, book, []string{se.widget.Id})
 	})
 }
 
@@ -126,11 +127,7 @@ func layersOf(t testing.TB, app core.App, product *core.Record) []layer {
 func TestRecomputeStock_AnUpdatedLayerTakesTheHomeCurrency(t *testing.T) {
 	eachCostingMethod(t, func(t *testing.T, se *stockEnv, method string) {
 		se.mustAdjust(t, "2026-07-01", se.stockIn(10, 1000))
-		settings, err := se.app.FindRecordById("books_settings", settingsID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		home := settings.GetString("currency")
+		home := mainSettings(t, se.app).GetString("currency")
 		row, err := se.app.FindFirstRecordByFilter(stockLayersCollection, "product = {:p}", dbx.Params{"p": se.widget.Id})
 		if err != nil {
 			t.Fatal(err)
@@ -197,7 +194,7 @@ func TestRecomputeStock_WritesValuesLayersAndOnHand(t *testing.T) {
 func TestAddStockMoves_LocksTheCostingMethod(t *testing.T) {
 	se := newStockEnv(t)
 	se.mustMoveStock(t, se.receipt("bill00000000001", "2026-07-01", 1, 100))
-	if !reload(t, se.app, "books_settings", settingsID).GetBool("costing_locked") {
+	if !mainSettings(t, se.app).GetBool("costing_locked") {
 		t.Error("the first stock move did not lock the costing method")
 	}
 }
@@ -261,7 +258,7 @@ func TestRemoveStockMoves_ReplayLeavesTheSaleOversold(t *testing.T) {
 		if len(products) != 1 || products[0] != se.widget.Id {
 			t.Errorf("products = %v, want the widget", products)
 		}
-		return recomputeStock(tx, products)
+		return recomputeStock(tx, se.widget.GetString(bookField), products)
 	})
 	if err != nil {
 		t.Fatal(err)

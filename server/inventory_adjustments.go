@@ -132,9 +132,9 @@ type adjustmentLineInput struct {
 // name what it is for: the product of an opening adjustment, the posted
 // document of a re-cost. Account is the adjustment account; "" takes the
 // kind's own (adjustmentAccount). A re-cost has none: its lines post to the
-// accounts of the stock moves it re-costs.
+// accounts of the stock moves it re-costs. Book is the book of its products.
 type systemAdjustment struct {
-	Kind, Date, Actor, Source, Document, Account, Memo string
+	Book, Kind, Date, Actor, Source, Document, Account, Memo string
 	// Replaces is the id of the posted adjustment this one takes the place
 	// of ("" for none). That one is voided, and its stock moves leave in the
 	// replay that brings this one's in, so a document after them is re-costed
@@ -156,6 +156,8 @@ func newSystemAdjustment(tx core.App, a systemAdjustment) (*core.Record, error) 
 	r := core.NewRecord(col)
 	ensureRecordID(r)
 	defer setTxMark(tx, markSystemAdjustment, r.Id)()
+	// Set here, not by the scope hook on save: stampCurrency reads the book first.
+	r.Set(bookField, a.Book)
 	r.Set("status", statusDraft)
 	r.Set("kind", a.Kind)
 	r.Set("date", a.Date)
@@ -175,6 +177,7 @@ func newSystemAdjustment(tx core.App, a systemAdjustment) (*core.Record, error) 
 	}
 	for i, l := range a.Lines {
 		line := core.NewRecord(lines)
+		line.Set(bookField, a.Book)
 		line.Set("adjustment", r.Id)
 		line.Set("product", l.Product)
 		line.Set("quantity", l.Quantity)
@@ -265,7 +268,7 @@ func postAdjustmentReplacing(tx core.App, r *core.Record, replaces string, now t
 		if err != nil {
 			return err
 		}
-		own, err = postDocumentStock(tx, actor, inventoryAdjustmentsCollection, r.Id, replaces, r.GetString("date"), inputs)
+		own, err = postDocumentStock(tx, r.GetString(bookField), actor, inventoryAdjustmentsCollection, r.Id, replaces, r.GetString("date"), inputs)
 		if err != nil {
 			return err
 		}
@@ -275,10 +278,10 @@ func postAdjustmentReplacing(tx core.App, r *core.Record, replaces string, now t
 		}
 	}
 	if len(posting) == 0 {
-		if err := checkStockDay(tx, actor, r.GetString("date"), now); err != nil {
+		if err := checkStockDay(tx, r.GetString(bookField), actor, r.GetString("date"), now); err != nil {
 			return err
 		}
-		seq, number, err := allocateNumber(tx, docTypeInventoryAdjustment)
+		seq, number, err := allocateNumber(tx, r.GetString(bookField), docTypeInventoryAdjustment)
 		if err != nil {
 			return err
 		}
@@ -286,6 +289,7 @@ func postAdjustmentReplacing(tx core.App, r *core.Record, replaces string, now t
 		r.Set("sequence", seq)
 	} else {
 		entry, err := postDocument(tx, documentPost{
+			Book:    r.GetString(bookField),
 			DocType: docTypeInventoryAdjustment, DocumentID: r.Id, Date: r.GetString("date"),
 			Memo: r.GetString("memo"), Actor: actor, Lines: posting,
 		})
@@ -334,7 +338,7 @@ func writeLinePostedValues(tx core.App, r *core.Record, lines, own []*core.Recor
 			continue
 		}
 		l.Set("posted_value", posted[l.Id])
-		if err := tx.SaveNoValidate(l); err != nil {
+		if err := tx.Save(l); err != nil {
 			return fmt.Errorf("books: write the posted value of an adjustment line: %w", err)
 		}
 	}
@@ -347,8 +351,8 @@ func writeLinePostedValues(tx core.App, r *core.Record, lines, own []*core.Recor
 // cost still changes the stock of its day. postDocumentStock runs it before a
 // replay, so a document in the closed period is refused for its own day, not
 // for a re-cost it would cause.
-func checkStockDay(tx core.App, actor, day string, now time.Time) error {
-	s, err := loadSettings(tx)
+func checkStockDay(tx core.App, bookID, actor, day string, now time.Time) error {
+	s, err := loadSettings(tx, bookID)
 	if err != nil {
 		return err
 	}
@@ -386,7 +390,7 @@ func adjustmentAccount(tx core.App, r *core.Record) (string, error) {
 	if r.GetString("kind") == adjustmentKindOpening {
 		ensure = ensureOpeningBalanceEquity
 	}
-	account, err := ensure(tx)
+	account, err := ensure(tx, r.GetString(bookField))
 	if err != nil {
 		return "", err
 	}
@@ -503,7 +507,7 @@ func voidInventoryAdjustment(tx core.App, r *core.Record, now time.Time) error {
 func voidAdjustmentEntry(tx core.App, r *core.Record, actor string, now time.Time) error {
 	id := r.GetString("entry")
 	if id == "" {
-		return checkStockDay(tx, actor, r.GetString("date"), now)
+		return checkStockDay(tx, r.GetString(bookField), actor, r.GetString("date"), now)
 	}
 	entry, err := tx.FindRecordById("books_journal_entries", id)
 	if err != nil {

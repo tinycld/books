@@ -107,16 +107,18 @@ jobs:
   # runner takes too long for the whole package: the Balance Sheet report
   # compiles to one SQL statement of about 258 KB that SQLite takes about
   # 0.3 s to prepare, the tests run it hundreds of times, and in one process
-  # those runs do not get faster in parallel. So each shard runs every third
-  # test in name order (.github/scripts/go-test-shard.sh). The install writes server/go.work,
+  # those runs do not get faster in parallel. So the tests run in 4 shards
+  # (.github/scripts/go-test-shard.sh): the slow tests that
+  # .github/scripts/go-test-shard-slow.txt lists go to the shards first, then
+  # every fourth other test in name order. The install writes server/go.work,
   # so each shard assembles and installs as the check job does.
   go-test:
-    name: Go test (shard ${{ matrix.shard }}/3)
+    name: Go test (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -170,7 +172,7 @@ jobs:
         working-directory: ws/${{ env.PACKAGE }}/server
         run: |
           go mod download
-          ../.github/scripts/go-test-shard.sh ${{ matrix.shard }} 3
+          ../.github/scripts/go-test-shard.sh ${{ matrix.shard }} 4
 
   e2e:
     name: E2E (shard ${{ matrix.shard }}/4)

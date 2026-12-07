@@ -132,9 +132,9 @@ func TestRace_TheCloseDateMovesWhileAnAutoReversingEntryPosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	posted := bindRace(t, env.app.OnRecordUpdate("books_settings"), postLater(env, entry.Id))
-	setCloseDate(t, env.app, "2026-06-30")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-06-30")
 	requireRefused(t, posted(), "The books are closed through 2026-06-30")
-	if err := checkPendingAutoReversals(env.app, "2026-06-30"); err != nil {
+	if err := checkPendingAutoReversals(env.app, defaultBookID(t, env.app), "2026-06-30"); err != nil {
 		t.Fatalf("a pending auto-reversal sits in the closed period: %v", err)
 	}
 }

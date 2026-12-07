@@ -166,9 +166,9 @@ func validateCustomerTax(app core.App, stored, r *core.Record) error {
 
 // validateSiblingName sets name_key, overwriting whatever the request sent,
 // and refuses a name whose key a sibling (a customer with the same parent;
-// top-level customers share the empty parent) already has. The lookup runs
-// on the unique (parent, name_key) index, which is the backstop for it.
-// stored is the record before an update, nil on a create.
+// top-level customers of a book share the empty parent) already has. The
+// lookup runs on the unique (parent, name_key, book) index, which is the
+// backstop for it. stored is the record before an update, nil on a create.
 func validateSiblingName(app core.App, stored, r *core.Record, name string) error {
 	key := nameKey(name)
 	r.Set("name_key", key)
@@ -176,7 +176,8 @@ func validateSiblingName(app core.App, stored, r *core.Record, name string) erro
 	if stored != nil && stored.GetString("name_key") == key && stored.GetString("parent") == parentID {
 		return nil
 	}
-	taken, err := nameKeyTaken(app, "books_customers", key, r.Id, dbx.HashExp{"parent": parentID})
+	taken, err := nameKeyTaken(app, "books_customers", key, r.Id,
+		dbx.HashExp{"parent": parentID, bookField: r.GetString(bookField)})
 	if err != nil {
 		return fmt.Errorf("books: look up sibling customer names: %w", err)
 	}

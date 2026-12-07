@@ -31,6 +31,8 @@ export const COMPANY_SETTINGS = {
     purchase_lines: 'both',
     costing_method: 'fifo',
     costing_locked: false,
+    logo: '',
+    logo_size: 0,
     created: STAMP,
     updated: STAMP,
 } satisfies BooksSettings

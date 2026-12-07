@@ -2,10 +2,13 @@ package books
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"tinycld.org/core/oauth"
+	"tinycld.org/core/reports"
 )
 
 // Spec §4.3: the Books scopes treat a sales receipt as an invoice: a token
@@ -942,4 +945,59 @@ func TestOAuth_StatementsAreReadWrite(t *testing.T) {
 			t.Errorf("%s %s: books:read alone must not write", method, p)
 		}
 	}
+}
+
+// Multi-company spec Q22: a token reads through the same per-book rules as the
+// person it was issued to. A read-only member of book A alone lists A's vendor
+// and not B's, and a report run that names B is refused.
+func TestOAuth_ATokenOfABookAMemberListsNoBookBRow(t *testing.T) {
+	reports.ResetForTesting()
+	t.Cleanup(reports.ResetForTesting)
+	app, pb := newRegisteredApp(t)
+	oauth.Register(pb)
+	reports.Register(app)
+	mkUser(t, app, "owner")
+	a := defaultBookID(t, app)
+	b := mkBook(t, app, "Second", "second", "none").Id
+	user := mkUser(t, app, "member")
+	addMember(t, app, a, user, "read_only")
+	if err := reports.ReconcileShipped(app); err != nil {
+		t.Fatalf("ReconcileShipped: %v", err)
+	}
+	if err := reconcileBooksReportShares(app); err != nil {
+		t.Fatalf("reconcileBooksReportShares: %v", err)
+	}
+	trial, err := app.FindFirstRecordByData("reports", "shipped_key", trialBalanceKey)
+	if err != nil {
+		t.Fatalf("find the Trial Balance: %v", err)
+	}
+	saveRecord(t, app, "books_vendors", map[string]any{"book": a, "display_name": "Vendor of A", "code": "VA"})
+	saveRecord(t, app, "books_vendors", map[string]any{"book": b, "display_name": "Vendor of B", "code": "VB"})
+
+	env := &reportsEnv{app: app}
+	read := "Bearer " + oauthToken(t, app, user, scopeRead)
+	// The run route also needs the reports scope; books:read covers the rows.
+	run := "Bearer " + oauthToken(t, app, user, cliReportScopes...)
+	body := `{"options":{"today":"2026-11-09"},"reportId":"` + trial.Id + `"}`
+	env.serve(t, func(send func(method, url, auth, body string) *httptest.ResponseRecorder) {
+		rec := send(http.MethodGet, "/api/collections/books_vendors/records", read, "")
+		got := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(got, `"totalItems":1`) ||
+			!strings.Contains(got, "Vendor of A") || strings.Contains(got, "Vendor of B") {
+			t.Errorf("the vendor list answered %d: %.400s", rec.Code, got)
+		}
+		cases := []struct {
+			name, query string
+			want        int
+		}{
+			{"book B, which the user cannot read", "?book=" + b, http.StatusForbidden},
+			{"book A", "?book=" + a, http.StatusOK},
+			{"no book, one readable", "", http.StatusOK},
+		}
+		for _, c := range cases {
+			if rec := send(http.MethodPost, "/api/reports/run"+c.query, run, body); rec.Code != c.want {
+				t.Errorf("run of %s answered %d, want %d: %.300s", c.name, rec.Code, c.want, rec.Body.String())
+			}
+		}
+	})
 }

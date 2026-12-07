@@ -12,8 +12,19 @@ import (
 // statements of the batch.
 func paymentPostStatements(t *testing.T, invoices int) []string {
 	t.Helper()
+	return paymentPostStatementsIn(t, invoices, false)
+}
+
+// paymentPostStatementsIn is paymentPostStatements, with a second, empty book
+// when secondBook is set: with one book the book-scope hook reads no linked
+// row, so only a second book shows what those reads cost.
+func paymentPostStatementsIn(t *testing.T, invoices int, secondBook bool) []string {
+	t.Helper()
 	env := newPaymentEnv(t)
 	enableBatch(t, env.app)
+	if secondBook {
+		mkBook(t, env.app, "Second", "second", "none")
+	}
 	ids := make([]string, invoices)
 	for i := range ids {
 		ids[i] = env.postedInvoice(t, env.customer, 100).Id
@@ -31,6 +42,45 @@ func paymentPostStatements(t *testing.T, invoices int) []string {
 	t.Logf("post of a payment of %d invoices in one batch: %s, %d statements", invoices, took, len(statements))
 	requireNoDrift(t, env.app)
 	return statements
+}
+
+// paymentPostStatementsPerInvoice bounds the statements that each invoice of
+// a CLI payment adds to its batch. PocketBase ends a batch after its timeout
+// (3s, coreserver/batch_settings.go) and a payment may apply to 500 invoices
+// (TestCLIDocuments_PaymentTakesAtMost500Invoices), so the wall time of that
+// batch is about 500 times this many statements; the count, unlike the time,
+// is the same on every machine and under any load. Measured 2026-12-07 with
+// every save validated: 36 with one book (the application's create and its
+// checks; the invoice's balance save, its field checks with one read for each
+// link of the invoice, and its guards; the invoice's cash-basis rows, each
+// with its field checks), and 3 more with two books (the book-scope hook
+// reads the invoice of each application twice, once to fill its book and once
+// to check it, and the entry of each invoice once). A save that skips its
+// field checks would save 13 of these, but no saving of statements is worth a
+// write that is not checked. 100 invoices take about 150 ms, well inside the
+// batch's timeout at 500.
+const (
+	paymentPostStatementsPerInvoice         = 36
+	paymentPostStatementsPerInvoiceTwoBooks = 39
+)
+
+func TestBatchCost_PaymentPostStatementsPerInvoice(t *testing.T) {
+	for _, c := range []struct {
+		secondBook bool
+		bound      int
+	}{
+		{false, paymentPostStatementsPerInvoice},
+		{true, paymentPostStatementsPerInvoiceTwoBooks},
+	} {
+		t.Run(fmt.Sprintf("second book %v", c.secondBook), func(t *testing.T) {
+			small := len(paymentPostStatementsIn(t, 50, c.secondBook))
+			large := len(paymentPostStatementsIn(t, 100, c.secondBook))
+			if grew := large - small; grew > c.bound*50 {
+				t.Errorf("50 more invoices add %d statements to the payment's batch, want at most %d for each invoice (%d for 50 invoices, %d for 100)",
+					grew, c.bound, small, large)
+			}
+		})
+	}
 }
 
 // isCashMonthSum matches the read that sums one account's cash rows of one

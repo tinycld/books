@@ -143,10 +143,14 @@ export async function fakeReadOnlyAccess(page: Page): Promise<void> {
     })
 }
 
-// The upload area and the file list live in the account panel's Files tab.
+// The upload area and the file list live in the account panel's Files tab. The tab body
+// shows while the selected account's files still load, and the page offers U (Choose
+// file) only after they have loaded, so this waits for the loaded panel.
 export async function openFilesTab(page: Page): Promise<void> {
     await page.getByTestId('bank-tabs-files').click()
-    await expect(page.getByTestId('bank-tab-body-files')).toBeVisible()
+    const body = page.getByTestId('bank-tab-body-files')
+    await expect(body).toBeVisible()
+    await expect(body.getByTestId('bank-panel-loading')).toHaveCount(0)
 }
 
 // Core's picker clicks a dynamic file input, so the chooser is caught around the press.

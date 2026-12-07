@@ -17,6 +17,9 @@ func TestBookScope_MigratesWithTheHooksBound(t *testing.T) {
 	}
 	t.Cleanup(app.Cleanup)
 	registerBookScope(app)
+	// 2100000053's first book predates the lifecycle fields; the hook must
+	// leave it alone.
+	registerBookLifecycle(app)
 	rlstest.Apply(t, app, rlstest.CoreMigrationsDir(t), rlstest.MigrationsDir(t, "../pb-migrations"))
 	books, err := bookSetOf(app)
 	if err != nil || books.only == "" {

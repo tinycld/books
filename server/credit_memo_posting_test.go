@@ -69,7 +69,7 @@ func requireCreditMemoBalance(t testing.TB, app core.App, id string, want int) {
 // the server computes for it, the credit memo's included.
 func requireNoDocumentDrift(t testing.TB, app core.App) {
 	t.Helper()
-	if drifts, err := verifyDocumentBalances(app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(app, defaultBookID(t, app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("verifyDocumentBalances = %+v, err %v; want none", drifts, err)
 	}
 }
@@ -284,7 +284,7 @@ func TestCreditMemoPost_RefusesInactiveCustomer(t *testing.T) {
 func TestCreditMemoPost_HonorsCloseDate(t *testing.T) {
 	ce := newCreditMemoEnv(t)
 	memo := ce.denverMemo(t, nil)
-	setCloseDate(t, ce.app, creditMemoDay)
+	setCloseDate(t, ce.app, defaultBookID(t, ce.app), creditMemoDay)
 
 	err := postCreditMemoAs(ce.app, memo.Id, ce.users.bookkeeper.Id)
 	requireRefusalText(t, err,
@@ -387,14 +387,14 @@ func TestVerifyDocumentBalances_FindsAndRebuildFixesACreditMemoDrift(t *testing.
 	} {
 		t.Run(tc.what, func(t *testing.T) {
 			setDocumentBalanceRaw(t, ce.app, "books_credit_memos", tc.id, 1)
-			drifts, err := verifyDocumentBalances(ce.app)
+			drifts, err := verifyDocumentBalances(ce.app, defaultBookID(t, ce.app))
 			if err != nil {
 				t.Fatalf("verifyDocumentBalances: %v", err)
 			}
 			if len(drifts) != 1 || !strings.Contains(fmt.Sprintf("%+v", drifts[0]), tc.id) {
 				t.Fatalf("drifts = %+v, want one that names credit memo %s", drifts, tc.id)
 			}
-			fixed, err := rebuildDocumentBalances(ce.app)
+			fixed, err := rebuildDocumentBalances(ce.app, defaultBookID(t, ce.app))
 			if err != nil || fixed != 1 {
 				t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 			}

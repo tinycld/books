@@ -66,6 +66,7 @@ func postVendorRefund(tx core.App, r *core.Record, now time.Time) error {
 	}
 	actor := r.GetString("posted_by")
 	post := documentPost{
+		Book:       r.GetString(bookField),
 		DocType:    docTypeVendorRefund,
 		DocumentID: r.Id,
 		Date:       r.GetString("date"),

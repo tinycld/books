@@ -267,8 +267,8 @@ func TestStatement_StoredBalance(t *testing.T) {
 // currency, so the test changes it with SQL to tell it from a fixed USD.
 func TestStatement_CurrencyIsTheSettingsCurrency(t *testing.T) {
 	se := newStatementEnv(t)
-	if _, err := se.app.DB().NewQuery("UPDATE books_settings SET currency = 'EUR' WHERE id = {:id}").
-		Bind(dbx.Params{"id": settingsID}).Execute(); err != nil {
+	if _, err := se.app.DB().NewQuery("UPDATE books_settings SET currency = 'EUR' WHERE book = {:book}").
+		Bind(dbx.Params{"book": defaultBookID(t, se.app)}).Execute(); err != nil {
 		t.Fatalf("set the settings currency: %v", err)
 	}
 	r := se.mkStatement(t, nil)

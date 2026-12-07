@@ -41,7 +41,7 @@ func postEntry(tx core.App, entry *core.Record, now time.Time) error {
 	if _, err := parseDay(day); err != nil {
 		return refuse("Date: %v.", err)
 	}
-	s, err := loadSettings(tx)
+	s, err := loadSettings(tx, entry.GetString(bookField))
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func postEntry(tx core.App, entry *core.Record, now time.Time) error {
 		return err
 	}
 	if touchesPL {
-		if err := ensureRetainedEarnings(tx); err != nil {
+		if err := ensureRetainedEarnings(tx, entry.GetString(bookField)); err != nil {
 			return err
 		}
 	}
@@ -263,13 +263,13 @@ func checkClosePeriod(tx core.App, entry *core.Record, s settings, day string, n
 // userID, the one rule of every Books write the close date governs (a post, a
 // vendor credit application and its removal). A day after the close date, or
 // a book with none, needs no override: "", false. A day on or before it needs
-// the user's unexpired override: its id, or closed true when the user (or a
-// write with no user) holds none.
+// the user's unexpired override in the settings' book: its id, or closed true
+// when the user (or a write with no user) holds none there.
 func closeOverrideFor(tx core.App, s settings, userID, day string, now time.Time) (overrideID string, closed bool, err error) {
 	if s.CloseDate == "" || day > s.CloseDate {
 		return "", false, nil
 	}
-	override, err := activeOverride(tx, userID, now)
+	override, err := activeOverride(tx, userID, s.Book, now)
 	if err != nil {
 		return "", false, err
 	}

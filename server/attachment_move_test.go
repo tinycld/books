@@ -101,7 +101,7 @@ func TestAttachmentMove_ARefusedCorrectionPostMovesNothing(t *testing.T) {
 	before := threeFilesOn(t, ae.app, onBill(original.Id))
 	correction := mkBill(t, ae.app, ae.officeSupply, map[string]any{"replaces": original.Id, "memo": "Corrected"})
 	mkBillLine(t, ae.app, correction, 0, accountLine(ae.designTools, 20000))
-	setCloseDate(t, ae.app, billDay)
+	setCloseDate(t, ae.app, defaultBookID(t, ae.app), billDay)
 
 	requireRefused(t, postBillAs(ae.app, correction.Id, ae.users.bookkeeper.Id), "The books are closed through 2026-11-04")
 

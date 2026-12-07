@@ -546,7 +546,7 @@ func TestExpensesByVendorBulkCashRowsMatchRebuild(t *testing.T) {
 			lines := ebvTableRows(t, b.app, cashLinesCollection)
 			months := ebvTableRows(t, b.app, cashBalancesCollection)
 
-			changed, err := rebuildCashBasis(b.app)
+			changed, err := rebuildCashBasis(b.app, defaultBookID(t, b.app))
 			if err != nil {
 				t.Fatalf("%s: rebuildCashBasis: %v", size.name, err)
 			}
@@ -555,7 +555,7 @@ func TestExpensesByVendorBulkCashRowsMatchRebuild(t *testing.T) {
 			}
 			fixed := 0
 			if err := b.app.RunInTransaction(func(tx core.App) error {
-				n, err := rebuildCashBalances(tx)
+				n, err := rebuildCashBalances(tx, defaultBookID(t, tx))
 				fixed = n
 				return err
 			}); err != nil {

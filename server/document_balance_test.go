@@ -104,6 +104,49 @@ func TestInvoiceBalance_APersonCannotSetIt(t *testing.T) {
 	})
 }
 
+// The balance save is a validated save: a written_off or an applied that the
+// field's bounds refuse (below 0, above the most an amount may store), saved
+// with a balance in range, is refused, and the stored document is unchanged.
+func TestSaveDocumentBalance_RefusesAnOutOfRangeAppliedOrWrittenOff(t *testing.T) {
+	me := newMemoApplyEnv(t)
+	inv := me.invoice(t, me.customer, 40000)
+	memo := me.postedMemo(t, me.customer, memoApplyCreditDay, 25000)
+	for _, c := range []struct {
+		name  string
+		kind  balanceKind
+		id    string
+		field string
+		value int64
+	}{
+		{"a negative written_off", invoiceBalanceKind, inv.Id, "written_off", -1},
+		{"a written_off above the most stored", invoiceBalanceKind, inv.Id, "written_off", maxStoredAmount + 1},
+		{"a negative applied", creditMemoBalanceKind, memo.Id, "applied", -1},
+		{"an applied above the most stored", creditMemoBalanceKind, memo.Id, "applied", maxStoredAmount + 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			doc, err := me.app.FindRecordById(c.kind.Collection, c.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			balance := doc.GetInt("balance")
+			doc.Set(c.field, c.value)
+			err = me.app.RunInTransaction(func(tx core.App) error {
+				return saveDocumentBalance(tx, c.kind, doc, int64(balance-1))
+			})
+			if err == nil || !strings.Contains(err.Error(), c.field) {
+				t.Fatalf("saveDocumentBalance with %s = %d: %v, want a refusal of %s", c.field, c.value, err, c.field)
+			}
+			stored, err := me.app.FindRecordById(c.kind.Collection, c.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if stored.GetInt(c.field) != 0 || stored.GetInt("balance") != balance {
+				t.Errorf("stored %s = %d, balance = %d; want 0 and %d", c.field, stored.GetInt(c.field), stored.GetInt("balance"), balance)
+			}
+		})
+	}
+}
+
 // The verify part recomputes every posted invoice's balance from its posted
 // applications; the rebuild writes it back and counts what it fixed.
 func TestVerifyDocumentBalances_FindsAndRebuildFixesAnInvoiceDrift(t *testing.T) {
@@ -115,12 +158,12 @@ func TestVerifyDocumentBalances_FindsAndRebuildFixesAnInvoiceDrift(t *testing.T)
 	mustPostPayment(t, pe.app, p.Id, pe.users.bookkeeper.Id)
 	requireInvoiceBalance(t, pe.app, inv, 35000)
 
-	if drifts, err := verifyDocumentBalances(pe.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(pe.app, defaultBookID(t, pe.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("verifyDocumentBalances on a clean book = %+v, err %v; want none", drifts, err)
 	}
 
 	setInvoiceBalanceRaw(t, pe.app, inv.Id, 45000)
-	drifts, err := verifyDocumentBalances(pe.app)
+	drifts, err := verifyDocumentBalances(pe.app, defaultBookID(t, pe.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
@@ -128,26 +171,26 @@ func TestVerifyDocumentBalances_FindsAndRebuildFixesAnInvoiceDrift(t *testing.T)
 		t.Fatalf("drifts = %+v, want one that names invoice %s", drifts, inv.Id)
 	}
 
-	fixed, err := rebuildDocumentBalances(pe.app)
+	fixed, err := rebuildDocumentBalances(pe.app, defaultBookID(t, pe.app))
 	if err != nil || fixed != 1 {
 		t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 	}
 	requireInvoiceBalance(t, pe.app, inv, 35000)
 	requireInvoiceBalance(t, pe.app, untouched, 20000)
-	if fixed, err := rebuildDocumentBalances(pe.app); err != nil || fixed != 0 {
+	if fixed, err := rebuildDocumentBalances(pe.app, defaultBookID(t, pe.app)); err != nil || fixed != 0 {
 		t.Fatalf("a second rebuildDocumentBalances fixed %d, err %v; want 0", fixed, err)
 	}
-	if drifts, err := verifyDocumentBalances(pe.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(pe.app, defaultBookID(t, pe.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("after the rebuild: %+v, err %v; want none", drifts, err)
 	}
 
 	// The ledger rebuild runs it too: the month rows are clean, so it fixes 1.
 	setInvoiceBalanceRaw(t, pe.app, inv.Id, 1)
-	if fixed, err := rebuildBalances(pe.app); err != nil || fixed != 1 {
+	if fixed, err := rebuildBalances(pe.app, defaultBookID(t, pe.app)); err != nil || fixed != 1 {
 		t.Fatalf("rebuildBalances fixed %d, err %v; want 1 (the invoice balance)", fixed, err)
 	}
 	requireInvoiceBalance(t, pe.app, inv, 35000)
-	if fixed, err := rebuildBalances(pe.app); err != nil || fixed != 0 {
+	if fixed, err := rebuildBalances(pe.app, defaultBookID(t, pe.app)); err != nil || fixed != 0 {
 		t.Fatalf("a second rebuildBalances fixed %d, err %v; want 0", fixed, err)
 	}
 }
@@ -270,14 +313,14 @@ func TestDocumentBalance_AVendorCreditLessApplicationsAndPostedRefunds(t *testin
 
 	// A hand change is found and the rebuild puts 17500 back.
 	setDocumentBalanceRaw(t, re.app, "books_vendor_credits", credit.Id, 42500)
-	drifts, err := verifyDocumentBalances(re.app)
+	drifts, err := verifyDocumentBalances(re.app, defaultBookID(t, re.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
 	if len(drifts) != 1 || !strings.Contains(fmt.Sprintf("%+v", drifts[0]), credit.Id) {
 		t.Fatalf("drifts = %+v, want one that names vendor credit %s", drifts, credit.Id)
 	}
-	if fixed, err := rebuildDocumentBalances(re.app); err != nil || fixed != 1 {
+	if fixed, err := rebuildDocumentBalances(re.app, defaultBookID(t, re.app)); err != nil || fixed != 1 {
 		t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 	}
 	requireVendorCreditBalance(t, re.app, credit.Id, 17500)
@@ -309,12 +352,12 @@ func TestDocumentBalance_ABillLessPostedPaymentsAndCredits(t *testing.T) {
 	}
 	requireBillBalance(t, ae.app, ae.large, 3000)
 	requireVendorCreditBalance(t, ae.app, ae.credit.Id, 2000)
-	if drifts, err := verifyDocumentBalances(ae.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(ae.app, defaultBookID(t, ae.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("verifyDocumentBalances = %+v, err %v; want none", drifts, err)
 	}
 
 	setDocumentBalanceRaw(t, ae.app, "books_bills", ae.large.Id, 10000)
-	drifts, err := verifyDocumentBalances(ae.app)
+	drifts, err := verifyDocumentBalances(ae.app, defaultBookID(t, ae.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
@@ -323,7 +366,7 @@ func TestDocumentBalance_ABillLessPostedPaymentsAndCredits(t *testing.T) {
 	}
 
 	setDocumentBalanceRaw(t, ae.app, vendorCreditsCollection, ae.credit.Id, 5000)
-	drifts, err = verifyDocumentBalances(ae.app)
+	drifts, err = verifyDocumentBalances(ae.app, defaultBookID(t, ae.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
@@ -335,12 +378,12 @@ func TestDocumentBalance_ABillLessPostedPaymentsAndCredits(t *testing.T) {
 		t.Fatalf("drifts = %+v, want the bill (3000) and the credit (2000)", drifts)
 	}
 
-	if fixed, err := rebuildDocumentBalances(ae.app); err != nil || fixed != 2 {
+	if fixed, err := rebuildDocumentBalances(ae.app, defaultBookID(t, ae.app)); err != nil || fixed != 2 {
 		t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 2", fixed, err)
 	}
 	requireBillBalance(t, ae.app, ae.large, 3000)
 	requireVendorCreditBalance(t, ae.app, ae.credit.Id, 2000)
-	if drifts, err := verifyDocumentBalances(ae.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(ae.app, defaultBookID(t, ae.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("after the rebuild: %+v, err %v; want none", drifts, err)
 	}
 }
@@ -354,12 +397,12 @@ func TestVerifyDocumentBalances_FindsAndRebuildFixesABillDrift(t *testing.T) {
 	bp.pay(t, bp.summit, nil, payLine{bill, 10000})
 	requireBillBalance(t, bp.app, bill, 35000)
 
-	if drifts, err := verifyDocumentBalances(bp.app); err != nil || len(drifts) != 0 {
+	if drifts, err := verifyDocumentBalances(bp.app, defaultBookID(t, bp.app)); err != nil || len(drifts) != 0 {
 		t.Fatalf("verifyDocumentBalances on a clean book = %+v, err %v; want none", drifts, err)
 	}
 
 	setDocumentBalanceRaw(t, bp.app, "books_bills", bill.Id, 45000)
-	drifts, err := verifyDocumentBalances(bp.app)
+	drifts, err := verifyDocumentBalances(bp.app, defaultBookID(t, bp.app))
 	if err != nil {
 		t.Fatalf("verifyDocumentBalances: %v", err)
 	}
@@ -367,22 +410,22 @@ func TestVerifyDocumentBalances_FindsAndRebuildFixesABillDrift(t *testing.T) {
 		t.Fatalf("drifts = %+v, want one that names bill %s", drifts, bill.Id)
 	}
 
-	fixed, err := rebuildDocumentBalances(bp.app)
+	fixed, err := rebuildDocumentBalances(bp.app, defaultBookID(t, bp.app))
 	if err != nil || fixed != 1 {
 		t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 	}
 	requireBillBalance(t, bp.app, bill, 35000)
 	requireBillBalance(t, bp.app, untouched, 20000)
-	if fixed, err := rebuildDocumentBalances(bp.app); err != nil || fixed != 0 {
+	if fixed, err := rebuildDocumentBalances(bp.app, defaultBookID(t, bp.app)); err != nil || fixed != 0 {
 		t.Fatalf("a second rebuildDocumentBalances fixed %d, err %v; want 0", fixed, err)
 	}
 
 	setDocumentBalanceRaw(t, bp.app, "books_bills", bill.Id, 1)
-	if fixed, err := rebuildBalances(bp.app); err != nil || fixed != 1 {
+	if fixed, err := rebuildBalances(bp.app, defaultBookID(t, bp.app)); err != nil || fixed != 1 {
 		t.Fatalf("rebuildBalances fixed %d, err %v; want 1 (the bill balance)", fixed, err)
 	}
 	requireBillBalance(t, bp.app, bill, 35000)
-	if fixed, err := rebuildBalances(bp.app); err != nil || fixed != 0 {
+	if fixed, err := rebuildBalances(bp.app, defaultBookID(t, bp.app)); err != nil || fixed != 0 {
 		t.Fatalf("a second rebuildBalances fixed %d, err %v; want 0", fixed, err)
 	}
 }

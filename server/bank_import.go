@@ -105,7 +105,7 @@ func planBankImport(tx core.App, r *core.Record) (bankImportPlan, error) {
 	if err != nil {
 		return bankImportPlan{}, err
 	}
-	known, err := knownBankHashes(tx, chosen, hashes)
+	known, err := knownBankHashes(tx, file.GetString(bookField), chosen, hashes)
 	if err != nil {
 		return bankImportPlan{}, err
 	}
@@ -192,15 +192,16 @@ func importedBankLines(tx core.App, fileID string) (map[int]bool, error) {
 	return taken, nil
 }
 
-// knownBankHashes are the chosen rows' hashes already stored on any file.
-func knownBankHashes(tx core.App, chosen []bankRowResult, hashes map[int]string) (map[string]bool, error) {
+// knownBankHashes are the chosen rows' hashes already stored on any file of
+// the book.
+func knownBankHashes(tx core.App, bookID string, chosen []bankRowResult, hashes map[int]string) (map[string]bool, error) {
 	wanted := make([]any, 0, len(chosen))
 	for _, res := range chosen {
 		wanted = append(wanted, hashes[res.Line])
 	}
 	known := map[string]bool{}
 	for chunk := range slices.Chunk(wanted, bankHashLookupChunk) {
-		rows, err := tx.FindAllRecords("books_bank_transactions", dbx.In("dedupe_hash", chunk...))
+		rows, err := tx.FindAllRecords("books_bank_transactions", dbx.HashExp{bookField: bookID}, dbx.In("dedupe_hash", chunk...))
 		if err != nil {
 			return nil, fmt.Errorf("books: look for transactions already imported: %w", err)
 		}
@@ -220,6 +221,7 @@ func applyBankImport(tx core.App, r *core.Record, plan bankImportPlan) error {
 	}
 	for _, n := range plan.rows {
 		t := core.NewRecord(col)
+		t.Set(bookField, plan.file.GetString(bookField))
 		t.Set("connection", plan.connection)
 		t.Set("file", plan.file.Id)
 		t.Set("bank_import", r.Id)

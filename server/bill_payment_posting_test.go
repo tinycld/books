@@ -132,7 +132,7 @@ func TestBillPaymentVoid_HonorsCloseDate(t *testing.T) {
 	bp := newBillPayEnv(t)
 	bill := bp.postedBill(t, bp.summit, 30000)
 	p := bp.pay(t, bp.summit, nil, payLine{bill, 10000})
-	setCloseDate(t, bp.app, billPayDay)
+	setCloseDate(t, bp.app, defaultBookID(t, bp.app), billPayDay)
 
 	requireRefusalText(t, voidBillPaymentAs(bp.app, p.Id, bp.users.bookkeeper.Id), wantClosedOnPayDay)
 	if s := reload(t, bp.app, billPaymentsCol, p.Id).GetString("status"); s != statusPosted {

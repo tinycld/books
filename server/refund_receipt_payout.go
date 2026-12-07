@@ -159,6 +159,7 @@ func writePayoutCredit(tx core.App, doc, memo *core.Record, total int64) error {
 		return fmt.Errorf("books: find %s: %w", refundReceiptCreditsCollection, err)
 	}
 	row := core.NewRecord(collection)
+	row.Set(bookField, doc.GetString(bookField))
 	row.Set("refund_receipt", doc.Id)
 	row.Set("credit_memo", memo.Id)
 	row.Set("amount", total)

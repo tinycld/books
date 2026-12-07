@@ -340,7 +340,7 @@ func TestRebuildCashBasis_RestoresADeletedTaxRow(t *testing.T) {
 		Bind(dbx.Params{"id": recs[0].Id}).Execute(); err != nil {
 		t.Fatalf("delete a cash tax row: %v", err)
 	}
-	drifts, err := verifyCashBasis(ce.app)
+	drifts, err := verifyCashBasis(ce.app, defaultBookID(t, ce.app))
 	if err != nil {
 		t.Fatalf("verifyCashBasis: %v", err)
 	}
@@ -348,7 +348,7 @@ func TestRebuildCashBasis_RestoresADeletedTaxRow(t *testing.T) {
 		t.Error("verifyCashBasis reports no drift after a cash tax row was deleted")
 	}
 
-	if _, err := rebuildCashBasis(ce.app); err != nil {
+	if _, err := rebuildCashBasis(ce.app, defaultBookID(t, ce.app)); err != nil {
 		t.Fatalf("rebuildCashBasis: %v", err)
 	}
 	requireTaxRows(t, "the cash tax rows after the rebuild restored the deleted one", cashTaxRowsOf(t, ce.app, nil), before)

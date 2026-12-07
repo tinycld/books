@@ -641,9 +641,9 @@ func rebuildPaidCashBasis(tx core.App, kind balanceKind, paymentIDs ...string) e
 	return rebuildCashBasisOf(tx, kind.Collection, docs...)
 }
 
-// cashDocuments are the documents of kind d that have a posted entry or
-// stored cash-basis rows (tax rows included).
-func cashDocuments(app core.App, d cashDeferral) ([]string, error) {
+// cashDocuments are the documents of kind d in book that have a posted entry
+// or stored cash-basis rows (tax rows included).
+func cashDocuments(app core.App, d cashDeferral, book string) ([]string, error) {
 	var rows []struct {
 		ID string `db:"id"`
 	}
@@ -652,15 +652,15 @@ func cashDocuments(app core.App, d cashDeferral) ([]string, error) {
 		taxRows = `
 		UNION
 		SELECT ` + d.Kind + ` AS id FROM ` + cashTaxLinesCollection + `
-		WHERE ` + d.Kind + ` != ''`
+		WHERE book = {:book} AND ` + d.Kind + ` != ''`
 	}
 	err := app.DB().NewQuery(`
 		SELECT document AS id FROM books_journal_entries
-		WHERE doc_type = {:type} AND origin = 'document' AND document != ''
+		WHERE book = {:book} AND doc_type = {:type} AND origin = 'document' AND document != ''
 		UNION
 		SELECT ` + d.Kind + ` AS id FROM ` + cashLinesCollection + `
-		WHERE document_kind = {:kind} AND ` + d.Kind + ` != ''` + taxRows + `
-		ORDER BY id`).Bind(dbx.Params{"type": d.DocType, "kind": d.Kind}).All(&rows)
+		WHERE book = {:book} AND document_kind = {:kind} AND ` + d.Kind + ` != ''` + taxRows + `
+		ORDER BY id`).Bind(dbx.Params{"type": d.DocType, "kind": d.Kind, "book": book}).All(&rows)
 	if err != nil {
 		return nil, fmt.Errorf("books: list the %s documents of the cash basis: %w", d.Kind, err)
 	}
@@ -681,12 +681,12 @@ type CashBasisDrift struct {
 	Missing  int    `json:"missing"`
 }
 
-// verifyCashBasis compares every document's stored cash-basis rows with a
-// full rebuild and reports each document that differs.
-func verifyCashBasis(app core.App) ([]CashBasisDrift, error) {
+// verifyCashBasis compares the stored cash-basis rows of every document of
+// book with a full rebuild and reports each document that differs.
+func verifyCashBasis(app core.App, book string) ([]CashBasisDrift, error) {
 	drifts := []CashBasisDrift{}
 	for _, d := range cashDeferrals {
-		ids, err := cashDocuments(app, d)
+		ids, err := cashDocuments(app, d, book)
 		if err != nil {
 			return nil, err
 		}
@@ -708,15 +708,15 @@ func verifyCashBasis(app core.App) ([]CashBasisDrift, error) {
 	return drifts, nil
 }
 
-// rebuildCashBasis rebuilds every document's cash-basis rows in one
-// transaction, touching only the rows that differ, and returns how many rows
-// it deleted and wrote.
-func rebuildCashBasis(app core.App) (int, error) {
+// rebuildCashBasis rebuilds the cash-basis rows of every document of book in
+// one transaction, touching only the rows that differ, and returns how many
+// rows it deleted and wrote.
+func rebuildCashBasis(app core.App, book string) (int, error) {
 	changed := 0
 	err := app.RunInTransaction(func(tx core.App) error {
 		months := map[balanceKey]bool{}
 		for _, d := range cashDeferrals {
-			ids, err := cashDocuments(tx, d)
+			ids, err := cashDocuments(tx, d, book)
 			if err != nil {
 				return err
 			}

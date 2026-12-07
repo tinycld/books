@@ -196,10 +196,10 @@ func TestCreditApplication_CreateRunsEveryCase(t *testing.T) {
 				t.Fatalf("unknown kind %q", c.Kind)
 			}
 			if c.CloseDate != "" {
-				setCloseDate(t, run.app, c.CloseDate)
+				setCloseDate(t, run.app, defaultBookID(t, run.app), c.CloseDate)
 			}
 			if c.HasOverride {
-				grantOverride(t, run.app, run.writer, time.Now().Add(time.Hour))
+				grantOverride(t, run.app, defaultBookID(t, run.app), run.writer, time.Now().Add(time.Hour))
 			}
 			raw, err := json.Marshal(run.body(c.Amount, c.Date))
 			if err != nil {

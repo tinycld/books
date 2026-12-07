@@ -478,3 +478,90 @@ func TestReportSharesLostInsertRace(t *testing.T) {
 	}
 	requireViewer(t, app, report, guest, "the guest after the lost race")
 }
+
+// A share follows the user's level in any book, and that level changes with
+// the book's members, the Books admins and the books themselves, not only with
+// the user's core grant. Each change syncs at once, with no server restart.
+func TestReportShares_AMemberOfANewBookGetsShares(t *testing.T) {
+	app := newSharesApp(t)
+	mkUser(t, app, "owner")
+	user := mkUser(t, app, "member")
+	main := reload(t, app, "books_books", defaultBookID(t, app))
+	main.Set("default_level", "none")
+	saveOrFail(t, app, main)
+	b := mkBook(t, app, "Second", "second", "none")
+	report := shipReports(t, app)
+	requireNoShare(t, app, report, user, "a member with no level in any book")
+
+	addMember(t, app, b.Id, user, "read_only")
+	requireViewer(t, app, report, user, "a read_only member of the new book")
+
+	// Every role reads, so a role change keeps the share; a share deleted by
+	// hand comes back, which shows the change synced.
+	membership, err := app.FindFirstRecordByFilter("books_book_members", "book = {:b} && user = {:u}",
+		dbx.Params{"b": b.Id, "u": user.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleteViewerRows(t, app)
+	membership.Set("role", "bookkeeper")
+	saveOrFail(t, app, membership)
+	requireViewer(t, app, report, user, "a member whose role changed")
+
+	// The membership moves to another user: the first loses the share, the
+	// second gets it.
+	other := mkUser(t, app, "member")
+	requireNoShare(t, app, report, other, "the second user before the move")
+	membership.Set("user", other.Id)
+	saveOrFail(t, app, membership)
+	requireNoShare(t, app, report, user, "the first user after the membership moved")
+	requireViewer(t, app, report, other, "the second user after the membership moved")
+	// The same object moves back. PocketBase does not refresh Original()
+	// after a save, so it still names the first user: the second must be
+	// synced from the stored row.
+	membership.Set("user", user.Id)
+	saveOrFail(t, app, membership)
+	requireViewer(t, app, report, user, "the first user after the membership moved back")
+	requireNoShare(t, app, report, other, "the second user after the membership moved back")
+
+	if err := app.Delete(membership); err != nil {
+		t.Fatalf("delete the membership: %v", err)
+	}
+	requireNoShare(t, app, report, user, "a member whose membership was removed")
+
+	admin := saveRecord(t, app, "books_admins", map[string]any{"user": user.Id})
+	requireViewer(t, app, report, user, "a Books admin")
+	if err := app.Delete(admin); err != nil {
+		t.Fatalf("delete the admin row: %v", err)
+	}
+	requireNoShare(t, app, report, user, "a Books admin no longer")
+
+	b.Set("default_level", "read_only")
+	saveOrFail(t, app, b)
+	requireViewer(t, app, report, user, "a member of a book whose default level became read_only")
+
+	// An archived book is still readable, so archiving keeps the share; a
+	// share deleted by hand comes back, which shows the archive reconciled.
+	// The book is read again so its original is known, and the same object
+	// is then unarchived: its Original() still says not archived, so the
+	// unarchive must be seen from the stored row.
+	deleteViewerRows(t, app)
+	loaded := reload(t, app, "books_books", b.Id)
+	loaded.Set("archived", true)
+	saveOrFail(t, app, loaded)
+	requireViewer(t, app, report, user, "a reader of a book that was archived")
+	deleteViewerRows(t, app)
+	loaded.Set("archived", false)
+	saveOrFail(t, app, loaded)
+	requireViewer(t, app, report, user, "a reader of a book that was unarchived")
+	b = loaded
+
+	third := mkBook(t, app, "Third", "third", "read_only")
+	b.Set("default_level", "none")
+	saveOrFail(t, app, b)
+	requireViewer(t, app, report, user, "a member of a new book whose default level is read_only")
+	if err := app.Delete(third); err != nil {
+		t.Fatalf("delete the third book: %v", err)
+	}
+	requireNoShare(t, app, report, user, "a member after the only readable book was deleted")
+}

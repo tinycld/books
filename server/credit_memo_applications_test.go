@@ -341,7 +341,7 @@ func TestCreditMemoApplication_DeleteOnTheCloseDate(t *testing.T) {
 	inv := me.invoice(t, me.customer, 40000)
 	memo := me.postedMemo(t, me.customer, memoApplyCreditDay, 25000)
 	application := me.apply(t, memo, inv, 15000, memoApplyDay)
-	setCloseDate(t, me.app, memoApplyDay)
+	setCloseDate(t, me.app, defaultBookID(t, me.app), memoApplyDay)
 
 	me.removeAs(t, me.users.bookkeeper, application).requireMessage(t, wantClosedThrough(memoApplyDay))
 	requireMemoApplicationCount(t, me.app, 1)
@@ -353,7 +353,7 @@ func TestCreditMemoApplication_DeleteOnTheCloseDate(t *testing.T) {
 	requireInvoiceBalance(t, me.app, inv, 25000)
 	requireMemo(t, me.app, memo, 10000, 15000)
 
-	grantOverride(t, me.app, me.users.bookkeeper, time.Now().Add(time.Hour))
+	grantOverride(t, me.app, defaultBookID(t, me.app), me.users.bookkeeper, time.Now().Add(time.Hour))
 	me.remove(t, application)
 	requireMemoApplicationCount(t, me.app, 0)
 	requireInvoiceBalance(t, me.app, inv, 40000)
@@ -650,7 +650,7 @@ func TestCreditMemoApplication_DriftIsFoundAndRepaired(t *testing.T) {
 	}
 	setInvoiceBalanceRaw(t, me.app, inv.Id, 1)
 
-	drifts, err := verifyDocumentBalances(me.app)
+	drifts, err := verifyDocumentBalances(me.app, defaultBookID(t, me.app))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -670,7 +670,7 @@ func TestCreditMemoApplication_DriftIsFoundAndRepaired(t *testing.T) {
 		t.Errorf("drifts %+v name no balance drift of the invoice (stored 1, want 25000)", drifts)
 	}
 
-	if _, err := rebuildDocumentBalances(me.app); err != nil {
+	if _, err := rebuildDocumentBalances(me.app, defaultBookID(t, me.app)); err != nil {
 		t.Fatal(err)
 	}
 	requireMemo(t, me.app, memo, 10000, 15000)

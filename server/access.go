@@ -55,8 +55,8 @@ func userLevelInBook(app core.App, userID, bookID string) (Level, error) {
 
 var levelRank = map[Level]int{LevelNone: 0, LevelReadOnly: 1, LevelBookkeeper: 2, LevelAdmin: 3}
 
-// highestLevel is the user's best level in any book. Search and report shares
-// are not per book until phase 2 gives them the current book.
+// highestLevel is the user's best level in any book. A report share is not per
+// book: the report's rules keep each reader in the books they may read.
 func highestLevel(app core.App, userID string) (Level, error) {
 	return pickLevel(app, userID, func(l, kept Level) bool { return levelRank[l] > levelRank[kept] })
 }
@@ -70,19 +70,6 @@ func highestLevelFor(app core.App, auth *core.Record) (Level, error) {
 		return LevelAdmin, nil
 	}
 	return highestLevel(app, auth.Id)
-}
-
-// lowestLevelFor is the caller's worst level over every book, for an action
-// that writes to every book at once (the balance rebuild). books_access holds
-// a row for each user and book, so no book is missed. A superuser is admin.
-func lowestLevelFor(app core.App, auth *core.Record) (Level, error) {
-	if auth == nil {
-		return LevelNone, nil
-	}
-	if auth.IsSuperuser() {
-		return LevelAdmin, nil
-	}
-	return pickLevel(app, auth.Id, func(l, kept Level) bool { return levelRank[l] < levelRank[kept] })
 }
 
 // pickLevel reads the user's level in every book and keeps the one that wins

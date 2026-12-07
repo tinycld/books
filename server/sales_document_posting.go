@@ -138,6 +138,7 @@ func postSalesDoc(tx core.App, kind salesDocKind, doc *core.Record, now time.Tim
 	}
 	actor := doc.GetString("posted_by")
 	post := documentPost{
+		Book:       doc.GetString(bookField),
 		DocType:    kind.DocType,
 		DocumentID: doc.Id,
 		Date:       doc.GetString("date"),
@@ -568,6 +569,7 @@ func writeTaxSnapshot(tx core.App, kind salesDocKind, doc *core.Record, totals d
 	}
 	for i, t := range taxes {
 		r := core.NewRecord(col)
+		r.Set(bookField, doc.GetString(bookField))
 		r.Set(kind.ParentField, doc.Id)
 		r.Set("rate", doc.GetString("tax_rate"))
 		r.Set("component", t.ComponentID)

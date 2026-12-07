@@ -20,9 +20,9 @@ type statementMessage struct {
 
 // loadStatementBusiness reads the business name (books_settings.business_name,
 // else the organization's name) and the business phone, as a document email
-// reads them (loadDocumentBusiness).
-func loadStatementBusiness(app core.App) (statementBusiness, error) {
-	business, err := loadDocumentBusiness(app)
+// reads them (loadDocumentBusiness), of a book.
+func loadStatementBusiness(app core.App, bookID string) (statementBusiness, error) {
+	business, err := loadDocumentBusiness(app, bookID)
 	if err != nil {
 		return statementBusiness{}, err
 	}

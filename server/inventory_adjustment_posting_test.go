@@ -20,7 +20,7 @@ func (se *stockEnv) adjust(date string, lines ...adjustmentLineInput) (*core.Rec
 	err := se.app.RunInTransaction(func(tx core.App) error {
 		var err error
 		r, err = newSystemAdjustment(tx, systemAdjustment{
-			Kind: adjustmentKindManual, Date: date, Actor: se.users.bookkeeper.Id, Lines: lines,
+			Book: se.widget.GetString(bookField), Kind: adjustmentKindManual, Date: date, Actor: se.users.bookkeeper.Id, Lines: lines,
 		})
 		return err
 	})
@@ -160,7 +160,7 @@ func TestAdjustment_RefusesTheItemsAssetAccount(t *testing.T) {
 	se := newStockEnv(t)
 	err := se.app.RunInTransaction(func(tx core.App) error {
 		_, err := newSystemAdjustment(tx, systemAdjustment{
-			Kind: adjustmentKindManual, Date: "2026-07-01", Actor: se.users.bookkeeper.Id, Account: se.asset.Id,
+			Book: se.widget.GetString(bookField), Kind: adjustmentKindManual, Date: "2026-07-01", Actor: se.users.bookkeeper.Id, Account: se.asset.Id,
 			Lines: []adjustmentLineInput{se.stockIn(10, 1000)},
 		})
 		return err
@@ -175,7 +175,7 @@ func TestAdjustment_AtNoCostInAClosedPeriodIsRefused(t *testing.T) {
 	if err := setFields(t, se.app, "books_products", se.widget.Id, map[string]any{"cost": 0}); err != nil {
 		t.Fatal(err)
 	}
-	if err := setFields(t, se.app, "books_settings", settingsID, map[string]any{"close_date": "2026-07-15"}); err != nil {
+	if err := setFields(t, se.app, "books_settings", mainSettings(t, se.app).Id, map[string]any{"close_date": "2026-07-15"}); err != nil {
 		t.Fatalf("close the books: %v", err)
 	}
 	_, err := se.adjust("2026-07-01", se.stockOut(2))
@@ -188,7 +188,7 @@ func TestAdjustment_AtNoCostVoidInAClosedPeriodIsRefused(t *testing.T) {
 	se := newStockEnv(t)
 	sample := se.mkInventoryItem(t, "Free sample", 0)
 	adj := se.mustAdjust(t, "2026-07-01", adjustmentLineInput{Product: sample.Id, Quantity: 5})
-	if err := setFields(t, se.app, "books_settings", settingsID, map[string]any{"close_date": "2026-07-15"}); err != nil {
+	if err := setFields(t, se.app, "books_settings", mainSettings(t, se.app).Id, map[string]any{"close_date": "2026-07-15"}); err != nil {
 		t.Fatalf("close the books: %v", err)
 	}
 	err := se.app.RunInTransaction(func(tx core.App) error {
@@ -205,7 +205,7 @@ func (se *stockEnv) postAs(kind, account string, lines ...adjustmentLineInput) (
 	err := se.app.RunInTransaction(func(tx core.App) error {
 		var err error
 		r, err = newSystemAdjustment(tx, systemAdjustment{
-			Kind: kind, Date: "2026-07-01", Actor: se.users.bookkeeper.Id, Account: account, Lines: lines,
+			Book: se.widget.GetString(bookField), Kind: kind, Date: "2026-07-01", Actor: se.users.bookkeeper.Id, Account: account, Lines: lines,
 		})
 		return err
 	})
@@ -540,8 +540,8 @@ func moveEvents(t *testing.T, l *rlListener, quiet time.Duration) map[string]str
 
 // Decision cp2 (gate 3): every stock move's last realtime event carries the
 // number of its document, so a movement row shows it with no reload. A move of
-// value 0 is not saved by markStockPosted, so the bound UPDATE alone would
-// leave its last event at document_number "".
+// value 0 is not saved by markStockPosted, so only the save of its number
+// (stampStockMoveNumbers) sends it an event.
 func TestAdjustment_AMoveAtNoValueGetsItsNumberLive(t *testing.T) {
 	se := newStockEnv(t)
 	if _, err := apis.NewRouter(se.app); err != nil {

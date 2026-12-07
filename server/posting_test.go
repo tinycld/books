@@ -120,7 +120,7 @@ func TestPost_LineAndDateRules(t *testing.T) {
 
 func TestPost_ClosedPeriod(t *testing.T) {
 	env := newLedgerEnv(t)
-	setCloseDate(t, env.app, "2026-03-31")
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
 	requireRefused(t, setStatus(env.app, env.sale(t, "2026-03-31", 100).Id, statusPosted, env.users.bookkeeper.Id),
 		"closed through 2026-03-31")
 	mustPost(t, env.app, env.sale(t, "2026-04-01", 100).Id, env.users.bookkeeper.Id)
@@ -128,8 +128,8 @@ func TestPost_ClosedPeriod(t *testing.T) {
 
 func TestPost_ClosedPeriodWithAnOverride(t *testing.T) {
 	env := newLedgerEnv(t)
-	setCloseDate(t, env.app, "2026-03-31")
-	ov := grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
+	ov := grantOverride(t, env.app, defaultBookID(t, env.app), env.users.bookkeeper, time.Now().Add(time.Hour))
 	entry := env.sale(t, "2026-03-15", 100)
 	apiReq{
 		method:  http.MethodPatch,
@@ -143,8 +143,8 @@ func TestPost_ClosedPeriodWithAnOverride(t *testing.T) {
 
 func TestPost_ExpiredOverrideDoesNotOpenThePeriod(t *testing.T) {
 	env := newLedgerEnv(t)
-	setCloseDate(t, env.app, "2026-03-31")
-	ov := grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
+	setCloseDate(t, env.app, defaultBookID(t, env.app), "2026-03-31")
+	ov := grantOverride(t, env.app, defaultBookID(t, env.app), env.users.bookkeeper, time.Now().Add(time.Hour))
 	ov.Set("expires_at", time.Now().Add(-time.Minute))
 	if err := env.app.Save(ov); err != nil {
 		t.Fatalf("revoke: %v", err)
@@ -277,7 +277,7 @@ func TestCreate_DocumentInvoiceEntryPostsAndVoids(t *testing.T) {
 func TestCreate_ServerFieldsOnANewDraftAreRefused(t *testing.T) {
 	env := newLedgerEnv(t)
 	col, _ := env.app.FindCollectionByNameOrId("books_journal_entries")
-	ov := grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
+	ov := grantOverride(t, env.app, defaultBookID(t, env.app), env.users.bookkeeper, time.Now().Add(time.Hour))
 	now := time.Now()
 	cases := map[string]any{
 		"number": "7", "sequence": 7, "total": 100, "posted_at": now, "posted_by": env.users.bookkeeper.Id,
@@ -297,7 +297,7 @@ func TestCreate_ServerFieldsOnANewDraftAreRefused(t *testing.T) {
 // override of this post. A post that needs no override clears it.
 func TestPost_AStaleCloseOverrideIsCleared(t *testing.T) {
 	env := newLedgerEnv(t)
-	ov := grantOverride(t, env.app, env.users.bookkeeper, time.Now().Add(time.Hour))
+	ov := grantOverride(t, env.app, defaultBookID(t, env.app), env.users.bookkeeper, time.Now().Add(time.Hour))
 	entry := env.sale(t, "2026-05-01", 100)
 	if _, err := env.app.DB().NewQuery("UPDATE books_journal_entries SET close_override = {:ov} WHERE id = {:id}").
 		Bind(dbx.Params{"ov": ov.Id, "id": entry.Id}).Execute(); err != nil {
@@ -347,7 +347,7 @@ func TestPost_EachMonthKeepsItsOwnBalanceRow(t *testing.T) {
 		}
 	}
 	requireNoDrift(t, env.app)
-	if fixed, err := rebuildBalances(env.app); err != nil || fixed != 0 {
+	if fixed, err := rebuildBalances(env.app, defaultBookID(t, env.app)); err != nil || fixed != 0 {
 		t.Fatalf("rebuild after posting fixed %d, err %v; want 0", fixed, err)
 	}
 }

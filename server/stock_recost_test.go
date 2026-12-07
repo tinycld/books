@@ -45,7 +45,7 @@ func TestStockDocumentName_NamesAnUnknownSource(t *testing.T) {
 	if err != nil || got != "Document "+number {
 		t.Errorf("name of a numbered record = %q, err %v, want %q", got, err, "Document "+number)
 	}
-	got, err = stockDocumentName(se.app, "books_settings", settingsID)
+	got, err = stockDocumentName(se.app, "books_settings", mainSettings(t, se.app).Id)
 	if err != nil || got != "A document" {
 		t.Errorf("name of a record with no number = %q, err %v, want %q", got, err, "A document")
 	}
@@ -178,7 +178,7 @@ func TestRecost_IsVoidedWithItsDocument(t *testing.T) {
 func TestRecost_OfAMoveInAClosedPeriodPostsOnTheDayOfItsCause(t *testing.T) {
 	eachCostingMethod(t, func(t *testing.T, se *stockEnv, _ string) {
 		out := se.mustAdjust(t, "2026-07-01", se.stockOut(4))
-		if err := setFields(t, se.app, "books_settings", settingsID, map[string]any{"close_date": "2026-07-15"}); err != nil {
+		if err := setFields(t, se.app, "books_settings", mainSettings(t, se.app).Id, map[string]any{"close_date": "2026-07-15"}); err != nil {
 			t.Fatalf("close the books: %v", err)
 		}
 		se.mustAdjust(t, "2026-07-20", se.stockIn(10, 7000))
@@ -205,7 +205,7 @@ func TestRecost_OfAMoveInAClosedPeriodPostsOnTheDayOfItsCause(t *testing.T) {
 func TestRecost_ACauseInAClosedPeriodIsRefusedOnItsDate(t *testing.T) {
 	se := newStockEnv(t)
 	se.mustAdjust(t, "2026-07-01", se.stockOut(4))
-	if err := setFields(t, se.app, "books_settings", settingsID, map[string]any{"close_date": "2026-07-15"}); err != nil {
+	if err := setFields(t, se.app, "books_settings", mainSettings(t, se.app).Id, map[string]any{"close_date": "2026-07-15"}); err != nil {
 		t.Fatalf("close the books: %v", err)
 	}
 	_, err := se.adjust("2026-07-10", se.stockIn(10, 7000))
@@ -273,7 +273,7 @@ func TestRecost_AreVoidedWithTheDocumentACorrectionReplaces(t *testing.T) {
 	correction := se.receipt("adjustment0000x", "2026-07-03", 5, 500)
 	correction.Source = inventoryAdjustmentsCollection
 	err := se.app.RunInTransaction(func(tx core.App) error {
-		_, err := postDocumentStock(tx, se.users.bookkeeper.Id, inventoryAdjustmentsCollection, correction.Document, out.Id,
+		_, err := postDocumentStock(tx, se.widget.GetString(bookField), se.users.bookkeeper.Id, inventoryAdjustmentsCollection, correction.Document, out.Id,
 			correction.Date, []stockMoveInput{correction})
 		return err
 	})
@@ -299,7 +299,7 @@ func TestRecost_ADriftWithNoJournalLineIsOnlyMarkedPosted(t *testing.T) {
 	post := func(document string, m stockMoveInput) {
 		t.Helper()
 		err := se.app.RunInTransaction(func(tx core.App) error {
-			_, err := postDocumentStock(tx, se.users.bookkeeper.Id, m.Source, document, "", m.Date, []stockMoveInput{m})
+			_, err := postDocumentStock(tx, se.widget.GetString(bookField), se.users.bookkeeper.Id, m.Source, document, "", m.Date, []stockMoveInput{m})
 			return err
 		})
 		if err != nil {
@@ -403,7 +403,7 @@ func TestRecost_AfterThePaymentCountsOnItsOwnDay(t *testing.T) {
 	cogs := e.stock.cogs.Id
 	inv := e.soldOn(t, "2026-06-20", 1, nil)
 	e.paid(t, "2026-06-25", inv, 2000)
-	setCloseDate(t, e.app, "2026-06-30")
+	setCloseDate(t, e.app, defaultBookID(t, e.app), "2026-06-30")
 	e.stock.mustAdjust(t, "2026-08-01", e.stock.stockIn(1, 700))
 
 	byDate := map[string]int{}
@@ -473,7 +473,7 @@ func ledgerThrough(t testing.TB, se *stockEnv, day string) int {
 func TestRecost_OnALaterDayKeepsTheStockValueOfTheClosedMonth(t *testing.T) {
 	eachCostingMethod(t, func(t *testing.T, se *stockEnv, _ string) {
 		out := se.mustAdjust(t, "2026-07-01", se.stockOut(4))
-		setCloseDate(t, se.app, "2026-07-31")
+		setCloseDate(t, se.app, defaultBookID(t, se.app), "2026-07-31")
 		if got := stockValueThrough(t, se, "2026-07-31"); got != -2000 || ledgerThrough(t, se, "2026-07-31") != -2000 {
 			t.Fatalf("July before the receipt: stock moves %d, ledger %d, want -2000 both", got, ledgerThrough(t, se, "2026-07-31"))
 		}

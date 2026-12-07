@@ -2,11 +2,15 @@ package books
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+
+	"tinycld.org/core/reports"
 )
 
 // The statement PDF (spec §3.6, §4.4): buildStatementData reads one run of the
@@ -24,7 +28,7 @@ var psBilling = map[string]any{
 // and a billing address, and returns Aspen Co as stored.
 func psPrepare(t *testing.T, b stBook) *core.Record {
 	t.Helper()
-	settings := reload(t, b.app, "books_settings", settingsID)
+	settings := mainSettings(t, b.app)
 	settings.Set("business_name", psBusiness)
 	if err := b.app.Save(settings); err != nil {
 		t.Fatalf("save the business name: %v", err)
@@ -313,8 +317,8 @@ func TestStatementPDF_PreviewHasNoNumber(t *testing.T) {
 	}
 }
 
-// The run is the reader's: a user with no Books access gets no line and an
-// amount due of 0, where a Books reader gets the ledger's.
+// The run is the reader's: a user with no Books access is refused before any
+// row is read, where a Books reader gets the ledger's.
 func TestStatementPDF_RunsAsTheReader(t *testing.T) {
 	b := newSTBook(t)
 	aspen := reload(t, b.app, "books_customers", b.aspen.Id)
@@ -324,12 +328,12 @@ func TestStatementPDF_RunsAsTheReader(t *testing.T) {
 	} {
 		t.Run(in.Type, func(t *testing.T) {
 			if seen := psBuild(t, b.app, b.reader, in); len(seen.Lines) == 0 {
-				t.Fatal("the Books reader gets no line, so the outsider's empty statement proves nothing")
+				t.Fatal("the Books reader gets no line, so the outsider's refusal proves nothing")
 			}
-			data := psBuild(t, b.app, b.none, in)
-			if len(data.Lines) != 0 || data.AmountDue != 0 || data.Opening != 0 {
-				t.Errorf("a user with no Books access gets %d lines, opening %d, amount due %d; want none and 0",
-					len(data.Lines), data.Opening, data.AmountDue)
+			_, err := buildStatementData(context.Background(), b.app, b.none, in)
+			var refused *reports.AdmitError
+			if !errors.As(err, &refused) || refused.Status != http.StatusForbidden {
+				t.Errorf("a user with no Books access gets err %v, want a 403 refusal", err)
 			}
 		})
 	}

@@ -401,7 +401,7 @@ func TestInvoicePost_RefusesZeroTotal(t *testing.T) {
 func TestInvoicePost_HonorsCloseDate(t *testing.T) {
 	pe := newPostingEnv(t)
 	inv := pe.everyKindInvoice(t, nil)
-	setCloseDate(t, pe.app, "2026-11-04")
+	setCloseDate(t, pe.app, defaultBookID(t, pe.app), "2026-11-04")
 
 	err := postInvoiceAs(pe.app, inv.Id, pe.users.bookkeeper.Id)
 	requireRefusalText(t, err,

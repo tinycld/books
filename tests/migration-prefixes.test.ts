@@ -119,6 +119,18 @@ const AFTER_AUDIT_FIELDS: string[] = [
     '2100000055_add_book_to_books_views.js',
     '2100000056_books_access_per_book.js',
     '2100000057_add_book_to_books_covering_indexes.js',
+    // A report's ?book= term on every per-book read rule; rules only, no collection.
+    '2100000058_books_rules_read_query_book.js',
+    // Indexes for the lookups that name a book; indexes only, no collection.
+    '2100000059_books_per_book_lookup_indexes.js',
+    // A book's own logo: one file field on the settings row, no collection.
+    '2100000060_books_settings_logo.js',
+    // Book lifecycle: two fields on the books, their rules and the access view's
+    // archived cap; no collection.
+    '2100000061_books_books_lifecycle.js',
+    // The audit view files a book's and a membership's rows under their book, and its
+    // rules show them to the book's admins only; it changes the view, no collection.
+    '2100000062_books_audit_books_and_members.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

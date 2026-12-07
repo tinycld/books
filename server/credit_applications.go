@@ -191,7 +191,7 @@ func checkApplicationDate(tx core.App, credit, r *core.Record) error {
 	if day < credit.GetString("date") {
 		return refuseField("date", msgApplyBeforeCreditDate)
 	}
-	s, err := loadSettings(tx)
+	s, err := loadSettings(tx, credit.GetString(bookField))
 	if err != nil {
 		return err
 	}
@@ -261,7 +261,7 @@ func checkApplicationDelete(tx core.App, kind applicationKind, r *core.Record, u
 		return fmt.Errorf("books: read the application to remove: %w", err)
 	}
 	day := stored.GetString("date")
-	s, err := loadSettings(tx)
+	s, err := loadSettings(tx, stored.GetString(bookField))
 	if err != nil {
 		return err
 	}

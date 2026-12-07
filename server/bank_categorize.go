@@ -204,7 +204,7 @@ func checkBankCategorize(tx core.App, r *core.Record) (*bankCategorizePlan, erro
 		total += line.Amount
 	}
 	if total != want {
-		s, err := loadSettings(tx)
+		s, err := loadSettings(tx, txn.GetString(bookField))
 		if err != nil {
 			return nil, err
 		}
@@ -348,7 +348,11 @@ func postBankCategorize(tx core.App, r *core.Record, plan *bankCategorizePlan) e
 	if kind == bankCategorizeKindTransfer {
 		docType = docTypeTransfer
 	}
+	// The entry links no book-scoped row, so the scope hook cannot fill its
+	// book: every row here takes the bank transaction's.
+	book := plan.txn.GetString(bookField)
 	entry := core.NewRecord(entries)
+	entry.Set(bookField, book)
 	entry.Set("date", plan.txn.GetString("date"))
 	entry.Set("status", statusDraft)
 	entry.Set("doc_type", docType)
@@ -365,6 +369,7 @@ func postBankCategorize(tx core.App, r *core.Record, plan *bankCategorizePlan) e
 	bankLineID := ""
 	for i, l := range bankCategorizeEntryLines(plan, kind) {
 		line := core.NewRecord(linesCol)
+		line.Set(bookField, book)
 		line.Set("entry", entry.Id)
 		line.Set("account", l.account)
 		line.Set("debit", l.debit)
@@ -388,6 +393,7 @@ func postBankCategorize(tx core.App, r *core.Record, plan *bankCategorizePlan) e
 		return err
 	}
 	match := core.NewRecord(matches)
+	match.Set(bookField, book)
 	match.Set("bank_transaction", plan.txn.Id)
 	match.Set("lines", []string{bankLineID})
 	match.Set("created_by", actor)

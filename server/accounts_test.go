@@ -748,7 +748,7 @@ func TestAccount_SetDepositAccountRefusals(t *testing.T) {
 
 func requireSalesDepositSettingIs(t testing.TB, app core.App, want string) {
 	t.Helper()
-	if got := reload(t, app, "books_settings", settingsID).GetString("sales_deposit_account"); got != want {
+	if got := mainSettings(t, app).GetString("sales_deposit_account"); got != want {
 		t.Errorf("sales_deposit_account = %q, want %q", got, want)
 	}
 }

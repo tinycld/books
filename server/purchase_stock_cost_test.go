@@ -18,11 +18,16 @@ import (
 // adjustment: a receipt writes a stock move and a cost layer for each line.
 // Task 13's returns read the moves that a post takes away once. While the
 // post read them twice, the bill's post was 157 statements; it is 156 now.
-// No return is read for each line.
+// No return is read for each line. Measured 2026-12-07, once every stock move
+// takes the document's number by a validated save (stampStockMoveNumbers) in
+// place of one bound UPDATE that skipped the field checks and the hooks, and
+// an adjustment line's posted value too: 4,902 for the 250-line bill of
+// Inventory items and 5,610 for the adjustment, about 4 statements more for
+// each move (its save, with one read for each link it checks).
 const (
 	billPostStatementBound          = 171
-	adjustmentPostStatementBound    = 4236
-	inventoryBillPostStatementBound = 4282
+	adjustmentPostStatementBound    = 6171
+	inventoryBillPostStatementBound = 5392
 )
 
 // billPostStatements saves a draft bill of n lines (every third an account

@@ -69,6 +69,6 @@ The history shows 50 events. To see older events, press Show 50 more. A new chan
 
 ## Who sees the Audit Log
 
-Everyone who can read Books sees the Audit Log and the history of each record, read-only users and bookkeepers included. Each reader sees the changes to the records that they can read. A user without Books access does not see the Audit Log, and a link to a history shows "You need Books access to see a record's history."
+Everyone who can read Books sees the Audit Log and the history of each record, read-only users and bookkeepers included. Each reader sees the changes to the records that they can read. The changes to a book itself (Record type Book, for example a new name) and to its members (Record type Book member) show only to an admin of that book. A user without Books access does not see the Audit Log, and a link to a history shows "You need Books access to see a record's history."
 
 For more on Books reports, see [Run and customize a report](help://books:reports).

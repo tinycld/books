@@ -250,7 +250,7 @@ func TestPaymentPost_RefusesAnInactiveCustomer(t *testing.T) {
 func TestPaymentPost_HonorsCloseDate(t *testing.T) {
 	pe := newPaymentEnv(t)
 	p := pe.mkPayment(t, map[string]any{"amount": 25000})
-	setCloseDate(t, pe.app, paymentTestDay)
+	setCloseDate(t, pe.app, defaultBookID(t, pe.app), paymentTestDay)
 
 	requireRefusalText(t, postPaymentAs(pe.app, p.Id, pe.users.bookkeeper.Id),
 		"The books are closed through 2026-11-10. Ask a Books admin for a close-date override to post on 2026-11-10.")

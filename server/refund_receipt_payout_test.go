@@ -282,14 +282,14 @@ func TestRefundReceiptPayout_CorrectionCapIsTheBalancePlusTheOriginal(t *testing
 
 	t.Run("a raw write of a wrong memo balance is found and repaired", func(t *testing.T) {
 		setDocumentBalanceRaw(t, rr.app, "books_credit_memos", memo.Id, 1)
-		drifts, err := verifyDocumentBalances(rr.app)
+		drifts, err := verifyDocumentBalances(rr.app, defaultBookID(t, rr.app))
 		if err != nil {
 			t.Fatalf("verifyDocumentBalances: %v", err)
 		}
 		if len(drifts) != 1 || !strings.Contains(fmt.Sprintf("%+v", drifts[0]), memo.Id) {
 			t.Fatalf("drifts = %+v, want one that names credit memo %s", drifts, memo.Id)
 		}
-		fixed, err := rebuildDocumentBalances(rr.app)
+		fixed, err := rebuildDocumentBalances(rr.app, defaultBookID(t, rr.app))
 		if err != nil || fixed != 1 {
 			t.Fatalf("rebuildDocumentBalances fixed %d, err %v; want 1", fixed, err)
 		}

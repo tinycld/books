@@ -238,7 +238,7 @@ func TestSaleStock_ARefusedPostLeavesNoMoves(t *testing.T) {
 	app := e.app
 	e.stock.mustAdjust(t, "2026-07-01", e.stock.stockIn(10, 1000))
 	draft := e.draftInvoiceOf(t, "2026-07-05", 4, nil)
-	setCloseDate(t, app, "2026-07-10")
+	setCloseDate(t, app, defaultBookID(t, app), "2026-07-10")
 
 	err := postInvoiceAs(app, draft.Id, e.users.bookkeeper.Id)
 	requireRefused(t, err, "The books are closed through 2026-07-10.")
