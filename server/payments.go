@@ -249,7 +249,7 @@ func checkPaymentHeader(tx core.App, stored, r *core.Record) error {
 	}
 	deposit := r.GetString("deposit_to")
 	if deposit != "" && (stored == nil || stored.GetString("deposit_to") != deposit) {
-		if err := checkDepositAccount(tx, deposit); err != nil {
+		if err := checkDepositAccount(tx, r.GetString(bookField), deposit); err != nil {
 			return err
 		}
 	}

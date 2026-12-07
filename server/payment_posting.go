@@ -133,7 +133,7 @@ func correctedPayment(tx core.App, p *core.Record) (*core.Record, error) {
 // one again: it may have become inactive since the draft chose it.
 func settlePaymentDeposit(tx core.App, p *core.Record) error {
 	if id := p.GetString("deposit_to"); id != "" {
-		return checkDepositAccount(tx, id)
+		return checkDepositAccount(tx, p.GetString(bookField), id)
 	}
 	undeposited, err := ensureUndepositedFunds(tx, p.GetString(bookField))
 	if err != nil {

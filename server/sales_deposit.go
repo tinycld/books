@@ -50,7 +50,7 @@ func checkReceiptDeposit(tx core.App, stored, r *core.Record) error {
 	if stored != nil && stored.GetString("deposit_to") == id {
 		return nil
 	}
-	return checkDepositAccount(tx, id)
+	return checkDepositAccount(tx, r.GetString(bookField), id)
 }
 
 // checkReceiptDepositToPost is the receipt's BeforePost: it stamps the set
@@ -59,7 +59,7 @@ func checkReceiptDepositToPost(tx core.App, doc *core.Record) error {
 	if _, err := stampSetDeposit(tx, doc); err != nil {
 		return err
 	}
-	return checkDepositAccount(tx, doc.GetString("deposit_to"))
+	return checkDepositAccount(tx, doc.GetString(bookField), doc.GetString("deposit_to"))
 }
 
 // stampSetDeposit writes the account "Sales deposited to" names to r's
@@ -76,12 +76,12 @@ func stampSetDeposit(tx core.App, r *core.Record) (bool, error) {
 // checkDepositAccount refuses, under deposit_to, an account a sale cannot be
 // deposited to: one that does not exist, is inactive, or is neither a bank
 // nor an Undeposited funds account. An empty one is refused too, with the
-// text that says to add one when the chart has no deposit account at all. It
-// runs before PocketBase's own required check, so these texts are the ones
-// the client shows.
-func checkDepositAccount(tx core.App, id string) error {
+// text that says to add one when the book's chart has no deposit account at
+// all. It runs before PocketBase's own required check, so these texts are the
+// ones the client shows.
+func checkDepositAccount(tx core.App, bookID, id string) error {
 	if id == "" {
-		n, err := tx.CountRecords("books_accounts", dbx.HashExp{"inactive": false},
+		n, err := tx.CountRecords("books_accounts", dbx.HashExp{bookField: bookID, "inactive": false},
 			dbx.Or(dbx.HashExp{"type": "bank"}, dbx.HashExp{"detail_type": "undeposited_funds"}))
 		if err != nil {
 			return fmt.Errorf("books: count the deposit accounts: %w", err)
