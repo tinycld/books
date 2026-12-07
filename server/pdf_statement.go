@@ -94,9 +94,12 @@ func buildStatementData(ctx context.Context, app core.App, auth *core.Record, in
 		Company:      documentPDFCompany(settingsRecord),
 	}
 	customers := mustJSON([]string{in.Customer.Id})
+	// A statement and its preview are in the customer's book; the preview has
+	// no statement row to read it from.
+	book := in.Customer.GetString("book")
 	switch in.Type {
 	case statementTypeBalanceForward:
-		res, err := reportRowsFor(ctx, app, auth, statementBalanceForwardSpec(), map[string]json.RawMessage{
+		res, err := reportRowsFor(ctx, app, book, auth, statementBalanceForwardSpec(), map[string]json.RawMessage{
 			"period":    mustJSON(map[string]string{"from": in.StartDate, "to": in.EndDate}),
 			"customers": customers,
 		}, in.StatementDate)
@@ -106,7 +109,7 @@ func buildStatementData(ctx context.Context, app core.App, auth *core.Record, in
 		err = data.readForward(res, in.Customer.Id)
 		return data, err
 	case statementTypeOpenItems:
-		res, err := reportRowsFor(ctx, app, auth, statementOpenItemsSpec(), map[string]json.RawMessage{
+		res, err := reportRowsFor(ctx, app, book, auth, statementOpenItemsSpec(), map[string]json.RawMessage{
 			"asOf":      mustJSON(in.StatementDate),
 			"customers": customers,
 		}, in.StatementDate)

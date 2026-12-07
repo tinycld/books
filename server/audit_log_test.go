@@ -19,8 +19,9 @@ const auditLogView = "books_audit_log"
 
 // booksReadRule is the READ rule of every Books collection: a signed-in,
 // enabled user whose Books access row in the row's book grants read
-// (2100000056 added the book).
-const booksReadRule = `@request.auth.id != "" && @request.auth.disabled != true && @collection.books_access:me.user ?= @request.auth.id && @collection.books_access:me.book ?= book && @collection.books_access:me.can_read ?= true`
+// (2100000056 added the book), and the row is in the ?book= a report names
+// (2100000058).
+const booksReadRule = `(@request.auth.id != "" && @request.auth.disabled != true && @collection.books_access:me.user ?= @request.auth.id && @collection.books_access:me.book ?= book && @collection.books_access:me.can_read ?= true) && ` + queryBookTerm
 
 // booksAnyBookReadRule is the READ rule of an org-wide Books collection: read
 // access in any book.

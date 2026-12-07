@@ -226,6 +226,7 @@ func reportSources() []reports.Source {
 		sources[i].FiscalStartMonth = booksFiscalStart
 		sources[i].Heading = booksHeading
 		sources[i].Watch = []string{"books_settings"}
+		sources[i].Admit = admitBook
 		if hasMoney(sources[i]) {
 			sources[i].Currency = booksCurrency
 		}
@@ -747,7 +748,7 @@ func entryDocTypeOptions() []reports.Option {
 // fiscal month. That reader, or a book with no settings row, gets a calendar
 // year, and so does a fault, so the report still runs.
 func booksFiscalStart(app core.App, reader *core.RequestInfo) int {
-	r, err := reports.FindViewableRecord(app, reader, "books_settings", settingsID)
+	r, err := booksSettingsFor(app, reader)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 1
 	}
@@ -767,7 +768,7 @@ func booksFiscalStart(app core.App, reader *core.RequestInfo) int {
 // rule: a reader who may not view books_settings must not learn the business
 // name. "" lets core print the organization's name.
 func booksHeading(app core.App, reader *core.RequestInfo) string {
-	r, err := reports.FindViewableRecord(app, reader, "books_settings", settingsID)
+	r, err := booksSettingsFor(app, reader)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ""
 	}
@@ -785,7 +786,7 @@ func booksHeading(app core.App, reader *core.RequestInfo) string {
 // empty report's figures then show no currency sign. Core may call it on any
 // run, but the rows a run reads keep their own currency.
 func booksCurrency(app core.App, reader *core.RequestInfo) string {
-	r, err := reports.FindViewableRecord(app, reader, "books_settings", settingsID)
+	r, err := booksSettingsFor(app, reader)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ""
 	}
