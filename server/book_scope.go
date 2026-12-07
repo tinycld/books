@@ -47,7 +47,7 @@ func registerBookScope(app core.App) {
 		return e.Next()
 	})
 	app.OnRecordCreate().BindFunc(func(e *core.RecordEvent) error {
-		if isBookScoped(e.Record.Collection().Name) {
+		if hasBookScope(e.Record.Collection()) {
 			if err := checkBookScope(e.App, e.Record, true); err != nil {
 				return err
 			}
@@ -55,7 +55,7 @@ func registerBookScope(app core.App) {
 		return e.Next()
 	})
 	app.OnRecordUpdate().BindFunc(func(e *core.RecordEvent) error {
-		if isBookScoped(e.Record.Collection().Name) {
+		if hasBookScope(e.Record.Collection()) {
 			if err := checkBookScope(e.App, e.Record, false); err != nil {
 				return err
 			}
@@ -293,6 +293,13 @@ func fillBodyBook(app core.App, col *core.Collection, body map[string]any, books
 	}
 	body[bookField] = r.GetString(bookField)
 	return nil
+}
+
+// hasBookScope is false for a books collection with no book field yet: a real
+// boot binds the hooks before it migrates, and the migrations before
+// 2100000053 save books rows before books_books and the book field exist.
+func hasBookScope(col *core.Collection) bool {
+	return isBookScoped(col.Name) && col.Fields.GetByName(bookField) != nil
 }
 
 func checkBookScope(app core.App, r *core.Record, isNew bool) error {
