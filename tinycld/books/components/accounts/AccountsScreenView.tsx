@@ -1,5 +1,4 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
@@ -10,6 +9,7 @@ import type { useAccountSelection } from '../../hooks/useAccountSelection'
 import type { AccountRow } from '../../hooks/useAccountsQuery'
 import type { AccountMenuHandlers } from '../../hooks/useAccountsScreen'
 import type { useAccountTree } from '../../hooks/useAccountTree'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { VisibleRow } from '../../lib/account-tree'
 import { useFabClearanceStyle } from '../../lib/fab-clearance'
 import { useAccountsPanelStore } from '../../stores/accounts-panel-store'
@@ -46,12 +46,12 @@ interface AccountsScreenViewProps {
 type Selection = Pick<ReturnType<typeof useAccountSelection>, 'isSelected' | 'toggle'>
 
 function BackLink() {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const color = useThemeColor('muted-foreground')
     return (
         <Pressable
             accessibilityRole="link"
-            onPress={() => router.push(orgHref('books/lists'))}
+            onPress={() => router.push(bookHref('lists'))}
             className="flex-row items-center gap-1 self-start"
             style={{ minHeight: 28 }}
         >

@@ -1,5 +1,5 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
+import { useBookHref } from './useBookHref'
 import { usePopToScreenBelow } from './useStackScreens'
 
 const CHART_ROUTE = 'accounts/index'
@@ -8,10 +8,10 @@ const CHART_ROUTE = 'accounts/index'
 // stack: popping to it keeps one copy of that screen. Opened any other way (a deep link, a
 // reload), there is nothing to pop to, so the chart replaces the register.
 export function useBackToChart() {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const popToChart = usePopToScreenBelow(CHART_ROUTE)
     return () => {
         if (popToChart()) return
-        router.replace(orgHref('books/accounts'))
+        router.replace(bookHref('accounts'))
     }
 }

@@ -4,7 +4,7 @@ import { useBooksReportList } from '../../../hooks/useBooksReportList'
 import { useFabClearanceStyle } from '../../../lib/fab-clearance'
 
 /**
- * `/a/books/reports`: the Books reports, inside Books. Core's report view opens this route
+ * `reports`: the Books reports, inside Books. Core's report view opens this route
  * for Back when there is no history (a report opened from a link or after a reload), so
  * Back from a Books report always stays in Books.
  */

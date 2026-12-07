@@ -93,8 +93,8 @@ const RECORD_TYPES = new Set(AUDIT_RECORD_TYPE_OPTIONS.map(option => option.valu
 
 // The New menu opens a bill payment from Pay bills.
 function newHrefOf(kind: Kind): string {
-    if (kind.key === 'bill_payment') return 'books/pay-bills'
-    return `books/${kind.route}/new`
+    if (kind.key === 'bill_payment') return 'pay-bills'
+    return `${kind.route}/new`
 }
 
 function routeScreenOf(kind: Kind): string | undefined {
@@ -129,7 +129,7 @@ const REGISTRIES: Registry[] = [
             auditRecordHref(kind.collection, 'rec000000000001', {
                 doc_type: kind.key,
                 origin: 'manual',
-            })?.startsWith(`books/${kind.route}/`) ?? false,
+            })?.startsWith(`${kind.route}/`) ?? false,
         excluded: {},
     },
     {
@@ -159,7 +159,7 @@ const REGISTRIES: Registry[] = [
         name: 'searchTarget (lib/search-target.ts)',
         has: kind => {
             const searchKind = kind.key === 'journal' ? 'entry' : kind.key
-            return searchTarget(`${searchKind}:rec1`)?.path === `books/${kind.route}/[id]`
+            return searchTarget(`${searchKind}:rec1`)?.path === `${kind.route}/[id]`
         },
         excluded: {},
     },

@@ -1,7 +1,6 @@
 import { and, coalesce, eq, inArray } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { type Shortcut, useRegisterShortcuts, useShortcutScope } from '@tinycld/core/lib/shortcuts'
@@ -23,6 +22,7 @@ import {
     type ReconcileAccountKeyAction,
 } from '../lib/reconcile'
 import { useReconcileStore } from '../stores/reconcile-store'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 
 const LOG_CONTEXT = 'books.reconcile'
@@ -70,7 +70,7 @@ function screenState(input: {
 }
 
 /**
- * The accounts screen of `books/reconcile` (reconcile spec §3 "The accounts screen", §2,
+ * The accounts screen of `reconcile` (reconcile spec §3 "The accounts screen", §2,
  * §4 "Reads"). One live query: the active bank and credit card accounts in chart order
  * (number-less last, numbers numerically, then name, then id: the compares of
  * lib/account-tree.ts), each with its balance (the account's books_account_balances rows
@@ -97,7 +97,7 @@ export function useReconcileAccounts() {
     const [accessCollection] = useStore('books_access')
     const access = useBooksAccess()
     const canWrite = access.canWrite
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const owner = useShortcutScope('list')
     const isFocused = useIsFocused()
     const instance = useId()
@@ -214,14 +214,14 @@ export function useReconcileAccounts() {
     const startTarget = target?.kind === 'start' ? target.accountId : ''
     useEffect(() => {
         if (workTarget !== '') {
-            router.replace(orgHref(`books/reconcile/${workTarget}`))
+            router.replace(bookHref(`reconcile/${workTarget}`))
             return
         }
         if (startTarget === '') return
         openStart(startTarget)
         // The dialog opens once: a later visit with the same parameter opens it again.
         router.setParams({ account: undefined })
-    }, [workTarget, startTarget, orgHref, openStart])
+    }, [workTarget, startTarget, bookHref, openStart])
 
     // The start dialog does not outlive the screen's focus (lesson 3). A blur while its insert
     // runs keeps the store's start target, so the insert's end closes it, but the blurred screen
@@ -267,7 +267,7 @@ export function useReconcileAccounts() {
     }
 
     const openWork = (reconciliationId: string) =>
-        router.push(orgHref(`books/reconcile/${reconciliationId}`))
+        router.push(bookHref(`reconcile/${reconciliationId}`))
     const actionOf = (row: Row) => rowActionOf(row.inProgress !== undefined, canWrite)
     const onRowPress = (row: Row) => {
         const action = actionOf(row)
@@ -277,7 +277,7 @@ export function useReconcileAccounts() {
     const onThroughPress = (row: Row) => {
         if (row.lastFinished) openWork(row.lastFinished.id)
     }
-    const onOpenChart = () => router.push(orgHref('books/accounts'))
+    const onOpenChart = () => router.push(bookHref('accounts'))
 
     // The keyboard's row focus: local to this screen, and dropped when its row leaves.
     const [focusedId, setFocusedId] = useState('')

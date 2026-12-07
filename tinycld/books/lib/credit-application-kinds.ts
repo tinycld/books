@@ -59,7 +59,7 @@ export type ApplyCreditTexts = {
 type EmptyAction = {
     testId: string
     label: string
-    // A route under the org (`useOrgHref`): `party` is the credit's party, `id` the credit.
+    // A route in the book (`useBookHref`): `party` is the credit's party, `id` the credit.
     href: (target: { party: string; id: string }) => string
 }
 
@@ -113,12 +113,12 @@ export const VENDOR_CREDIT_APPLICATION: CreditApplicationKind = {
         {
             testId: 'apply-credit-new-bill',
             label: 'New bill',
-            href: ({ party }) => `books/bills/new?vendor=${party}`,
+            href: ({ party }) => `bills/new?vendor=${party}`,
         },
         {
             testId: 'apply-credit-record-refund',
             label: 'Record refund',
-            href: ({ party, id }) => `books/vendor-refunds/new?vendor=${party}&credit=${id}`,
+            href: ({ party, id }) => `vendor-refunds/new?vendor=${party}&credit=${id}`,
         },
     ],
 }
@@ -173,12 +173,12 @@ export const CREDIT_MEMO_APPLICATION: CreditApplicationKind = {
         {
             testId: 'apply-credit-new-invoice',
             label: 'New invoice',
-            href: ({ party }) => `books/invoices/new?customer=${party}`,
+            href: ({ party }) => `invoices/new?customer=${party}`,
         },
         {
             testId: 'apply-credit-refund-credit',
             label: 'Refund credit',
-            href: ({ id }) => `books/refund-receipts/new?credit_memo=${id}`,
+            href: ({ id }) => `refund-receipts/new?credit_memo=${id}`,
         },
     ],
 }

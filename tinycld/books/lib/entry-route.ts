@@ -2,7 +2,7 @@ import entryRoutes from '../../../server/entry_routes.json'
 import type { BooksJournalEntries } from '../types'
 import { entryKey, hasOwnNumber } from './record-key'
 
-// Paths without the org prefix; callers pass them through `useOrgHref`.
+// Book-relative paths; callers pass them through `useBookHref`.
 type RoutedEntry = Pick<
     BooksJournalEntries,
     'id' | 'doc_type' | 'origin' | 'document' | 'sequence' | 'status'
@@ -11,9 +11,7 @@ type RoutedEntry = Pick<
 // The screen of each posting document type, by the entry's doc_type, from the one
 // table the server's report links read too (entryOpenPath in
 // server/report_spec_helpers.go). An estimate posts no entry, so it has none.
-export const DOCUMENT_ROUTES = new Map<string, string>(
-    Object.entries(entryRoutes).map(([type, route]) => [type, `books/${route}`])
-)
+export const DOCUMENT_ROUTES = new Map<string, string>(Object.entries(entryRoutes))
 
 // A document's entry (origin 'document') is posted from its document and opens there:
 // the document's route, or null for an entry no document screen owns.
@@ -31,9 +29,9 @@ export function entryHref(entry: RoutedEntry): string {
     // document's URL key; a void one's document shares its number with a correction.
     if (route) return `${route}/${hasOwnNumber(entry) ? entry.sequence : entry.document}`
     if (entry.doc_type === 'transfer' && entry.origin === 'manual') {
-        return `books/transfers/${entryKey(entry)}`
+        return `transfers/${entryKey(entry)}`
     }
-    return `books/entries/${entryKey(entry)}`
+    return `entries/${entryKey(entry)}`
 }
 
 // The server refuses a correction whose type or origin differs from the original's, so
@@ -43,12 +41,12 @@ export function entryHref(entry: RoutedEntry): string {
 export function entryEditHref(entry: RoutedEntry): string {
     const route = documentRoute(entry)
     if (route && entry.doc_type === 'bill_payment') {
-        return `books/pay-bills?replaces=${entry.document}`
+        return `pay-bills?replaces=${entry.document}`
     }
     if (route) return `${route}/new?replaces=${entry.document}`
-    if (entry.doc_type === 'transfer') return `books/transfers/new?replaces=${entry.id}`
-    if (entry.origin === 'opening_balance') return 'books/opening-balances?edit=1'
-    return `books/entries/new?replaces=${entry.id}`
+    if (entry.doc_type === 'transfer') return `transfers/new?replaces=${entry.id}`
+    if (entry.origin === 'opening_balance') return 'opening-balances?edit=1'
+    return `entries/new?replaces=${entry.id}`
 }
 
 // The link of a row from a view that holds only posted entries that are not a void

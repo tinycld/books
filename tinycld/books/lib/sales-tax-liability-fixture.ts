@@ -20,6 +20,7 @@ import type {
     BooksSalesReceipts,
     BooksSalesReceiptTaxLines,
 } from '../types'
+import { slugLessPath } from './book-routes'
 import { CUSTOMERS } from './customer-form-fixture'
 import { SALES_TAX_LIABILITY_SHIPPED_KEY } from './shipped-reports'
 import { TAX_AGENCIES, TAX_IDS, TAX_RATE_ROWS } from './tax-rates-fixture'
@@ -417,8 +418,8 @@ export function salesTaxRateFigures(rateId: string): Figures {
 }
 
 const KIND_ROUTES: Record<SalesDocumentKind, string> = {
-    invoice: 'books/invoices',
-    sales_receipt: 'books/sales-receipts',
+    invoice: slugLessPath('invoices'),
+    sales_receipt: slugLessPath('sales-receipts'),
 }
 
 /** The path a document row opens, as the spec's `detail.open` answers it. */

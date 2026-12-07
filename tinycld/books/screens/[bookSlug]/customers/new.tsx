@@ -8,7 +8,7 @@ import { useDetailSurface } from '../../../hooks/useDetailSurface'
 import { usableParentId } from '../../../lib/customer-tree'
 
 /**
- * A new customer — `/a/books/customers/new`. `?parent=<id>` makes it a sub-customer,
+ * A new customer — `customers/new`. `?parent=<id>` makes it a sub-customer,
  * but only when the id names an active top-level customer; any other id is ignored and
  * the Parent customer picker starts at "None (top level)".
  */

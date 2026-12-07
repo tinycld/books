@@ -318,7 +318,7 @@ describe('purchaseOrderRow', () => {
 
     it('opens the order by its number at books/purchase-orders', () => {
         expect(vendorTransactionHref(orderRowOf(PURCHASE_ORDER_IDS.partly))).toBe(
-            'books/purchase-orders/1003'
+            'purchase-orders/1003'
         )
     })
 
@@ -329,11 +329,11 @@ describe('purchaseOrderRow', () => {
 
 describe('vendorTransactionHref', () => {
     const rows: [VendorTransactionRow, string][] = [
-        [billRow(BILL, TODAY), 'books/bills/1001'],
-        [expenseRow(EXPENSE), 'books/expenses/7'],
-        [billPaymentRow(BILL_PAYMENT), 'books/bill-payments/3'],
-        [vendorCreditRow(VENDOR_CREDIT), 'books/vendor-credits/2'],
-        [vendorRefundRow(VENDOR_REFUND), 'books/vendor-refunds/1'],
+        [billRow(BILL, TODAY), 'bills/1001'],
+        [expenseRow(EXPENSE), 'expenses/7'],
+        [billPaymentRow(BILL_PAYMENT), 'bill-payments/3'],
+        [vendorCreditRow(VENDOR_CREDIT), 'vendor-credits/2'],
+        [vendorRefundRow(VENDOR_REFUND), 'vendor-refunds/1'],
     ]
 
     for (const [row, href] of rows) {
@@ -344,19 +344,19 @@ describe('vendorTransactionHref', () => {
 
     it('opens a draft and a replaced original by its id', () => {
         const draft = { ...BILL, status: 'draft' as const, number: '', sequence: 0 }
-        expect(vendorTransactionHref(billRow(draft, TODAY))).toBe(`books/bills/${BILL.id}`)
+        expect(vendorTransactionHref(billRow(draft, TODAY))).toBe(`bills/${BILL.id}`)
         const replaced = { ...EXPENSE, status: 'void' as const, replaced_by: 'vptexpense00009' }
-        expect(vendorTransactionHref(expenseRow(replaced))).toBe(`books/expenses/${EXPENSE.id}`)
+        expect(vendorTransactionHref(expenseRow(replaced))).toBe(`expenses/${EXPENSE.id}`)
     })
 
     it('names one route per kind', () => {
         expect(VENDOR_TRANSACTION_ROUTES).toEqual({
-            bill: 'books/bills',
-            purchase_order: 'books/purchase-orders',
-            expense: 'books/expenses',
-            bill_payment: 'books/bill-payments',
-            vendor_credit: 'books/vendor-credits',
-            vendor_refund: 'books/vendor-refunds',
+            bill: 'bills',
+            purchase_order: 'purchase-orders',
+            expense: 'expenses',
+            bill_payment: 'bill-payments',
+            vendor_credit: 'vendor-credits',
+            vendor_refund: 'vendor-refunds',
         })
     })
 })

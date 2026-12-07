@@ -1,8 +1,8 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { ScopeProvider, useShortcutScope } from '@tinycld/core/lib/shortcuts'
 import { useWritesAvailable } from '@tinycld/core/lib/use-writes-available'
 import { router } from 'expo-router'
 import { ScrollView, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useOpenDocument } from '../../hooks/useOpenDocument'
 import { useVoidWriteOff } from '../../hooks/useVoidWriteOff'
 import type { WriteOffRecordView } from '../../hooks/useWriteOffRecord'
@@ -75,7 +75,7 @@ interface WriteOffReadViewProps {
  */
 export function WriteOffReadView({ writeOff, canWrite }: WriteOffReadViewProps) {
     const scopeOwner = useShortcutScope('compose')
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const voidWriteOff = useVoidWriteOff()
     const writesAvailable = useWritesAvailable().available
     const title = `Write-off ${writeOff.number}`
@@ -86,7 +86,7 @@ export function WriteOffReadView({ writeOff, canWrite }: WriteOffReadViewProps) 
     const accountText = accountTextOf(writeOff.account)
     const posted = writeOffStampOf('Posted', writeOff.postedByName, writeOff.posted_at)
     const voided = writeOffStampOf('Voided', writeOff.voidedByName, writeOff.voided_at)
-    const openCustomer = () => router.push(orgHref(`books/customers/${writeOff.customerId}`))
+    const openCustomer = () => router.push(bookHref(`customers/${writeOff.customerId}`))
     const openInvoice = useOpenDocument(INVOICE_KIND, writeOff.invoiceId)
     // The dialog closes when Void stops being offered (the write-off was voided elsewhere
     // while it was open), unless this dialog's own void runs.

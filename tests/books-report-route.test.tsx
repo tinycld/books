@@ -29,16 +29,16 @@ function seedReports(rows: SeedReport[], refuseOnceFor?: string) {
 }
 
 describe('the Books report routes', () => {
-    it('are under books/reports, and the hub lists only Books reports', () => {
-        expect(BOOKS_REPORT_BASE).toBe('books/reports')
+    it('are under reports in the book, and the hub lists only Books reports', () => {
+        expect(BOOKS_REPORT_BASE).toBe('reports')
         expect(BOOKS_REPORT_ROUTE).toBe(`${BOOKS_REPORT_BASE}/[id]`)
         expect(REPORTS_HUB_ROUTE).toBe('reports')
         expect(BOOKS_HUB_PARAMS).toEqual({ package: 'books' })
     })
 
     it('keep the round New button off a report and on no other reports path', () => {
-        expect(hidesNewFab('/a/books/reports/rptprofitloss01')).toBe(true)
-        expect(hidesNewFab('/a/books/reports')).toBe(false)
+        expect(hidesNewFab('/reports/rptprofitloss01')).toBe(true)
+        expect(hidesNewFab('/reports')).toBe(false)
     })
 })
 

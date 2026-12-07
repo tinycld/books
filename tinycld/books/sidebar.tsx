@@ -5,7 +5,6 @@ import {
     SidebarSlot,
 } from '@tinycld/core/components/sidebar-primitives'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useUrl } from '@tinycld/core/lib/use-url'
 import { router } from 'expo-router'
 import { BookScope } from './components/book/BookScope'
@@ -13,6 +12,7 @@ import { NewSection } from './components/sidebar/NewSection'
 import { ReportsSection } from './components/sidebar/ReportsSection'
 import { ShortcutsSection } from './components/sidebar/ShortcutsSection'
 import { SidebarFilter, SidebarFilterResults } from './components/sidebar/SidebarFilter'
+import { useBookHref } from './hooks/useBookHref'
 import { useBooksSidebar } from './hooks/useBooksSidebar'
 import { bookSlugFromPathname } from './lib/book-routes'
 import type { SidebarEntry } from './lib/shell-nav'
@@ -33,7 +33,7 @@ const AFTER_REPORTS = (
 // Banking, Sales, Expenses, Lists, the accounting screens, Taxes and Settings.
 function NavigationSection() {
     const { entries, isActive } = useBooksSidebar()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
 
     const renderItem = (entry: SidebarEntry) => (
         <SidebarItem
@@ -42,7 +42,7 @@ function NavigationSection() {
             icon={entry.icon}
             isActive={isActive(entry)}
             closesDrawer
-            onPress={() => router.navigate(orgHref(entry.href, entry.params))}
+            onPress={() => router.navigate(bookHref(entry.href, entry.params))}
             testID={`books-nav-${entry.id}`}
         />
     )

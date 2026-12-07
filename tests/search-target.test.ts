@@ -12,63 +12,63 @@ describe('isReadOnlyRoute', () => {
 describe('searchTarget', () => {
     it('routes an account hit to its register', () => {
         expect(searchTarget('account:abc123')).toEqual({
-            path: 'books/accounts/[id]',
+            path: 'accounts/[id]',
             id: 'abc123',
         })
     })
 
     it('routes a journal entry hit to the entry screen', () => {
         expect(searchTarget('entry:xyz789')).toEqual({
-            path: 'books/entries/[id]',
+            path: 'entries/[id]',
             id: 'xyz789',
         })
     })
 
     it('routes a customer hit to the customer', () => {
         expect(searchTarget('customer:abc123')).toEqual({
-            path: 'books/customers/[id]',
+            path: 'customers/[id]',
             id: 'abc123',
         })
     })
 
     it('routes a vendor hit to the vendor', () => {
         expect(searchTarget('vendor:abc123')).toEqual({
-            path: 'books/vendors/[id]',
+            path: 'vendors/[id]',
             id: 'abc123',
         })
     })
 
     it('routes a product hit to the product', () => {
         expect(searchTarget('product:abc123')).toEqual({
-            path: 'books/products/[id]',
+            path: 'products/[id]',
             id: 'abc123',
         })
     })
 
     it('routes a transfer hit to the transfer screen', () => {
         expect(searchTarget('transfer:abc')).toEqual({
-            path: 'books/transfers/[id]',
+            path: 'transfers/[id]',
             id: 'abc',
         })
     })
 
     it('routes an invoice hit to the invoice screen', () => {
         expect(searchTarget('invoice:abc')).toEqual({
-            path: 'books/invoices/[id]',
+            path: 'invoices/[id]',
             id: 'abc',
         })
     })
 
     it('routes a sales receipt hit to the sales receipt screen', () => {
         expect(searchTarget('sales_receipt:abc')).toEqual({
-            path: 'books/sales-receipts/[id]',
+            path: 'sales-receipts/[id]',
             id: 'abc',
         })
     })
 
     it('routes a credit memo hit to the credit memo screen', () => {
         expect(searchTarget('credit_memo:abc')).toEqual({
-            path: 'books/credit-memos/[id]',
+            path: 'credit-memos/[id]',
             id: 'abc',
         })
     })
@@ -76,7 +76,7 @@ describe('searchTarget', () => {
     // Refund receipt spec §3.13: a refund receipt hit (kind refund_receipt) opens the refund.
     it('routes a refund receipt hit to the refund receipt screen', () => {
         expect(searchTarget('refund_receipt:abc')).toEqual({
-            path: 'books/refund-receipts/[id]',
+            path: 'refund-receipts/[id]',
             id: 'abc',
         })
         expect(searchTarget('refund_receipt:')).toBeNull()
@@ -84,7 +84,7 @@ describe('searchTarget', () => {
 
     it('routes an estimate hit to the estimate screen', () => {
         expect(searchTarget('estimate:abc')).toEqual({
-            path: 'books/estimates/[id]',
+            path: 'estimates/[id]',
             id: 'abc',
         })
     })
@@ -92,7 +92,7 @@ describe('searchTarget', () => {
     // Purchase order spec §3.9: a purchase order hit (kind purchase_order) opens the order.
     it('routes a purchase order hit to the purchase order screen', () => {
         expect(searchTarget('purchase_order:abc')).toEqual({
-            path: 'books/purchase-orders/[id]',
+            path: 'purchase-orders/[id]',
             id: 'abc',
         })
         expect(searchTarget('purchase_order:')).toBeNull()
@@ -100,7 +100,7 @@ describe('searchTarget', () => {
 
     it('routes a bill hit to the bill screen', () => {
         expect(searchTarget('bill:abc')).toEqual({
-            path: 'books/bills/[id]',
+            path: 'bills/[id]',
             id: 'abc',
         })
         expect(searchTarget('bill:')).toBeNull()
@@ -109,7 +109,7 @@ describe('searchTarget', () => {
     // Expense form spec §3.11: an expense hit (kind expense) opens the expense.
     it('routes an expense hit to the expense screen', () => {
         expect(searchTarget('expense:abc')).toEqual({
-            path: 'books/expenses/[id]',
+            path: 'expenses/[id]',
             id: 'abc',
         })
         expect(searchTarget('expense:')).toBeNull()
@@ -118,7 +118,7 @@ describe('searchTarget', () => {
     // Vendor credit spec §3.12: a vendor credit hit (kind vendor_credit) opens the credit.
     it('routes a vendor credit hit to the vendor credit screen', () => {
         expect(searchTarget('vendor_credit:abc')).toEqual({
-            path: 'books/vendor-credits/[id]',
+            path: 'vendor-credits/[id]',
             id: 'abc',
         })
         expect(searchTarget('vendor_credit:')).toBeNull()
@@ -127,7 +127,7 @@ describe('searchTarget', () => {
     // Vendor refund spec §3.11: a vendor refund hit (kind vendor_refund) opens the refund.
     it('routes a vendor refund hit to the vendor refund screen', () => {
         expect(searchTarget('vendor_refund:abc')).toEqual({
-            path: 'books/vendor-refunds/[id]',
+            path: 'vendor-refunds/[id]',
             id: 'abc',
         })
         expect(searchTarget('vendor_refund:')).toBeNull()
@@ -136,7 +136,7 @@ describe('searchTarget', () => {
     // Write-off spec §4.3: a write-off hit (kind write_off) opens the write-off.
     it('routes a write-off hit to the write-off screen', () => {
         expect(searchTarget('write_off:abc')).toEqual({
-            path: 'books/write-offs/[id]',
+            path: 'write-offs/[id]',
             id: 'abc',
         })
         expect(searchTarget('write_off:')).toBeNull()
@@ -145,7 +145,7 @@ describe('searchTarget', () => {
     // Bank deposit spec §3.7: a deposit hit (kind deposit) opens the deposit.
     it('routes a deposit hit to the deposit screen', () => {
         expect(searchTarget('deposit:abc')).toEqual({
-            path: 'books/deposits/[id]',
+            path: 'deposits/[id]',
             id: 'abc',
         })
         expect(searchTarget('deposit:')).toBeNull()
@@ -155,7 +155,7 @@ describe('searchTarget', () => {
     // adjustment.
     it('routes an inventory adjustment hit to the adjustment screen', () => {
         expect(searchTarget('inventory_adjustment:abc')).toEqual({
-            path: 'books/inventory-adjustments/[id]',
+            path: 'inventory-adjustments/[id]',
             id: 'abc',
         })
         expect(searchTarget('inventory_adjustment:')).toBeNull()
@@ -164,7 +164,7 @@ describe('searchTarget', () => {
     // Receive payment spec §3.9: a payment hit (kind payment) opens the payment.
     it('routes a payment hit to the payment screen', () => {
         expect(searchTarget('payment:abc')).toEqual({
-            path: 'books/payments/[id]',
+            path: 'payments/[id]',
             id: 'abc',
         })
         expect(searchTarget('payment:')).toBeNull()
@@ -173,7 +173,7 @@ describe('searchTarget', () => {
     // Pay-bills spec §3.11: a bill payment hit (kind bill_payment) opens the bill payment.
     it('routes a bill payment hit to the bill payment read view', () => {
         expect(searchTarget('bill_payment:abc')).toEqual({
-            path: 'books/bill-payments/[id]',
+            path: 'bill-payments/[id]',
             id: 'abc',
         })
         expect(searchTarget('bill_payment:')).toBeNull()

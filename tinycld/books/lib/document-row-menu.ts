@@ -201,7 +201,7 @@ export function rowActionTestId(
     return `${prefix}-row-action-${action.replaceAll('_', '-')}`
 }
 
-// The route a navigating action pushes (without the org prefix); null for the actions that
+// The route a navigating action pushes (book-relative); null for the actions that
 // stay on the list (Download PDF, Void, Delete draft, and Write off and Send…, whose
 // dialogs open over the list) and for Apply to invoices, which opens the credit memo with its dialog
 // (`useDocumentRowActions`). A purchase row's routes come from `purchaseRowActionHref`
@@ -212,13 +212,13 @@ export function rowActionHref(row: DocumentListRow, action: RowMenuAction): stri
     const kind = TRANSACTION_DOC_KINDS[row.kind]
     switch (action) {
         case 'receive_payment':
-            return `books/payments/new?customer=${row.partyId}&invoice=${row.id}`
+            return `payments/new?customer=${row.partyId}&invoice=${row.id}`
         case 'copy':
             return documentNewHref(kind, { copy: row.id })
         case 'credit_memo':
             return documentNewHref(CREDIT_MEMO_KIND, { invoice: row.id })
         case 'entry':
-            return `books/entries/${row.entry}`
+            return `entries/${row.entry}`
         case 'invoice':
             return documentPath(INVOICE_KIND, row.convertedInvoice)
         case 'pdf':

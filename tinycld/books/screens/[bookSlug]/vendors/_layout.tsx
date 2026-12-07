@@ -6,7 +6,7 @@ import { listLayoutFor } from '../../../lib/detail-surface'
 import { VENDOR_DETAIL_SCREENS, VENDORS_PATH } from '../../../lib/vendor-route'
 
 /**
- * The Vendors list — `/a/books/vendors` — and the vendor open over or beside it.
+ * The Vendors list — `vendors` — and the vendor open over or beside it.
  *
  * The list renders here, once, so its query, scroll position and search text stay
  * while vendors open and close in the child stack. The open vendor is read from

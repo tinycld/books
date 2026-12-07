@@ -70,7 +70,7 @@ export function kindLabel(kind: ListKind): string {
     return VENDOR_TRANSACTION_TYPE_LABELS[kind]
 }
 
-// Where a row opens (without the org prefix): the kind's existing document route.
+// Where a row opens (book-relative): the kind's existing document route.
 // `key` is the row's URL key (lib/record-key.ts).
 export function listDocumentHref(kind: ListKind, key: string): string {
     if (isSalesKind(kind)) return documentPath(TRANSACTION_DOC_KINDS[kind], key)

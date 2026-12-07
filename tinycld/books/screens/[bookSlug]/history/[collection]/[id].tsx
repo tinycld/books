@@ -1,20 +1,20 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { router, useLocalSearchParams } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import { RecordHistory } from '../../../../components/history/RecordHistory'
+import { useBookHref } from '../../../../hooks/useBookHref'
 
-// Back to the screen the reader came from (the report or the record), else Books home.
+// Back to the screen the reader came from (the report or the record), else the book's home.
 function HistoryBackLink() {
     const color = useThemeColor('muted-foreground')
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const onBack = () => {
         if (router.canGoBack()) {
             router.back()
             return
         }
-        router.replace(orgHref('books'))
+        router.replace(bookHref(''))
     }
     return (
         <Pressable

@@ -126,10 +126,10 @@ describe('the Purchase orders tab', () => {
             key: 'purchase-orders',
             area: 'purchases',
             label: 'Purchase orders',
-            path: 'books/purchase-orders',
+            path: 'purchase-orders',
             noun: 'purchase orders',
             newLabel: 'New purchase order',
-            newHref: 'books/purchase-orders/new',
+            newHref: 'purchase-orders/new',
             isSigned: false,
         })
         expect([...TAB.kinds]).toEqual(['purchase_order'])

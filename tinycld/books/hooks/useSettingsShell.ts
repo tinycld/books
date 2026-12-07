@@ -1,6 +1,5 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { router } from 'expo-router'
 import { mergeRecoveries } from '../lib/live-recovery'
@@ -11,6 +10,7 @@ import {
     visibleSections,
 } from '../lib/settings-sections'
 import type { BooksSettings } from '../types'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useBooksSettings } from './useBooksSettings'
 import { useDepositAccounts } from './useDepositAccounts'
@@ -36,7 +36,7 @@ export function useSettingsShell(section: SectionId | undefined) {
     const docSequences = useDocSequences()
     const accounts = useExpenseGroupAccounts()
     const deposit = useDepositAccounts()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const isWide = useBreakpoint() !== 'mobile'
     const { isAdmin } = access
 
@@ -96,7 +96,7 @@ export function useSettingsShell(section: SectionId | undefined) {
         // already open would remount the screen and drop a dirty form.
         openSection: (id: SectionId) => {
             if (id === open) return
-            const href = orgHref(`books/settings/${id}`)
+            const href = bookHref(`settings/${id}`)
             if (isWide) router.replace(href)
             else router.push(href)
         },
@@ -104,7 +104,7 @@ export function useSettingsShell(section: SectionId | undefined) {
         // browser history) holds the list once. A section with no list below it (the wide
         // rail replaced it in, or a link opened it) is replaced with the list.
         back: () => {
-            if (!popToList()) router.replace(orgHref('books/settings'))
+            if (!popToList()) router.replace(bookHref('settings'))
         },
         // One call over every failed query, so a retry rebuilds them together.
         retry: () => {

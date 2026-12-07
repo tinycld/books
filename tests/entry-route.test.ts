@@ -22,49 +22,49 @@ const entry = (
 
 describe('entryHref', () => {
     it('opens a transfer on the transfer screen', () => {
-        expect(entryHref(entry('transfer', 'manual'))).toBe('books/transfers/a')
+        expect(entryHref(entry('transfer', 'manual'))).toBe('transfers/a')
     })
 
     it("opens a transfer's void reversal and a journal entry on the entry screen", () => {
-        expect(entryHref(entry('transfer', 'void_reversal'))).toBe('books/entries/a')
-        expect(entryHref(entry('journal', 'manual'))).toBe('books/entries/a')
+        expect(entryHref(entry('transfer', 'void_reversal'))).toBe('entries/a')
+        expect(entryHref(entry('journal', 'manual'))).toBe('entries/a')
     })
 
     it("opens an invoice's entry on its invoice", () => {
-        expect(entryHref(entry('invoice', 'document', 'invc1'))).toBe('books/invoices/invc1')
+        expect(entryHref(entry('invoice', 'document', 'invc1'))).toBe('invoices/invc1')
     })
 
     it("opens an invoice's void reversal on the entry screen", () => {
-        expect(entryHref(entry('invoice', 'void_reversal'))).toBe('books/entries/a')
+        expect(entryHref(entry('invoice', 'void_reversal'))).toBe('entries/a')
     })
 
     it('opens a posted journal entry and a posted manual transfer by their number', () => {
-        expect(entryHref(entry('journal', 'manual', '', 12))).toBe('books/entries/12')
-        expect(entryHref(entry('transfer', 'manual', '', 7))).toBe('books/transfers/7')
+        expect(entryHref(entry('journal', 'manual', '', 12))).toBe('entries/12')
+        expect(entryHref(entry('transfer', 'manual', '', 7))).toBe('transfers/7')
     })
 
     it('opens a void or draft numbered entry by its id', () => {
-        expect(entryHref(entry('journal', 'manual', '', 12, 'void'))).toBe('books/entries/a')
-        expect(entryHref(entry('transfer', 'manual', '', 7, 'void'))).toBe('books/transfers/a')
-        expect(entryHref(entry('journal', 'manual', '', 12, 'draft'))).toBe('books/entries/a')
+        expect(entryHref(entry('journal', 'manual', '', 12, 'void'))).toBe('entries/a')
+        expect(entryHref(entry('transfer', 'manual', '', 7, 'void'))).toBe('transfers/a')
+        expect(entryHref(entry('journal', 'manual', '', 12, 'draft'))).toBe('entries/a')
     })
 
     it("opens a numbered void reversal by its id, as its number is its entry's", () => {
-        expect(entryHref(entry('journal', 'void_reversal', '', 12))).toBe('books/entries/a')
-        expect(entryHref(entry('invoice', 'void_reversal', '', 1005))).toBe('books/entries/a')
+        expect(entryHref(entry('journal', 'void_reversal', '', 12))).toBe('entries/a')
+        expect(entryHref(entry('invoice', 'void_reversal', '', 1005))).toBe('entries/a')
     })
 
     it('opens an entry of another doc type on the entry screen by its id', () => {
-        expect(entryHref(entry('inventory_adjustment', 'manual', '', 3))).toBe('books/entries/a')
+        expect(entryHref(entry('inventory_adjustment', 'manual', '', 3))).toBe('entries/a')
     })
 
     it("opens a posted document entry on its document by the entry's number", () => {
-        expect(entryHref(entry('invoice', 'document', 'invc1', 1005))).toBe('books/invoices/1005')
+        expect(entryHref(entry('invoice', 'document', 'invc1', 1005))).toBe('invoices/1005')
     })
 
     it("opens a void document entry on its document by the document's id", () => {
         expect(entryHref(entry('invoice', 'document', 'invc1', 1005, 'void'))).toBe(
-            'books/invoices/invc1'
+            'invoices/invc1'
         )
     })
 })
@@ -72,8 +72,8 @@ describe('entryHref', () => {
 describe('postedLineHref', () => {
     it('opens a reconcile line by its posted entry', () => {
         const line = { entry: 'e1', doc_type: 'journal' as const, origin: 'manual' as const }
-        expect(postedLineHref({ ...line, document: '', sequence: 4 })).toBe('books/entries/4')
-        expect(postedLineHref({ ...line, document: '', sequence: 0 })).toBe('books/entries/e1')
+        expect(postedLineHref({ ...line, document: '', sequence: 4 })).toBe('entries/4')
+        expect(postedLineHref({ ...line, document: '', sequence: 0 })).toBe('entries/e1')
         expect(
             postedLineHref({
                 entry: 'e2',
@@ -82,7 +82,7 @@ describe('postedLineHref', () => {
                 document: 'b1',
                 sequence: 31,
             })
-        ).toBe('books/bills/31')
+        ).toBe('bills/31')
     })
 })
 
@@ -98,7 +98,7 @@ describe('entry routes match server/entry_routes.json', () => {
         const routes = entryRoutesFile()
         expect(Object.keys(routes).length).toBeGreaterThan(0)
         for (const [docType, route] of Object.entries(routes)) {
-            expect(DOCUMENT_ROUTES.get(docType)).toBe(`books/${route}`)
+            expect(DOCUMENT_ROUTES.get(docType)).toBe(`${route}`)
             const documentEntry = {
                 id: 'e1',
                 doc_type: docType as BooksJournalEntries['doc_type'],
@@ -107,8 +107,8 @@ describe('entry routes match server/entry_routes.json', () => {
                 sequence: 0,
                 status: 'posted' as const,
             }
-            expect(entryHref(documentEntry)).toBe(`books/${route}/d1`)
-            expect(entryHref({ ...documentEntry, sequence: 9 })).toBe(`books/${route}/9`)
+            expect(entryHref(documentEntry)).toBe(`${route}/d1`)
+            expect(entryHref({ ...documentEntry, sequence: 9 })).toBe(`${route}/9`)
         }
     })
 
@@ -121,10 +121,10 @@ describe('entry routes match server/entry_routes.json', () => {
         expect(Object.keys(entryRoutesFile())).not.toContain('estimate')
         const unnumbered = { id: 'e1', document: '', sequence: 0, status: 'posted' as const }
         expect(entryHref({ ...unnumbered, doc_type: 'transfer', origin: 'manual' })).toBe(
-            'books/transfers/e1'
+            'transfers/e1'
         )
         expect(entryHref({ ...unnumbered, doc_type: 'journal', origin: 'manual' })).toBe(
-            'books/entries/e1'
+            'entries/e1'
         )
         const unrouted = {
             ...unnumbered,
@@ -132,28 +132,26 @@ describe('entry routes match server/entry_routes.json', () => {
             origin: 'document' as const,
             document: 'd1',
         }
-        expect(entryHref(unrouted)).toBe('books/entries/e1')
+        expect(entryHref(unrouted)).toBe('entries/e1')
     })
 })
 
 describe('entryEditHref', () => {
     it('edits a transfer in the transfer form', () => {
-        expect(entryEditHref(entry('transfer', 'manual'))).toBe('books/transfers/new?replaces=a')
+        expect(entryEditHref(entry('transfer', 'manual'))).toBe('transfers/new?replaces=a')
     })
 
     it('edits a journal entry in the entry form', () => {
-        expect(entryEditHref(entry('journal', 'manual'))).toBe('books/entries/new?replaces=a')
+        expect(entryEditHref(entry('journal', 'manual'))).toBe('entries/new?replaces=a')
     })
 
     it('edits an opening balance entry on the opening balances screen', () => {
-        expect(entryEditHref(entry('journal', 'opening_balance'))).toBe(
-            'books/opening-balances?edit=1'
-        )
+        expect(entryEditHref(entry('journal', 'opening_balance'))).toBe('opening-balances?edit=1')
     })
 
     it("edits an invoice's entry as a correction of its invoice", () => {
         expect(entryEditHref(entry('invoice', 'document', 'invc1'))).toBe(
-            'books/invoices/new?replaces=invc1'
+            'invoices/new?replaces=invc1'
         )
     })
 })
@@ -162,17 +160,17 @@ describe('entryEditHref', () => {
 // correction of it, and is never reversed by itself.
 describe('a sales receipt entry', () => {
     it('opens on its sales receipt', () => {
-        expect(entryHref(entry('sales_receipt', 'document', 'r1'))).toBe('books/sales-receipts/r1')
+        expect(entryHref(entry('sales_receipt', 'document', 'r1'))).toBe('sales-receipts/r1')
     })
 
     it('edits as a correction of its sales receipt', () => {
         expect(entryEditHref(entry('sales_receipt', 'document', 'r1'))).toBe(
-            'books/sales-receipts/new?replaces=r1'
+            'sales-receipts/new?replaces=r1'
         )
     })
 
     it('opens its void reversal as an entry', () => {
-        expect(entryHref(entry('sales_receipt', 'void_reversal'))).toBe('books/entries/a')
+        expect(entryHref(entry('sales_receipt', 'void_reversal'))).toBe('entries/a')
     })
 
     it('offers Open and Edit, and no Reverse', () => {
@@ -190,12 +188,12 @@ describe('a sales receipt entry', () => {
 // correction of it, and is never reversed by itself.
 describe('a credit memo entry', () => {
     it('opens on its credit memo', () => {
-        expect(entryHref(entry('credit_memo', 'document', 'm1'))).toBe('books/credit-memos/m1')
+        expect(entryHref(entry('credit_memo', 'document', 'm1'))).toBe('credit-memos/m1')
     })
 
     it('edits as a correction of its credit memo', () => {
         expect(entryEditHref(entry('credit_memo', 'document', 'm1'))).toBe(
-            'books/credit-memos/new?replaces=m1'
+            'credit-memos/new?replaces=m1'
         )
     })
 
@@ -214,15 +212,15 @@ describe('a credit memo entry', () => {
 // and is never reversed by itself.
 describe('a bill entry', () => {
     it('opens on its bill', () => {
-        expect(entryHref(entry('bill', 'document', 'b1'))).toBe('books/bills/b1')
+        expect(entryHref(entry('bill', 'document', 'b1'))).toBe('bills/b1')
     })
 
     it('edits as a correction of its bill', () => {
-        expect(entryEditHref(entry('bill', 'document', 'b1'))).toBe('books/bills/new?replaces=b1')
+        expect(entryEditHref(entry('bill', 'document', 'b1'))).toBe('bills/new?replaces=b1')
     })
 
     it('opens its void reversal as an entry', () => {
-        expect(entryHref(entry('bill', 'void_reversal'))).toBe('books/entries/a')
+        expect(entryHref(entry('bill', 'void_reversal'))).toBe('entries/a')
     })
 
     it('offers Open and Edit, and no Reverse', () => {
@@ -240,13 +238,11 @@ describe('a bill entry', () => {
 // edited as a correction of it.
 describe('an expense entry', () => {
     it('opens on its expense', () => {
-        expect(entryHref(entry('expense', 'document', 'e1'))).toBe('books/expenses/e1')
+        expect(entryHref(entry('expense', 'document', 'e1'))).toBe('expenses/e1')
     })
 
     it('edits as a correction of its expense', () => {
-        expect(entryEditHref(entry('expense', 'document', 'e1'))).toBe(
-            'books/expenses/new?replaces=e1'
-        )
+        expect(entryEditHref(entry('expense', 'document', 'e1'))).toBe('expenses/new?replaces=e1')
     })
 })
 
@@ -254,13 +250,11 @@ describe('an expense entry', () => {
 // edited as a correction of it.
 describe('a payment entry', () => {
     it('opens on its payment', () => {
-        expect(entryHref(entry('payment', 'document', 'p1'))).toBe('books/payments/p1')
+        expect(entryHref(entry('payment', 'document', 'p1'))).toBe('payments/p1')
     })
 
     it('edits as a correction of its payment', () => {
-        expect(entryEditHref(entry('payment', 'document', 'p1'))).toBe(
-            'books/payments/new?replaces=p1'
-        )
+        expect(entryEditHref(entry('payment', 'document', 'p1'))).toBe('payments/new?replaces=p1')
     })
 })
 
@@ -268,12 +262,12 @@ describe('a payment entry', () => {
 // edited as a correction of it, and is never reversed by itself.
 describe('a credit memo entry', () => {
     it('opens on its credit memo', () => {
-        expect(entryHref(entry('credit_memo', 'document', 'c1'))).toBe('books/credit-memos/c1')
+        expect(entryHref(entry('credit_memo', 'document', 'c1'))).toBe('credit-memos/c1')
     })
 
     it('edits as a correction of its credit memo', () => {
         expect(entryEditHref(entry('credit_memo', 'document', 'c1'))).toBe(
-            'books/credit-memos/new?replaces=c1'
+            'credit-memos/new?replaces=c1'
         )
     })
 
@@ -292,17 +286,17 @@ describe('a credit memo entry', () => {
 // as a correction of it, and is never reversed by itself.
 describe('a vendor credit entry', () => {
     it('opens on its vendor credit', () => {
-        expect(entryHref(entry('vendor_credit', 'document', 'v1'))).toBe('books/vendor-credits/v1')
+        expect(entryHref(entry('vendor_credit', 'document', 'v1'))).toBe('vendor-credits/v1')
     })
 
     it('edits as a correction of its vendor credit', () => {
         expect(entryEditHref(entry('vendor_credit', 'document', 'v1'))).toBe(
-            'books/vendor-credits/new?replaces=v1'
+            'vendor-credits/new?replaces=v1'
         )
     })
 
     it('opens its void reversal as an entry', () => {
-        expect(entryHref(entry('vendor_credit', 'void_reversal'))).toBe('books/entries/a')
+        expect(entryHref(entry('vendor_credit', 'void_reversal'))).toBe('entries/a')
     })
 
     it('offers Open and Edit, and no Reverse', () => {
@@ -320,11 +314,11 @@ describe('a vendor credit entry', () => {
 // as a correction of it, and is never reversed by itself.
 describe('a vendor refund entry', () => {
     it('opens on its vendor refund, edits as a correction of it, opens its void reversal as an entry, and offers no Reverse', () => {
-        expect(entryHref(entry('vendor_refund', 'document', 'r1'))).toBe('books/vendor-refunds/r1')
+        expect(entryHref(entry('vendor_refund', 'document', 'r1'))).toBe('vendor-refunds/r1')
         expect(entryEditHref(entry('vendor_refund', 'document', 'r1'))).toBe(
-            'books/vendor-refunds/new?replaces=r1'
+            'vendor-refunds/new?replaces=r1'
         )
-        expect(entryHref(entry('vendor_refund', 'void_reversal'))).toBe('books/entries/a')
+        expect(entryHref(entry('vendor_refund', 'void_reversal'))).toBe('entries/a')
         const actions = entryActions(
             { status: 'posted', origin: 'document', doc_type: 'vendor_refund', isReversed: false },
             { canWrite: true }
@@ -339,11 +333,9 @@ describe('a vendor refund entry', () => {
 // edited as a correction of it, and is never reversed by itself.
 describe('a refund receipt entry', () => {
     it('opens on its refund receipt, edits as a correction of it, and offers Open and Edit but no Reverse', () => {
-        expect(entryHref(entry('refund_receipt', 'document', 'r1'))).toBe(
-            'books/refund-receipts/r1'
-        )
+        expect(entryHref(entry('refund_receipt', 'document', 'r1'))).toBe('refund-receipts/r1')
         expect(entryEditHref(entry('refund_receipt', 'document', 'r1'))).toBe(
-            'books/refund-receipts/new?replaces=r1'
+            'refund-receipts/new?replaces=r1'
         )
         const actions = entryActions(
             { status: 'posted', origin: 'document', doc_type: 'refund_receipt', isReversed: false },
@@ -359,8 +351,8 @@ describe('a refund receipt entry', () => {
 // reversal opens as an entry.
 describe('a write-off entry', () => {
     it('opens on its write-off and opens its void reversal as an entry', () => {
-        expect(entryHref(entry('write_off', 'document', 'w1'))).toBe('books/write-offs/w1')
-        expect(entryHref(entry('write_off', 'void_reversal'))).toBe('books/entries/a')
+        expect(entryHref(entry('write_off', 'document', 'w1'))).toBe('write-offs/w1')
+        expect(entryHref(entry('write_off', 'void_reversal'))).toBe('entries/a')
     })
 })
 
@@ -369,11 +361,9 @@ describe('a write-off entry', () => {
 // itself.
 describe('a deposit entry', () => {
     it('opens on its deposit, edits as a correction of it, and offers Open and Edit but no Reverse', () => {
-        expect(entryHref(entry('deposit', 'document', 'd1'))).toBe('books/deposits/d1')
-        expect(entryEditHref(entry('deposit', 'document', 'd1'))).toBe(
-            'books/deposits/new?replaces=d1'
-        )
-        expect(entryHref(entry('deposit', 'void_reversal'))).toBe('books/entries/a')
+        expect(entryHref(entry('deposit', 'document', 'd1'))).toBe('deposits/d1')
+        expect(entryEditHref(entry('deposit', 'document', 'd1'))).toBe('deposits/new?replaces=d1')
+        expect(entryHref(entry('deposit', 'void_reversal'))).toBe('entries/a')
         const actions = entryActions(
             { status: 'posted', origin: 'document', doc_type: 'deposit', isReversed: false },
             { canWrite: true }
@@ -390,25 +380,25 @@ describe('a deposit entry', () => {
 describe('an inventory adjustment entry', () => {
     it('opens on its adjustment, and its void reversal as an entry', () => {
         expect(entryHref(entry('inventory_adjustment', 'document', 'iadj1'))).toBe(
-            'books/inventory-adjustments/iadj1'
+            'inventory-adjustments/iadj1'
         )
         expect(entryHref(entry('inventory_adjustment', 'document', 'iadj1', 5))).toBe(
-            'books/inventory-adjustments/5'
+            'inventory-adjustments/5'
         )
-        expect(entryHref(entry('inventory_adjustment', 'void_reversal'))).toBe('books/entries/a')
-        expect(DOCUMENT_ROUTES.get('inventory_adjustment')).toBe('books/inventory-adjustments')
+        expect(entryHref(entry('inventory_adjustment', 'void_reversal'))).toBe('entries/a')
+        expect(DOCUMENT_ROUTES.get('inventory_adjustment')).toBe('inventory-adjustments')
     })
 })
 
 // A bill payment's entry (pay-bills spec §4.2): it opens on its bill payment.
 describe('a bill payment entry', () => {
     it('opens on its bill payment', () => {
-        expect(entryHref(entry('bill_payment', 'document', 'bp1'))).toBe('books/bill-payments/bp1')
+        expect(entryHref(entry('bill_payment', 'document', 'bp1'))).toBe('bill-payments/bp1')
     })
 
     it('edits as a correction of its bill payment on Pay Bills', () => {
         expect(entryEditHref(entry('bill_payment', 'document', 'bp1'))).toBe(
-            'books/pay-bills?replaces=bp1'
+            'pay-bills?replaces=bp1'
         )
     })
 })

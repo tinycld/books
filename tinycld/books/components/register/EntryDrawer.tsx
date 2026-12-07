@@ -1,4 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { useRecord } from '@tinycld/core/lib/use-record'
@@ -13,6 +12,7 @@ import {
 import { router } from 'expo-router'
 import { X } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { entryHref } from '../../lib/entry-route'
 import { amountText } from '../../lib/money'
 import { lineStatusTone } from '../../lib/reconcile-status'
@@ -192,7 +192,7 @@ function EntryFields({
 }
 
 function OpenEntryLink({ detail, onClose }: { detail: EntryDetail | null; onClose: () => void }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const entryId = useRegisterStore(s => s.selected?.entryId)
     if (!entryId) return null
     const href = entryHref({
@@ -209,7 +209,7 @@ function OpenEntryLink({ detail, onClose }: { detail: EntryDetail | null; onClos
             accessibilityRole="link"
             onPress={() => {
                 onClose()
-                router.push(orgHref(href))
+                router.push(bookHref(href))
             }}
             style={{ minHeight: 44, justifyContent: 'center' }}
         >

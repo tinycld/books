@@ -1,7 +1,6 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import {
     type ScopeOwner,
@@ -19,6 +18,7 @@ import { router } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
 import { useCallback, useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useEmailStatus } from '../../hooks/useEmailStatus'
 import { usePdfDownload } from '../../hooks/usePdfDownload'
@@ -63,14 +63,14 @@ type StatementView = StatementSnapshot
 
 // The customer's Statements tab, or the Customers list when the customer is not known.
 function useStatementsTabHref() {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     return useCallback(
         (customerId: string | null) => {
-            if (customerId === null) return orgHref(CUSTOMERS_PATH)
+            if (customerId === null) return bookHref(CUSTOMERS_PATH)
             const route = customerStatementsRoute(customerId)
-            return orgHref(route.path, route.params)
+            return bookHref(route.path, route.params)
         },
-        [orgHref]
+        [bookHref]
     )
 }
 
@@ -133,11 +133,11 @@ function BackLink({ onPress }: { onPress: () => void }) {
 }
 
 function CustomerLink({ view }: { view: StatementView }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (view.customer === null) return null
     const { id, display_name } = view.customer
     const route = customerPath(id)
-    const open = () => router.push(orgHref(route.path, route.params))
+    const open = () => router.push(bookHref(route.path, route.params))
     return (
         <Pressable
             testID="statement-customer"
@@ -426,7 +426,7 @@ function StatementBody({ id, scopeOwner }: { id: string; scopeOwner: ScopeOwner 
 }
 
 /**
- * One statement at `books/statements/<id>` (statements spec §3.8): the customer's link,
+ * One statement at `statements/<id>` (statements spec §3.8): the customer's link,
  * "Statement <number>", the type and period, the sent line and the server's PDF page, with
  * Send… (S), Download PDF (D) and More → Delete for a writer and Download PDF for a reader.
  * Back (Esc) returns to the screen below. A statement that does not exist or that the user

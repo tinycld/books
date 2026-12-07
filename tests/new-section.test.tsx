@@ -11,7 +11,7 @@ import { useBooksUIStore } from '../tinycld/books/stores/books-ui-store'
 import { byTestId } from './accounts-test-rows'
 import { idsWith, renderSidebar, SidebarProviders, seedSidebar } from './sidebar-harness'
 
-const url = vi.hoisted(() => ({ pathname: '/a/books/entries' }))
+const url = vi.hoisted(() => ({ pathname: '/a/books/fixture-books/entries' }))
 
 vi.mock('@tinycld/core/lib/use-url', () => ({
     useUrl: () => ({ pathname: url.pathname, params: {}, href: url.pathname }),
@@ -33,7 +33,7 @@ beforeEach(() => {
     useBooksUIStore.setState({ isNewOpen: false, isNewFirst: false })
     useWorkspaceStore.setState({ isDrawerOpen: false })
     useWindowSizeStore.setState(DESKTOP)
-    url.pathname = '/a/books/entries'
+    url.pathname = '/a/books/fixture-books/entries'
     vi.mocked(router.push).mockClear()
 })
 
@@ -106,7 +106,7 @@ describe('New section', () => {
         fireEvent.click(order)
 
         expect(vi.mocked(router.push).mock.calls.map(call => call[0])).toEqual([
-            '/a/books/purchase-orders/new',
+            '/a/books/fixture-books/purchase-orders/new',
         ])
     })
 
@@ -142,7 +142,7 @@ describe('New section', () => {
         fireEvent.click(adjustment)
 
         expect(vi.mocked(router.push).mock.calls.map(call => call[0])).toEqual([
-            '/a/books/inventory-adjustments/new',
+            '/a/books/fixture-books/inventory-adjustments/new',
         ])
     })
 
@@ -157,7 +157,7 @@ describe('New section', () => {
         fireEvent.click(byTestId(container, 'books-sidebar-new-sales-receipt') as HTMLElement)
 
         expect(vi.mocked(router.push).mock.calls.map(call => call[0])).toEqual([
-            '/a/books/sales-receipts/new',
+            '/a/books/fixture-books/sales-receipts/new',
         ])
     })
 
@@ -274,7 +274,7 @@ describe('NewFab', () => {
         const view = renderFab()
         await waitFor(() => expect(fab()).not.toBeNull())
 
-        url.pathname = '/a/books/invoices/new'
+        url.pathname = '/a/books/fixture-books/invoices/new'
         view.rerender(<NewFab />)
 
         await waitFor(() => expect(fab()).toBeNull())

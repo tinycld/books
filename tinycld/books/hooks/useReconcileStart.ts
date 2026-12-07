@@ -1,6 +1,5 @@
 import { extractValidationErrors, handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useForm, zodResolver } from '@tinycld/core/ui/form'
 import { router } from 'expo-router'
@@ -22,6 +21,7 @@ import { todayIso } from '../lib/register-range'
 import { useReconcileStore } from '../stores/reconcile-store'
 import type { BooksReconciliations } from '../types'
 import { requireBookId, useBookId } from './useBook'
+import { useBookHref } from './useBookHref'
 import type { ReconcileAccountRowData } from './useReconcileAccounts'
 
 const LOG_CONTEXT = 'books.reconcile'
@@ -126,7 +126,7 @@ export function useReconcileStart(
 ) {
     const [reconciliationsCollection] = useStore('books_reconciliations')
     const bookId = useBookId()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const isStarting = useReconcileStore(s => s.isStarting)
     const lastDate = last?.statement_date ?? ''
     // The form draws at once; the statement file's values arrive later (or never: a read
@@ -153,7 +153,7 @@ export function useReconcileStart(
         },
         onSuccess: (_data, { id }) => {
             useReconcileStore.getState().closeStart()
-            router.push(orgHref(`books/reconcile/${id}`))
+            router.push(bookHref(`reconcile/${id}`))
         },
         onError: showRefusal,
         onSettled: () => useReconcileStore.getState().setStarting(false),

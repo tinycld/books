@@ -1,5 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
-import { useUrl } from '@tinycld/core/lib/use-url'
 import { router } from 'expo-router'
 import type { LucideIcon } from 'lucide-react-native'
 import { BOOKS_REPORT_BASE, BOOKS_REPORT_ROUTE } from '../lib/books-report-route'
@@ -7,6 +5,7 @@ import { newActionSidebarLabel } from '../lib/new-actions'
 import { activeNewActionId, availableOnly, isActivePath, SIDEBAR_ENTRIES } from '../lib/shell-nav'
 import { filterTerms, matchesTerms } from '../lib/sidebar-filter'
 import { useBooksUIStore } from '../stores/books-ui-store'
+import { useBookHref, useBookPathname } from './useBookHref'
 import { useBooksReportList } from './useBooksReportList'
 import { useNewMenu } from './useNewMenu'
 
@@ -27,8 +26,8 @@ export interface FilterRow {
 // are left out: each one opens a row that is in this list already.
 export function useSidebarFilterRows() {
     const query = useBooksUIStore(s => s.filter)
-    const orgHref = useOrgHref()
-    const { pathname } = useUrl()
+    const bookHref = useBookHref()
+    const pathname = useBookPathname()
     const { columns, open } = useNewMenu()
     const list = useBooksReportList()
     const terms = filterTerms(query)
@@ -40,7 +39,7 @@ export function useSidebarFilterRows() {
         icon: entry.icon,
         isActive: activeNewId === undefined && isActivePath(pathname, entry),
         testID: `books-sidebar-match-nav-${entry.id}`,
-        onPress: () => router.navigate(orgHref(entry.href, entry.params)),
+        onPress: () => router.navigate(bookHref(entry.href, entry.params)),
     }))
     const newRows: FilterRow[] = columns
         .flatMap(column => column.actions)
@@ -56,9 +55,9 @@ export function useSidebarFilterRows() {
         key: `report-${report.id}`,
         label: report.title,
         tag: 'Report',
-        isActive: pathname.endsWith(`/${BOOKS_REPORT_BASE}/${report.id}`),
+        isActive: pathname === `/${BOOKS_REPORT_BASE}/${report.id}`,
         testID: `books-sidebar-match-report-${report.id}`,
-        onPress: () => router.navigate(orgHref(BOOKS_REPORT_ROUTE, { id: report.id })),
+        onPress: () => router.navigate(bookHref(BOOKS_REPORT_ROUTE, { id: report.id })),
     }))
 
     const rows = [...navRows, ...newRows, ...reportRows].filter(row =>

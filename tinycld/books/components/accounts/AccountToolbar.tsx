@@ -1,5 +1,4 @@
 import { choiceA11y, pressedA11y } from '@tinycld/core/lib/a11y-state'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { PlainInput } from '@tinycld/core/ui/PlainInput'
@@ -8,6 +7,7 @@ import { router } from 'expo-router'
 import { Search } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import type { useAccountTree } from '../../hooks/useAccountTree'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { AccountGroup } from '../../lib/account-types'
 import { BatchActions } from './BatchActions'
 
@@ -165,13 +165,13 @@ function ToggleAllButton({ tree }: { tree: Tree }) {
 }
 
 function ImportLink({ isVisible }: { isVisible: boolean }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (!isVisible) return null
     return (
         <Pressable
             testID="account-import-link"
             accessibilityRole="link"
-            onPress={() => router.push(orgHref('books/accounts/import'))}
+            onPress={() => router.push(bookHref('accounts/import'))}
             className="items-center justify-center rounded-md border border-border bg-background px-3"
             style={{ minHeight: 32 }}
         >
@@ -181,12 +181,12 @@ function ImportLink({ isVisible }: { isVisible: boolean }) {
 }
 
 function OpeningBalancesLink() {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     return (
         <Pressable
             testID="account-opening-balances-link"
             accessibilityRole="link"
-            onPress={() => router.push(orgHref('books/opening-balances'))}
+            onPress={() => router.push(bookHref('opening-balances'))}
             className="items-center justify-center rounded-md border border-border bg-background px-3"
             style={{ minHeight: 32 }}
         >

@@ -1,5 +1,5 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
+import { useBookHref } from './useBookHref'
 import { usePopToScreenBelow } from './useStackScreens'
 
 const ENTRIES_ROUTE = 'entries/index'
@@ -12,10 +12,10 @@ const ENTRIES_ROUTE = 'entries/index'
  * useBackToChart pattern).
  */
 export function useBackToJournalEntries() {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const popToEntries = usePopToScreenBelow(ENTRIES_ROUTE)
     return () => {
         if (popToEntries()) return
-        router.replace(orgHref('books/entries'))
+        router.replace(bookHref('entries'))
     }
 }

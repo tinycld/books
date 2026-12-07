@@ -2,7 +2,7 @@ import { type ReportPanelProps, usePanelTitle } from '@tinycld/core/reports/hook
 import { BookScope } from '../book/BookScope'
 import { HistoryEmpty, RecordHistory } from './RecordHistory'
 
-// A path that is not books/history/<collection>/<id> names no record: the empty state,
+// A path that is not the Books history/<collection>/<id> names no record: the empty state,
 // under a header that still says what the panel is.
 function MalformedPath() {
     usePanelTitle('Record history')
@@ -11,7 +11,8 @@ function MalformedPath() {
 
 /**
  * A record's history in core's side panel beside a report (manifest `reportPanels`,
- * core D5). Core passes the row's `open` after `books/history/`: `[collection, id]`.
+ * core D5). Core passes the row's `open` after the Books history prefix:
+ * `[collection, id]`.
  */
 export default function RecordHistoryPanel({ segments }: ReportPanelProps) {
     if (segments.length !== 2) return <MalformedPath />

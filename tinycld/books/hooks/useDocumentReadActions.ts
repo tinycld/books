@@ -1,5 +1,4 @@
 import { useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { formatHint } from '@tinycld/core/lib/shortcuts'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { router } from 'expo-router'
@@ -43,6 +42,7 @@ import { useApplyCreditStore } from '../stores/apply-credit-store'
 import { useDocumentSendStore } from '../stores/document-send-store'
 import { useWriteOffStore } from '../stores/write-off-store'
 import type { DocumentRecord } from './document-data'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useCopyDocumentLink } from './useCopyDocumentLink'
 import { useCopyToBill } from './useCopyToBill'
@@ -275,7 +275,7 @@ export function useDocumentReadActions(
     depositRead: DepositRead
 ) {
     const { doc } = documentKind
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const openFromReadView = useOpenFromReadView(record.id)
     const openInPlace = useOpenInPlaceOfReadView()
     // Every kind voids through the write the lists share.
@@ -309,12 +309,12 @@ export function useDocumentReadActions(
     // Delete (an order's More row): the confirm dialog, the hold of the record while the
     // delete runs, and All purchases after it (the record is gone; spec §3.6). A push, so the
     // browser's back reaches the deleted order's route, which says it does not exist.
-    const listHref = orgHref(purchaseTabOf('all').path)
+    const listHref = bookHref(purchaseTabOf('all').path)
     const deletion = useDocumentDelete(doc, record.id, () => router.push(listHref))
     const editsOwnRecord = EDITS_OWN_RECORD[doc.lifecycle]
     useScreenHoldRelease(editsOwnRecord ? record.id : undefined)
     // An order's form is its own route with `?edit=1` (spec §3.2), in the read view's place.
-    const editOrder = () => router.replace(orgHref(documentEditPath(doc, documentKey(record))))
+    const editOrder = () => router.replace(bookHref(documentEditPath(doc, documentKey(record))))
     // The same query key as the invoice's read frame, so one request serves both.
     const unappliedCredits = useUnappliedCreditMemos(creditCustomerOf(record, canWrite))
     const hasUnappliedCredit = unappliedCredits.credits.length > 0
@@ -341,16 +341,14 @@ export function useDocumentReadActions(
         // form opens with the credit's vendor and the credit ticked.
         record_refund: () =>
             router.push(
-                orgHref(`books/vendor-refunds/new?vendor=${vendorIdOf(record)}&credit=${record.id}`)
+                bookHref(`vendor-refunds/new?vendor=${vendorIdOf(record)}&credit=${record.id}`)
             ),
         // Pushed, so Back returns to the bill (pay-bills spec §2): Pay bills opens with the
         // bill paid in full and its vendor filtered.
-        pay_bill: () => router.push(orgHref(`books/pay-bills?bill=${record.id}`)),
+        pay_bill: () => router.push(bookHref(`pay-bills?bill=${record.id}`)),
         // Pushed, so Back returns to the invoice (receive-payment spec §2).
         receive_payment: () =>
-            router.push(
-                orgHref(`books/payments/new?customer=${record.customer}&invoice=${record.id}`)
-            ),
+            router.push(bookHref(`payments/new?customer=${record.customer}&invoice=${record.id}`)),
         // The invoice's customer link on the clipboard, with a toast (email-share spec §3.5).
         link: copyLink.copy,
         // A posted document's Edit opens its correction; an order's opens its own form.
@@ -365,18 +363,18 @@ export function useDocumentReadActions(
         copy: () => openFromReadView(documentNewHref(doc, { copy: record.id })),
         // Pushed, so the memo's link goes back to the invoice below it (useOpenDocument).
         credit_memo: () =>
-            router.push(orgHref(documentNewHref(CREDIT_MEMO_KIND, { invoice: record.id }))),
+            router.push(bookHref(documentNewHref(CREDIT_MEMO_KIND, { invoice: record.id }))),
         // The write-off dialog over this read view (write-off spec §3.2).
         write_off: () => openWriteOff(record.id, owner),
         // Pushed, so Back returns to the sales receipt or the credit memo (refund receipt
         // spec §3.11, §3.12).
         refund: () =>
             router.push(
-                orgHref(documentNewHref(REFUND_RECEIPT_KIND, { sales_receipt: record.id }))
+                bookHref(documentNewHref(REFUND_RECEIPT_KIND, { sales_receipt: record.id }))
             ),
         refund_credit: () =>
-            router.push(orgHref(documentNewHref(REFUND_RECEIPT_KIND, { credit_memo: record.id }))),
-        entry: () => openInPlace(`books/entries/${record.entry}`),
+            router.push(bookHref(documentNewHref(REFUND_RECEIPT_KIND, { credit_memo: record.id }))),
+        entry: () => openInPlace(`entries/${record.entry}`),
         // Back to the invoice's screen when it is below; else pushed, so Back returns to
         // the estimate.
         invoice: openInvoice,

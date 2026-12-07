@@ -8,7 +8,7 @@ import { listLayoutFor } from '../../../lib/detail-surface'
 import { PRODUCT_DETAIL_SCREENS, PRODUCTS_PATH } from '../../../lib/product-route'
 
 /**
- * The Products and services list — `/a/books/products` — and the product open over or
+ * The Products and services list — `products` — and the product open over or
  * beside it.
  *
  * The list renders here, once, so its query, scroll position and search text stay

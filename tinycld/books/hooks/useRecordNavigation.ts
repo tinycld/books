@@ -1,6 +1,6 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { type UrlParams, urlFromState, useUrl } from '@tinycld/core/lib/use-url'
 import { router, useNavigation, useNavigationContainerRef } from 'expo-router'
+import { bookRelativePath } from '../lib/book-routes'
 import {
     navigationModeFor,
     newRecordPath,
@@ -10,6 +10,7 @@ import {
     recordPath,
 } from '../lib/record-route'
 import { useRecordIdForKey } from '../stores/route-key-store'
+import { useBookHref, useBookPathname } from './useBookHref'
 
 const NO_CARRIED_PARAMS: readonly string[] = []
 
@@ -34,14 +35,15 @@ export function useRecordNavigation(
     keyOf: (id: string) => string = id => id,
     carried: readonly string[] = NO_CARRIED_PARAMS
 ) {
-    const orgHref = useOrgHref()
-    const { pathname, params } = useUrl()
+    const bookHref = useBookHref()
+    const pathname = useBookPathname()
+    const { params } = useUrl()
     const current = openRecordFromPath(listPath, pathname)
     const mode = navigationModeFor(current)
     const kept = carriedParams(params, carried)
 
     const go = (route: RecordRoute) => {
-        const href = orgHref(route.path, { ...kept, ...route.params })
+        const href = bookHref(route.path, { ...kept, ...route.params })
         if (mode === 'replace') router.replace(href)
         else router.push(href)
     }
@@ -63,7 +65,7 @@ export function useRecordNavigation(
         },
         openNew: (params?: Record<string, string>) => go(newRecordPath(listPath, params)),
         // Dismisses to the list even after a deep link with no history to go back through.
-        leave: () => router.dismissTo(orgHref(listPath, kept)),
+        leave: () => router.dismissTo(bookHref(listPath, kept)),
     }
 }
 
@@ -78,7 +80,8 @@ export function useIsShowingRecord(listPath: string) {
     const container = useNavigationContainerRef()
     return (id: string) => {
         if (!container.isReady() || !navigation.isFocused()) return false
-        const open = openRecordFromPath(listPath, urlFromState(container.getRootState()).pathname)
+        const shown = bookRelativePath(urlFromState(container.getRootState()).pathname)
+        const open = openRecordFromPath(listPath, shown)
         return open.kind === 'id' && open.id === id
     }
 }
@@ -93,14 +96,15 @@ export function useIsShowingNewRecord(listPath: string) {
     const container = useNavigationContainerRef()
     return () => {
         if (!container.isReady() || !navigation.isFocused()) return false
-        const open = openRecordFromPath(listPath, urlFromState(container.getRootState()).pathname)
+        const shown = bookRelativePath(urlFromState(container.getRootState()).pathname)
+        const open = openRecordFromPath(listPath, shown)
         return open.kind === 'new'
     }
 }
 
 // The record the URL opens under `listPath`; `openId` is its id, or '' when none or new.
 export function useOpenRecord(listPath: string) {
-    const { pathname } = useUrl()
+    const pathname = useBookPathname()
     const open = openRecordFromPath(listPath, pathname)
     const { key, screenName } = recordKeyFromPath(listPath, pathname)
     // Live, so the list marks the open record once its route read the id behind the key.

@@ -70,7 +70,7 @@ function useCorrectionFormKept(state: DepositScreenState, original: string): Dep
  * correction edits: `?replaces` of a new form, or the `replaces` of a stored correction
  * draft (a correction whose post was refused after its draft was written). Returns which
  * surface to show (depositScreenState), the correction's `replaces` ('' for none) and one
- * Retry over every failed read (merged recoveries). `id` is null at `books/deposits/new`.
+ * Retry over every failed read (merged recoveries). `id` is null at `deposits/new`.
  * While the save store holds a deposit (`holding !== null`), a post's optimistic status
  * keeps the form.
  */

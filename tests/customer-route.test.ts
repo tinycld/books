@@ -9,45 +9,45 @@ import {
 
 describe('customer routes', () => {
     it('CUSTOMERS_PATH is the list route', () => {
-        expect(CUSTOMERS_PATH).toBe('books/customers')
+        expect(CUSTOMERS_PATH).toBe('customers')
     })
 
     it('customerPath names the [id] route with the id param', () => {
         expect(customerPath('abc')).toEqual({
-            path: 'books/customers/[id]',
+            path: 'customers/[id]',
             params: { id: 'abc' },
         })
     })
 
     it('newCustomerPath has no params without a parent', () => {
         const route = newCustomerPath()
-        expect(route.path).toBe('books/customers/new')
+        expect(route.path).toBe('customers/new')
         expect(route.params).toBeUndefined()
     })
 
     it('newCustomerPath carries the parent param when given', () => {
         expect(newCustomerPath('p1')).toEqual({
-            path: 'books/customers/new',
+            path: 'customers/new',
             params: { parent: 'p1' },
         })
     })
 })
 
 describe('openCustomerFromPath', () => {
-    it.each(['/a/books/customers', '/a/books/customers/'])('is none on the list path %s', path => {
+    it.each(['/customers', '/customers/'])('is none on the list path %s', path => {
         expect(openCustomerFromPath(path)).toEqual({ kind: 'none' })
     })
 
     it('is new on the new path', () => {
-        expect(openCustomerFromPath('/a/books/customers/new')).toEqual({ kind: 'new' })
+        expect(openCustomerFromPath('/customers/new')).toEqual({ kind: 'new' })
     })
 
     it('is the id on a customer path', () => {
-        expect(openCustomerFromPath('/a/books/customers/abc')).toEqual({ kind: 'id', id: 'abc' })
+        expect(openCustomerFromPath('/customers/abc')).toEqual({ kind: 'id', id: 'abc' })
     })
 
     it('is none on a path outside customers', () => {
-        expect(openCustomerFromPath('/a/books/accounts/abc')).toEqual({ kind: 'none' })
+        expect(openCustomerFromPath('/accounts/abc')).toEqual({ kind: 'none' })
     })
 })
 

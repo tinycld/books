@@ -22,21 +22,21 @@ describe('history route', () => {
         ])
         const collection = Object.fromEntries(Object.entries(DOCUMENT_COLLECTIONS)).refund_receipt
         expect(historyHref(collection ?? '', 'rfrp1001every01')).toBe(
-            'books/history/books_refund_receipts/rfrp1001every01'
+            'history/books_refund_receipts/rfrp1001every01'
         )
     })
 
     it('a history item of a refund receipt and of one of its lines opens books/refund-receipts/<id>', () => {
         const refund = 'rfrp1001every01'
         expect(auditRecordHref('books_refund_receipts', refund, { id: refund })).toBe(
-            `books/refund-receipts/${refund}`
+            `refund-receipts/${refund}`
         )
         // A line's audit rows carry parent_type books_refund_receipts and parent_id the
         // refund id; the history item opens through that parent.
         // A line reaches the client already filed under its parent (the server's audit view files it; Go tests cover that), so this is the record call again, not coverage of a client line route.
         const line = { parent_type: 'books_refund_receipts', parent_id: refund }
         expect(auditRecordHref(line.parent_type, line.parent_id, { id: line.parent_id })).toBe(
-            `books/refund-receipts/${refund}`
+            `refund-receipts/${refund}`
         )
     })
 
@@ -48,7 +48,7 @@ describe('history route', () => {
         ])
         const collection = Object.fromEntries(Object.entries(DOCUMENT_COLLECTIONS)).write_off
         expect(historyHref(collection ?? '', 'wofx1001delta01')).toBe(
-            'books/history/books_write_offs/wofx1001delta01'
+            'history/books_write_offs/wofx1001delta01'
         )
     })
 
@@ -57,7 +57,7 @@ describe('history route', () => {
         expect(Object.entries(DOCUMENT_COLLECTIONS)).toContainEqual(['deposit', 'books_deposits'])
         const collection = Object.fromEntries(Object.entries(DOCUMENT_COLLECTIONS)).deposit
         expect(historyHref(collection ?? '', 'dpst1001frida01')).toBe(
-            'books/history/books_deposits/dpst1001frida01'
+            'history/books_deposits/dpst1001frida01'
         )
     })
 
@@ -72,19 +72,19 @@ describe('history route', () => {
             Object.entries(DOCUMENT_COLLECTIONS)
         ).inventory_adjustment
         expect(historyHref(collection ?? '', 'iadjposted00012')).toBe(
-            'books/history/books_inventory_adjustments/iadjposted00012'
+            'history/books_inventory_adjustments/iadjposted00012'
         )
         expect(
             auditRecordHref('books_inventory_adjustments', 'iadjposted00012', {
                 id: 'iadjposted00012',
             })
-        ).toBe('books/inventory-adjustments/iadjposted00012')
+        ).toBe('inventory-adjustments/iadjposted00012')
     })
 
     it('opens the history screen of a vendor refund', () => {
         const collection = Object.fromEntries(Object.entries(DOCUMENT_COLLECTIONS)).vendor_refund
         expect(historyHref(collection ?? '', 'vrfd1001cascf01')).toBe(
-            'books/history/books_vendor_refunds/vrfd1001cascf01'
+            'history/books_vendor_refunds/vrfd1001cascf01'
         )
     })
 })

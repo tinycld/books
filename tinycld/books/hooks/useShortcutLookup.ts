@@ -1,10 +1,10 @@
 import { inArray } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import type { ShortcutRowsInput } from '../lib/shortcut-rows'
 import type { Shortcut } from '../lib/sidebar-shortcuts'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useBooksReports } from './useBooksReports'
 
@@ -43,7 +43,7 @@ export type ShortcutAccount = Pick<
  * gives an empty list for its kind, so the rows of the other kinds stay.
  */
 export function useShortcutLookup(shortcuts: readonly Shortcut[]) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const { canWrite } = useBooksAccess()
     const reports = useBooksReports()
     const accountIds = shortcuts
@@ -56,7 +56,7 @@ export function useShortcutLookup(shortcuts: readonly Shortcut[]) {
         canWrite,
         reports: reports.reports,
         accounts: accountsFailed ? [] : (accountsQuery.data ?? []),
-        orgHref,
+        orgHref: bookHref,
     }
     const recovery = mergeRecoveries([
         reports.recovery,

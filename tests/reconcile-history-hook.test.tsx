@@ -13,6 +13,7 @@ import {
     onDemandStore,
     seedBooks,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
     const { useStoreStub } = await import('./accounts-form-harness')
@@ -57,11 +58,14 @@ describe('useReconcileHistory: a row that leaves under the account filter', () =
 
     it('goes straight to empty-filtered, never loading, and keeps the account label', async () => {
         const states: string[] = []
-        const { result } = renderHook(() => {
-            const model = useReconcileHistory()
-            states.push(model.state)
-            return model
-        })
+        const { result } = renderHook(
+            () => {
+                const model = useReconcileHistory()
+                states.push(model.state)
+                return model
+            },
+            { wrapper: InTestBook }
+        )
 
         await waitFor(() => expect(result.current.state).toBe('rows'))
         expect(result.current.filterLabel).toBe(ACCOUNT_LABEL)

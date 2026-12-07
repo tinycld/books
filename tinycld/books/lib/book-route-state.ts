@@ -39,7 +39,7 @@ export function landingState<B extends RouteBook>(read: BooksRead<B>): LandingSt
 }
 
 // What screens/[bookSlug] shows for the URL's first segment. A route name in that place
-// (an old `/a/books/invoices/…` link) is a legacy link to the landing book.
+// (an old link with `invoices/…` right after the Books prefix) is a legacy link to the landing book.
 export function resolveBookRoute<B extends RouteBook>(
     input: BooksRead<B> & { slug: string; href: string }
 ): BookRouteState<RouteBook> {

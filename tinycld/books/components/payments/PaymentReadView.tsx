@@ -1,8 +1,8 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import type { ScopeOwner } from '@tinycld/core/lib/shortcuts'
 import { router } from 'expo-router'
 import type { ComponentType } from 'react'
 import { ScrollView, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useDepositOf } from '../../hooks/useDepositOf'
 import type { PaymentRecordHeader, PaymentRecordView } from '../../hooks/usePaymentRecord'
 import { paymentText } from '../../lib/deposit-accounts'
@@ -122,7 +122,7 @@ export function PaymentReadView({
     collection,
     ReadBar,
 }: PaymentReadViewProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const { texts, testId, ids } = flow
     const paymentLine = paymentText({
         method: payment.payment_method,
@@ -130,7 +130,7 @@ export function PaymentReadView({
         depositLabel: accountLabel,
         verb: texts.paymentVerb,
     })
-    const openParty = () => router.push(orgHref(`${flow.partyRoute}/${payment.party}`))
+    const openParty = () => router.push(bookHref(`${flow.partyRoute}/${payment.party}`))
     const posted = stampOf('Posted', payment.postedByName, payment.posted_at)
     const voided = stampOf('Voided', payment.voidedByName, payment.voided_at)
     const title = texts.readTitle(payment.number)

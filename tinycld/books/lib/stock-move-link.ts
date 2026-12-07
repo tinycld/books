@@ -28,15 +28,15 @@ export function moveTransactionText(
     return move.document_number ? `${word} ${move.document_number}` : word
 }
 
-// `books/bills`: the route base of the source's document screen (the `routeBase` that
+// `bills`: the route base of the source's document screen (the `routeBase` that
 // useOpenDocument reads); null for a collection no document screen shows.
 export function stockSourceRouteBase(source: string): string | null {
     const screen = SCREENS.get(source)
     if (!screen) return null
-    return `books/${screen.replace(/\/\[id\]$/, '')}`
+    return screen.replace(/\/\[id\]$/, '')
 }
 
-// `books/bills/<id>`, without the org prefix; null for a collection no document screen shows.
+// `bills/<id>`, book-relative; null for a collection no document screen shows.
 export function stockSourcePath(source: string, document: string): string | null {
     const routeBase = stockSourceRouteBase(source)
     if (!routeBase || !document) return null

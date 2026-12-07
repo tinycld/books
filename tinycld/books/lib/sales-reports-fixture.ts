@@ -25,6 +25,7 @@ import type {
     BooksSalesReceiptLines,
     BooksSalesReceipts,
 } from '../types'
+import { slugLessPath } from './book-routes'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
 import { INVOICE_PRODUCTS } from './invoice-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
@@ -269,9 +270,9 @@ const KIND_LABELS: Record<SalesDocumentKind, string> = {
 
 // The read view each kind opens (server/entry_routes.json).
 const KIND_ROUTES: Record<SalesDocumentKind, string> = {
-    invoice: 'books/invoices',
-    sales_receipt: 'books/sales-receipts',
-    credit_memo: 'books/credit-memos',
+    invoice: slugLessPath('invoices'),
+    sales_receipt: slugLessPath('sales-receipts'),
+    credit_memo: slugLessPath('credit-memos'),
 }
 
 // A credit memo's lines are stored positive; the source's `sign` makes them count

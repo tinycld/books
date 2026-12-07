@@ -10,6 +10,7 @@ import type {
     ResultRow,
     RunResult,
 } from '@tinycld/core/reports/lib/types'
+import { slugLessPath } from './book-routes'
 import { VENDORS, type VendorFixtureRecord } from './vendor-form-fixture'
 
 // "Today" for the reference captures: the As of param's default.
@@ -162,7 +163,7 @@ const bill = (n: number, date: string, description: string, cents: number): Line
     doc: `Bill ${n}`,
     description,
     net: cents,
-    open: `books/bills/vbbill0000${pad(n)}`,
+    open: slugLessPath(`bills/vbbill0000${pad(n)}`),
 })
 
 const billPayment = (n: number, date: string, description: string, paid: number): Line => ({
@@ -171,7 +172,7 @@ const billPayment = (n: number, date: string, description: string, paid: number)
     doc: `Bill payment ${n}`,
     description,
     net: -paid,
-    open: `books/bill-payments/vbpayment0${pad(n)}`,
+    open: slugLessPath(`bill-payments/vbpayment0${pad(n)}`),
 })
 
 const vendorCredit = (n: number, date: string, description: string, cents: number): Line => ({
@@ -180,7 +181,7 @@ const vendorCredit = (n: number, date: string, description: string, cents: numbe
     doc: `Vendor credit ${n}`,
     description,
     net: -cents,
-    open: `books/vendor-credits/vbcredit00${pad(n)}`,
+    open: slugLessPath(`vendor-credits/vbcredit00${pad(n)}`),
 })
 
 const vendorRefund = (n: number, date: string, description: string, cents: number): Line => ({
@@ -189,7 +190,7 @@ const vendorRefund = (n: number, date: string, description: string, cents: numbe
     doc: `Vendor refund ${n}`,
     description,
     net: cents,
-    open: `books/vendor-refunds/vbrefund00${pad(n)}`,
+    open: slugLessPath(`vendor-refunds/vbrefund00${pad(n)}`),
 })
 
 const journal = (n: number, date: string, description: string, net: number): Line => ({
@@ -198,7 +199,7 @@ const journal = (n: number, date: string, description: string, net: number): Lin
     doc: `Journal entry JE-${n}`,
     description,
     net,
-    open: `books/entries/vbentry000${pad(n)}`,
+    open: slugLessPath(`entries/vbentry000${pad(n)}`),
 })
 
 // Posted Accounts payable lines per vendor, in date order then posting order. The edges

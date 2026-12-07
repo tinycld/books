@@ -53,7 +53,7 @@ export type DocumentParty = {
     // The built-in that holds the party's address snapshot, and its label.
     addressField: 'bill_to' | 'mailing_address'
     addressLabel: string
-    // The "Edit <party>" link, and the party's own routes without the org prefix.
+    // The "Edit <party>" link, and the party's own routes, book-relative.
     editLabel: string
     routeBase: string
     // The search params of the edit link: the party's page opens on its Details tab,
@@ -70,7 +70,7 @@ export const DOCUMENT_PARTIES: Record<DocumentPartyKey, DocumentParty> = {
         addressField: 'bill_to',
         addressLabel: 'Bill to',
         editLabel: 'Edit customer',
-        routeBase: 'books/customers',
+        routeBase: 'customers',
         editParams: { tab: 'details' },
         inactiveText: '%s is inactive. Choose an active customer.',
     },
@@ -80,7 +80,7 @@ export const DOCUMENT_PARTIES: Record<DocumentPartyKey, DocumentParty> = {
         addressField: 'mailing_address',
         addressLabel: 'Mailing address',
         editLabel: 'Edit vendor',
-        routeBase: 'books/vendors',
+        routeBase: 'vendors',
         editParams: { tab: 'details' },
         inactiveText: '%s is inactive. Choose an active vendor.',
     },
@@ -146,7 +146,7 @@ export type SalesDocumentKind = {
     hostKey: string
     // Every test id of the shared layer is `${testId}-<suffix>`.
     testId: string
-    // The kind's routes without the org prefix: `<routeBase>/new`, `<routeBase>/<id>`.
+    // The kind's routes, book-relative: `<routeBase>/new`, `<routeBase>/<id>`.
     routeBase: string
     // "Invoice": the read view's title ("Invoice 1004"), the void dialog's words.
     noun: string
@@ -188,7 +188,7 @@ export const INVOICE_KIND: SalesDocumentKind = {
     lifecycle: 'posting',
     hostKey: 'books:invoice',
     testId: 'invoice',
-    routeBase: 'books/invoices',
+    routeBase: 'invoices',
     noun: 'Invoice',
     thisNoun: 'This invoice',
     draftTitle: 'Draft invoice',
@@ -215,7 +215,7 @@ export const SALES_RECEIPT_KIND: SalesDocumentKind = {
     lifecycle: 'posting',
     hostKey: 'books:sales_receipt',
     testId: 'sales-receipt',
-    routeBase: 'books/sales-receipts',
+    routeBase: 'sales-receipts',
     noun: 'Sales receipt',
     thisNoun: 'This sales receipt',
     draftTitle: 'Draft sales receipt',
@@ -246,7 +246,7 @@ export const CREDIT_MEMO_KIND: SalesDocumentKind & { messages: typeof CREDIT_MEM
     lifecycle: 'posting',
     hostKey: 'books:credit_memo',
     testId: 'credit-memo',
-    routeBase: 'books/credit-memos',
+    routeBase: 'credit-memos',
     noun: 'Credit memo',
     thisNoun: 'This credit memo',
     draftTitle: 'Draft credit memo',
@@ -279,7 +279,7 @@ export const REFUND_RECEIPT_KIND: SalesDocumentKind & {
     lifecycle: 'posting',
     hostKey: 'books:refund_receipt',
     testId: 'refund-receipt',
-    routeBase: 'books/refund-receipts',
+    routeBase: 'refund-receipts',
     noun: 'Refund receipt',
     thisNoun: 'This refund receipt',
     draftTitle: 'Draft refund receipt',
@@ -309,7 +309,7 @@ export const ESTIMATE_KIND: SalesDocumentKind & { messages: typeof ESTIMATE_MESS
     lifecycle: 'quote',
     hostKey: 'books:estimate',
     testId: 'estimate',
-    routeBase: 'books/estimates',
+    routeBase: 'estimates',
     noun: 'Estimate',
     thisNoun: 'This estimate',
     // Never shown: a quote has no draft, and a stored estimate's title is "Estimate <n>".
@@ -344,7 +344,7 @@ export const BILL_KIND: SalesDocumentKind & { messages: typeof BILL_MESSAGES } =
     lifecycle: 'posting',
     hostKey: 'books:bill',
     testId: 'bill',
-    routeBase: 'books/bills',
+    routeBase: 'bills',
     noun: 'Bill',
     thisNoun: 'This bill',
     draftTitle: 'Draft bill',
@@ -399,7 +399,7 @@ export const PURCHASE_ORDER_KIND: SalesDocumentKind & {
     lifecycle: 'order',
     hostKey: PURCHASE_ORDER_HOST_KEY,
     testId: 'purchase-order',
-    routeBase: 'books/purchase-orders',
+    routeBase: 'purchase-orders',
     noun: 'Purchase order',
     thisNoun: 'This purchase order',
     // Never shown: an order has no draft, and a stored order's title is "Purchase order <n>".
@@ -439,7 +439,7 @@ export const EXPENSE_KIND: SalesDocumentKind & { messages: typeof EXPENSE_MESSAG
     lifecycle: 'posting',
     hostKey: 'books:expense',
     testId: 'expense',
-    routeBase: 'books/expenses',
+    routeBase: 'expenses',
     noun: 'Expense',
     thisNoun: 'This expense',
     draftTitle: 'Draft expense',
@@ -485,7 +485,7 @@ export const VENDOR_CREDIT_KIND: SalesDocumentKind & {
     lifecycle: 'posting',
     hostKey: 'books:vendor_credit',
     testId: 'vendor-credit',
-    routeBase: 'books/vendor-credits',
+    routeBase: 'vendor-credits',
     noun: 'Vendor credit',
     thisNoun: 'This vendor credit',
     draftTitle: 'Draft vendor credit',

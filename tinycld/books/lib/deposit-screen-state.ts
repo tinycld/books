@@ -25,7 +25,7 @@ export type DepositScreenInput = {
     // One of those reads failed.
     isError: boolean
     canWrite: boolean
-    // The route is `books/deposits/new`.
+    // The route is `deposits/new`.
     isNew: boolean
     // The deposit's status at an id; null when no row has the id (or at `new`).
     status: DepositStatus | null

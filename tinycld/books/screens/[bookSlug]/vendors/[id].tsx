@@ -10,7 +10,7 @@ import { useVendorFormStore } from '../../../stores/vendor-form-store'
 import type { BooksVendors } from '../../../types'
 
 /**
- * One vendor's page — `/a/books/vendors/<code>`, an id opens it too — over the list, or
+ * One vendor's page — `vendors/<code>`, an id opens it too — over the list, or
  * beside a column of its names on a very wide window.
  */
 export default function VendorRoute() {

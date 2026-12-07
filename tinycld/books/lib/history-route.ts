@@ -2,7 +2,7 @@ import type { SalesDocKey } from './sales-document-kinds'
 
 // The Books app path of a record's history screen (screens/history/[collection]/[id].tsx).
 export function historyHref(collection: string, id: string): string {
-    return `books/history/${collection}/${id}`
+    return `history/${collection}/${id}`
 }
 
 // The collection each document kind is stored in, which its history is read by. The one

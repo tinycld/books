@@ -1,8 +1,8 @@
 import { rowFocusStyle } from '@tinycld/core/components/focusable-row'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Link } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../../hooks/useBookHref'
 import type { ReviewRowData, ReviewTabModel } from '../../../hooks/useReviewTab'
 import { addedText } from '../../../lib/bank-categorize'
 import { inBooksText } from '../../../lib/bank-match'
@@ -67,8 +67,8 @@ type LinkedEntry = NonNullable<MatchLine['entry']>
 // The one matched Books transaction as a real link (entryHref), so the web gets an href.
 // The link is its own Pressable, so pressing it does not open the drawer.
 function InBooksLink({ txnId, entry, text }: { txnId: string; entry: LinkedEntry; text: string }) {
-    const orgHref = useOrgHref()
-    const href = orgHref(entryHref(entry))
+    const bookHref = useBookHref()
+    const href = bookHref(entryHref(entry))
     return (
         <Link href={href} asChild>
             <Pressable

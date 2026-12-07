@@ -1,5 +1,5 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useInvoicesWidget } from '../../hooks/useInvoicesWidget'
 import { useShippedReportHref } from '../../hooks/useShippedReportHref'
 import { dashboardAmount, dashboardTone, type InvoicesModel } from '../../lib/dashboard-figures'
@@ -47,9 +47,9 @@ function DepositLine({
     tone: Tone
     canWrite: boolean
 }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (cents === 0) return null
-    const href = canWrite ? orgHref('books/deposits/new') : null
+    const href = canWrite ? bookHref('deposits/new') : null
     const tone = toneOf(cents)
     const text = money(cents)
     return (
@@ -146,9 +146,9 @@ function InvoicesFigures({ model, money, tone, canWrite }: BodyProps) {
 }
 
 function InvoicesBody({ model, money, tone, canWrite }: BodyProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (model.isEmpty) {
-        const createHref = orgHref('books/invoices/new')
+        const createHref = bookHref('invoices/new')
         return (
             <WidgetEmpty
                 widget="invoices"
@@ -163,9 +163,9 @@ function InvoicesBody({ model, money, tone, canWrite }: BodyProps) {
 }
 
 function InvoicesLinks() {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const agingHref = useShippedReportHref(AR_AGING_SHIPPED_KEY)
-    const invoicesHref = orgHref('books/invoices')
+    const invoicesHref = bookHref('invoices')
     return (
         <LinksRow>
             <TextLink testID="dashboard-invoices-view" label="View invoices" href={invoicesHref} />

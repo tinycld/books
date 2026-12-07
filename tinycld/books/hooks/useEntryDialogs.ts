@@ -1,8 +1,8 @@
 import { errorToString } from '@tinycld/core/lib/errors'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
 import type { ReverseValues } from '../lib/entry-schema'
+import { useBookHref } from './useBookHref'
 import { useEntryActions } from './useEntryActions'
 
 interface EntryDialogOptions {
@@ -17,7 +17,7 @@ interface EntryDialogOptions {
 // the list. The caller keeps the open state above anything that unmounts on an optimistic
 // rollback, so a refusal stays visible in its dialog.
 export function useEntryDialogs(entryId: string, { navigation, onClose }: EntryDialogOptions) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const { reverse, voidEntry, deleteDraft, isReversing, isVoiding, isPending } =
         useEntryActions(entryId)
     const [voidError, setVoidError] = useState<string | null>(null)
@@ -41,7 +41,7 @@ export function useEntryDialogs(entryId: string, { navigation, onClose }: EntryD
         const stillLive = isLive.current
         onClose()
         if (!stillLive) return
-        router[navigation](orgHref(`books/entries/${id}`))
+        router[navigation](bookHref(`entries/${id}`))
     }
 
     const confirmVoid = async () => {

@@ -74,7 +74,7 @@ describe('AccountsScreenView', () => {
     it('shows the back link All lists that goes to books/lists', () => {
         const { getByText } = renderView()
         fireEvent.click(getByText('All lists'))
-        expect(router.push).toHaveBeenCalledWith('/a/books/lists')
+        expect(router.push).toHaveBeenCalledWith('/a/books/fixture-books/lists')
     })
 
     it('shows the title Chart of Accounts', () => {

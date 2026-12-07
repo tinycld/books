@@ -93,7 +93,7 @@ function useStaleDraft(input: {
  * while its post voids the original (`correcting`). Returns which surface to show
  * (adjustmentScreenState), the source with its mode, the stale state of a draft's form, and
  * one Retry over every failed read (merged recoveries). `id` is null at
- * `books/inventory-adjustments/new`.
+ * `inventory-adjustments/new`.
  */
 export function useAdjustmentScreen(id: string | null, query: AdjustmentScreenQuery = {}) {
     const access = useBooksAccess()

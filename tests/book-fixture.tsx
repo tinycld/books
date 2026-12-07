@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { render } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
 import { BookProvider, type CurrentBook } from '../tinycld/books/hooks/useBook'
 import { FIXTURE_BOOK } from '../tinycld/books/lib/fixture-book'
 
@@ -14,4 +15,9 @@ export const TEST_BOOK: CurrentBook = {
 
 export function InTestBook({ children }: { children: ReactNode }) {
     return <BookProvider book={TEST_BOOK}>{children}</BookProvider>
+}
+
+// A Books component rendered in the test book, for a test that needs no other wrapper.
+export function renderInBook(ui: ReactElement) {
+    return render(ui, { wrapper: InTestBook })
 }

@@ -7,7 +7,7 @@ import {
     recordPath,
 } from './record-route'
 
-export const VENDORS_PATH = 'books/vendors'
+export const VENDORS_PATH = 'vendors'
 
 export function vendorPath(id: string): RecordRoute {
     return recordPath(VENDORS_PATH, id)

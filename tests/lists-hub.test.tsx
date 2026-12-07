@@ -14,6 +14,7 @@ import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { ListEntry } from '../tinycld/books/lib/shell-nav'
 import type { BooksSettings } from '../tinycld/books/types'
 import { seedBooks, settingsStore } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
     const { useStoreStub } = await import('./accounts-form-harness')
@@ -23,7 +24,11 @@ vi.mock('@tinycld/core/lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } 
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 const SETTINGS_ID = 'bookssettings01'
 
@@ -69,7 +74,7 @@ const hidden: ListEntry = {
     id: 'hidden',
     label: 'Hidden list',
     description: 'Not built yet',
-    href: 'books/hidden',
+    href: 'hidden',
     available: false,
 }
 
@@ -87,7 +92,7 @@ describe('useListsHub', () => {
     it('describes the Products and services card as what you sell and buy, stock and bins', () => {
         const { result } = renderHook(() => useListsHub(), { wrapper })
         const products = result.current.cards.find(card => card.id === 'products')
-        expect(products?.href).toBe('books/products')
+        expect(products?.href).toBe('products')
         expect(products?.description).toBe('What you sell and buy, stock and bins')
     })
 
@@ -165,7 +170,7 @@ describe('SetupCard', () => {
         vi.mocked(router.push).mockClear()
         render(<SetupCard isVisible />, { wrapper })
         fireEvent.click(screen.getByText('Finish setting up Books'))
-        expect(router.push).toHaveBeenCalledWith('/a/books/setup')
+        expect(router.push).toHaveBeenCalledWith('/a/books/fixture-books/setup')
     })
 })
 
@@ -188,6 +193,6 @@ describe('ListsHub', () => {
     it('navigates to the entry href when a card is pressed', () => {
         render(<ListsHub entries={LIST_ENTRIES_FIXTURE} />, { wrapper })
         fireEvent.click(screen.getByText('Accounts'))
-        expect(router.push).toHaveBeenCalledWith('/a/books/accounts')
+        expect(router.push).toHaveBeenCalledWith('/a/books/fixture-books/accounts')
     })
 })

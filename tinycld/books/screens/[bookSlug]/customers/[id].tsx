@@ -10,7 +10,7 @@ import { useDeletingRecord } from '../../../stores/record-form-store'
 import type { BooksCustomers } from '../../../types'
 
 /**
- * One customer's page — `/a/books/customers/<code>`, an id opens it too — over the list,
+ * One customer's page — `customers/<code>`, an id opens it too — over the list,
  * or beside a column of its names on a very wide window.
  */
 export default function CustomerRoute() {

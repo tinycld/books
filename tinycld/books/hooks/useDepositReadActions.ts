@@ -1,4 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { formatHint } from '@tinycld/core/lib/shortcuts'
 import { useServerActionState, useWritesAvailable } from '@tinycld/core/lib/use-writes-available'
@@ -7,6 +6,7 @@ import { type DepositReadAction, depositReadActions } from '../lib/deposit-read-
 import { DEPOSIT_READ_DESCRIPTIONS, DEPOSIT_READ_KEYS } from '../lib/deposit-shortcuts'
 import { DEPOSIT_MESSAGES } from '../lib/deposit-texts'
 import type { BooksDeposits } from '../types'
+import { useBookHref } from './useBookHref'
 import type { DocumentReadItem } from './useDocumentReadActions'
 import { useOpenFromReadView } from './useOpenFromReadView'
 import { useVoidDialogState } from './useVoidPayment'
@@ -18,7 +18,7 @@ export type DepositReadRecord = Pick<BooksDeposits, 'id' | 'status' | 'number' |
  * spec §3.8), and its Void dialog. A writer on a posted deposit gets Edit (E), Void (V)
  * and View journal entry (J); a writer on a void deposit and a reader get View journal
  * entry only. Edit replaces the read view with the correction form
- * (`books/deposits/new?replaces=<id>`, useOpenFromReadView). Void writes
+ * (`deposits/new?replaces=<id>`, useOpenFromReadView). Void writes
  * `status: 'void'` on the deposit (the server posts the reversing entry and releases the
  * items); a deposit has no list kind, so the write is its own and not useVoidPayment's.
  * Void waits for the server and for writes to be available; Edit and View journal entry
@@ -27,7 +27,7 @@ export type DepositReadRecord = Pick<BooksDeposits, 'id' | 'status' | 'number' |
  * deposit under it, so a refusal stays in the dialog.
  */
 export function useDepositReadActions(deposit: DepositReadRecord, canWrite: boolean) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const openFromReadView = useOpenFromReadView(deposit.id)
     const [depositsCollection] = useStore('books_deposits')
     const voidDialogState = useVoidDialogState(id =>
@@ -40,9 +40,9 @@ export function useDepositReadActions(deposit: DepositReadRecord, canWrite: bool
     const writesAvailable = useWritesAvailable().available
     const offered = depositReadActions(deposit.status, canWrite, deposit.entry !== '', true)
     const run: Record<DepositReadAction, () => void> = {
-        edit: () => openFromReadView(`books/deposits/new?replaces=${deposit.id}`),
+        edit: () => openFromReadView(`deposits/new?replaces=${deposit.id}`),
         void: voidDialogState.open,
-        entry: () => router.push(orgHref(`books/entries/${deposit.entry}`)),
+        entry: () => router.push(bookHref(`entries/${deposit.entry}`)),
     }
     const disabledOf = (action: DepositReadAction) =>
         action === 'void' ? voidState.isDisabled : isVoiding

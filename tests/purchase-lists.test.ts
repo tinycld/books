@@ -50,7 +50,7 @@ const EXPECTED_TABS = [
     {
         key: 'all',
         label: 'All purchases',
-        path: 'books/purchases',
+        path: 'purchases',
         kinds: [
             'bill',
             'purchase_order',
@@ -67,7 +67,7 @@ const EXPECTED_TABS = [
     {
         key: 'bills',
         label: 'Bills',
-        path: 'books/bills',
+        path: 'bills',
         kinds: ['bill'],
         columns: ['date', 'number', 'vendor', 'due', 'balance', 'total', 'status'],
         chips: chips('All', 'Open', 'Overdue', 'Paid', 'Draft', 'Void'),
@@ -77,7 +77,7 @@ const EXPECTED_TABS = [
     {
         key: 'purchase-orders',
         label: 'Purchase orders',
-        path: 'books/purchase-orders',
+        path: 'purchase-orders',
         kinds: ['purchase_order'],
         columns: ['date', 'number', 'vendor', 'open', 'total', 'status'],
         chips: chips('All', 'Open', 'Closed'),
@@ -89,7 +89,7 @@ const EXPECTED_TABS = [
     {
         key: 'expenses',
         label: 'Expenses',
-        path: 'books/expenses',
+        path: 'expenses',
         kinds: ['expense'],
         columns: ['date', 'number', 'vendor', 'category', 'total', 'status'],
         chips: chips('All', 'Paid', 'Draft', 'Void'),
@@ -99,7 +99,7 @@ const EXPECTED_TABS = [
     {
         key: 'bill-payments',
         label: 'Bill payments',
-        path: 'books/bill-payments',
+        path: 'bill-payments',
         kinds: ['bill_payment'],
         columns: ['date', 'number', 'vendor', 'reference', 'amount', 'status'],
         chips: chips('All', 'Paid', 'Void'),
@@ -109,7 +109,7 @@ const EXPECTED_TABS = [
     {
         key: 'vendor-credits',
         label: 'Vendor credits',
-        path: 'books/vendor-credits',
+        path: 'vendor-credits',
         kinds: ['vendor_credit'],
         columns: ['date', 'number', 'vendor', 'balance', 'total', 'status'],
         chips: chips('All', 'Unapplied', 'Closed', 'Draft', 'Void'),
@@ -119,7 +119,7 @@ const EXPECTED_TABS = [
     {
         key: 'vendor-refunds',
         label: 'Vendor refunds',
-        path: 'books/vendor-refunds',
+        path: 'vendor-refunds',
         kinds: ['vendor_refund'],
         columns: ['date', 'number', 'vendor', 'reference', 'amount', 'status'],
         chips: chips('All', 'Received', 'Draft', 'Void'),
@@ -134,22 +134,22 @@ const EXPECTED_NEW_ITEMS = [
     {
         kind: 'purchase_order',
         label: 'New purchase order',
-        href: 'books/purchase-orders/new',
+        href: 'purchase-orders/new',
         idSuffix: 'purchase-order',
     },
-    { kind: 'bill', label: 'New bill', href: 'books/bills/new', idSuffix: 'bill' },
-    { kind: 'bill_payment', label: 'Pay bills', href: 'books/pay-bills', idSuffix: 'pay-bills' },
-    { kind: 'expense', label: 'New expense', href: 'books/expenses/new', idSuffix: 'expense' },
+    { kind: 'bill', label: 'New bill', href: 'bills/new', idSuffix: 'bill' },
+    { kind: 'bill_payment', label: 'Pay bills', href: 'pay-bills', idSuffix: 'pay-bills' },
+    { kind: 'expense', label: 'New expense', href: 'expenses/new', idSuffix: 'expense' },
     {
         kind: 'vendor_credit',
         label: 'New vendor credit',
-        href: 'books/vendor-credits/new',
+        href: 'vendor-credits/new',
         idSuffix: 'vendor-credit',
     },
     {
         kind: 'vendor_refund',
         label: 'New vendor refund',
-        href: 'books/vendor-refunds/new',
+        href: 'vendor-refunds/new',
         idSuffix: 'vendor-refund',
     },
 ] as const
@@ -287,17 +287,17 @@ describe('kindLabel', () => {
 describe('listDocumentHref', () => {
     const ID = 'doc000000000001'
     it.each([
-        ['bill', `books/bills/${ID}`],
-        ['purchase_order', `books/purchase-orders/${ID}`],
-        ['expense', `books/expenses/${ID}`],
-        ['bill_payment', `books/bill-payments/${ID}`],
-        ['vendor_credit', `books/vendor-credits/${ID}`],
-        ['vendor_refund', `books/vendor-refunds/${ID}`],
-        ['invoice', `books/invoices/${ID}`],
-        ['estimate', `books/estimates/${ID}`],
-        ['sales_receipt', `books/sales-receipts/${ID}`],
-        ['payment', `books/payments/${ID}`],
-        ['credit_memo', `books/credit-memos/${ID}`],
+        ['bill', `bills/${ID}`],
+        ['purchase_order', `purchase-orders/${ID}`],
+        ['expense', `expenses/${ID}`],
+        ['bill_payment', `bill-payments/${ID}`],
+        ['vendor_credit', `vendor-credits/${ID}`],
+        ['vendor_refund', `vendor-refunds/${ID}`],
+        ['invoice', `invoices/${ID}`],
+        ['estimate', `estimates/${ID}`],
+        ['sales_receipt', `sales-receipts/${ID}`],
+        ['payment', `payments/${ID}`],
+        ['credit_memo', `credit-memos/${ID}`],
     ] as const)('opens a %s at %s', (kind: ListKind, href) => {
         expect(listDocumentHref(kind, ID)).toBe(href)
     })

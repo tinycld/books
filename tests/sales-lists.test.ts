@@ -16,7 +16,7 @@ const EXPECTED_TABS = [
     {
         key: 'all',
         label: 'All sales',
-        path: 'books/sales',
+        path: 'sales',
         kinds: ['invoice', 'estimate', 'sales_receipt', 'payment', 'credit_memo', 'refund_receipt'],
         newLabel: 'New',
         columns: ['date', 'type', 'number', 'customer', 'memo', 'amount', 'status'],
@@ -26,7 +26,7 @@ const EXPECTED_TABS = [
     {
         key: 'invoices',
         label: 'Invoices',
-        path: 'books/invoices',
+        path: 'invoices',
         kinds: ['invoice'],
         newLabel: 'New invoice',
         columns: ['date', 'number', 'customer', 'due', 'balance', 'total', 'status'],
@@ -37,7 +37,7 @@ const EXPECTED_TABS = [
     {
         key: 'estimates',
         label: 'Estimates',
-        path: 'books/estimates',
+        path: 'estimates',
         kinds: ['estimate'],
         newLabel: 'New estimate',
         columns: ['date', 'number', 'customer', 'expires', 'total', 'status'],
@@ -47,7 +47,7 @@ const EXPECTED_TABS = [
     {
         key: 'sales-receipts',
         label: 'Sales receipts',
-        path: 'books/sales-receipts',
+        path: 'sales-receipts',
         kinds: ['sales_receipt'],
         newLabel: 'New sales receipt',
         columns: ['date', 'number', 'customer', 'memo', 'total', 'status'],
@@ -57,7 +57,7 @@ const EXPECTED_TABS = [
     {
         key: 'payments',
         label: 'Payments',
-        path: 'books/payments',
+        path: 'payments',
         kinds: ['payment'],
         newLabel: 'Receive payment',
         columns: ['date', 'number', 'customer', 'reference', 'total', 'status'],
@@ -67,7 +67,7 @@ const EXPECTED_TABS = [
     {
         key: 'credit-memos',
         label: 'Credit memos',
-        path: 'books/credit-memos',
+        path: 'credit-memos',
         kinds: ['credit_memo'],
         newLabel: 'New credit memo',
         columns: ['date', 'number', 'customer', 'balance', 'total', 'status'],
@@ -80,7 +80,7 @@ const EXPECTED_TABS = [
     {
         key: 'refund-receipts',
         label: 'Refund receipts',
-        path: 'books/refund-receipts',
+        path: 'refund-receipts',
         kinds: ['refund_receipt'],
         newLabel: 'New refund receipt',
         columns: ['date', 'number', 'customer', 'memo', 'total', 'status'],
@@ -154,7 +154,7 @@ describe('SALES_NEW_ITEMS', () => {
             takesCustomer: true,
         })
         expect(SALES_NEW_ITEMS.map(item => String(item.kind))).not.toContain('statement')
-        expect(SALES_NEW_ITEMS.map(item => item.href)).not.toContain('books/statements/new')
+        expect(SALES_NEW_ITEMS.map(item => item.href)).not.toContain('statements/new')
     })
 
     it('are the six sales kinds of the takesCustomer entries of NEW_ACTIONS with the New labels', () => {
@@ -163,15 +163,15 @@ describe('SALES_NEW_ITEMS', () => {
         )
         expect(SALES_NEW_ITEMS.map(item => item.href)).toEqual(actions.map(a => a.href))
         expect(SALES_NEW_ITEMS).toEqual([
-            { kind: 'invoice', label: 'New invoice', href: 'books/invoices/new' },
-            { kind: 'estimate', label: 'New estimate', href: 'books/estimates/new' },
-            { kind: 'sales_receipt', label: 'New sales receipt', href: 'books/sales-receipts/new' },
-            { kind: 'payment', label: 'Receive payment', href: 'books/payments/new' },
-            { kind: 'credit_memo', label: 'New credit memo', href: 'books/credit-memos/new' },
+            { kind: 'invoice', label: 'New invoice', href: 'invoices/new' },
+            { kind: 'estimate', label: 'New estimate', href: 'estimates/new' },
+            { kind: 'sales_receipt', label: 'New sales receipt', href: 'sales-receipts/new' },
+            { kind: 'payment', label: 'Receive payment', href: 'payments/new' },
+            { kind: 'credit_memo', label: 'New credit memo', href: 'credit-memos/new' },
             {
                 kind: 'refund_receipt',
                 label: 'New refund receipt',
-                href: 'books/refund-receipts/new',
+                href: 'refund-receipts/new',
             },
         ])
     })
@@ -185,7 +185,7 @@ describe('the write-off kind on the Sales lists', () => {
 
     it('no New action names write_off', () => {
         expect(SALES_NEW_ITEMS.map(item => item.kind)).not.toContain('write_off')
-        expect(SALES_TABS.map(tab => tab.newHref)).not.toContain('books/write-offs/new')
+        expect(SALES_TABS.map(tab => tab.newHref)).not.toContain('write-offs/new')
     })
 
     it('Invoices has the chip written-off directly after paid', () => {

@@ -147,8 +147,8 @@ export function useStoredCodeKey(collectionName: CodedCollectionName): (id: stri
     }
 }
 
-// The id of the entry an entry route's key names (`books/entries/<n>` for a journal
-// entry, `books/transfers/<n>` for a manual transfer), or undefined while it is read. The
+// The id of the entry an entry route's key names (`entries/<n>` for a journal
+// entry, `transfers/<n>` for a manual transfer), or undefined while it is read. The
 // number names the posted entry of the doc type; a void reversal shares its entry's number.
 export function useEntryRouteId(
     docType: keyof typeof ENTRY_SCREENS,

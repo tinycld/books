@@ -1,8 +1,8 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useClockTick } from '../../hooks/useClockTick'
 import type { ReadyEntryDetail } from '../../hooks/useEntryDetail'
@@ -81,8 +81,8 @@ const LINK_STYLE = { minHeight: 44, justifyContent: 'center' } as const
 
 // Replace, not push: a stacked screen stays mounted under the new one, so two entries would share one page.
 function EntryLink({ id, text, href }: { id: string; text: string; href: string }) {
-    const orgHref = useOrgHref()
-    const open = () => router.replace(orgHref(href))
+    const bookHref = useBookHref()
+    const open = () => router.replace(bookHref(href))
     return (
         <Pressable testID={id} accessibilityRole="link" onPress={open} style={LINK_STYLE}>
             <Text className="text-sm text-primary">{text}</Text>
@@ -95,7 +95,7 @@ type LinkedEntry = Parameters<typeof entryHref>[0]
 // A linked entry opens where its own row would (an invoice's entry opens the invoice);
 // until its row loads, it opens as an entry.
 function linkedHref(id: string, record: LinkedEntry | undefined): string {
-    return record ? entryHref(record) : `books/entries/${id}`
+    return record ? entryHref(record) : `entries/${id}`
 }
 
 function LinkRows({ detail }: { detail: ReadyEntryDetail }) {

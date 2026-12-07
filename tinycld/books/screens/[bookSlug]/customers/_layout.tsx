@@ -6,7 +6,7 @@ import { CUSTOMER_DETAIL_SCREENS, CUSTOMERS_PATH } from '../../../lib/customer-r
 import { listLayoutFor } from '../../../lib/detail-surface'
 
 /**
- * The Customers list — `/a/books/customers` — and the customer open over or beside it.
+ * The Customers list — `customers` — and the customer open over or beside it.
  *
  * The list renders here, once, so its query, scroll position and search text stay
  * while customers open and close in the child stack. The open customer is read from

@@ -67,12 +67,12 @@ describe('the empty state’s buttons', () => {
             {
                 testId: 'apply-credit-new-invoice',
                 label: 'New invoice',
-                href: 'books/invoices/new?customer=cust00000000001',
+                href: 'invoices/new?customer=cust00000000001',
             },
             {
                 testId: 'apply-credit-refund-credit',
                 label: 'Refund credit',
-                href: 'books/refund-receipts/new?credit_memo=credit000000001',
+                href: 'refund-receipts/new?credit_memo=credit000000001',
             },
         ])
     })
@@ -82,12 +82,12 @@ describe('the empty state’s buttons', () => {
             {
                 testId: 'apply-credit-new-bill',
                 label: 'New bill',
-                href: 'books/bills/new?vendor=cust00000000001',
+                href: 'bills/new?vendor=cust00000000001',
             },
             {
                 testId: 'apply-credit-record-refund',
                 label: 'Record refund',
-                href: 'books/vendor-refunds/new?vendor=cust00000000001&credit=credit000000001',
+                href: 'vendor-refunds/new?vendor=cust00000000001&credit=credit000000001',
             },
         ])
     })

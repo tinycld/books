@@ -3,7 +3,7 @@ import { useOpenDocument } from '../../hooks/useOpenDocument'
 import { inDepositText } from '../../lib/deposit'
 import { TextLink } from '../payments/read-view-parts'
 
-const DEPOSIT_ROUTE = { routeBase: 'books/deposits' }
+const DEPOSIT_ROUTE = { routeBase: 'deposits' }
 
 interface InDepositNoticeProps {
     // The posted deposit that holds the document (hooks/useDepositOf); nothing shows without one.

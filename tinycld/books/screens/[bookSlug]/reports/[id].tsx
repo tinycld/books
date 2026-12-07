@@ -3,7 +3,9 @@ import { ReportScreen } from '@tinycld/core/reports/screens/ReportScreen'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Text, View } from 'react-native'
+import { useBook } from '../../../hooks/useBook'
 import { useBooksReportState } from '../../../hooks/useBooksReportState'
+import { bookPath } from '../../../lib/book-routes'
 import { BOOKS_REPORT_BASE } from '../../../lib/books-report-route'
 
 // A report of another package was opened on the Books route (a hand-written link). It is
@@ -30,7 +32,7 @@ function NotBooksReport({ reportId }: { reportId: string }) {
 
 /**
  * A Books report, in core's report view, on a Books route: the Books sidebar stays, and the
- * view's drill, Back and Save as links stay under `books/reports`.
+ * view's drill, Back and Save as links stay under the book's `reports`.
  *
  * Edit runs core's report builder on this same route (`?edit=1`), and the builder keeps its
  * unsaved input in component state. So the view is drawn for every state but one: a loaded
@@ -38,7 +40,8 @@ function NotBooksReport({ reportId }: { reportId: string }) {
  */
 export default function BooksReportRoute() {
     const { id } = useLocalSearchParams<{ id: string }>()
+    const { slug } = useBook()
     const state = useBooksReportState(id)
     if (state === 'foreign') return <NotBooksReport reportId={id} />
-    return <ReportScreen reportId={id} basePath={BOOKS_REPORT_BASE} />
+    return <ReportScreen reportId={id} basePath={bookPath(slug, BOOKS_REPORT_BASE)} />
 }

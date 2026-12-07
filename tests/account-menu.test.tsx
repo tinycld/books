@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { fireEvent, renderHook, screen } from '@testing-library/react'
 import { OverlayProvider } from '@tinycld/core/ui/overlay'
 import { describe, expect, it, vi } from 'vitest'
 import { AccountCard } from '../tinycld/books/components/accounts/AccountCard'
@@ -21,6 +21,7 @@ import {
 } from '../tinycld/books/lib/account-tree'
 import { byTestId, fixtureRows } from './accounts-test-rows'
 import { menuHandlers } from './accounts-view-props'
+import { renderInBook } from './book-fixture'
 
 // Assumed test ids: `account-menu-<id>` (row menu trigger), `account-select-<id>`
 // (row checkbox) and `account-batch-actions` (Batch actions trigger).
@@ -39,7 +40,7 @@ function rowFor(id: string) {
 
 function renderMenu(id = ROW_ID) {
     const menu = menuHandlers()
-    const view = render(
+    const view = renderInBook(
         <OverlayProvider>
             <AccountRowMenu row={rowFor(id)} menu={menu} isDisabled={false} />
         </OverlayProvider>
@@ -106,7 +107,7 @@ function renderTree(canWrite: boolean, isWorking = false) {
     const menu = menuHandlers()
     const onSelect = vi.fn()
     const onOpen = vi.fn()
-    const view = render(
+    const view = renderInBook(
         <OverlayProvider>
             <AccountTree
                 rows={visibleRows()}
@@ -133,7 +134,7 @@ function renderCard(canWrite: boolean, isWorking = false) {
     const onOpen = vi.fn()
     const row = visibleRows().find(r => r.node.account.id === ROW_ID)
     if (!row) throw new Error('no row')
-    const view = render(
+    const view = renderInBook(
         <OverlayProvider>
             <AccountCard
                 row={row}
@@ -236,7 +237,9 @@ function semanticColorTokens(classes: string[]) {
 
 describe('AccountsErrorBanner', () => {
     it('uses only color utilities that resolve to a token defined in global.css', () => {
-        const { container } = render(<AccountsErrorBanner message="Refused." onDismiss={vi.fn()} />)
+        const { container } = renderInBook(
+            <AccountsErrorBanner message="Refused." onDismiss={vi.fn()} />
+        )
         const classes = new Set<string>()
         for (const el of Array.from(container.querySelectorAll('*'))) {
             for (const cls of (el.getAttribute('class') ?? '').split(/\s+/)) {
@@ -252,7 +255,7 @@ describe('AccountsErrorBanner', () => {
 
     it('renders the message and dismisses', () => {
         const onDismiss = vi.fn()
-        render(
+        renderInBook(
             <AccountsErrorBanner
                 message="Make the 2 active sub-accounts inactive first."
                 onDismiss={onDismiss}
@@ -266,7 +269,9 @@ describe('AccountsErrorBanner', () => {
     })
 
     it('renders nothing when there is no message', () => {
-        const { container } = render(<AccountsErrorBanner message={null} onDismiss={vi.fn()} />)
+        const { container } = renderInBook(
+            <AccountsErrorBanner message={null} onDismiss={vi.fn()} />
+        )
         expect(container.textContent).toBe('')
     })
 })
@@ -287,7 +292,7 @@ describe('BatchActions', () => {
         opts: { isWorking?: boolean; isIcon?: boolean } = {}
     ) {
         const onMakeInactive = vi.fn()
-        const view = render(
+        const view = renderInBook(
             <OverlayProvider>
                 <BatchActions
                     selectedCount={selectedCount}
@@ -335,7 +340,7 @@ describe('BatchActions', () => {
 describe('AccountToolbar Batch actions', () => {
     function renderToolbar(canWrite: boolean) {
         const tree = renderHook(() => useAccountTree(fixtureRows())).result.current
-        return render(
+        return renderInBook(
             <OverlayProvider>
                 <AccountToolbar
                     tree={tree}
@@ -370,7 +375,7 @@ describe('touch targets', () => {
     })
 
     it('the select box is at least 44 wide and 44 tall', () => {
-        const { container } = render(
+        const { container } = renderInBook(
             <AccountSelectBox id={ROW_ID} name="Cash" isSelected={() => false} onSelect={vi.fn()} />
         )
         const box = byTestId(container, `account-select-${ROW_ID}`) as HTMLElement
@@ -379,7 +384,7 @@ describe('touch targets', () => {
     })
 
     it('the banner Dismiss control is at least 44 by 44', () => {
-        render(<AccountsErrorBanner message="Refused." onDismiss={vi.fn()} />)
+        renderInBook(<AccountsErrorBanner message="Refused." onDismiss={vi.fn()} />)
         const dismiss = document.querySelector('[accessibilitylabel="Dismiss"]') as HTMLElement
         expect(pxOf(dismiss.style.width)).toBeGreaterThanOrEqual(44)
         expect(pxOf(dismiss.style.height)).toBeGreaterThanOrEqual(44)
@@ -440,7 +445,7 @@ describe('row menu items while an action is working', () => {
                 <AccountRowMenu row={rowFor(id)} menu={menu} isDisabled={isDisabled} />
             </OverlayProvider>
         )
-        const view = render(tree(false))
+        const view = renderInBook(tree(false))
         fireEvent.click(byTestId(view.container, `account-menu-${id}`) as HTMLElement)
         view.rerender(tree(true))
         const item = screen.getByText(label).closest('[role="menuitem"]') as HTMLElement
@@ -462,7 +467,7 @@ describe('AccountToolbar Batch actions while working and on phone', () => {
     }) {
         const tree = renderHook(() => useAccountTree(fixtureRows())).result.current
         const onMakeInactive = vi.fn()
-        const view = render(
+        const view = renderInBook(
             <OverlayProvider>
                 <AccountToolbar
                     tree={tree}

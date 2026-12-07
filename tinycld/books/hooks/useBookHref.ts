@@ -7,11 +7,13 @@ import { useBook } from './useBook'
 // Links inside the current book. `path` is book-relative ('invoices/[id]', '' for the
 // book root). The function keeps its identity while the book does, so an effect that
 // lists it does not re-run on every render.
+type OrgHref = ReturnType<typeof useOrgHref>
+
 export function useBookHref() {
     const orgHref = useOrgHref()
     const { slug } = useBook()
     return useCallback(
-        (path: string, params?: Record<string, string>) => orgHref(bookPath(slug, path), params),
+        (path: string, params?: Parameters<OrgHref>[1]) => orgHref(bookPath(slug, path), params),
         [orgHref, slug]
     )
 }

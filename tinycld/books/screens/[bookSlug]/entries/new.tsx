@@ -1,6 +1,5 @@
 import { useLiveQuery } from '@tanstack/react-db'
 import { LoadingState } from '@tinycld/core/components/LoadingState'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -11,6 +10,7 @@ import { EntryNotice } from '../../../components/entries/EntryNotice'
 import { EntryStatusBadge } from '../../../components/entries/EntryStatusBadge'
 import { ReplaceHeader } from '../../../components/entries/ReplaceHeader'
 import { useBackToEntries } from '../../../hooks/useBackToEntries'
+import { useBookHref } from '../../../hooks/useBookHref'
 import { useBooksAccess } from '../../../hooks/useBooksAccess'
 import { useEntryDetail } from '../../../hooks/useEntryDetail'
 import type { SaveOutcome } from '../../../hooks/useEntrySubmit'
@@ -29,12 +29,12 @@ function NoAccess() {
 }
 
 function useAfterSave() {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const keyOf = useStoredEntryKey()
     // Replacing keeps the unsaved form out of the back stack; Post & new mounts a fresh form.
     return (id: string, outcome: SaveOutcome) => {
-        const target = outcome === 'post-new' ? 'books/entries/new' : `books/entries/${keyOf(id)}`
-        router.replace(orgHref(target))
+        const target = outcome === 'post-new' ? 'entries/new' : `entries/${keyOf(id)}`
+        router.replace(bookHref(target))
     }
 }
 

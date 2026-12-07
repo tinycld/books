@@ -3,12 +3,12 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { errorToString } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
 import { atomic, performMutations, useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { router } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
 import type { ReverseValues } from '../lib/entry-schema'
 import { requireBookId, useBookId } from './useBook'
+import { useBookHref } from './useBookHref'
 
 export function useEntryActions(entryId: string) {
     const [entriesCollection, linesCollection] = useStore(
@@ -16,7 +16,7 @@ export function useEntryActions(entryId: string) {
         'books_journal_lines'
     )
     const bookId = useBookId()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const { data: lines = [] } = useLiveQuery({
         query: query =>
             query.from({ line: linesCollection }).where(({ line }) => eq(line.entry, entryId)),
@@ -95,7 +95,7 @@ export function useEntryActions(entryId: string) {
         // Popping back to the list the draft was opened from keeps one copy of it in the
         // stack; with no history (a deep link, a reload) the list replaces the draft.
         if (router.canGoBack()) router.back()
-        else router.replace(orgHref('books/entries'))
+        else router.replace(bookHref('entries'))
     }
 
     return {

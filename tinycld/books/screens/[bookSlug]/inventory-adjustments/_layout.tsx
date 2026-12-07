@@ -5,7 +5,7 @@ import { ADJUSTMENTS_PATH } from '../../../lib/adjustment-route'
 import { RECORD_DETAIL_SCREENS } from '../../../lib/record-route'
 
 /**
- * The inventory adjustments list — `/a/books/inventory-adjustments` — and the adjustment
+ * The inventory adjustments list — `inventory-adjustments` — and the adjustment
  * open over or beside it.
  *
  * The list renders here, once, so its query, scroll position, search text and chips stay

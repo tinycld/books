@@ -17,6 +17,7 @@ import type {
 } from '@tinycld/core/reports/lib/types'
 import type { BooksAccounts, BooksReconciledLines, BooksReconciliations } from '../types'
 import { BANK_USERS } from './bank-connection-fixture'
+import { slugLessPath } from './book-routes'
 import { FIXTURE_BOOK_ID } from './fixture-book'
 import {
     RECONCILE_ACCOUNT_IDS,
@@ -258,7 +259,7 @@ function linesOf(input: StatementInput): ReconciledLineRow[] {
             memo,
             payee,
             transaction,
-            open: `books/entries/${entry}`,
+            open: slugLessPath(`entries/${entry}`),
         } satisfies ReconciledLineRow
     })
 }

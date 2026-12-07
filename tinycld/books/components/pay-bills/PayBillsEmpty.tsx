@@ -1,12 +1,12 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
 import { Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { PayBillsList } from '../../lib/pay-bills-screen-state'
 import { PAY_BILLS_MESSAGES } from '../../lib/pay-bills-texts'
 
 const TAP = { minHeight: 44 }
-const NEW_BILL_HREF = 'books/bills/new'
+const NEW_BILL_HREF = 'bills/new'
 
 interface MessageProps {
     text: string
@@ -45,10 +45,10 @@ interface PayBillsEmptyProps {
  * filters hide every bill, with Clear filters. Nothing while rows show.
  */
 export function PayBillsEmpty({ list, onClearFilters, isDisabled }: PayBillsEmptyProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (list === 'rows') return null
     if (list === 'empty') {
-        const openNewBill = () => router.push(orgHref(NEW_BILL_HREF))
+        const openNewBill = () => router.push(bookHref(NEW_BILL_HREF))
         return (
             <ListMessage
                 text={PAY_BILLS_MESSAGES.noOpenBills}

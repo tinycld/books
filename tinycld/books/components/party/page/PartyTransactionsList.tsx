@@ -1,9 +1,9 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native'
+import { useBookHref } from '../../../hooks/useBookHref'
 import { useFitsTable } from '../../../hooks/useFitsTable'
 import {
     type PartyTransactionRow,
@@ -447,8 +447,8 @@ export function PartyTransactionsList<
     const { filter, filters, onFilter, hrefOf, gutterClass, testIdPrefix } = props
     const minWidth = tableMinWidthOf(props.rowMenu !== undefined)
     const fits = useFitsTable(minWidth)
-    const orgHref = useOrgHref()
-    const open = (row: Row) => router.push(orgHref(hrefOf(row)))
+    const bookHref = useBookHref()
+    const open = (row: Row) => router.push(bookHref(hrefOf(row)))
     return (
         <View testID={`${testIdPrefix}-transactions`} className="flex-1" onLayout={fits.onLayout}>
             <FilterChips

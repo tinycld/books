@@ -48,7 +48,7 @@ export function listRowMenuItems(
     return purchaseRowMenuItems(row, canWrite, isAdmin)
 }
 
-// The route a navigating action pushes (without the org prefix); null for the actions that
+// The route a navigating action pushes (book-relative); null for the actions that
 // stay on the list, and for an action the row's area does not have.
 export function listRowActionHref(row: DocumentListRow, action: ListRowAction): string | null {
     if (isSalesKind(row.kind)) return isSalesAction(action) ? rowActionHref(row, action) : null

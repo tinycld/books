@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, renderHook } from '@testing-library/react'
+import { fireEvent, renderHook } from '@testing-library/react'
 import { OverlayProvider } from '@tinycld/core/ui/overlay'
 import { router } from 'expo-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountToolbar } from '../tinycld/books/components/accounts/AccountToolbar'
 import { useAccountTree } from '../tinycld/books/hooks/useAccountTree'
 import { byTestId, fixtureRows } from './accounts-test-rows'
+import { renderInBook } from './book-fixture'
 
 type Tree = ReturnType<typeof useAccountTree>
 
@@ -32,7 +33,7 @@ function renderToolbar(
     const { tree, spies } = makeTree(props.tree)
     const onNew = vi.fn()
     const onMakeInactive = vi.fn()
-    const view = render(
+    const view = renderInBook(
         <OverlayProvider>
             <AccountToolbar
                 tree={tree}
@@ -148,7 +149,7 @@ describe('AccountToolbar actions', () => {
         const link = byTestId(container, 'account-import-link')
         expect(link?.textContent).toContain('Import')
         fireEvent.click(link as HTMLElement)
-        expect(router.push).toHaveBeenCalledWith('/a/books/accounts/import')
+        expect(router.push).toHaveBeenCalledWith('/a/books/fixture-books/accounts/import')
     })
 
     it('a read-only user sees neither New account nor Import', () => {

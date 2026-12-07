@@ -1,7 +1,6 @@
 import { eq, not } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { router } from 'expo-router'
@@ -19,6 +18,7 @@ import {
 import { fiscalStartMonth } from '../lib/register-range'
 import { SIDEBAR_ENTRIES } from '../lib/shell-nav'
 import { useOpeningPostStore } from '../stores/opening-post-store'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 
 // The opening entry is unique among live entries, so two rows would already be
@@ -51,7 +51,7 @@ export function useOpeningBalancesScreen(isEditing = false) {
     )
     const [usersCollection] = useStore('users')
     const access = useBooksAccess()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
 
     const accountsQuery = useLiveQuery({
         query: query => query.from({ account: accountsCollection }),
@@ -228,7 +228,7 @@ export function useOpeningBalancesScreen(isEditing = false) {
         savedLines,
         postedBy: entry?.postedBy?.name ?? '',
         postedAt: entry?.postedAt ?? '',
-        entryHref: entryLink === null ? null : orgHref(entryLink),
+        entryHref: entryLink === null ? null : bookHref(entryLink),
         retry,
         hasLateError,
         isRefreshing,

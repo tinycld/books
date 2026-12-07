@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, renderHook } from '@testing-library/react'
+import { act, fireEvent, renderHook } from '@testing-library/react'
 import { OverlayProvider } from '@tinycld/core/ui/overlay'
 import { router } from 'expo-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +10,7 @@ import { useAccountTree } from '../tinycld/books/hooks/useAccountTree'
 import { accountTypeDef } from '../tinycld/books/lib/account-types'
 import { byTestId, fixtureRows } from './accounts-test-rows'
 import { viewProps } from './accounts-view-props'
+import { renderInBook } from './book-fixture'
 
 // Assumed signature: AccountsEmptyState({ hasFilters, hasHiddenInactive, canWrite,
 // onNew, onClear, onShowInactive }). hasFilters means a query or group is active;
@@ -25,7 +26,7 @@ function renderEmpty(
     const onNew = vi.fn()
     const onClear = vi.fn()
     const onShowInactive = vi.fn()
-    const view = render(
+    const view = renderInBook(
         <AccountsEmptyState
             hasFilters={props.hasFilters ?? false}
             hasHiddenInactive={props.hasHiddenInactive ?? false}
@@ -54,7 +55,7 @@ describe('AccountsEmptyState without filters', () => {
     it('Import from CSV goes to books/accounts/import', () => {
         const { container } = renderEmpty()
         fireEvent.click(byTestId(container, 'account-empty-import') as HTMLElement)
-        expect(router.push).toHaveBeenCalledWith('/a/books/accounts/import')
+        expect(router.push).toHaveBeenCalledWith('/a/books/fixture-books/accounts/import')
     })
 
     it('New account calls onNew', () => {
@@ -98,7 +99,7 @@ function renderView(
     isWide: boolean,
     opts: { canWrite?: boolean; onNew?: () => void } = {}
 ) {
-    return render(
+    return renderInBook(
         <OverlayProvider>
             <AccountsScreenView
                 isReady={true}
@@ -286,7 +287,7 @@ function Harness({ rows, isWide }: { rows: ReturnType<typeof fixtureRows>; isWid
 }
 
 function renderHarness(rows: ReturnType<typeof fixtureRows>, isWide: boolean) {
-    return render(
+    return renderInBook(
         <OverlayProvider>
             <Harness rows={rows} isWide={isWide} />
         </OverlayProvider>

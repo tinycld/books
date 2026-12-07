@@ -1,7 +1,7 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { ReadyTransferDetail } from '../../hooks/useTransferDetail'
 import { useTransferReadActions } from '../../hooks/useTransferReadActions'
 import { stampText } from '../../lib/entry-display'
@@ -67,12 +67,12 @@ function Stamp({ testID, label, stamp }: { testID: string; label: string; stamp:
 
 // Replace, not push: a pushed entry screen would stay mounted under this one.
 function ViewEntryLink({ entryId }: { entryId: string }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     return (
         <Pressable
             testID="transfer-view-entry"
             accessibilityRole="link"
-            onPress={() => router.replace(orgHref(`books/entries/${entryId}`))}
+            onPress={() => router.replace(bookHref(`entries/${entryId}`))}
             className="self-start"
             style={{ minHeight: 44, justifyContent: 'center' }}
         >

@@ -31,6 +31,7 @@ import type {
     RunResult,
 } from '@tinycld/core/reports/lib/types'
 import type { BooksBinTransfers, BooksProducts } from '../types'
+import { slugLessPath } from './book-routes'
 import { FIXTURE_BOOK_ID } from './fixture-book'
 import {
     BIN_IDS,
@@ -417,7 +418,7 @@ const MOVE_ROUTES: Record<string, string> = {
 export function moveOpenPath(move: StockMoveRecord): string | undefined {
     const route = MOVE_ROUTES[move.source]
     if (route === undefined) return undefined
-    return `books/${route}/${move.document}`
+    return slugLessPath(`${route}/${move.document}`)
 }
 
 // Value ÷ quantity, both without sign, to whole cents; null on a revaluation.
@@ -1105,7 +1106,7 @@ export function stockStatusResult(input: StockStatusInput = {}): RunResult {
         kind: 'detail',
         depth: 0,
         label: reportItemLabel(line.item),
-        open: `books/products/${line.item.id}`,
+        open: slugLessPath(`products/${line.item.id}`),
         cells: stockCells(line, view),
     }))
     return {

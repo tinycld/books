@@ -15,6 +15,7 @@ import hosts, { INVOICE_HOST_KEY } from '../tinycld/books/forms/hosts'
 import type { DocumentReadLine, DocumentRecord } from '../tinycld/books/hooks/document-data'
 import { useDocumentForm } from '../tinycld/books/hooks/useDocumentForm'
 import { postAndNewHref, useDocumentSave } from '../tinycld/books/hooks/useDocumentSave'
+import { bookPath } from '../tinycld/books/lib/book-routes'
 import { CUSTOMER_IDS, CUSTOMERS } from '../tinycld/books/lib/customer-form-fixture'
 import { INVOICE_MESSAGES } from '../tinycld/books/lib/document-messages'
 import { INVOICE_IDS, INVOICE_LINES, INVOICES } from '../tinycld/books/lib/invoice-form-fixture'
@@ -35,7 +36,7 @@ import {
     seedFormRecords,
     stepWrites,
 } from './accounts-form-harness'
-import { InTestBook } from './book-fixture'
+import { InTestBook, TEST_BOOK } from './book-fixture'
 import { publishedRow } from './live-rows'
 import { silenceLog } from './silence-log'
 
@@ -160,7 +161,7 @@ async function openNew(opened: typeof HARBORVIEW | null = HARBORVIEW) {
     const seen: { current: Seen | null } = { current: null }
     const presence = { focused: true }
     const screen: ScreenStubValue = {
-        pathname: '/a/books/invoices/new',
+        pathname: '/a/books/fixture-books/invoices/new',
         navigation: { isFocused: () => presence.focused, dispatch: () => {} },
     }
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
@@ -417,10 +418,12 @@ describe('useInvoiceSave post & new', () => {
         await waitFor(() => expect(router.replace).toHaveBeenCalled())
         const href = lastReplace()
         expect(String(href)).toMatch(
-            new RegExp(`/books/invoices/new\\?fresh=[^&]+&customer=${HARBORVIEW.id}$`)
+            new RegExp(`/books/fixture-books/invoices/new\\?fresh=[^&]+&customer=${HARBORVIEW.id}$`)
         )
         expect(withoutNonce(href)).toBe(
-            withoutNonce(appHref(postAndNewHref(INVOICE_KIND, HARBORVIEW.id)))
+            withoutNonce(
+                appHref(bookPath(TEST_BOOK.slug, postAndNewHref(INVOICE_KIND, HARBORVIEW.id)))
+            )
         )
         expect(invoices.get(insertedInvoiceId())?.status).toBe('posted')
     })
@@ -433,10 +436,10 @@ describe('useInvoiceSave post & new', () => {
 
         await waitFor(() => expect(router.replace).toHaveBeenCalled())
         const href = lastReplace()
-        expect(String(href)).toMatch(/\/books\/invoices\/new\?fresh=[^&]+$/)
+        expect(String(href)).toMatch(/\/books\/fixture-books\/invoices\/new\?fresh=[^&]+$/)
         expect(String(href)).not.toContain('customer')
         expect(withoutNonce(href)).toBe(
-            withoutNonce(appHref(postAndNewHref(INVOICE_KIND, undefined)))
+            withoutNonce(appHref(bookPath(TEST_BOOK.slug, postAndNewHref(INVOICE_KIND, undefined))))
         )
     })
 })
@@ -552,7 +555,7 @@ describe('useDocumentSave: a stored draft', () => {
         lines = guardedStore<BooksInvoiceLines>('books_invoice_lines', stored.lines)
         const seen: { current: Seen | null } = { current: null }
         const screen: ScreenStubValue = {
-            pathname: `/a/books/invoices/${DRAFT.id}`,
+            pathname: `/a/books/fixture-books/invoices/${DRAFT.id}`,
             navigation: { isFocused: () => true, dispatch: () => {} },
         }
         const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })

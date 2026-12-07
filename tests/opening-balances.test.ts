@@ -591,6 +591,6 @@ describe('viewEntryHref', () => {
     })
 
     it('links to the entry when entries is available', () => {
-        expect(viewEntryHref([{ id: 'entries', available: true }], 'e1')).toBe('books/entries/e1')
+        expect(viewEntryHref([{ id: 'entries', available: true }], 'e1')).toBe('entries/e1')
     })
 })

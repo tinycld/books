@@ -4,7 +4,6 @@ import type { BuiltinFieldProps } from '@tinycld/core/lib/forms/host-ui'
 import type { FormValues } from '@tinycld/core/lib/forms/logic'
 import type { TableRow } from '@tinycld/core/lib/forms/values'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
@@ -26,6 +25,7 @@ import { NO_ORDER_LINKS, useDocumentFormScope } from '../components/documents/do
 import { AddressField } from '../components/forms/AddressField'
 import { SearchPicker, useSearchPicker } from '../components/SearchPicker'
 import { customerPartyOf } from '../hooks/document-data'
+import { useBookHref } from '../hooks/useBookHref'
 import { useDocumentCustomerOptions } from '../hooks/useDocumentCustomerOptions'
 import { type CustomerAddress, formatAddressLines } from '../lib/address'
 import { PICKER_LIMIT } from '../lib/customer-tree'
@@ -685,7 +685,7 @@ export function BillToField(props: BuiltinFieldProps) {
     const party = DOCUMENT_PARTIES[kind.party]
     const editingFor = useDocumentBandStore(s => s.editingFor)
     const edit = useDocumentBandStore(s => s.edit)
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const partyId = textOf(useWatch<FormValues>({ name: party.field }))
     const isEditing = isEditingBand(bandKey, editingFor)
     // A kind whose party is optional says so while the form names none.
@@ -694,7 +694,7 @@ export function BillToField(props: BuiltinFieldProps) {
     const emptyText = partyId === '' ? '' : EMPTY_ADDRESS_TEXT[kind.party]
     const onEditAddress = () => edit(bandKey)
     const onEditParty = () =>
-        router.push(orgHref(`${party.routeBase}/${partyId}`, party.editParams))
+        router.push(bookHref(`${party.routeBase}/${partyId}`, party.editParams))
     const ids = {
         address: `${kind.testId}-${party.addressField.replaceAll('_', '-')}`,
         editAddress: `${kind.testId}-edit-address`,

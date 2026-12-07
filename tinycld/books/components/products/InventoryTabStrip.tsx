@@ -1,5 +1,5 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
+import { useBookHref } from '../../hooks/useBookHref'
 import {
     type InventoryTabKey,
     inventoryTabPath,
@@ -13,11 +13,11 @@ import { ListTabs } from '../ListTabs'
  * Back from the tab leaves to the Lists hub, not to the tab before.
  */
 export function InventoryTabStrip({ selected }: { selected: InventoryTabKey }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const onSelect = (key: string) => {
         const path = inventoryTabPath(key)
         if (path === undefined || key === selected) return
-        router.replace(orgHref(path))
+        router.replace(bookHref(path))
     }
     return (
         <ListTabs

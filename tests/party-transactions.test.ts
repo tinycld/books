@@ -244,7 +244,7 @@ describe('paymentRow', () => {
     })
 
     it('opens books/payments/<id>', () => {
-        expect(TRANSACTION_DOC_KINDS.payment.routeBase).toBe('books/payments')
+        expect(TRANSACTION_DOC_KINDS.payment.routeBase).toBe('payments')
     })
 })
 
@@ -398,12 +398,12 @@ describe('the credit memo kind', () => {
     })
 
     it('opens books/credit-memos/<number>, and a draft by its id', () => {
-        expect(TRANSACTION_DOC_KINDS.credit_memo.routeBase).toBe('books/credit-memos')
+        expect(TRANSACTION_DOC_KINDS.credit_memo.routeBase).toBe('credit-memos')
         expect(documentHref(TRANSACTION_DOC_KINDS.credit_memo, POSTED_MEMO)).toBe(
-            'books/credit-memos/1001'
+            'credit-memos/1001'
         )
         expect(documentHref(TRANSACTION_DOC_KINDS.credit_memo, DRAFT_MEMO)).toBe(
-            `books/credit-memos/${DRAFT_MEMO.id}`
+            `credit-memos/${DRAFT_MEMO.id}`
         )
     })
 
@@ -515,7 +515,7 @@ describe('refundReceiptRow', () => {
     it('has the type label Refund receipt and opens books/refund-receipts/<number>', () => {
         expect(TRANSACTION_TYPE_LABELS.refund_receipt).toBe('Refund receipt')
         expect(documentHref(TRANSACTION_DOC_KINDS.refund_receipt, POSTED_REFUND)).toBe(
-            'books/refund-receipts/1003'
+            'refund-receipts/1003'
         )
     })
 
@@ -574,7 +574,7 @@ describe('writeOffRow', () => {
     it('has the type label Write-off and opens books/write-offs/<number>', () => {
         expect(TRANSACTION_TYPE_LABELS.write_off).toBe('Write-off')
         expect(documentHref(TRANSACTION_DOC_KINDS.write_off, POSTED_WRITE_OFF)).toBe(
-            'books/write-offs/1001'
+            'write-offs/1001'
         )
     })
 
@@ -845,7 +845,7 @@ describe('filterTestId and TRANSACTION_DOC_KINDS', () => {
         expect(TRANSACTION_DOC_KINDS.invoice).toEqual(INVOICE_KIND)
         expect(TRANSACTION_DOC_KINDS.estimate).toEqual(ESTIMATE_KIND)
         expect(TRANSACTION_DOC_KINDS.sales_receipt).toEqual(SALES_RECEIPT_KIND)
-        expect(TRANSACTION_DOC_KINDS.payment).toMatchObject({ routeBase: 'books/payments' })
+        expect(TRANSACTION_DOC_KINDS.payment).toMatchObject({ routeBase: 'payments' })
     })
 })
 

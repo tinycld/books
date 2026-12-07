@@ -1,7 +1,6 @@
 import { planTableWrites, type TableWritePlan } from '@tinycld/core/lib/forms/table-rows'
 import { log } from '@tinycld/core/lib/logger'
 import { useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
 import { useEffect, useRef, useState } from 'react'
@@ -12,6 +11,7 @@ import { writeRefusalText } from '../lib/refusal'
 import { tableWriteSteps } from '../lib/table-writes'
 import { type DepositStoredItem, useDepositSaveStore } from '../stores/deposit-save-store'
 import { useBackToJournalEntries } from './useBackToJournalEntries'
+import { useBookHref } from './useBookHref'
 import type { DepositForm } from './useDepositForm'
 import type { DepositWrites } from './useDepositWrites'
 import { useFormLeaveGuard } from './useFormLeaveGuard'
@@ -19,7 +19,7 @@ import { useFormLeaveGuard } from './useFormLeaveGuard'
 export type DepositSaveMode = 'draft' | 'post' | 'post-new'
 
 const LOG_CONTEXT = 'books.deposit'
-const ROUTE_BASE = 'books/deposits'
+const ROUTE_BASE = 'deposits'
 
 interface DepositSaveInput {
     depositForm: DepositForm
@@ -137,7 +137,7 @@ function linePlanOf(
 export function useDepositSave(writes: DepositWrites, input: DepositSaveInput) {
     const { depositForm, currency, depositId, storedItems, storedLines, holdsHandOff } = input
     const replaces = input.replaces ?? ''
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const backToEntries = useBackToJournalEntries()
     const { form } = depositForm
     const { isDirty } = form.formState
@@ -240,7 +240,7 @@ export function useDepositSave(writes: DepositWrites, input: DepositSaveInput) {
         left.current = true
         go()
     }
-    const toOriginal = () => router.replace(orgHref(`${ROUTE_BASE}/${replaces}`))
+    const toOriginal = () => router.replace(bookHref(`${ROUTE_BASE}/${replaces}`))
     const leave = leaveTo(replaces ? toOriginal : backToEntries)
     const leaveToEntries = leaveTo(backToEntries)
 
@@ -257,11 +257,11 @@ export function useDepositSave(writes: DepositWrites, input: DepositSaveInput) {
 
     const afterSave = (mode: DepositSaveMode) => {
         if (mode === 'post-new') {
-            router.replace(orgHref(`${ROUTE_BASE}/new?fresh=${newRecordId()}`))
+            router.replace(bookHref(`${ROUTE_BASE}/new?fresh=${newRecordId()}`))
             return
         }
         // A saved or posted new deposit moves to its own route; a draft's route already is.
-        if (isNew) router.replace(orgHref(`${ROUTE_BASE}/${id}`))
+        if (isNew) router.replace(bookHref(`${ROUTE_BASE}/${id}`))
     }
 
     const submit = (mode: DepositSaveMode) => async () => {
@@ -310,7 +310,7 @@ export function useDepositSave(writes: DepositWrites, input: DepositSaveInput) {
                             stored: items.stored,
                             ...(lineAt === null ? {} : { lineAt }),
                         })
-                        router.replace(orgHref(`${ROUTE_BASE}/${id}`))
+                        router.replace(bookHref(`${ROUTE_BASE}/${id}`))
                     } else {
                         depositRefusalHandler(form, items.stored, submitted.items, lineAt)(error)
                     }
@@ -332,7 +332,7 @@ export function useDepositSave(writes: DepositWrites, input: DepositSaveInput) {
     // remove, so the leave guard would not ask: a dirty form asks here, and Discard drops
     // the edits before the push.
     const openLink = (href: string) => {
-        const open = () => router.push(orgHref(href))
+        const open = () => router.push(bookHref(href))
         if (!isDirty) {
             open()
             return

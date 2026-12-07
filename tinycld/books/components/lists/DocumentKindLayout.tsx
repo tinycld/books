@@ -26,7 +26,7 @@ function useScreensBelow(): readonly BelowScreen[] {
 const ID_SCREEN_ONLY = RECORD_DETAIL_SCREENS.filter(name => name !== 'new')
 
 /**
- * A kind tab's route — `/a/books/invoices` and the other kinds — and its documents open
+ * A kind tab's route — `invoices` and the other kinds — and its documents open
  * over or beside it (the Sales lists design spec §2, §3 "Opening a document").
  *
  * The kind's list renders here, once, so its rows, scroll position and search stay while
@@ -43,7 +43,7 @@ export function DocumentKindLayout({ tab, hasNew }: { tab: DocumentListTab; hasN
     const isDetailOpen = open.kind !== 'none'
     const layout = listLayoutFor(surface, 'record', isDetailOpen)
     const below = useScreensBelow()
-    const kindRoute = tab.path.replace(/^books\//, '')
+    const kindRoute = tab.path
     const kindStack = useMemo(() => ({ kindRoute, below }), [kindRoute, below])
     // Below 1360 px the document is a page pushed over the list, which stays mounted under
     // it; beside the 320 px column the list is in view.

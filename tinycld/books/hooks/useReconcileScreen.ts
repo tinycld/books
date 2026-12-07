@@ -2,7 +2,6 @@ import { and, eq, lte } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useDebouncedValue } from '@tinycld/core/lib/use-debounced-value'
@@ -35,6 +34,7 @@ import {
     resultFor,
     useReconcileStore,
 } from '../stores/reconcile-store'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useReconcileActions } from './useReconcileActions'
 import { useReconcileClear } from './useReconcileClear'
@@ -78,7 +78,7 @@ function totalsOf(
 }
 
 /**
- * The screen of `books/reconcile/<id>` (reconcile spec §3 "The work screen", "States", §4
+ * The screen of `reconcile/<id>` (reconcile spec §3 "The work screen", "States", §4
  * "Reads"): the reconciliation by id (key `books.reconcile.record`, its own live query, so a
  * failed load has an error state) with its account through `materialize()` (the finisher's
  * name is stamped on the row, `finished_by_name`), its lines (useReconcileLines) and the
@@ -122,7 +122,7 @@ export function useReconcileScreen(id: string) {
         'books_bank_transactions'
     )
     const access = useBooksAccess()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const isWide = useBreakpoint() !== 'mobile'
     const popToAccounts = usePopToScreenBelow(ACCOUNTS_ROUTE)
     const isBandOpen = useReconcileStore(s => s.isBandOpen)
@@ -296,7 +296,7 @@ export function useReconcileScreen(id: string) {
     })
     const searchRef = useRef<TextInputInstance>(null)
     const listScrollRef = useRef<ListScrollHandle>(null)
-    const onOpen = (row: ReconcileLineRow) => router.push(orgHref(postedLineHref(row)))
+    const onOpen = (row: ReconcileLineRow) => router.push(bookHref(postedLineHref(row)))
     const scopeOwner = useReconcileShortcuts({
         isEnabled: state === 'work' && !isFinishing,
         canWrite,
@@ -337,7 +337,7 @@ export function useReconcileScreen(id: string) {
     }
     const onBack = () => {
         if (popToAccounts()) return
-        router.replace(orgHref('books/reconcile'))
+        router.replace(bookHref('reconcile'))
     }
 
     const connectionId = connection?.id ?? ''
@@ -391,7 +391,7 @@ export function useReconcileScreen(id: string) {
     const finishedText = reconciliation
         ? finishedByText(localDayOf(reconciliation.finished_at), reconciliation.finished_by_name)
         : ''
-    const onViewRegister = () => router.push(orgHref(`books/accounts/${statementAccount}`))
+    const onViewRegister = () => router.push(bookHref(`accounts/${statementAccount}`))
     // The Reconciliation Report with its Statement filter set to this reconciliation; null
     // while it loads or when the reader has no such report, and then no button is drawn.
     const reportParams = useMemo(() => ({ statement: id }), [id])
@@ -401,7 +401,7 @@ export function useReconcileScreen(id: string) {
     }
     // The account's history (reconciliation report spec §3 "The finished summary").
     const onOpenHistory = () =>
-        router.push(orgHref('books/reconcile/history', { account: statementAccount }))
+        router.push(bookHref('reconcile/history', { account: statementAccount }))
     // Undo reconciliation (spec §3 "The finished summary", "Undo"): a Books admin, on the
     // latest finished reconciliation of its account. The More menu that holds it is open
     // (`isMenuOpen`): View report's key R is off under it, as a core Menu pushes no scope.

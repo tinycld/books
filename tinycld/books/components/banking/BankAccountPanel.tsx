@@ -1,5 +1,4 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
@@ -8,6 +7,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { BankConnectionRow } from '../../hooks/useBankConnections'
 import type { BankFileItem } from '../../hooks/useBankFiles'
 import type { BankFileUpload } from '../../hooks/useBankFileUpload'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { MatchSuggestions } from '../../hooks/useMatchSuggestions'
 import type { ReviewBatch } from '../../hooks/useReviewBatch'
 import type { ReviewDrawerModel } from '../../hooks/useReviewDrawer'
@@ -287,11 +287,11 @@ export function BankAccountPanel({
     // Called here once: a hook cannot run inside the row callback below.
     const writes = useServerActionState()
     const openDialog = useBankingUIStore(s => s.openDialog)
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (!row) return null
     const onRemove = (file: BankFileItem) =>
         openDialog({ kind: 'remove', connectionId: row.id, fileId: file.id, fileName: file.name })
-    const onImport = (file: BankFileItem) => router.push(orgHref(`books/banking/import/${file.id}`))
+    const onImport = (file: BankFileItem) => router.push(bookHref(`banking/import/${file.id}`))
     const renderWriterActions = (file: BankFileItem) => (
         <>
             <ImportFileButton

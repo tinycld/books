@@ -1,9 +1,10 @@
 import { eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
+import type { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { BOOKS_REPORT_ROUTE } from '../lib/books-report-route'
 import { type ReportParams, reportParamQuery } from '../lib/shipped-reports'
+import { useBookHref } from './useBookHref'
 
 type OrgHref = ReturnType<typeof useOrgHref>
 
@@ -30,8 +31,8 @@ export function useShippedReportId(shippedKey: string): string | null {
 // The report's Books route (the report opens inside Books, with the Books sidebar) with
 // each param written as core's report view reads it (`?p-<param id>=<value>`, a list as a
 // JSON list), so the report opens with those filters set.
-export function shippedReportHref(orgHref: OrgHref, id: string, params: ReportParams) {
-    return orgHref(BOOKS_REPORT_ROUTE, { id, ...reportParamQuery(params) })
+export function shippedReportHref(bookHref: OrgHref, id: string, params: ReportParams) {
+    return bookHref(BOOKS_REPORT_ROUTE, { id, ...reportParamQuery(params) })
 }
 
 // The href of the shipped report with this key, opened with `params` set. Null while it
@@ -39,8 +40,8 @@ export function shippedReportHref(orgHref: OrgHref, id: string, params: ReportPa
 // shows no link. Nothing is logged here: a missing link is the whole failure, and a log
 // in render would repeat on every render.
 export function useShippedReportHref(shippedKey: string, params: ReportParams = NO_PARAMS) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const id = useShippedReportId(shippedKey)
     if (!id) return null
-    return shippedReportHref(orgHref, id, params)
+    return shippedReportHref(bookHref, id, params)
 }

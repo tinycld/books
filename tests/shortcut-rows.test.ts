@@ -1,5 +1,6 @@
 import { appHref } from '@tinycld/core/lib/org-routes'
 import { describe, expect, it } from 'vitest'
+import { bookPath } from '../tinycld/books/lib/book-routes'
 import {
     REGISTER_SHORTCUT_ICON,
     REPORT_SHORTCUT_ICON,
@@ -12,10 +13,13 @@ import {
     shortcutTestId,
 } from '../tinycld/books/lib/shortcut-rows'
 import type { Shortcut } from '../tinycld/books/lib/sidebar-shortcuts'
+import { TEST_BOOK } from './book-fixture'
 
-// As core's builder writes an href: a string, or the route and its params.
-const orgHref: ShortcutRowsInput['orgHref'] = (path, params) =>
-    params ? { pathname: appHref(path), params } : appHref(path)
+// As useBookHref writes an href in the test book: a string, or the route and its params.
+const orgHref: ShortcutRowsInput['orgHref'] = (path, params) => {
+    const pathname = appHref(bookPath(TEST_BOOK.slug, path))
+    return params ? { pathname, params } : pathname
+}
 
 const REPORTS = [
     { id: 'rpt1', title: 'Profit and Loss', shippedKey: 'books.profit_and_loss' },
@@ -63,13 +67,22 @@ describe('shortcutRows', () => {
         expect(drawn.map(row => [row.label, row.href])).toEqual([
             [
                 '1000 Business Checking',
-                { pathname: '/a/books/accounts/[id]', params: { id: 'acct1' } },
+                { pathname: '/a/books/fixture-books/accounts/[id]', params: { id: 'acct1' } },
             ],
-            ['Profit and Loss', { pathname: '/a/books/reports/[id]', params: { id: 'rpt1' } }],
-            ['New invoice', '/a/books/invoices/new'],
-            ['Customers', '/a/books/customers'],
-            ['My sales', { pathname: '/a/books/reports/[id]', params: { id: 'rpt2' } }],
-            ['Petty cash', { pathname: '/a/books/accounts/[id]', params: { id: 'acct2' } }],
+            [
+                'Profit and Loss',
+                { pathname: '/a/books/fixture-books/reports/[id]', params: { id: 'rpt1' } },
+            ],
+            ['New invoice', '/a/books/fixture-books/invoices/new'],
+            ['Customers', '/a/books/fixture-books/customers'],
+            [
+                'My sales',
+                { pathname: '/a/books/fixture-books/reports/[id]', params: { id: 'rpt2' } },
+            ],
+            [
+                'Petty cash',
+                { pathname: '/a/books/fixture-books/accounts/[id]', params: { id: 'acct2' } },
+            ],
         ])
         const icons = [
             REGISTER_SHORTCUT_ICON,
@@ -118,7 +131,7 @@ describe('shortcutRows', () => {
         expect(drawn.map(row => [row.label, row.href, row.key])).toEqual([
             [
                 'New inventory adjustment',
-                '/a/books/inventory-adjustments/new',
+                '/a/books/fixture-books/inventory-adjustments/new',
                 'new:inventory_adjustment',
             ],
         ])

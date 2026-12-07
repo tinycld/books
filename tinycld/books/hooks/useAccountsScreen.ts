@@ -1,5 +1,4 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { canWriteAccounts } from '../lib/account-access'
@@ -8,6 +7,7 @@ import { useAccountActions } from './useAccountActions'
 import { useAccountSelection } from './useAccountSelection'
 import { type AccountRow, useAccountsQuery } from './useAccountsQuery'
 import { useAccountTree } from './useAccountTree'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 
 export type AccountMenuHandlers = {
@@ -33,7 +33,7 @@ export function useAccountsScreen() {
     const tree = useAccountTree(accounts)
     const access = useBooksAccess()
     const breakpoint = useBreakpoint()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const isWide = breakpoint !== 'mobile'
     const onNew = useAccountsPanelStore(s => s.openNew)
     const onOpen = useAccountsPanelStore(s => s.openEdit)
@@ -45,7 +45,7 @@ export function useAccountsScreen() {
 
     const menu: AccountMenuHandlers = {
         onEdit: onOpen,
-        onViewRegister: (id: string) => router.push(orgHref(`books/accounts/${id}`)),
+        onViewRegister: (id: string) => router.push(bookHref(`accounts/${id}`)),
         onAddSub: openSubAccount,
         onToggleInactive: row => {
             void actions.setInactive([row.id], !row.inactive)

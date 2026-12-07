@@ -3,7 +3,7 @@ import { salesTabOf } from '../../../lib/sales-lists'
 
 const TAB = salesTabOf('estimates')
 
-// The Estimates list — `/a/books/estimates` — with each estimate open over or beside it.
+// The Estimates list — `estimates` — with each estimate open over or beside it.
 export default function EstimatesLayout() {
     return <DocumentKindLayout tab={TAB} hasNew />
 }

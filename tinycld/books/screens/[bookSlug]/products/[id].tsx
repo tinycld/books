@@ -19,7 +19,7 @@ function ProductDetail({ record }: { record: BooksProducts }) {
 }
 
 /**
- * One product — `/a/books/products/<code>`, an id opens it too — to edit or view, over the
+ * One product — `products/<code>`, an id opens it too — to edit or view, over the
  * list or beside it.
  */
 export default function ProductRoute() {

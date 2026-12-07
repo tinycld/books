@@ -26,7 +26,7 @@ export interface ShortcutTarget {
 
 export const REPORT_SHORTCUT_ICON = BarChart3
 export const REGISTER_SHORTCUT_ICON = BookOpen
-export const REGISTER_SHORTCUT_ROUTE = 'books/accounts/[id]'
+export const REGISTER_SHORTCUT_ROUTE = 'accounts/[id]'
 
 const LIST_ICONS: Record<string, LucideIcon> = {
     customers: Users,

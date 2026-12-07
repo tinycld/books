@@ -134,7 +134,7 @@ describe('entryActions for an invoice entry', () => {
 })
 
 // Spec §3.9: a payment's entry opens and is edited on the payment screen (Open goes to
-// `books/payments/<document>`, Edit to its correction); Reverse is never offered.
+// `payments/<document>`, Edit to its correction); Reverse is never offered.
 describe('entryActions for a payment entry', () => {
     it('gives a writer on a posted payment entry Open and Edit on the payment, never Reverse', () => {
         const entry = {
@@ -149,8 +149,8 @@ describe('entryActions for a payment entry', () => {
         const actions = entryActions(entry, writer)
         expect(actions).toEqual(['open', 'edit', 'void'])
         expect(actions).not.toContain('reverse')
-        expect(entryHref(entry)).toBe('books/payments/pmntpinpayment1')
-        expect(entryEditHref(entry)).toBe('books/payments/new?replaces=pmntpinpayment1')
+        expect(entryHref(entry)).toBe('payments/pmntpinpayment1')
+        expect(entryEditHref(entry)).toBe('payments/new?replaces=pmntpinpayment1')
     })
 })
 

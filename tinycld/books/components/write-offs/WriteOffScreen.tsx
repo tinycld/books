@@ -14,7 +14,7 @@ import { WriteOffReadView } from './WriteOffReadView'
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
 /**
- * The write-off page at `books/write-offs/<id>` (write-off spec §3.5): exactly one of
+ * The write-off page at `write-offs/<id>` (write-off spec §3.5): exactly one of
  * loading, a failed read with Retry, not found, or the read view. It waits for the
  * write-off and for the caller's Books level (which decides Void); a failed read of either
  * shows the error, and Retry recovers both in one call.

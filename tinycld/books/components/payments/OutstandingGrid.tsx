@@ -1,4 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { router } from 'expo-router'
 import { ArrowDown, ArrowUp } from 'lucide-react-native'
@@ -10,6 +9,7 @@ import {
     View,
     type ViewStyle,
 } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useOpenDocument } from '../../hooks/useOpenDocument'
 import { formatMoney } from '../../lib/money'
 import {
@@ -95,8 +95,8 @@ interface DocumentLinkProps {
 // Opens the invoice or bill (pushed), so Back returns to the form with its edits. A press
 // target only: the row's one Tab stop is its cell.
 export function DocumentLink({ routeBase, documentId, label, testID }: DocumentLinkProps) {
-    const orgHref = useOrgHref()
-    const open = () => router.push(orgHref(`${routeBase}/${documentId}`))
+    const bookHref = useBookHref()
+    const open = () => router.push(bookHref(`${routeBase}/${documentId}`))
     return <DocumentLinkText label={label} testID={testID} onPress={open} />
 }
 

@@ -1,10 +1,8 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useDebouncedValue } from '@tinycld/core/lib/use-debounced-value'
-import { useUrl } from '@tinycld/core/lib/use-url'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { useCallback, useId, useState } from 'react'
 import type { LayoutChangeEvent } from 'react-native'
@@ -30,6 +28,7 @@ import { navigationModeFor, openRecordFromPath, targetModeFor } from '../lib/rec
 import { selectionScope, useDocumentListStore } from '../stores/document-list-store'
 import { useBatchPdfDownload } from './useBatchPdfDownload'
 import { useBatchSend } from './useBatchSend'
+import { useBookHref, useBookPathname } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useDocumentBatch } from './useDocumentBatch'
 import { useDocumentList } from './useDocumentList'
@@ -132,8 +131,8 @@ function useRowFocus(scope: string, rows: readonly DocumentListRow[], openId: st
  * own minimum width (or on a phone) the list draws cards.
  */
 export function useDocumentListScreen(tab: DocumentListTab, layout: ListLayout) {
-    const orgHref = useOrgHref()
-    const { pathname } = useUrl()
+    const bookHref = useBookHref()
+    const pathname = useBookPathname()
     const isPhone = useBreakpoint() === 'mobile'
     const [accessCollection] = useStore('books_access')
     const access = useBooksAccess()
@@ -195,7 +194,7 @@ export function useDocumentListScreen(tab: DocumentListTab, layout: ListLayout) 
     const openRow = (row: DocumentListRow) => {
         rowFocus.setFocusedId(row.id)
         if (open.kind === 'id' && open.id === row.id) return
-        const href = orgHref(listDocumentHref(row.kind, row.key))
+        const href = bookHref(listDocumentHref(row.kind, row.key))
         if (navigationModeFor(open) === 'replace') router.replace(href)
         else router.push(href)
     }
@@ -212,13 +211,13 @@ export function useDocumentListScreen(tab: DocumentListTab, layout: ListLayout) 
             return
         }
         newMenu.setOpen(false)
-        if (targetModeFor(open, tab.path, href) === 'replace') router.replace(orgHref(href))
-        else router.push(orgHref(href))
+        if (targetModeFor(open, tab.path, href) === 'replace') router.replace(bookHref(href))
+        else router.push(bookHref(href))
     }
     // A tab press replaces the list route, so Back leaves the list area.
     const goToTab = (key: string) => {
         if (key === tab.key) return
-        router.replace(orgHref(areaTabOf(area, key).path))
+        router.replace(bookHref(areaTabOf(area, key).path))
     }
 
     // The table's minimum counts only the edge cells it draws: a reader has no tick box.

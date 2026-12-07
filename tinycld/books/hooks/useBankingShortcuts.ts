@@ -1,4 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { type ScopeOwner, useRegisterShortcuts } from '@tinycld/core/lib/shortcuts'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { router } from 'expo-router'
@@ -12,6 +11,7 @@ import {
 } from '../lib/banking-shortcuts'
 import type { BankFileUpload } from './useBankFileUpload'
 import type { BankingScreenModel } from './useBankingScreen'
+import { useBookHref } from './useBookHref'
 
 function isBankingKeyAction(name: string): name is BankingKeyAction {
     return Object.hasOwn(BANKING_KEYS, name)
@@ -36,7 +36,7 @@ export function useBankingShortcuts({
     owner: ScopeOwner
 }): void {
     const instance = useId()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const writes = useServerActionState()
     const stateRef = useRef<BankingKeyState>({
         isMenuOpen: model.isPanelMenuOpen,
@@ -47,7 +47,7 @@ export function useBankingShortcuts({
     const newestWaiting = model.files.find(file => file.status === 'uploaded')
     const importFile = () => {
         if (!newestWaiting) return
-        router.push(orgHref(`books/banking/import/${newestWaiting.id}`))
+        router.push(bookHref(`banking/import/${newestWaiting.id}`))
     }
     // The Files tab shows the upload's progress, so U switches to it first; `pick()` still
     // runs inside the same key event.

@@ -22,7 +22,7 @@ type Adjustment = NonNullable<AdjustmentRecordView['adjustment']>
 
 // The route bases useOpenDocument opens: the replacing adjustment and the journal entry.
 const ADJUSTMENT_LINK = { routeBase: ADJUSTMENTS_PATH }
-const ENTRY_LINK = { routeBase: 'books/entries' }
+const ENTRY_LINK = { routeBase: 'entries' }
 
 function ReplacedLink({ replacement }: { replacement: Adjustment['replacement'] }) {
     const open = useOpenDocument(ADJUSTMENT_LINK, replacement?.id ?? '')

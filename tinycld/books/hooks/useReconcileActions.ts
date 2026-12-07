@@ -1,6 +1,5 @@
 import { log } from '@tinycld/core/lib/logger'
 import { useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { evictRows } from '@tinycld/core/lib/server-rows'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
@@ -16,6 +15,7 @@ import {
 import type { ReconcileHint } from '../lib/reconcile-hints'
 import { writeRefusalText } from '../lib/refusal'
 import { isFinishingFor, useReconcileStore } from '../stores/reconcile-store'
+import { useBookHref } from './useBookHref'
 import type { ReconcileLineRow } from './useReconcileLines'
 
 const LOG_CONTEXT = 'books.reconcile'
@@ -64,7 +64,7 @@ export function useReconcileActions(input: ReconcileActionsInput) {
         'books_reconciliations',
         'books_reconciliation_lines'
     )
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const writes = useServerActionState()
     const { reconciliationId: id } = input
     const isFinishing = useReconcileStore(s => isFinishingFor(s, id))
@@ -160,7 +160,7 @@ export function useReconcileActions(input: ReconcileActionsInput) {
         const action = hint.action
         if (!action) return
         if (action.kind === 'banking') {
-            router.push(orgHref(`books/banking?account=${input.connectionId}&tab=review`))
+            router.push(bookHref(`banking?account=${input.connectionId}&tab=review`))
             return
         }
         if (action.kind === 'show-row') {

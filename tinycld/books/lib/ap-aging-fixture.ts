@@ -12,6 +12,7 @@ import type {
     RunResult,
 } from '@tinycld/core/reports/lib/types'
 import type { BooksBills } from '../types'
+import { slugLessPath } from './book-routes'
 import type { PaymentMethodKey } from './payment-methods'
 import type { VendorCreditRecord } from './vendor-credit-form-fixture'
 import { VENDORS, type VendorFixtureRecord } from './vendor-form-fixture'
@@ -267,8 +268,8 @@ interface Item {
 const pad = (n: number) => String(n).padStart(5, '0')
 const billId = (n: number) => `apbill0000${pad(n)}`
 const creditId = (n: number) => `apcredit00${pad(n)}`
-const billPath = (n: number) => `books/bills/${billId(n)}`
-const creditPath = (n: number) => `books/vendor-credits/${creditId(n)}`
+const billPath = (n: number) => slugLessPath(`bills/${billId(n)}`)
+const creditPath = (n: number) => slugLessPath(`vendor-credits/${creditId(n)}`)
 
 // What lowers a bill: a line of a posted bill payment, or a vendor credit applied to it.
 type BillPart =
@@ -282,7 +283,7 @@ function billPartLine(bill: number, part: BillPart): Line {
             date: part.date,
             doc: `Bill payment ${part.number}`,
             net: -part.cents,
-            open: `books/bill-payments/appayment0${pad(part.number)}`,
+            open: slugLessPath(`bill-payments/appayment0${pad(part.number)}`),
         }
     }
     return {
@@ -334,7 +335,7 @@ function creditPartLine(credit: number, part: CreditPart): Line {
         date: part.date,
         doc: `Vendor refund ${part.number}`,
         net: part.cents,
-        open: `books/vendor-refunds/aprefund00${pad(part.number)}`,
+        open: slugLessPath(`vendor-refunds/aprefund00${pad(part.number)}`),
     }
 }
 
@@ -362,7 +363,7 @@ function journal(n: number, date: string, net: number) {
         date,
         doc: `Journal entry JE-${n}`,
         net,
-        open: `books/entries/apentry000${pad(n)}`,
+        open: slugLessPath(`entries/apentry000${pad(n)}`),
     }
     return {
         id: own.id,

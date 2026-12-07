@@ -2,13 +2,13 @@
 // stays in Books, with the Books sidebar. Core's view takes the base route and builds its
 // drill, Back and Save as links under it.
 
-// The base route core's report view gets (`basePath`), without the org prefix. Back with
-// no history opens it, so Books owns this route too: the Books reports screen
-// (screens/reports/index.tsx).
-export const BOOKS_REPORT_BASE = 'books/reports'
+// The book-relative base route of core's report view; core gets it inside the book
+// (`basePath`, bookPath). Back with no history opens it, so Books owns this route too: the
+// Books reports screen (screens/[bookSlug]/reports/index.tsx).
+export const BOOKS_REPORT_BASE = 'reports'
 
-// One report: `orgHref(BOOKS_REPORT_ROUTE, { id })`.
-export const BOOKS_REPORT_ROUTE = 'books/reports/[id]'
+// One report: `bookHref(BOOKS_REPORT_ROUTE, { id })`.
+export const BOOKS_REPORT_ROUTE = 'reports/[id]'
 
 // Core's Reports hub, and the params that make it list only the Books reports:
 // `orgHref(REPORTS_HUB_ROUTE, BOOKS_HUB_PARAMS)`.

@@ -61,12 +61,12 @@ export const VENDOR_TRANSACTION_FILTERS: readonly {
 
 // Where each kind's stored document opens (`documentHref`).
 export const VENDOR_TRANSACTION_ROUTES: Record<VendorTransactionKind, string> = {
-    bill: 'books/bills',
-    purchase_order: 'books/purchase-orders',
-    expense: 'books/expenses',
-    bill_payment: 'books/bill-payments',
-    vendor_credit: 'books/vendor-credits',
-    vendor_refund: 'books/vendor-refunds',
+    bill: 'bills',
+    purchase_order: 'purchase-orders',
+    expense: 'expenses',
+    bill_payment: 'bill-payments',
+    vendor_credit: 'vendor-credits',
+    vendor_refund: 'vendor-refunds',
 }
 
 const NO_MATCH_NOUNS: Record<VendorTransactionKind, string> = {

@@ -1,5 +1,5 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
+import { useBookHref } from './useBookHref'
 import type { SaveOutcome } from './useEntrySubmit'
 import { useStoredEntryKey } from './useRouteRecordId'
 
@@ -7,19 +7,15 @@ import { useStoredEntryKey } from './useRouteRecordId'
 // form out of the back stack. A post opens the read view, a draft its own form, and Post &
 // new a fresh form that keeps the register's account.
 export function useTransferAfterSave(from?: string) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const keyOf = useStoredEntryKey()
     return (id: string, outcome: SaveOutcome) => {
         if (outcome === 'post-new') {
             router.replace(
-                orgHref(
-                    from
-                        ? `books/transfers/new?from=${encodeURIComponent(from)}`
-                        : 'books/transfers/new'
-                )
+                bookHref(from ? `transfers/new?from=${encodeURIComponent(from)}` : 'transfers/new')
             )
             return
         }
-        router.replace(orgHref(`books/transfers/${keyOf(id)}`))
+        router.replace(bookHref(`transfers/${keyOf(id)}`))
     }
 }

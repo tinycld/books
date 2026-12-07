@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { type DocumentListRow, listDocumentHref } from '../lib/document-list'
 import { useCopyToBillStore } from '../stores/copy-to-bill-store'
+import { useBookHref } from './useBookHref'
 
 /**
  * The Copy to bill row action of a purchase order's row, on the Purchase orders and All
@@ -11,9 +11,9 @@ import { useCopyToBillStore } from '../stores/copy-to-bill-store'
  * once it has the focus, as its own Copy to bill (B) opens it.
  */
 export function useOpenOrderWithCopyToBill(): (row: DocumentListRow) => void {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     return row => {
         useCopyToBillStore.getState().openOnRead(row.id)
-        router.push(orgHref(listDocumentHref(row.kind, row.key)))
+        router.push(bookHref(listDocumentHref(row.kind, row.key)))
     }
 }

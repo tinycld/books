@@ -1,9 +1,9 @@
 import { SidebarDivider, SidebarItem } from '@tinycld/core/components/sidebar-primitives'
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
-import { useUrl } from '@tinycld/core/lib/use-url'
 import { router } from 'expo-router'
 import { BarChart3 } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref, useBookPathname } from '../../hooks/useBookHref'
 import type { BooksReport } from '../../hooks/useBooksReports'
 import {
     BOOKS_HUB_PARAMS,
@@ -85,7 +85,8 @@ interface BooksReportListProps {
 export function BooksReportList(props: BooksReportListProps) {
     const { isVisible, scope, reports, isLoading, isError, onRetry } = props
     const orgHref = useOrgHref()
-    const { pathname } = useUrl()
+    const bookHref = useBookHref()
+    const pathname = useBookPathname()
     if (!isVisible) return null
 
     const { row, part } = ID_PREFIX[scope]
@@ -98,9 +99,9 @@ export function BooksReportList(props: BooksReportListProps) {
             <GroupDivider isVisible={startsGroup(index)} />
             <SidebarItem
                 label={report.title}
-                isActive={pathname.endsWith(`/${BOOKS_REPORT_BASE}/${report.id}`)}
+                isActive={pathname === `/${BOOKS_REPORT_BASE}/${report.id}`}
                 closesDrawer
-                onPress={() => router.navigate(orgHref(BOOKS_REPORT_ROUTE, { id: report.id }))}
+                onPress={() => router.navigate(bookHref(BOOKS_REPORT_ROUTE, { id: report.id }))}
                 testID={`${row}-${report.id}`}
             />
         </View>

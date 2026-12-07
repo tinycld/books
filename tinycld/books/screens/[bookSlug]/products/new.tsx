@@ -47,7 +47,7 @@ function NewProductPending(props: PendingProps) {
 }
 
 /**
- * A new product — `/a/books/products/new`. With no valid `?type=` it shows the type
+ * A new product — `products/new`. With no valid `?type=` it shows the type
  * chooser; with one, the form of that type.
  */
 export default function NewProductScreen() {

@@ -175,7 +175,7 @@ export function useCopyToBill(orderId: string) {
  * useCopyToBill (its number, status and vendor, its lines and the lines of its draft
  * bills), and gives the rows (copyToBillRows: each open line at what is open less what the
  * drafts hold). Create bill stores the choice for the bill form and opens
- * `books/bills/new?purchase_order=<id>` with useOpenNewDocument (pushed, so Back returns to
+ * `bills/new?purchase_order=<id>` with useOpenNewDocument (pushed, so Back returns to
  * the screen); nothing is written.
  */
 export function useCopyToBillDialog(owner: string, currency: string) {

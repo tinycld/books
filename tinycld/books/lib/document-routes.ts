@@ -1,4 +1,4 @@
-// Paths without the org prefix; callers pass them through `useOrgHref`. Each kind's
+// Book-relative paths; callers pass them through `useBookHref`. Each kind's
 // routes start at its `routeBase`.
 
 import { documentKey, type KeyedDocument } from './record-key'
@@ -82,7 +82,7 @@ export function documentHref(
 }
 
 // The name of a stored document's screen in the Books stack (`estimates/[id]`): its
-// route under the package's stack, which drops the `books/` of `routeBase`.
+// book-relative `routeBase` is already the stack's name for the list.
 export function documentStackRouteName(kind: RouteKind): string {
-    return `${kind.routeBase.replace(/^books\//, '')}/[id]`
+    return `${kind.routeBase}/[id]`
 }

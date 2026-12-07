@@ -1,6 +1,5 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
@@ -8,6 +7,7 @@ import { ArrowLeft } from 'lucide-react-native'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { useAccountImport } from '../../../hooks/useAccountImport'
 import { useBackToAccounts } from '../../../hooks/useBackToAccounts'
+import { useBookHref } from '../../../hooks/useBookHref'
 import { ImportSteps } from '../../ImportSteps'
 import { ImportSummary } from './ImportSummary'
 import { MapStep } from './MapStep'
@@ -28,12 +28,12 @@ interface ImportViewProps {
 }
 
 function BackLink() {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const color = useThemeColor('muted-foreground')
     return (
         <Pressable
             accessibilityRole="link"
-            onPress={() => router.push(orgHref('books/lists'))}
+            onPress={() => router.push(bookHref('lists'))}
             className="flex-row items-center gap-1 self-start"
             style={{ minHeight: 44 }}
         >

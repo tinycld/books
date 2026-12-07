@@ -180,7 +180,7 @@ export function purchaseRowMenuItems(
     return ['open', ...offered]
 }
 
-// The route a navigating action pushes (without the org prefix); null for the actions that
+// The route a navigating action pushes (book-relative); null for the actions that
 // stay on the list (Void, Delete draft) and for Apply to bills, which the row actions run
 // themselves (`useOpenCreditWithApply`: they push the vendor credit and open its apply dialog).
 export function purchaseRowActionHref(
@@ -192,15 +192,15 @@ export function purchaseRowActionHref(
     if (isSalesKind(kind)) return null
     switch (action) {
         case 'pay_bill':
-            return `books/pay-bills?bill=${row.id}`
+            return `pay-bills?bill=${row.id}`
         case 'record_refund':
-            return `books/vendor-refunds/new?vendor=${row.partyId}&credit=${row.id}`
+            return `vendor-refunds/new?vendor=${row.partyId}&credit=${row.id}`
         case 'edit':
             return kind === 'purchase_order' ? documentEditPath(PURCHASE_ORDER_KIND, row.key) : null
         case 'copy':
             return copyHref(kind, row.id)
         case 'entry':
-            return `books/entries/${row.entry}`
+            return `entries/${row.entry}`
         // Copy to bill opens the order with its dialog, which the row actions run themselves
         // (as Apply to bills); Send…, Download PDF, Close and Delete stay on the list.
         case 'copy_to_bill':

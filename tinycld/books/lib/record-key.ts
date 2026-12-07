@@ -1,5 +1,5 @@
 // The key a Books document has in its URL: its number without the prefix (the
-// sequence), so `books/invoices/1005` and not the record id. A record with no number of
+// sequence), so `invoices/1005` and not the record id. A record with no number of
 // its own keeps its id: a draft (sequence 0), and a document that a correction replaced,
 // which shares its number with the correction (the number opens the correction).
 
@@ -45,7 +45,7 @@ export function hasOwnNumber(entry: KeyedEntry): boolean {
 }
 
 // The entries a number opens on the entry's own screen: a journal entry on
-// `books/entries/<n>`, a manual transfer on `books/transfers/<n>` (entryHref). Each doc
+// `entries/<n>`, a manual transfer on `transfers/<n>` (entryHref). Each doc
 // type has its own sequence, so any other entry the entries screen shows (an inventory
 // adjustment, the reversal of a transfer or of a document) keeps its id there.
 export function isNumberedEntryRoute(entry: Pick<KeyedEntry, 'doc_type' | 'origin'>): boolean {
