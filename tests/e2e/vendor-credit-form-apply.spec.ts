@@ -62,12 +62,31 @@ function applicationRows(block: Locator) {
 }
 
 // Tab until the target has focus, from wherever focus is.
-async function tabUntil(page: Page, target: Locator, presses = 12) {
+async function tabUntil(page: Page, target: Locator, presses: number) {
     for (let press = 0; press < presses; press++) {
         if (await target.evaluate(el => el === document.activeElement)) return
         await page.keyboard.press('Tab')
     }
     await expect(target).toBeFocused()
+}
+
+// Every Tab stop the page has: the most presses a walk from <body> can take to reach any
+// control. The page's own count, not a fixed number: the rail has a link per installed
+// package and the Books sidebar's New section adds about twenty rows while it is open, so
+// a fixed bound (60) held in a Books-only workspace and fell short in a full one.
+async function tabStopCount(page: Page): Promise<number> {
+    return page.evaluate(
+        () =>
+            document.querySelectorAll(
+                'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+            ).length
+    )
+}
+
+// Tab from wherever focus is (after the apply dialog closes, <body>) until the target has
+// focus, at most once around the page.
+async function tabAroundUntil(page: Page, target: Locator) {
+    await tabUntil(page, target, (await tabStopCount(page)) + 1)
 }
 
 // A create of an application: inside a batch, or a request of its own.
@@ -179,7 +198,7 @@ test.describe('vendor-credit-form: apply from the keyboard', () => {
 
         // ⌥↵ in the second cell unticks it, then ticks it to the lesser of its open
         // balance ($100.00) and the credit not yet placed ($40.00).
-        await tabUntil(page, cell2)
+        await tabUntil(page, cell2, 12)
         await page.keyboard.press('Alt+Enter')
         await expect(cell2).toHaveValue('')
         await expect(summary).toHaveText('Applying $10.00 to 1 bill · $40.00 stays unapplied')
@@ -210,7 +229,7 @@ test.describe('vendor-credit-form: apply from the keyboard', () => {
 
         // Tab to the first row's Remove, Enter opens the confirm, Enter confirms.
         const firstRemove = block.locator(REMOVE_BUTTONS).first()
-        await tabUntil(page, firstRemove, 60)
+        await tabAroundUntil(page, firstRemove)
         await page.keyboard.press('Enter')
         const confirmText = page.getByText(removeText(first.number, '$10.00'), { exact: true })
         await expect(confirmText).toBeVisible()

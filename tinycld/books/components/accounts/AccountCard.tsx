@@ -1,3 +1,4 @@
+import { selectedA11y } from '@tinycld/core/lib/a11y-state'
 import { Pressable, Text, View } from 'react-native'
 import type { AccountRow } from '../../hooks/useAccountsQuery'
 import type { AccountMenuHandlers } from '../../hooks/useAccountsScreen'
@@ -51,7 +52,7 @@ export function AccountCard({
             testID={`account-card-${account.id}`}
             // Not a button: the checkbox, caret and menu inside it are buttons, and buttons cannot nest.
             role="row"
-            accessibilityState={{ selected: isOpenRow }}
+            {...selectedA11y(isOpenRow)}
             onPress={() => onOpen(account.id)}
             {...spaceOpens(account.id, onOpen)}
             className={`flex-row items-center border-b border-border ${bg} px-4 ${dim}`}

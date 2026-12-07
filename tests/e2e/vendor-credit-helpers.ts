@@ -138,8 +138,8 @@ export async function searchToVendorCredit(page: Page, term: string, title: stri
     await expect(page).toHaveURL(VENDOR_CREDIT_URL)
 }
 
-// The apply dialog (vendor credit spec §3.9): a core Dialog, a Sheet on a phone (no dialog
-// role there), so it is found by its test id.
+// The apply dialog (vendor credit spec §3.9): a core Dialog, a Sheet on a phone. Found by
+// its test id, which is the same at both widths.
 export function applyDialog(page: Page) {
     return page.getByTestId('apply-credit-dialog')
 }

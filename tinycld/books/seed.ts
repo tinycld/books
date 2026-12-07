@@ -479,7 +479,7 @@ async function seedBook(pb: PocketBase, ctx: SeedContext): Promise<void> {
         if (id === undefined) throw new Error(`seed: account ${account.key} was not created`)
         await pb.collection('books_accounts').update(id, { inactive: true })
     }
-    // The hosted demo opens on a finished book, so its visitors skip the setup
+    // The demo opens on a finished book, so its visitors skip the setup
     // wizard; e2e keeps it unfinished, because the setup specs start there. Last,
     // because completing setup adds a retained-earnings account when the chart
     // has none, and the seeded chart must be in place first.

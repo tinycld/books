@@ -201,7 +201,10 @@ test.describe('bank-connection: connect', () => {
         const dialog = page.getByTestId('bank-connect-dialog')
         await expect(dialog).toBeVisible()
         await expect(dialog.getByText('Connect a bank account', { exact: true })).toBeVisible()
-        await expect(page.getByRole('dialog')).toHaveCount(0)
+        // Only the phone sheet is named by the Dialog's title; the wide dialog has no name.
+        await expect(
+            page.getByRole('dialog', { name: 'Connect a bank account', exact: true })
+        ).toBeVisible()
         await expect(page.getByTestId('bank-connect-account')).toBeVisible()
         await expect(page.getByTestId('bank-connect-submit')).toBeInViewport()
         // Checked once the sheet has settled, so a focus that lands late is caught.

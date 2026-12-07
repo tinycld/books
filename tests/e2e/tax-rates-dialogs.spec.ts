@@ -134,7 +134,8 @@ test.describe('tax-rates: agency and rate dialogs', () => {
         await addRate.click()
         const sheet = dialogByTitle(page, 'Add rate')
         await expect(sheet).toBeVisible()
-        await expect(page.getByRole('dialog')).toHaveCount(0)
+        // Only the phone sheet is named by the Dialog's title; the wide dialog has no name.
+        await expect(page.getByRole('dialog', { name: 'Add rate', exact: true })).toBeVisible()
 
         const name = page.getByTestId('tax-rate-form-name')
         await expect(name).toBeFocused()

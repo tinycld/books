@@ -124,8 +124,8 @@ export async function customerWithInvoiceAndMemo(
     return { name, customerId, invoices, memo }
 }
 
-// The apply dialog (apply credit spec §3.2): a core Dialog, a Sheet on a phone (no dialog
-// role there), so it is found by its test id.
+// The apply dialog (apply credit spec §3.2): a core Dialog, a Sheet on a phone. Found by
+// its test id, which is the same at both widths.
 export function applyDialogOf(page: Page) {
     return page.getByTestId('apply-credit-dialog')
 }

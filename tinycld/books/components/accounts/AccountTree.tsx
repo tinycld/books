@@ -1,3 +1,4 @@
+import { pressedA11y } from '@tinycld/core/lib/a11y-state'
 import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native'
 import type { AccountRow } from '../../hooks/useAccountsQuery'
 import type { AccountMenuHandlers } from '../../hooks/useAccountsScreen'
@@ -82,7 +83,7 @@ function HeaderCell({
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Sort by ${label}`}
-                accessibilityState={{ selected: isActive }}
+                {...pressedA11y(isActive)}
                 onPress={() => onSort(sortKey)}
                 style={{ minHeight: 44, justifyContent: 'center' }}
             >

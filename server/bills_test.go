@@ -342,7 +342,7 @@ func TestBillLine_StoredAccountAmountPassesTheRowCheck(t *testing.T) {
 	bill := mkBill(t, be.app, be.summit, nil)
 	line := mkBillLine(t, be.app, bill, 0, accountLine(be.software, 12500))
 
-	if err := setFields(t, be.app, "books_bill_lines", line.Id, map[string]any{"description": "October hosting"}); err != nil {
+	if err := setFields(t, be.app, "books_bill_lines", line.Id, map[string]any{"description": "October software"}); err != nil {
 		t.Fatalf("a description edit of a stored account line was refused: %v", err)
 	}
 	posted := mustPostBill(t, be.app, bill.Id, be.users.bookkeeper.Id)

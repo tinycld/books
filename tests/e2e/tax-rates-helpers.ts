@@ -87,15 +87,10 @@ export async function fakeReadOnlyAccess(page: Page): Promise<void> {
     })
 }
 
-// An edit dialog by its title: the dialog role on wide; on a phone core Dialog is a
-// Sheet with no dialog role, so it is the sheet surface (the parent of its drag
-// handle) that holds the title text.
+// An edit dialog by its title text, at every width: the wide dialog has no accessible
+// name, and on a phone a closing menu sheet is a dialog too, so the title text picks it.
 export function dialogByTitle(page: Page, title: string): Locator {
-    const sheets = page.getByTestId('sheet-handle').locator('xpath=..')
-    return page
-        .getByRole('dialog')
-        .or(sheets)
-        .filter({ has: page.getByText(title, { exact: true }) })
+    return page.getByRole('dialog').filter({ has: page.getByText(title, { exact: true }) })
 }
 
 // Checks the rate whose accessible name is exactly `label` in the group dialog's Rates

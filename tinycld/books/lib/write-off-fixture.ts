@@ -210,7 +210,7 @@ export const WRITE_OFF_INVOICES = [
         total: 108_000,
         balance: 0,
         written_off: 40_000,
-        message: 'Thank you for hosting the autumn tasting with us.',
+        message: 'Thank you for holding the autumn tasting with us.',
         memo: 'Autumn menu tasting, 40 guests',
         entry: 'jeinvoice100901',
     }),

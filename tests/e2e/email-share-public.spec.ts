@@ -305,7 +305,7 @@ test.describe('email-share: public invoice page', () => {
         await expect(page.getByRole('menuitem', { name: /^Copy customer link/ })).toBeVisible()
         await sendRow.click()
 
-        // A Sheet has no dialog role: it is found by its title.
+        // The send sheet is found by its title text.
         await expect(
             page.getByText(`Send invoice ${invoice.number}`, { exact: true })
         ).toBeVisible()

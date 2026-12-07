@@ -271,7 +271,7 @@ test.describe('reconcile: accounts screen and start', () => {
         await expect(cards.locator(`[data-testid="reconcile-account-${id}"]`)).toBeVisible()
         await card.getByTestId(`reconcile-start-${id}`).click()
 
-        // Core Dialog is a Sheet with no dialog role on a phone: located by its test id.
+        // Core Dialog is a Sheet on a phone: located by its test id.
         const sheet = page.getByTestId('reconcile-start-dialog')
         await expect(sheet).toBeVisible()
         await sheet.getByTestId('reconcile-ending-balance').fill('500.00')

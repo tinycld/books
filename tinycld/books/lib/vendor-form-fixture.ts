@@ -234,7 +234,7 @@ export const VENDORS = [
         id: 'vendmetroprop01',
         display_name: 'Metro Commercial Properties',
         company: 'Metro Commercial Properties LP',
-        email: 'tenants@metrocommercial.example',
+        email: 'leasing@metrocommercial.example',
         phone: '(503) 555-0150',
         address: address('900 Southwest Fifth Avenue', 'Portland', 'OR', '97204', 'Suite 1700'),
         terms: 'due_on_receipt',

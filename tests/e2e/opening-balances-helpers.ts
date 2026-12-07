@@ -112,7 +112,7 @@ export async function openDiscardDialog(page: Page) {
 }
 
 // Confirm dialogs are located by their visible title, which exists on both the
-// wide dialog and the phone sheet (only the wide one carries a dialog role).
+// wide dialog and the phone sheet.
 export function discardDraftTitle(page: Page) {
     return page.getByText('Discard this draft?', { exact: true })
 }

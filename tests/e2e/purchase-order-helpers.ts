@@ -211,7 +211,7 @@ export async function makePurchaseOrder(
 }
 
 // Copy to bill (purchase order spec §3.7, §3.8), checkpoint 4. The dialog is a core
-// Dialog, a Sheet with no dialog role on a phone: it is found by its test id.
+// Dialog (a Sheet on a phone): it is found by its test id at both widths.
 
 // The bill form started from an order: `books/bills/new?purchase_order=<id>`.
 export const BILL_FROM_ORDER_URL = /\/books\/bills\/new\?purchase_order=[^&#]+$/

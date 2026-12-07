@@ -2,6 +2,7 @@ import { SetupBackButton } from '@tinycld/core/components/setup/wizard/SetupBack
 import { SetupContinueButton } from '@tinycld/core/components/setup/wizard/SetupContinueButton'
 import { StepHeading } from '@tinycld/core/components/setup/wizard/StepHeading'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
+import { choiceA11y } from '@tinycld/core/lib/a11y-state'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { FormErrorSummary, SelectInput, TextInput } from '@tinycld/core/ui/form'
 import type { ComponentType } from 'react'
@@ -102,8 +103,7 @@ function ChoiceCard({ testID, label, description, isSelected, onSelect }: Choice
     return (
         <Pressable
             testID={testID}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: isSelected }}
+            {...choiceA11y('radio', isSelected)}
             onPress={onSelect}
             className={`min-h-11 flex-1 gap-1 rounded-xl border-2 p-4 ${frame}`}
         >

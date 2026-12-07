@@ -645,8 +645,7 @@ export function recordFormHelpers(kind: RecordKind) {
     }
 
     // The "Discard changes?" question. It is core ConfirmDialog, whose buttons have no test
-    // ids (and a phone shows it as a sheet with no dialog role), so every part is found by
-    // text.
+    // ids, so every part is found by text (at both widths; a phone shows it as a sheet).
     function discardDialog(page: Page) {
         return {
             title: page.getByText('Discard changes?', { exact: true }),
@@ -842,7 +841,7 @@ export function recordFormHelpers(kind: RecordKind) {
         const prefix = `delete-${recordPrefix}`
         return {
             root: page.getByTestId(`${prefix}-dialog`),
-            // A phone shows the dialog as a sheet with no dialog role; its title is text.
+            // Found by its text at both widths (a phone shows the dialog as a sheet).
             title: page.getByText(kind.deleteTitle, { exact: true }),
             body: page.getByTestId(`${prefix}-dialog-body`),
             confirm: page.getByTestId(`${prefix}-confirm`),

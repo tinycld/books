@@ -33,8 +33,8 @@ import {
 // unique name; no seeded vendor is edited, made inactive or deleted.
 //
 // The phone run covers the code a phone draws differently: the cards, the row menu as a
-// bottom sheet hosted by the card, and the Delete vendor dialog as a sheet with no dialog
-// role (found by its title text). The banner, offline and held writes, and the vendor
+// bottom sheet hosted by the card, and the Delete vendor dialog as a sheet (found by its
+// test id and its title text, the same locators as on desktop). The banner, offline and held writes, and the vendor
 // deleted elsewhere run the same code at both sizes, so they run on desktop only.
 //
 // Not covered here: a read-only user (no row menu) cannot be driven, because the seed has

@@ -1,3 +1,4 @@
+import { choiceA11y, pressedA11y } from '@tinycld/core/lib/a11y-state'
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
@@ -34,18 +35,23 @@ interface FilterChipProps {
     testID: string
     label: string
     isActive: boolean
-    role: 'button' | 'switch'
+    /** A filter that toggles on and off (a pressed button), or a setting (a switch). */
+    kind: 'toggle' | 'switch'
     onPress: () => void
 }
 
-function FilterChip({ testID, label, isActive, role, onPress }: FilterChipProps) {
+function filterChipA11y(kind: FilterChipProps['kind'], isActive: boolean) {
+    if (kind === 'switch') return choiceA11y('switch', isActive)
+    return { accessibilityRole: 'button' as const, ...pressedA11y(isActive) }
+}
+
+function FilterChip({ testID, label, isActive, kind, onPress }: FilterChipProps) {
     const bg = isActive ? 'bg-primary border-primary' : 'bg-background border-border'
     const text = isActive ? 'text-primary-foreground' : 'text-foreground'
     return (
         <Pressable
             testID={testID}
-            accessibilityRole={role}
-            accessibilityState={role === 'switch' ? { checked: isActive } : { selected: isActive }}
+            {...filterChipA11y(kind, isActive)}
             onPress={onPress}
             className={`rounded-full border px-3 py-1 ${bg}`}
             style={{ minHeight: 32, justifyContent: 'center' }}
@@ -83,7 +89,7 @@ function GroupChips({ tree }: { tree: Tree }) {
             testID={`account-filter-${chip.group}`}
             label={chip.label}
             isActive={group === chip.group}
-            role="button"
+            kind="toggle"
             onPress={() => setGroup(group === chip.group ? '' : chip.group)}
         />
     ))
@@ -97,7 +103,7 @@ function ShowInactiveToggle({ tree }: { tree: Tree }) {
             testID="account-show-inactive"
             label="Show inactive"
             isActive={showInactive}
-            role="switch"
+            kind="switch"
             onPress={() => setShowInactive(!showInactive)}
         />
     )

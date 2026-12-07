@@ -169,17 +169,34 @@ export async function openReportsSection(page: Page): Promise<void> {
 }
 
 // Core's Reports hub filtered to Books, reached the way a user does: All reports in the
-// Reports section of the Books sidebar (on a phone, in the Books menu, the drawer). Open
-// Books at the desktop viewport first when the page is a phone: navigateToPackage clicks
-// the desktop rail.
+// Reports section of the Books sidebar (on a phone, in the Books menu, the drawer). On a
+// phone, Books is opened by its tab or the More drawer (openBooksOnPhone), because
+// navigateToPackage clicks the desktop rail, which a phone does not draw.
 export async function openBooksReports(page: Page): Promise<void> {
-    await navigateToPackage(page, 'books')
     const width = page.viewportSize()?.width ?? Number.POSITIVE_INFINITY
-    if (width <= MOBILE_MAX_WIDTH) await openBooksMenu(page)
+    if (width <= MOBILE_MAX_WIDTH) {
+        await openBooksOnPhone(page)
+        await openBooksMenu(page)
+    } else {
+        await navigateToPackage(page, 'books')
+    }
     await openReportsSection(page)
     await page.getByTestId('books-sidebar-reports-all').filter({ visible: true }).click()
     await expect(page).toHaveURL(/\/a\/reports\?package=books/)
     await page.getByTestId('reports-hub').waitFor()
+}
+
+// Books on a phone, from wherever the page is. navigateToPackage clicks the desktop rail,
+// which a phone does not draw: from a report (a core screen, not Books) it waited for a
+// rail link forever. A phone reaches Books by its tab, or by its row in the More drawer
+// when the tab bar has no room for it.
+async function openBooksOnPhone(page: Page): Promise<void> {
+    const books = page.getByTestId('pkg-active-books')
+    if (await books.isVisible()) return
+    const tab = page.getByTestId('nav-books').filter({ visible: true })
+    if ((await tab.count()) === 0) await page.getByTestId('nav-more').click()
+    await tab.first().click()
+    await expect(books).toBeVisible()
 }
 
 // The e2e user is not the first admin, who owns the shipped reports (core shipped.go
