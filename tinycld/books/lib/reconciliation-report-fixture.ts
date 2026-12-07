@@ -17,6 +17,7 @@ import type {
 } from '@tinycld/core/reports/lib/types'
 import type { BooksAccounts, BooksReconciledLines, BooksReconciliations } from '../types'
 import { BANK_USERS } from './bank-connection-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import {
     RECONCILE_ACCOUNT_IDS,
     RECONCILE_ACCOUNTS,
@@ -245,6 +246,7 @@ function linesOf(input: StatementInput): ReconciledLineRow[] {
         const entry = serialId(`${prefix}en`, index + 1)
         return {
             id: serialId(`${prefix}ln`, index + 1),
+            book: FIXTURE_BOOK_ID,
             reconciliation: input.id,
             account: input.account,
             entry,
@@ -268,6 +270,7 @@ function finished(input: StatementInput): BooksReconciliations {
     const into = lines.filter(line => line.debit > 0)
     return {
         id: input.id,
+        book: FIXTURE_BOOK_ID,
         account: input.account,
         statement_date: input.statement_date,
         statement_balance: input.beginning_balance + sum(lines.map(line => ownNet(account, line))),
@@ -300,6 +303,7 @@ export const RECONCILED_LINES = STATEMENTS.flatMap(linesOf) satisfies BooksRecon
 // blocked (spec §3 "Undo").
 export const RECONCILIATION_OPEN = {
     id: IDS.savingsOctober,
+    book: FIXTURE_BOOK_ID,
     account: ACCOUNTS.savings,
     statement_date: '2026-10-31',
     statement_balance: 254_010,

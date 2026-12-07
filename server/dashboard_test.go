@@ -34,7 +34,8 @@ type dashboardTotal struct {
 
 // dashboardRows reads every row of view as day -> total. dayField names the
 // row's day column and totalField its cents column. It fails the test when a
-// row's id is not its day.
+// row's id is not its book followed by its day (2100000055: one row per book
+// and day).
 func dashboardRows(t testing.TB, app core.App, view, dayField, totalField string) map[string]dashboardTotal {
 	t.Helper()
 	rows, err := app.FindAllRecords(view)
@@ -44,8 +45,8 @@ func dashboardRows(t testing.TB, app core.App, view, dayField, totalField string
 	out := map[string]dashboardTotal{}
 	for _, r := range rows {
 		day := r.GetString(dayField)
-		if r.Id != day {
-			t.Errorf("%s row id %q is not its %s %q", view, r.Id, dayField, day)
+		if want := r.GetString("book") + day; r.Id != want {
+			t.Errorf("%s row id %q is not its book and %s %q", view, r.Id, dayField, want)
 		}
 		out[day] = dashboardTotal{total: r.GetInt(totalField), count: r.GetInt("count")}
 	}
@@ -274,9 +275,9 @@ func TestDashboardViews_ReadRule(t *testing.T) {
 	day := "/api/collections/" + dashboardDayTotalsName + "/records"
 	apiSeq(t, pe.app,
 		apiReq{method: http.MethodGet, url: due, token: reader, want: http.StatusOK,
-			content: []string{`"totalItems":1`, `"id":"2026-12-04"`}},
+			content: []string{`"totalItems":1`, `"due_date":"2026-12-04"`}},
 		apiReq{method: http.MethodGet, url: day, token: reader, want: http.StatusOK,
-			content: []string{`"totalItems":1`, `"id":"2026-11-10"`}},
+			content: []string{`"totalItems":1`, `"date":"2026-11-10"`}},
 		apiReq{method: http.MethodGet, url: due, token: outsider, want: http.StatusOK,
 			content: []string{`"totalItems":0`}},
 		apiReq{method: http.MethodGet, url: day, token: outsider, want: http.StatusOK,

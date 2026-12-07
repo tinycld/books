@@ -15,6 +15,7 @@
 
 import type { BooksBillPaymentLines, BooksBillPayments, BooksBills } from '../types'
 import { BILL_USER_IDS } from './bill-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_USER_NAMES } from './invoice-form-fixture'
 import type { DueFilter } from './pay-bills-rows'
 import type { PaymentMethodKey } from './payment-methods'
@@ -81,6 +82,7 @@ function bill(seed: BillSeed): PayBillsBill {
     const vendor = VENDORS.find(row => row.id === seed.vendor)
     if (!vendor) throw new Error(`pay-bills fixture: ${seed.id} names an unknown vendor`)
     return {
+        book: FIXTURE_BOOK_ID,
         status: 'posted',
         sequence: Number.parseInt(seed.number, 10) || 0,
         terms: vendor.terms,
@@ -235,6 +237,7 @@ type PaymentSeed = Pick<
 
 function payment(seed: PaymentSeed): BillPaymentFixtureRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         paid_from_number: '1000',
         reference_no: '',
         sequence: Number.parseInt(seed.number, 10) || 0,
@@ -338,6 +341,7 @@ function lines(
 ): BillPaymentLineRecord[] {
     return seeds.map((seed, position) => ({
         id: `bpln${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         payment: paymentId,
         bill: seed.bill,
         amount: seed.amount,

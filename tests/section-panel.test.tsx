@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SectionPanel, SectionPanelScreen } from '../tinycld/books/components/settings/SectionPanel'
 import { SettingsShell } from '../tinycld/books/components/settings/SettingsShell'
 import { SEQUENCES } from '../tinycld/books/lib/books-settings-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import {
     keepsSectionBody,
     SETTINGS_SECTIONS,
@@ -30,6 +31,7 @@ afterEach(cleanup)
 
 const row: BooksSettings = {
     id: 'bookssettings01',
+    book: FIXTURE_BOOK_ID,
     close_date: '',
     fiscal_year_start_month: 1,
     currency: 'USD',

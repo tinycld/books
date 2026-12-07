@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBooksSetup } from '../tinycld/books/hooks/useBooksSetup'
 import { ACCOUNTS } from '../tinycld/books/lib/chart-of-accounts-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { planChart } from '../tinycld/books/lib/setup-plan'
 import type { SetupValues } from '../tinycld/books/lib/setup-schema'
 import { starterChart } from '../tinycld/books/lib/starter-chart'
@@ -50,6 +51,7 @@ const parentCount = planChart('owners', new Map(), false)[0].length
 function blankSettings(): BooksSettings {
     return {
         id: SETTINGS_ID,
+        book: FIXTURE_BOOK_ID,
         close_date: '',
         fiscal_year_start_month: 1,
         currency: 'USD',

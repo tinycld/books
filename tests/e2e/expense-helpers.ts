@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { pressBooksNav } from './books-nav-helpers'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
@@ -174,8 +175,7 @@ export async function openExpenseBySearch(page: Page, term: string) {
 // Journal Entries item, then Back (a same-document popstate) returns to the draft's form.
 export async function reopenExpenseByBack(page: Page) {
     const url = page.url()
-    const navItem = page.getByTestId('books-nav-entries')
-    await navItem.click()
+    await pressBooksNav(page, 'entries')
     // A sidebar push leaves the earlier screen mounted and hidden, so the list may be
     // mounted twice: the pushed one is the last.
     await expect(page.getByTestId('entries-screen').last()).toBeVisible()

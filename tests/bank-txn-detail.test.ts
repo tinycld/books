@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { describe, expect, it, vi } from 'vitest'
 import { useBankTxnDetail } from '../tinycld/books/hooks/useBankTxnDetail'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type {
     BooksBankFiles,
     BooksBankImports,
@@ -21,6 +22,7 @@ const ACCOUNT = '1000 Business Checking'
 
 const TXN: BooksBankTransactions = {
     id: 'banktxn_insure1',
+    book: FIXTURE_BOOK_ID,
     connection: 'bankconncheckng',
     file: 'bankfile_oct_01',
     bank_import: 'bankimport_0001',
@@ -39,6 +41,7 @@ const TXN: BooksBankTransactions = {
 
 const FILE: BooksBankFiles = {
     id: 'bankfile_oct_01',
+    book: FIXTURE_BOOK_ID,
     connection: 'bankconncheckng',
     file: 'oct_2026_abc.csv',
     name: 'oct-2026.csv',
@@ -55,6 +58,7 @@ const FILE: BooksBankFiles = {
 
 const IMPORT: BooksBankImports = {
     id: 'bankimport_0001',
+    book: FIXTURE_BOOK_ID,
     file: FILE.id,
     header_row: true,
     date_column: 0,

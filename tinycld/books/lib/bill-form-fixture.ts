@@ -16,6 +16,7 @@
 // creates the accounts. The seed maps the number to the created account's id.
 
 import type { BooksBillLines, BooksBills } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_USER_IDS } from './invoice-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
 import { PURCHASE_ACCOUNT_TYPES } from './purchase-line-columns'
@@ -70,6 +71,7 @@ function bill(seed: BillSeed): BillRecord {
     const vendor = VENDORS.find(row => row.id === seed.vendor)
     if (!vendor) throw new Error(`bill fixture: ${seed.id} names an unknown vendor`)
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         sequence: 0,
         terms: vendor.terms,
@@ -178,6 +180,7 @@ type LineSeed = Pick<BillLineFixtureRecord, 'kind'> & Partial<BillLineFixtureRec
 function lines(billId: string, tag: string, seeds: LineSeed[]): BillLineFixtureRecord[] {
     return seeds.map((seed, position) => ({
         id: `bill${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         bill: billId,
         account_number: '',
         product: '',

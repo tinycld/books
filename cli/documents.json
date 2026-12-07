@@ -16,6 +16,7 @@
                 { "flag": "type", "field": "doc_type", "help": "only the entries of this transaction type (journal is an entry made by hand)" }
             ],
             "omit": [
+                "book",
                 "card_payment",
                 "sequence",
                 "posted_at",
@@ -83,7 +84,7 @@
                     "parent": "entry",
                     "sort": "position,id",
                     "max": 1000,
-                    "omit": ["entry", "position", "posted", "date", "currency", "card_payment", "doc_type", "settles", "reverses_line"],
+                    "omit": ["book", "entry", "position", "posted", "date", "currency", "card_payment", "doc_type", "settles", "reverses_line"],
                     "fields": [
                         { "name": "account", "type": "id", "ref": "accounts", "required": true, "help": "the account of the line" },
                         { "name": "debit", "type": "integer", "help": "the debit, in cents; a line has a debit or a credit" },
@@ -111,7 +112,7 @@
                 { "flag": "status", "field": "status", "help": "only invoices with this status: draft, posted or void" },
                 { "flag": "customer", "field": "customer", "help": "only the invoices of the customer with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "public_token", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "public_token", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted invoice with `void`: it stays in the books with its number, and its amounts no longer count.",
             "fields": [
                 { "name": "customer", "type": "id", "ref": "customers", "required": true, "help": "the customer who owes the invoice" },
@@ -155,7 +156,7 @@
                     "collection": "books_invoice_lines",
                     "parent": "invoice",
                     "sort": "position,id",
-                    "omit": ["invoice", "position"],
+                    "omit": ["book", "invoice", "position"],
                     "fields": [
                         {
                             "name": "kind",
@@ -180,7 +181,7 @@
                     "parent": "invoice",
                     "sort": "position,id",
                     "readOnly": true,
-                    "omit": ["invoice", "position", "date", "currency"],
+                    "omit": ["book", "invoice", "position", "date", "currency"],
                     "fields": [
                         { "name": "rate", "type": "id", "ref": "tax-rates", "readOnly": true, "help": "the tax rate or group of the document" },
                         { "name": "component", "type": "id", "ref": "tax-rates", "readOnly": true, "help": "the single rate this line is for; the rate itself when it is not a group" },
@@ -208,7 +209,7 @@
                 { "flag": "status", "field": "status", "help": "only sales receipts with this status: draft, posted or void" },
                 { "flag": "customer", "field": "customer", "help": "only the sales receipts of the customer with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted sales receipt with `void`: it stays in the books with its number, and its amounts no longer count.",
             "fields": [
                 { "name": "customer", "type": "id", "ref": "customers", "help": "the customer of the sales receipt" },
@@ -239,7 +240,7 @@
                     "collection": "books_sales_receipt_lines",
                     "parent": "sales_receipt",
                     "sort": "position,id",
-                    "omit": ["sales_receipt", "position"],
+                    "omit": ["book", "sales_receipt", "position"],
                     "fields": [
                         { "name": "kind", "type": "string", "required": true, "enum": ["item", "description", "subtotal", "percent"], "help": "item: a product or service with a quantity and a rate; description: text only; subtotal: the sum of the lines above it; percent: a percentage of the item or subtotal right above it" },
                         { "name": "product", "type": "id", "ref": "products", "help": "the product or service of an item or percent line; an Inventory item moves stock when the document is posted" },
@@ -258,7 +259,7 @@
                     "parent": "sales_receipt",
                     "sort": "position,id",
                     "readOnly": true,
-                    "omit": ["sales_receipt", "position", "date", "currency"],
+                    "omit": ["book", "sales_receipt", "position", "date", "currency"],
                     "fields": [
                         { "name": "rate", "type": "id", "ref": "tax-rates", "readOnly": true, "help": "the tax rate or group of the document" },
                         { "name": "component", "type": "id", "ref": "tax-rates", "readOnly": true, "help": "the single rate this line is for; the rate itself when it is not a group" },
@@ -286,7 +287,7 @@
                 { "flag": "status", "field": "status", "help": "only credit memos with this status: draft, posted or void" },
                 { "flag": "customer", "field": "customer", "help": "only the credit memos of the customer with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted credit memo with `void`: it stays in the books with its number, and its amounts no longer count.",
             "fields": [
                 { "name": "customer", "type": "id", "ref": "customers", "required": true, "help": "the customer of the credit memo" },
@@ -317,7 +318,7 @@
                     "collection": "books_credit_memo_lines",
                     "parent": "credit_memo",
                     "sort": "position,id",
-                    "omit": ["credit_memo", "position"],
+                    "omit": ["book", "credit_memo", "position"],
                     "fields": [
                         { "name": "kind", "type": "string", "required": true, "enum": ["item", "description", "subtotal", "percent"], "help": "item: a product or service with a quantity and a rate; description: text only; subtotal: the sum of the lines above it; percent: a percentage of the item or subtotal right above it" },
                         { "name": "product", "type": "id", "ref": "products", "help": "the product or service of an item or percent line; an Inventory item's quantity goes back into stock when the document is posted" },
@@ -336,7 +337,7 @@
                     "parent": "credit_memo",
                     "sort": "position,id",
                     "readOnly": true,
-                    "omit": ["credit_memo", "position", "date", "currency"],
+                    "omit": ["book", "credit_memo", "position", "date", "currency"],
                     "fields": [
                         { "name": "rate", "type": "id", "ref": "tax-rates", "readOnly": true, "help": "the tax rate or group of the document" },
                         { "name": "component", "type": "id", "ref": "tax-rates", "readOnly": true, "help": "the single rate this line is for; the rate itself when it is not a group" },
@@ -356,7 +357,7 @@
                     "readOnly": true,
                     "apply": true,
                     "timestamps": ["created"],
-                    "omit": ["credit_memo", "applied_by", "close_override"],
+                    "omit": ["book", "credit_memo", "applied_by", "close_override"],
                     "fields": [
                         { "name": "invoice", "type": "id", "ref": "invoices", "required": true, "help": "a posted invoice of the customer that the credit pays" },
                         { "name": "amount", "type": "integer", "required": true, "help": "the part of the credit applied to the invoice, in cents" },
@@ -380,7 +381,7 @@
                 { "flag": "status", "field": "status", "help": "only refund receipts with this status: draft, posted or void" },
                 { "flag": "customer", "field": "customer", "help": "only the refund receipts of the customer with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted refund receipt with `void`: it stays in the books with its number, and its amounts no longer count.",
             "fields": [
                 { "name": "customer", "type": "id", "ref": "customers", "help": "the customer of the refund receipt" },
@@ -413,7 +414,7 @@
                     "collection": "books_refund_receipt_lines",
                     "parent": "refund_receipt",
                     "sort": "position,id",
-                    "omit": ["refund_receipt", "position"],
+                    "omit": ["book", "refund_receipt", "position"],
                     "fields": [
                         { "name": "kind", "type": "string", "required": true, "enum": ["item", "description", "subtotal", "percent"], "help": "item: a product or service with a quantity and a rate; description: text only; subtotal: the sum of the lines above it; percent: a percentage of the item or subtotal right above it" },
                         { "name": "product", "type": "id", "ref": "products", "help": "the product or service of an item or percent line; an Inventory item's quantity goes back into stock when the document is posted" },
@@ -432,7 +433,7 @@
                     "parent": "refund_receipt",
                     "sort": "position,id",
                     "readOnly": true,
-                    "omit": ["refund_receipt", "position", "date", "currency"],
+                    "omit": ["book", "refund_receipt", "position", "date", "currency"],
                     "fields": [
                         { "name": "rate", "type": "id", "ref": "tax-rates", "readOnly": true, "help": "the tax rate or group of the document" },
                         { "name": "component", "type": "id", "ref": "tax-rates", "readOnly": true, "help": "the single rate this line is for; the rate itself when it is not a group" },
@@ -459,7 +460,7 @@
                 { "flag": "status", "field": "status", "help": "only estimates with this status: pending, accepted, rejected or closed" },
                 { "flag": "customer", "field": "customer", "help": "only the estimates of the customer with this id" }
             ],
-            "omit": ["sequence", "form", "fields", "public_token", "sort_key"],
+            "omit": ["book", "sequence", "form", "fields", "public_token", "sort_key"],
             "deleteHelp": "A closed estimate cannot be deleted: an invoice was made from it.",
             "fields": [
                 { "name": "customer", "type": "id", "ref": "customers", "required": true, "help": "the customer the estimate is for" },
@@ -489,7 +490,7 @@
                     "collection": "books_estimate_lines",
                     "parent": "estimate",
                     "sort": "position,id",
-                    "omit": ["estimate", "position"],
+                    "omit": ["book", "estimate", "position"],
                     "fields": [
                         { "name": "kind", "type": "string", "required": true, "enum": ["item", "description", "subtotal", "percent"], "help": "item: a product or service with a quantity and a rate; description: text only; subtotal: the sum of the lines above it; percent: a percentage of the item or subtotal right above it" },
                         { "name": "product", "type": "id", "ref": "products", "help": "the product or service of an item or percent line" },
@@ -519,7 +520,7 @@
                 { "flag": "status", "field": "status", "help": "only bills with this status: draft, posted or void" },
                 { "flag": "vendor", "field": "vendor", "help": "only the bills of the vendor with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted bill with `void`: it stays in the books with its number, and its amounts no longer count.",
             "fields": [
                 { "name": "vendor", "type": "id", "ref": "vendors", "required": true, "help": "the vendor you owe" },
@@ -548,7 +549,7 @@
                     "collection": "books_bill_lines",
                     "parent": "bill",
                     "sort": "position,id",
-                    "omit": ["bill", "position"],
+                    "omit": ["book", "bill", "position"],
                     "computed": [
                         { "field": "amount", "when": "kind", "is": ["item"] }
                     ],
@@ -579,7 +580,7 @@
                 { "flag": "status", "field": "status", "help": "only purchase orders with this status: open or closed" },
                 { "flag": "vendor", "field": "vendor", "help": "only the purchase orders of the vendor with this id" }
             ],
-            "omit": ["sequence", "closed_by", "closed_at", "created_by", "form", "fields", "sort_key"],
+            "omit": ["book", "sequence", "closed_by", "closed_at", "created_by", "form", "fields", "sort_key"],
             "deleteHelp": "Books refuses to delete a purchase order that bills were made from: close it instead.",
             "fields": [
                 { "name": "vendor", "type": "id", "ref": "vendors", "required": true, "help": "the vendor you order from" },
@@ -606,7 +607,7 @@
                     "collection": "books_purchase_order_lines",
                     "parent": "purchase_order",
                     "sort": "position,id",
-                    "omit": ["purchase_order", "position"],
+                    "omit": ["book", "purchase_order", "position"],
                     "computed": [
                         { "field": "amount", "when": "kind", "is": ["item"] }
                     ],
@@ -641,7 +642,7 @@
                 { "flag": "status", "field": "status", "help": "only expenses with this status: draft, posted or void" },
                 { "flag": "vendor", "field": "vendor", "help": "only the expenses of the vendor with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted expense with `void`: it stays in the books with its number, and its amounts no longer count.",
             "fields": [
                 { "name": "vendor", "type": "id", "ref": "vendors", "help": "the vendor you paid" },
@@ -667,7 +668,7 @@
                     "collection": "books_expense_lines",
                     "parent": "expense",
                     "sort": "position,id",
-                    "omit": ["expense", "position"],
+                    "omit": ["book", "expense", "position"],
                     "computed": [
                         { "field": "amount", "when": "kind", "is": ["item"] }
                     ],
@@ -698,7 +699,7 @@
                 { "flag": "status", "field": "status", "help": "only vendor credits with this status: draft, posted or void" },
                 { "flag": "vendor", "field": "vendor", "help": "only the vendor credits of the vendor with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "form", "fields", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted vendor credit with `void`: it stays in the books with its number, and its amounts no longer count.",
             "fields": [
                 { "name": "vendor", "type": "id", "ref": "vendors", "required": true, "help": "the vendor who gave the credit" },
@@ -723,7 +724,7 @@
                     "collection": "books_vendor_credit_lines",
                     "parent": "vendor_credit",
                     "sort": "position,id",
-                    "omit": ["vendor_credit", "position"],
+                    "omit": ["book", "vendor_credit", "position"],
                     "computed": [
                         { "field": "amount", "when": "kind", "is": ["item"] }
                     ],
@@ -746,7 +747,7 @@
                     "readOnly": true,
                     "apply": true,
                     "timestamps": ["created"],
-                    "omit": ["vendor_credit", "applied_by", "close_override"],
+                    "omit": ["book", "vendor_credit", "applied_by", "close_override"],
                     "fields": [
                         { "name": "bill", "type": "id", "ref": "bills", "required": true, "help": "a posted bill of the vendor that the credit pays" },
                         { "name": "amount", "type": "integer", "required": true, "help": "the part of the credit applied to the bill, in cents" },
@@ -770,7 +771,7 @@
                 { "flag": "status", "field": "status", "help": "only payments with this status: draft, posted or void" },
                 { "flag": "customer", "field": "customer", "help": "only the payments of the customer with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted payment with `void`: it stays in the books with its number, and its amounts no longer count.",
             "fields": [
                 { "name": "customer", "type": "id", "ref": "customers", "required": true, "help": "the customer who paid" },
@@ -796,7 +797,7 @@
                     "collection": "books_payment_applications",
                     "parent": "payment",
                     "sort": "position,id",
-                    "omit": ["payment", "position"],
+                    "omit": ["book", "payment", "position"],
                     "max": 500,
                     "fields": [
                         { "name": "invoice", "type": "id", "ref": "invoices", "required": true, "help": "a posted invoice of the customer that the payment pays" },
@@ -820,7 +821,7 @@
                 { "flag": "status", "field": "status", "help": "only bill payments with this status: posted or void" },
                 { "flag": "vendor", "field": "vendor", "help": "only the bill payments of the vendor with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
             "fields": [
                 { "name": "vendor", "type": "id", "ref": "vendors", "required": true, "help": "the vendor you pay; every bill of the payment is a bill of this vendor" },
                 { "name": "paid_from", "type": "id", "ref": "accounts", "required": true, "help": "the bank or credit card account the money leaves" },
@@ -843,7 +844,7 @@
                     "parent": "payment",
                     "sort": "position,id",
                     "noUpdate": true,
-                    "omit": ["payment", "position"],
+                    "omit": ["book", "payment", "position"],
                     "fields": [
                         { "name": "bill", "type": "id", "ref": "bills", "required": true, "help": "a posted bill of the vendor that the payment pays" },
                         { "name": "amount", "type": "integer", "help": "the part of the bill the payment pays, in cents; Books refuses a line with none" }
@@ -866,7 +867,7 @@
                 { "flag": "status", "field": "status", "help": "only vendor refunds with this status: draft, posted or void" },
                 { "flag": "vendor", "field": "vendor", "help": "only the vendor refunds of the vendor with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
             "fields": [
                 { "name": "vendor", "type": "id", "ref": "vendors", "required": true, "help": "the vendor that pays you back; every vendor credit of the refund is a credit of this vendor" },
                 { "name": "date", "type": "string", "required": true, "help": "the date of the refund, as YYYY-MM-DD" },
@@ -890,7 +891,7 @@
                     "parent": "refund",
                     "sort": "position,id",
                     "max": 500,
-                    "omit": ["refund", "position"],
+                    "omit": ["book", "refund", "position"],
                     "fields": [
                         { "name": "vendor_credit", "type": "id", "ref": "vendor-credits", "required": true, "help": "a posted vendor credit of the vendor that the money is for" },
                         { "name": "amount", "type": "integer", "help": "the part of the vendor credit that the vendor pays back, in cents; Books refuses a line with none" }
@@ -913,7 +914,7 @@
                 { "flag": "status", "field": "status", "help": "only deposits with this status: draft, posted or void" },
                 { "flag": "deposit-to", "field": "deposit_to", "help": "only the deposits into the account with this id" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
             "fields": [
                 { "name": "date", "type": "string", "required": true, "help": "the date of the deposit, as YYYY-MM-DD" },
                 { "name": "deposit_to", "type": "id", "ref": "accounts", "required": true, "help": "the bank account that receives the money" },
@@ -947,7 +948,7 @@
                         { "flag": "doc-type", "field": "doc_type", "help": "only the money from this type of transaction: payment, sales_receipt, vendor_refund, refund_receipt, journal or transfer" },
                         { "flag": "payment-method", "field": "payment_method", "help": "only the money paid this way, for example check or cash" }
                     ],
-                    "omit": [],
+                    "omit": ["book"],
                     "timestamps": [],
                     "fields": [
                         { "name": "line", "type": "id", "ref": "journal-entries.lines", "readOnly": true, "help": "the id of the journal line that holds the money: the value for `line` of an item of a deposit" },
@@ -976,7 +977,7 @@
                     "sort": "position,id",
                     "max": 500,
                     "noUpdate": true,
-                    "omit": ["deposit", "position"],
+                    "omit": ["book", "deposit", "position"],
                     "fields": [
                         { "name": "line", "type": "id", "ref": "journal-entries.lines", "required": true, "help": "money that waits in Undeposited funds: the line of a posted journal entry on that account; `entry` of a payment prints its lines with their ids" },
                         { "name": "entry", "type": "id", "ref": "journal-entries", "readOnly": true, "help": "the journal entry of the line" },
@@ -1000,7 +1001,7 @@
                     "parent": "deposit",
                     "sort": "position,id",
                     "max": 100,
-                    "omit": ["deposit", "position"],
+                    "omit": ["book", "deposit", "position"],
                     "fields": [
                         { "name": "account", "type": "id", "ref": "accounts", "required": true, "help": "the account of other money in the deposit: a bank fee, interest, cash back" },
                         { "name": "amount", "type": "integer", "help": "the amount, in cents; below zero takes money out of the deposit (a bank fee)" },
@@ -1027,7 +1028,7 @@
                 { "flag": "customer", "field": "customer", "help": "only the write-offs of the customer with this id" },
                 { "flag": "invoice", "field": "invoice", "help": "only the write-offs of the invoice with this id" }
             ],
-            "omit": ["sequence", "close_override", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
+            "omit": ["book", "sequence", "close_override", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
             "fields": [
                 { "name": "invoice", "type": "id", "ref": "invoices", "required": true, "help": "the posted invoice that has the open balance" },
                 { "name": "date", "type": "string", "required": true, "help": "the date of the write-off, as YYYY-MM-DD" },
@@ -1057,6 +1058,7 @@
                 { "flag": "status", "field": "status", "help": "only transfers with this status: draft, posted or void" }
             ],
             "omit": [
+                "book",
                 "auto_reverse_on",
                 "document",
                 "reverses",
@@ -1118,7 +1120,7 @@
                     "parent": "entry",
                     "sort": "position,id",
                     "max": 2,
-                    "omit": ["entry", "position", "posted", "date", "currency", "card_payment", "doc_type", "customer", "vendor", "settles", "reverses_line"],
+                    "omit": ["book", "entry", "position", "posted", "date", "currency", "card_payment", "doc_type", "customer", "vendor", "settles", "reverses_line"],
                     "fields": [
                         { "name": "account", "type": "id", "ref": "accounts", "required": true, "help": "line 1: the account the money leaves; line 2: the account it goes to. A bank, credit card, asset, liability or equity account" },
                         { "name": "debit", "type": "integer", "help": "the amount, in cents, on line 2: the account the money goes to" },
@@ -1145,7 +1147,7 @@
                 { "flag": "status", "field": "status", "help": "only inventory adjustments with this status: draft, posted or void" },
                 { "flag": "kind", "field": "kind", "help": "only inventory adjustments of this kind: manual, opening or recost" }
             ],
-            "omit": ["sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
+            "omit": ["book", "sequence", "posted_at", "posted_by", "voided_at", "voided_by", "sort_key"],
             "deleteHelp": "Only a draft can be deleted. Void a posted inventory adjustment with `void`: it stays in the books with its number, and the stock is as it was before it.",
             "fields": [
                 { "name": "date", "type": "string", "required": true, "help": "the date of the adjustment, as YYYY-MM-DD" },
@@ -1170,7 +1172,7 @@
                     "parent": "adjustment",
                     "sort": "position,id",
                     "max": 500,
-                    "omit": ["adjustment", "position", "posted_value", "value_given"],
+                    "omit": ["book", "adjustment", "position", "posted_value", "value_given"],
                     "flags": [{ "field": "value_given", "above0": ["quantity", "value"] }],
                     "fields": [
                         { "name": "product", "type": "id", "ref": "products", "required": true, "help": "the Inventory item" },

@@ -34,6 +34,7 @@ import {
     useHeldRecord,
 } from './document-data'
 import { customerPartyRead } from './party-read'
+import { requireBookId, useBookId } from './useBookId'
 import { useBooksSettings } from './useBooksSettings'
 import { useDepositAccounts } from './useDepositAccounts'
 
@@ -249,6 +250,7 @@ function useSalesReceiptWrites(): DocumentWrites {
         'books_sales_receipts',
         'books_sales_receipt_lines'
     )
+    const bookId = useBookId()
     return {
         // The columns were checked by salesReceiptColumnsFrom before the save started and
         // laid over EMPTY_SALES_RECEIPT_COLUMNS (DocumentKind.emptyColumns), so they hold
@@ -256,6 +258,7 @@ function useSalesReceiptWrites(): DocumentWrites {
         insertRecord: input =>
             receiptsCollection.insert({
                 ...(input.columns as SalesReceiptInsertColumns),
+                book: requireBookId(bookId),
                 replaces: input.replaces,
                 id: input.id,
                 form: input.form,
@@ -287,6 +290,7 @@ function useSalesReceiptWrites(): DocumentWrites {
                 insert: write =>
                     linesCollection.insert({
                         id: write.row.id,
+                        book: requireBookId(bookId),
                         sales_receipt: receiptId,
                         ...lineRecord(write),
                     }),

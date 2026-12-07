@@ -476,11 +476,12 @@ func TestStatement_SequenceIsUnique(t *testing.T) {
 	se := newStatementEnv(t)
 	stored := se.mkStatement(t, nil)
 	_, err := se.app.DB().NewQuery(
-		"INSERT INTO books_statements (id, customer, type, statement_date, number, sequence) " +
-			"VALUES ({:id}, {:customer}, {:type}, {:day}, {:number}, {:sequence})",
+		"INSERT INTO books_statements (id, book, customer, type, statement_date, number, sequence) " +
+			"VALUES ({:id}, {:book}, {:customer}, {:type}, {:day}, {:number}, {:sequence})",
 	).Bind(dbx.Params{
-		"id": "stmtdupsequence", "customer": se.customer.Id, "type": statementTypeOpenItems,
-		"day": statementTestDay, "number": "ST-1001", "sequence": stored.GetInt("sequence"),
+		"id": "stmtdupsequence", "book": stored.GetString("book"), "customer": se.customer.Id,
+		"type": statementTypeOpenItems, "day": statementTestDay, "number": "ST-1001",
+		"sequence": stored.GetInt("sequence"),
 	}).Execute()
 	if err == nil {
 		t.Fatal("a second statement with a stored sequence was written, want the unique index to refuse it")

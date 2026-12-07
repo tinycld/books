@@ -13,6 +13,7 @@ import {
     type ReconcileBatchAction,
 } from '../lib/reconcile'
 import { isBatchRunningFor, useReconcileStore } from '../stores/reconcile-store'
+import { requireBookId, useBookId } from './useBookId'
 import type { ReconcileLineRow } from './useReconcileLines'
 
 const LOG_CONTEXT = 'books.reconcile'
@@ -73,6 +74,7 @@ export type ReconcileClearInput = {
  */
 export function useReconcileClear(input: ReconcileClearInput) {
     const [clearedCollection] = useStore('books_reconciliation_lines')
+    const bookId = useBookId()
     const { reconciliationId } = input
     const isBatchRunning = useReconcileStore(s => isBatchRunningFor(s, reconciliationId))
     const startBatch = useReconcileStore(s => s.startBatch)
@@ -86,6 +88,7 @@ export function useReconcileClear(input: ReconcileClearInput) {
         if (action === 'unclear') return clearedCollection.delete(row.clearedId)
         return clearedCollection.insert({
             id: newRecordId(),
+            book: requireBookId(bookId),
             reconciliation: target,
             line: row.id,
         })

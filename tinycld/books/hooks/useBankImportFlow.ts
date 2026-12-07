@@ -41,6 +41,7 @@ import {
 import { errorStatus, messageOnlyRefusal } from '../lib/refusal'
 import { useBackToBanking } from './useBackToBanking'
 import type { BankImportData } from './useBankImport'
+import { requireBookId, useBookId } from './useBookId'
 
 type Step = 'map' | 'choose' | 'result'
 
@@ -78,6 +79,7 @@ type FirstValues = ReturnType<typeof firstValues>
 // loaded, so the form's default values come from loaded data and are never synced later.
 export function useBankImportFlow(data: BankImportData) {
     const [importsCollection] = useStore('books_bank_imports')
+    const bookId = useBookId()
     // Held from mount: the form's first values (mapping the rows is not repeated on each
     // render) and whether the intro says the mapping was remembered.
     const first = useRef<FirstValues | null>(null)
@@ -158,7 +160,13 @@ export function useBankImportFlow(data: BankImportData) {
     const importMutation = useMutation({
         mutationFn: function* ({ id, values }: { id: string; values: BankImportFormValues }) {
             yield importsCollection.insert(
-                bankImportRecord({ id, fileId: data.fileId, format: data.format, values })
+                bankImportRecord({
+                    id,
+                    bookId: requireBookId(bookId),
+                    fileId: data.fileId,
+                    format: data.format,
+                    values,
+                })
             )
         },
         onSuccess: (_result, { id }) => {

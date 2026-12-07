@@ -13,7 +13,7 @@
                 { "flag": "type", "field": "type", "help": "only accounts of this account type" },
                 { "flag": "parent", "field": "parent", "help": "only the sub-accounts of this account id" }
             ],
-            "omit": [],
+            "omit": ["book"],
             "deleteHelp": "The server refuses to delete an account that journal lines, products, tax agencies, sales or sub-accounts use. Make it inactive with `deactivate`.",
             "fields": [
                 { "name": "name", "type": "string", "required": true, "help": "account name, unique under its parent" },
@@ -65,7 +65,7 @@
             "columns": ["code", "display_name", "company", "email", "phone", "inactive"],
             "search": ["code", "display_name", "company", "email"],
             "filters": [{ "flag": "parent", "field": "parent", "help": "only the sub-customers of this customer id" }],
-            "omit": ["form", "fields", "sort_key"],
+            "omit": ["book", "form", "fields", "sort_key"],
             "deleteHelp": "The server refuses to delete a customer that has sub-customers or transactions. Make it inactive with `deactivate`.",
             "fields": [
                 { "name": "display_name", "type": "string", "required": true, "help": "the name shown in lists and on documents, unique among its siblings" },
@@ -120,7 +120,7 @@
             "columns": ["code", "display_name", "company", "email", "phone", "inactive"],
             "search": ["code", "display_name", "company", "email"],
             "filters": [],
-            "omit": ["form", "fields", "sort_key"],
+            "omit": ["book", "form", "fields", "sort_key"],
             "deleteHelp": "The server refuses to delete a vendor that has transactions. Make it inactive with `deactivate`.",
             "fields": [
                 { "name": "display_name", "type": "string", "required": true, "help": "the name shown in lists and on documents, unique among vendors" },
@@ -159,7 +159,7 @@
             "columns": ["code", "name", "type", "vendor_part_no", "price", "inactive"],
             "search": ["code", "name", "vendor_part_no"],
             "filters": [{ "flag": "type", "field": "type", "help": "only products of this type: service, non_inventory, inventory or bundle" }],
-            "omit": ["form", "fields", "sort_key"],
+            "omit": ["book", "form", "fields", "sort_key"],
             "deleteHelp": "The server refuses to delete a product that a bundle or a transaction line uses. Make it inactive with `deactivate`.",
             "fields": [
                 {
@@ -208,7 +208,7 @@
                 { "flag": "bundle", "field": "bundle", "help": "only the items of this bundle (a product id)" },
                 { "flag": "product", "field": "product", "help": "only the items that hold this product id" }
             ],
-            "omit": [],
+            "omit": ["book"],
             "deleteHelp": "Deleting an item takes the product out of the bundle. Deleting the bundle deletes its items.",
             "fields": [
                 { "name": "bundle", "type": "id", "ref": "products", "required": true, "help": "the bundle (a product of type bundle); it cannot change later" },
@@ -227,7 +227,7 @@
             "columns": ["name", "note", "inactive"],
             "search": ["name"],
             "filters": [],
-            "omit": ["sort_key"],
+            "omit": ["book", "sort_key"],
             "deleteHelp": "The server refuses to delete a bin location that holds stock or has history (a stock move, an adjustment line, a move between bins, an item's default bin). Make it inactive with `deactivate`.",
             "fields": [
                 { "name": "name", "type": "string", "required": true, "help": "the name of the bin location, at most 100 characters, unique without regard to case" },
@@ -245,7 +245,7 @@
             "columns": ["name", "account", "inactive"],
             "search": ["name"],
             "filters": [],
-            "omit": ["sort_key"],
+            "omit": ["book", "sort_key"],
             "deleteHelp": "The server refuses to delete an agency that has tax rates. Make it inactive with `deactivate`, after its rates.",
             "fields": [
                 { "name": "name", "type": "string", "required": true, "help": "the agency name, unique among agencies" },
@@ -266,7 +266,7 @@
                 { "flag": "type", "field": "type", "help": "only rates (rate) or only groups (group)" },
                 { "flag": "agency", "field": "agency", "help": "only the rates of this tax agency id" }
             ],
-            "omit": ["sort_key"],
+            "omit": ["book", "sort_key"],
             "deleteHelp": "The server refuses to delete the default rate, a rate that an active group holds, and a rate that a sale used. Make it inactive with `deactivate`.",
             "fields": [
                 { "name": "type", "type": "string", "required": true, "enum": ["rate", "group"], "help": "rate or group; it cannot change later" },
@@ -291,7 +291,7 @@
                 { "flag": "customer", "field": "customer", "help": "only the statements of the customer with this id" },
                 { "flag": "type", "field": "type", "help": "only balance forward statements (balance_forward) or only open item statements (open_items)" }
             ],
-            "omit": ["sequence", "sent_at"],
+            "omit": ["book", "sequence", "sent_at"],
             "noEdit": true,
             "deleteHelp": "A statement posts nothing: to delete one changes no balance.",
             "fields": [

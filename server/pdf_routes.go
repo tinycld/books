@@ -34,6 +34,8 @@ func bindPDFRoutes(e *core.ServeEvent) {
 	})
 }
 
+const msgPDFNoAccess = "You do not have access to Books."
+
 func servePDF(re *core.RequestEvent, slug, id string) error {
 	if re.Auth == nil {
 		return re.UnauthorizedError("Sign in to download this document.", nil)
@@ -43,12 +45,14 @@ func servePDF(re *core.RequestEvent, slug, id string) error {
 	if re.Auth.GetBool("disabled") {
 		return re.ForbiddenError("Your account is disabled.", nil)
 	}
-	level, err := levelFor(re.App, re.Auth)
+	// A kind printed from no record (the sample) needs only one readable
+	// book; a record's own book is checked once it is loaded.
+	level, err := highestLevelFor(re.App, re.Auth)
 	if err != nil {
 		return err
 	}
 	if !level.CanRead() {
-		return re.ForbiddenError("You do not have access to Books.", nil)
+		return re.ForbiddenError(msgPDFNoAccess, nil)
 	}
 	kind, ok := documentKinds[slug]
 	if !ok || (kind.Collection == "") != (id == "") {
@@ -66,6 +70,13 @@ func servePDF(re *core.RequestEvent, slug, id string) error {
 		}
 		if err != nil {
 			return err
+		}
+		level, err := levelInBook(re.App, re.Auth, record.GetString("book"))
+		if err != nil {
+			return err
+		}
+		if !level.CanRead() {
+			return re.ForbiddenError(msgPDFNoAccess, nil)
 		}
 	}
 	return writePDF(re, kind, record)

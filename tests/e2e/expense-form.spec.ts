@@ -11,6 +11,7 @@ import {
     PHONE,
 } from './account-register-helpers'
 import { openPurchasesSettings, SETTINGS_ROW_PATH, setPurchaseLines } from './bill-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { batchAnswered, refuseBatchWrite } from './document-batch-helpers'
 import {
     clickNewExpense,
@@ -468,7 +469,7 @@ test.describe('expense-form: form', () => {
         // A credit card account no other test posts to, so its balance is exact.
         await openChart(page)
         await createAccount(page, cardName, { type: 'Credit card', detailType: 'Credit card' })
-        await page.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
         await openNewExpense(page)
         const today = await localToday(page)
 
@@ -1141,7 +1142,7 @@ test.describe('expense-form: across Books', () => {
         // expense's entry and its void reversal.
         await openChart(page)
         await createAccount(page, cardName, { type: 'Credit card', detailType: 'Credit card' })
-        await page.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
         await openNewExpense(page)
         await pickExpenseVendor(page, SUMMIT)
         await pickPaidFrom(page, cardName)

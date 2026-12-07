@@ -20,6 +20,7 @@ import type {
     BooksVendorRefundLines,
     BooksVendorRefunds,
 } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import type { PaymentMethodKey } from './payment-methods'
 import { DEPOSIT_ACCOUNT_IDS, DEPOSIT_ACCOUNTS } from './sales-receipt-form-fixture'
 import {
@@ -133,6 +134,7 @@ type CreditSeed = Pick<
 
 function credit(seed: CreditSeed): VendorCreditRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         status: 'posted',
         sequence: Number.parseInt(seed.number, 10) || 0,
         ref_no: '',
@@ -247,6 +249,7 @@ type RefundSeed = Pick<VendorRefundRecord, 'id' | 'vendor' | 'status' | 'date' |
 
 function refund(seed: RefundSeed): VendorRefundRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         sequence: 0,
         payment_method: '',
@@ -376,6 +379,7 @@ function lines(
 ): VendorRefundLineRecord[] {
     return seeds.map((seed, position) => ({
         id: `vrfl${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         refund: refundId,
         vendor_credit: seed.vendor_credit,
         amount: seed.amount,

@@ -10,6 +10,7 @@ import { customerTitle } from '../lib/customer-display'
 import { CUSTOMER_NOT_SAVED, CUSTOMER_SAVE_FAILED } from '../lib/customer-messages'
 import { applyPatch } from '../lib/record-save'
 import type { BooksCustomers } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 import { useCustomerNavigation } from './useCustomerNavigation'
 import { useRecordForm } from './useRecordForm'
 import { type RecordSaveFollowUps, useRecordSave } from './useRecordSave'
@@ -42,6 +43,7 @@ export function useCustomerForm(target: CustomerFormTarget, page: CustomerPageSa
     const chosenParent = useWatch({ control: base.form.control, name: 'parent' })
     const navigation = useCustomerNavigation()
     const [customersCollection] = useStore('books_customers')
+    const bookId = useBookId()
     const followUps: RecordSaveFollowUps =
         target.mode === 'new'
             ? { afterCreate: id => navigation.open(id) }
@@ -54,7 +56,7 @@ export function useCustomerForm(target: CustomerFormTarget, page: CustomerPageSa
         {
             columnsFrom: customerColumnsFrom,
             emptyColumns: EMPTY_CUSTOMER_COLUMNS,
-            insert: row => customersCollection.insert(row),
+            insert: row => customersCollection.insert({ ...row, book: requireBookId(bookId) }),
             update: (id, patch, fields) =>
                 customersCollection.update(id, draft => applyPatch(draft, patch, fields)),
             logContext: 'books.customers',

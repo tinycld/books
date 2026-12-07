@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 
 // Preview PDF downloads a sample invoice rendered by the server with the saved
 // company details and the organization branding. The download is checked as a
@@ -20,7 +21,7 @@ function id(page: Page, testId: string) {
 async function openCompanySettings(page: Page) {
     await login(page)
     await navigateToPackage(page, 'books')
-    await id(page, 'books-nav-settings').click()
+    await pressBooksNav(page, 'settings')
     await expect(id(page, 'books-settings')).toBeVisible()
     await expect(id(page, 'books-settings-preview-pdf')).toBeVisible()
 }

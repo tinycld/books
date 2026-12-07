@@ -21,6 +21,7 @@ import type {
     BooksVendorCreditLines,
     BooksVendorCredits,
 } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_USER_IDS, INVOICE_USER_NAMES } from './invoice-form-fixture'
 import { PAY_BILLS_BILLS } from './pay-bills-fixture'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
@@ -81,6 +82,7 @@ function credit(seed: CreditSeed): VendorCreditRecord {
         throw new Error(`vendor credit fixture: ${seed.id} names an unknown vendor`)
     }
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         sequence: 0,
         ref_no: '',
@@ -194,6 +196,7 @@ type LineSeed = Pick<VendorCreditLineFixtureRecord, 'kind'> & Partial<VendorCred
 function lines(creditId: string, tag: string, seeds: LineSeed[]): VendorCreditLineFixtureRecord[] {
     return seeds.map((seed, position) => ({
         id: `vcrl${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         vendor_credit: creditId,
         account_number: '',
         product: '',
@@ -299,6 +302,7 @@ if (!APPLIED_BILL) throw new Error('vendor credit fixture: pay-bills bill 1005 i
 export const VENDOR_CREDIT_APPLICATIONS = [
     {
         id: 'vcra1002bill001',
+        book: FIXTURE_BOOK_ID,
         vendor_credit: IDS.partly,
         bill: VENDOR_CREDIT_SEED_BILL.id,
         amount: 3_000,
@@ -309,6 +313,7 @@ export const VENDOR_CREDIT_APPLICATIONS = [
     },
     {
         id: 'vcra1004bill001',
+        book: FIXTURE_BOOK_ID,
         vendor_credit: IDS.applied,
         bill: APPLIED_BILL.id,
         amount: 4_240,

@@ -8,12 +8,14 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { router } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
 import type { ReverseValues } from '../lib/entry-schema'
+import { requireBookId, useBookId } from './useBookId'
 
 export function useEntryActions(entryId: string) {
     const [entriesCollection, linesCollection] = useStore(
         'books_journal_entries',
         'books_journal_lines'
     )
+    const bookId = useBookId()
     const orgHref = useOrgHref()
     const { data: lines = [] } = useLiveQuery({
         query: query =>
@@ -35,9 +37,11 @@ export function useEntryActions(entryId: string) {
     const reverseMutation = useMutation({
         mutationFn: async (values: ReverseValues) => {
             const id = newRecordId()
+            const book = requireBookId(bookId)
             await performMutations(function* () {
                 yield entriesCollection.insert({
                     id,
+                    book,
                     date: values.date,
                     memo: values.memo,
                     status: 'draft',

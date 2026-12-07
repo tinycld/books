@@ -9,6 +9,7 @@ import {
     pickLineAccount,
     postBill,
 } from './bill-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { BILL_EXPENSE_ACCOUNT, historyIndex, localDay, returnTo } from './pay-bills-helpers'
 
 // Shared steps of the purchase-lists specs (the Purchase lists design spec). A
@@ -28,7 +29,7 @@ function visible(page: Page, testId: string) {
 
 // Books must be open at a width that draws the sidebar. Opens All purchases.
 export async function openPurchases(page: Page) {
-    await page.getByTestId('books-nav-expenses').click()
+    await pressBooksNav(page, 'expenses')
     await expect(page).toHaveURL(purchaseTabUrl('all'))
     await expect(visible(page, 'purchases-list')).toBeVisible()
 }

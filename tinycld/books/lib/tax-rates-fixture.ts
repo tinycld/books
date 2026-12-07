@@ -13,6 +13,7 @@
 
 import type { BooksCustomers, BooksTaxAgencies, BooksTaxRates } from '../types'
 import { CUSTOMER_IDS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import type { ColumnOf } from './fixture-columns'
 import { SEED_ACCOUNTS } from './seed-accounts'
 
@@ -74,6 +75,7 @@ function agency(
     row: Pick<TaxAgencyFixtureRecord, 'id' | 'name'> & Partial<TaxAgencyFixtureRecord>
 ) {
     return {
+        book: FIXTURE_BOOK_ID,
         account_number: SALES_TAX_ACCOUNT.number,
         inactive: false,
         created: STAMP,
@@ -87,6 +89,7 @@ function rate(
         Partial<TaxRateFixtureRecord>
 ): TaxRateFixtureRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         type: 'rate',
         components: [],
         is_default: false,
@@ -101,6 +104,7 @@ function group(
     row: Pick<TaxRateFixtureRecord, 'id' | 'name' | 'components'> & Partial<TaxRateFixtureRecord>
 ): TaxRateFixtureRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         type: 'group',
         rate_ppm: 0,
         agency: '',

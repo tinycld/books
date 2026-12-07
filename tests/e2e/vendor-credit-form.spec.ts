@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { DESKTOP, PHONE } from './account-register-helpers'
 import { PURCHASES_CARD_TITLE, setPurchaseLines } from './bill-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { batchAnswered } from './document-batch-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
 import { tabTo } from './keyboard-helpers'
@@ -154,8 +155,7 @@ function readEntryLines(page: Page) {
 // Entries item, then Back (a same-document popstate) returns to the draft's form.
 async function reopenCreditByBack(page: Page) {
     const url = page.url()
-    const navItem = page.getByTestId('books-nav-entries')
-    await navItem.click()
+    await pressBooksNav(page, 'entries')
     // A sidebar push leaves the earlier screen mounted and hidden: the pushed list is last.
     await expect(page.getByTestId('entries-screen').last()).toBeVisible()
     await expect(page.getByTestId('vendor-credit-form')).not.toBeVisible()

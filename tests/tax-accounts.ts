@@ -1,5 +1,7 @@
 // Account rows for the sales tax dialog tests: the seeded e2e book's chart
 // (lib/seed-accounts.ts) with ids `acc-<number>`, plus fictional accounts a test adds.
+
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { SEED_ACCOUNTS } from '../tinycld/books/lib/seed-accounts'
 import type { BooksAccounts } from '../tinycld/books/types'
 
@@ -11,6 +13,7 @@ type AccountSeed = Pick<BooksAccounts, 'number' | 'name' | 'type' | 'detail_type
 export function taxAccount(seed: AccountSeed): BooksAccounts {
     return {
         id: `acc-${seed.number}`,
+        book: FIXTURE_BOOK_ID,
         description: '',
         inactive: false,
         currency: 'USD',

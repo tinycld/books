@@ -14,6 +14,7 @@ import { type RateValues, rateSchema } from '../lib/tax-schemas'
 import { rateFormDefaults, ratePatch, ratePreview } from '../lib/tax-writes'
 import { useTaxesStore } from '../stores/taxes-store'
 import type { BooksTaxRates } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 import { useBooksSettings } from './useBooksSettings'
 
 // The rate a save changes: null for an add.
@@ -30,6 +31,7 @@ function ratePpm(text: string) {
 // the save. A new rate starts on `agencyId`, the agency card it was opened from.
 export function useRateDialog(id: string | null, agencyId: string) {
     const [ratesCollection, agenciesCollection] = useStore('books_tax_rates', 'books_tax_agencies')
+    const bookId = useBookId()
     // The edited rate through the dialog's own query, not core useRecord, which has no
     // error state: a refused load shows its error and Retry.
     const storedQuery = useLiveQuery({
@@ -73,6 +75,7 @@ export function useRateDialog(id: string | null, agencyId: string) {
             if (stored === null) {
                 yield ratesCollection.insert({
                     id: newRecordId(),
+                    book: requireBookId(bookId),
                     type: 'rate',
                     name: saved.name,
                     rate_ppm: ratePpm(saved.rate),

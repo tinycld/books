@@ -13,7 +13,7 @@ import { messageOnlyRefusal } from '../lib/refusal'
 const RELOAD_FAILED_MESSAGE =
     'Access saved, but the list could not refresh. Reload to see the change.'
 
-type Person = { id: string; orgRole: OrgRole; level: BooksLevel }
+type Person = { id: string; accessId: string; orgRole: OrgRole; level: BooksLevel }
 type Change = { level: BooksLevel; from: BooksLevel; writes: LevelWrite[] }
 
 export function useAccessMutation(person: Person) {
@@ -74,9 +74,9 @@ export function useAccessMutation(person: Person) {
             let reloadFailure: unknown = null
             try {
                 await accessCollection.reload()
-                if (!failure && accessCollection.get(person.id)?.level !== level) {
+                if (!failure && accessCollection.get(person.accessId)?.level !== level) {
                     await accessCollection.reload()
-                    if (accessCollection.get(person.id)?.level !== level) {
+                    if (accessCollection.get(person.accessId)?.level !== level) {
                         reloadFailure = new Error(
                             'books_access reload did not return the saved level'
                         )

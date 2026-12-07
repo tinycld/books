@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { maxStoredAmount } from '../tinycld/books/lib/money-text'
 import {
     accountParamTarget,
@@ -532,6 +533,7 @@ type LineRow = BooksReconcileLines & { isCleared: boolean; clearedId: string }
 
 function line(seed: Partial<LineRow> & Pick<LineRow, 'id'>): LineRow {
     return {
+        book: FIXTURE_BOOK_ID,
         line: seed.id,
         account: 'acctreconcile01',
         entry: `entry-${seed.id}`,

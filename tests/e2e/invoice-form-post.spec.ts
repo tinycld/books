@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { createIncomeAccount, openChart } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     INVOICE_URL,
     invoiceIdFromUrl,
@@ -284,7 +285,7 @@ test.describe('invoice-form: post and read', () => {
         await openBooks(page)
         await openChart(page)
         await createIncomeAccount(page, account)
-        await page.getByTestId('books-nav-lists').click()
+        await pressBooksNav(page, 'lists')
         await createProduct(page, {
             type: 'service',
             name: ownProduct,

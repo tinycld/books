@@ -17,6 +17,7 @@
 
 import type { BooksAccounts, BooksInvoices, BooksWriteOffs } from '../types'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_USER_IDS, INVOICE_USER_NAMES } from './invoice-form-fixture'
 import { fixtureToken } from './public-token-fixture'
 import { WRITE_OFF_TEXTS } from './write-off-texts'
@@ -153,6 +154,7 @@ function invoice(seed: InvoiceSeed): WriteOffInvoiceRecord {
     const customer = CUSTOMERS.find(row => row.id === seed.customer)
     if (!customer) throw new Error(`write-off fixture: ${seed.id} names an unknown customer`)
     return {
+        book: FIXTURE_BOOK_ID,
         status: 'posted',
         sequence: Number.parseInt(seed.number, 10) || 0,
         terms: 'net_30',
@@ -295,6 +297,7 @@ function writeOff(seed: WriteOffSeed): WriteOffRecord {
     const named = writeOffInvoiceById(seed.invoice)
     if (!named) throw new Error(`write-off fixture: ${seed.id} names an unknown invoice`)
     return {
+        book: FIXTURE_BOOK_ID,
         customer: named.customer,
         sequence: Number.parseInt(seed.number, 10) || 0,
         account: ACCOUNT.badDebts,

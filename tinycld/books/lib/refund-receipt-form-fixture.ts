@@ -23,6 +23,7 @@ import {
 } from './credit-memo-form-fixture'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
 import type { DepositAccountRow } from './deposit-accounts'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { DISCOUNT_PRODUCT_ID, INVOICE_PRODUCTS } from './invoice-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
 import {
@@ -102,6 +103,7 @@ function refund(seed: RefundSeed): RefundReceiptRecord {
         throw new Error(`refund receipt fixture: ${seed.id} names an unknown customer`)
     }
     return {
+        book: FIXTURE_BOOK_ID,
         customer: customerId,
         number: '',
         sequence: 0,
@@ -287,6 +289,7 @@ type LineSeed = Pick<RefundReceiptLineRecord, 'kind'> & Partial<RefundReceiptLin
 function lines(refundId: string, tag: string, seeds: LineSeed[]): RefundReceiptLineRecord[] {
     return seeds.map((seed, position) => ({
         id: `rfrl${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         refund_receipt: refundId,
         product: '',
         description: '',
@@ -464,6 +467,7 @@ function denverTaxLines(
         throw new Error(`refund receipt fixture: tax lines name an unknown refund ${refundId}`)
     return DENVER_COMPONENTS.map((part, position) => ({
         id: `rfrt${tag}${position}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         refund_receipt: refundId,
         rate: TAX_IDS.denverCombined,
         ...part,
@@ -492,6 +496,7 @@ export const REFUND_RECEIPT_TAX_LINES = [
 export const REFUND_RECEIPT_CREDITS = [
     {
         id: 'rfrc1005payout1',
+        book: FIXTURE_BOOK_ID,
         refund_receipt: IDS.payout,
         credit_memo: CREDIT_MEMO_IDS.posted,
         amount: 41_092,
@@ -511,6 +516,7 @@ const SEED_MEMO_ID = 'crmpseedaspen01'
 export const REFUND_SEED_CREDIT_MEMO_LINES = [
     {
         id: 'crmlseedasp0000',
+        book: FIXTURE_BOOK_ID,
         credit_memo: SEED_MEMO_ID,
         kind: 'item',
         product: PRODUCT_IDS.accessPoint,
@@ -563,6 +569,7 @@ if (!SEED_MEMO_CUSTOMER)
 // seed payout: the total less the payout.
 export const REFUND_SEED_CREDIT_MEMO = {
     id: SEED_MEMO_ID,
+    book: FIXTURE_BOOK_ID,
     customer: ASPEN_RIDGE,
     status: 'posted',
     number: '',

@@ -25,6 +25,7 @@ import {
     ESTIMATES,
     fixtureToken,
 } from './estimate-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { PRODUCT_IDS } from './products-services-fixture'
 
 // Spec §4.2: the columns of the public view, nothing else.
@@ -162,6 +163,7 @@ function pendingEstimate(seed: DeclineSeed): BooksEstimates {
     const customer = CUSTOMERS.find(row => row.id === seed.customer)
     if (!customer) throw new Error(`estimate public fixture: ${seed.id} names an unknown customer`)
     return {
+        book: FIXTURE_BOOK_ID,
         status: 'pending',
         public_token: tokenOf(`declined${seed.number}`),
         bill_to: customer.billing_address,
@@ -210,6 +212,7 @@ export const DECLINE_ESTIMATES = [
 export const DECLINE_ESTIMATE_LINES = [
     {
         id: 'estl10060000000',
+        book: FIXTURE_BOOK_ID,
         estimate: DECLINE_IDS.longReason,
         kind: 'item',
         product: PRODUCT_IDS.accessPoint,
@@ -225,6 +228,7 @@ export const DECLINE_ESTIMATE_LINES = [
     },
     {
         id: 'estl10070000000',
+        book: FIXTURE_BOOK_ID,
         estimate: DECLINE_IDS.noReason,
         kind: 'item',
         product: PRODUCT_IDS.taxPrep,
@@ -245,6 +249,7 @@ export const DECLINE_ESTIMATE_LINES = [
 export const DECLINE_RESPONSES = [
     {
         id: 'estr1006declin1',
+        book: FIXTURE_BOOK_ID,
         estimate: DECLINE_IDS.longReason,
         decision: 'declined',
         name: '',
@@ -254,6 +259,7 @@ export const DECLINE_RESPONSES = [
     },
     {
         id: 'estr1007declin1',
+        book: FIXTURE_BOOK_ID,
         estimate: DECLINE_IDS.noReason,
         decision: 'declined',
         name: '',

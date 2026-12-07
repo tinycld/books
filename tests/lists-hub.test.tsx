@@ -10,6 +10,7 @@ import { useBooksAccess } from '../tinycld/books/hooks/useBooksAccess'
 import { useListsHub } from '../tinycld/books/hooks/useListsHub'
 import { useSetupCompleted } from '../tinycld/books/hooks/useSetupCompleted'
 import { LIST_ENTRIES_FIXTURE } from '../tinycld/books/lib/books-shell-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { ListEntry } from '../tinycld/books/lib/shell-nav'
 import type { BooksSettings } from '../tinycld/books/types'
 import { seedBooks, settingsStore } from './accounts-form-harness'
@@ -29,6 +30,7 @@ const SETTINGS_ID = 'bookssettings01'
 function settingsRow(done: boolean): BooksSettings {
     return {
         id: SETTINGS_ID,
+        book: FIXTURE_BOOK_ID,
         close_date: '',
         fiscal_year_start_month: 1,
         currency: 'USD',

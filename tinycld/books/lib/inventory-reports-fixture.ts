@@ -31,12 +31,14 @@ import type {
     RunResult,
 } from '@tinycld/core/reports/lib/types'
 import type { BooksBinTransfers, BooksProducts } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import {
     BIN_IDS,
     BIN_STOCK,
     BINS,
     type BinRecord,
     type BinStockRecord,
+    binStockRow,
     INVENTORY_CURRENCY,
     INVENTORY_ITEM_IDS,
     INVENTORY_ITEMS,
@@ -76,6 +78,7 @@ export const REPORT_BIN_IDS = {
 export const REPORT_BINS_ADDED = [
     {
         id: REPORT_BIN_IDS.a2,
+        book: FIXTURE_BOOK_ID,
         name: 'A-2',
         note: 'Mailers and small boxes.',
         inactive: false,
@@ -84,6 +87,7 @@ export const REPORT_BINS_ADDED = [
     },
     {
         id: REPORT_BIN_IDS.a10,
+        book: FIXTURE_BOOK_ID,
         name: 'A-10',
         note: '',
         inactive: false,
@@ -284,10 +288,10 @@ const byCode = (a: ReportItemRecord, b: ReportItemRecord) =>
 // bin (spec §4 Server): the printer's row here.
 export const REPORT_BIN_STOCK: BinStockRecord[] = [
     ...BIN_STOCK,
-    { id: 'bstkmailera1001', product: ITEM.mailers, bin: REPORT_BIN_IDS.a10, quantity: 5 },
-    { id: 'bstkmailera2001', product: ITEM.mailers, bin: REPORT_BIN_IDS.a2, quantity: 3 },
-    { id: 'bstkprintera201', product: ITEM.printer, bin: REPORT_BIN_IDS.a2, quantity: 0 },
-    { id: 'bstkoldlblback1', product: ITEM.oldLabels, bin: BIN_IDS.backRoom, quantity: 6 },
+    binStockRow('bstkmailera1001', ITEM.mailers, REPORT_BIN_IDS.a10, 5),
+    binStockRow('bstkmailera2001', ITEM.mailers, REPORT_BIN_IDS.a2, 3),
+    binStockRow('bstkprintera201', ITEM.printer, REPORT_BIN_IDS.a2, 0),
+    binStockRow('bstkoldlblback1', ITEM.oldLabels, BIN_IDS.backRoom, 6),
 ]
 
 for (const item of REPORT_ITEMS) {

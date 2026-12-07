@@ -12,6 +12,7 @@
 // holds the line (cleared), else ''.
 import type { BooksAccounts, BooksReconcileLines, BooksReconciliations } from '../types'
 import { BANK_ACCOUNT_IDS, BANK_ACCOUNTS, BANK_USERS } from './bank-connection-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { GENERAL_LEDGER_LONG_SECTION } from './general-ledger-fixture'
 
 export const RECONCILE_CURRENCY = 'USD'
@@ -38,6 +39,7 @@ function extraAccount(
     seed: Pick<BooksAccounts, 'id' | 'name' | 'number' | 'detail_type'>
 ): BooksAccounts {
     return {
+        book: FIXTURE_BOOK_ID,
         type: 'bank',
         description: '',
         inactive: false,
@@ -99,6 +101,7 @@ function reconciliation(
         Partial<BooksReconciliations>
 ) {
     return {
+        book: FIXTURE_BOOK_ID,
         has_statement_totals: false,
         statement_out: 0,
         statement_in: 0,
@@ -267,6 +270,7 @@ function linesOf(
         const byHand = HAND_POSTED.has(docType)
         return {
             id,
+            book: FIXTURE_BOOK_ID,
             line: id,
             account: held.account,
             entry: serialId(`${prefix}en`, index + 1),

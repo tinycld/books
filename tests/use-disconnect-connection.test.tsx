@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BankConnectionRow } from '../tinycld/books/hooks/useBankConnections'
 import { useDisconnectConnection } from '../tinycld/books/hooks/useDisconnectConnection'
 import { BANK_FILES } from '../tinycld/books/lib/bank-connection-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksBankConnections, BooksBankFiles } from '../tinycld/books/types'
 import {
     bankConnectionsStore,
@@ -34,6 +35,7 @@ const REFUSAL = '1000 Business Checking has imported transactions, so it cannot 
 
 const STORED: BooksBankConnections = {
     id: CONNECTION_ID,
+    book: FIXTURE_BOOK_ID,
     account: ACCOUNT,
     institution: 'First Community Bank',
     account_mask: '4821',

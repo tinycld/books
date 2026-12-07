@@ -56,6 +56,8 @@ type arWriter struct {
 	// copies are the card mark and the doc type of each entry the writer
 	// wrote, which its lines copy as posting stamps them (lines.go).
 	copies map[string]arEntryCopy
+	// book is the book of every row of a book-scoped table.
+	book string
 }
 
 // arEntryCopy is an entry's card mark and doc type, as its lines hold them.
@@ -70,8 +72,21 @@ func newARWriter(t testing.TB, tx core.App, columns map[string][]string, docType
 	t.Helper()
 	w := &arWriter{t: t, tx: tx, next: map[string]int{}, prefix: map[string]string{}, batches: map[string]*arBatch{}, columns: columns, copies: map[string]arEntryCopy{}}
 	for name, cols := range columns {
+		if isBookScoped(name) && !slices.Contains(cols, bookField) {
+			cols = append(slices.Clone(cols), bookField)
+		}
 		w.batches[name] = &arBatch{name: name, cols: cols}
 	}
+	// The writer writes past the book scope hook, so it files every row of a
+	// book-scoped table under the one book itself, as the hook would.
+	books, err := bookSetOf(tx)
+	if err != nil {
+		t.Fatalf("the bulk writer's book: %v", err)
+	}
+	if books.only == "" {
+		t.Fatalf("the bulk writer needs exactly one book, found %d", len(books.ids))
+	}
+	w.book = books.only
 	for _, docType := range docTypes {
 		row, err := tx.FindFirstRecordByFilter("books_doc_sequences", "doc_type = {:type}", dbx.Params{"type": docType})
 		if err != nil {
@@ -91,6 +106,10 @@ func (w *arWriter) id(letter string) string {
 func (w *arWriter) row(table string, values map[string]any) {
 	w.t.Helper()
 	b := w.batches[table]
+	if _, given := values[bookField]; slices.Contains(b.cols, bookField) && !given {
+		values = maps.Clone(values)
+		values[bookField] = w.book
+	}
 	row := make([]any, len(b.cols))
 	for i, c := range b.cols {
 		v, ok := values[c]

@@ -17,6 +17,7 @@ import type { BooksDocumentSends, BooksInvoicePublic } from '../types'
 import { COMPANY_SETTINGS, LONG_COMPANY_SETTINGS } from './books-settings-fixture'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
 import { ESTIMATE_IDS, ESTIMATES } from './estimate-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_IDS, INVOICE_TOKENS, INVOICE_USER_IDS, INVOICES } from './invoice-form-fixture'
 import { fixtureToken } from './public-token-fixture'
 
@@ -320,6 +321,7 @@ function send(
         Partial<DocumentSendRecord>
 ): DocumentSendRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         // A customer's send names no vendor (2100000034).
         vendor: '',
         cc: '',

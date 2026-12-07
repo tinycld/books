@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
 
@@ -293,7 +294,12 @@ func TestAutoReverse_SweepRunsWhenTheServerStarts(t *testing.T) {
 	env := newLedgerEnv(t)
 	entry := accrual(t, env, "2026-05-31", "2026-06-01")
 	registerAutoReverseSweep(env.app)
-	if err := env.app.OnServe().Trigger(&core.ServeEvent{App: env.app}, func(*core.ServeEvent) error { return nil }); err != nil {
+	// A real router: the book scope binds its create middleware on serve.
+	router, err := apis.NewRouter(env.app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := env.app.OnServe().Trigger(&core.ServeEvent{App: env.app, Router: router}, func(*core.ServeEvent) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	requireReversedSoon(t, env.app, entry.Id)

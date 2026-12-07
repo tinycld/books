@@ -6,6 +6,7 @@ import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSidebarShortcuts } from '../tinycld/books/hooks/useSidebarShortcuts'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { DEFAULT_SHORTCUTS, type Shortcut } from '../tinycld/books/lib/sidebar-shortcuts'
 import type { BooksSidebarShortcuts } from '../tinycld/books/types'
 import {
@@ -37,7 +38,7 @@ const INVOICE: Shortcut = { kind: 'new', ref: 'invoice' }
 const BALANCE_SHEET: Shortcut = { kind: 'report', ref: 'books.balance_sheet' }
 
 function stored(id: string, user: string, items: unknown): BooksSidebarShortcuts {
-    return { id, user, items, created: STAMP, updated: STAMP }
+    return { id, book: FIXTURE_BOOK_ID, user, items, created: STAMP, updated: STAMP }
 }
 
 function wrapper({ children }: { children: ReactNode }) {

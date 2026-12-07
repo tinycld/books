@@ -15,6 +15,7 @@ import type {
     BooksVendorCredits,
     BooksVendorRefunds,
 } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { VENDOR_IDS } from './vendor-form-fixture'
 
 // The day the reference is drawn on: Overdue is computed against it.
@@ -388,16 +389,23 @@ export const VENDOR_PAGE_VENDOR_REFUNDS = [
 // before today, so all of it is overdue. Jamal Okafor has a credit (a negative balance).
 // Coastal Coffee Roasters has no row, so its Open is $0.00.
 export const VENDOR_PAGE_BALANCES = [
-    { id: OFFICE, customer: '', vendor: OFFICE, balance: 268_286 },
-    { id: WILLAMETTE, customer: '', vendor: WILLAMETTE, balance: 1_248_000_00 },
-    { id: PACIFIC, customer: '', vendor: PACIFIC, balance: 18_425 },
-    { id: OKAFOR, customer: '', vendor: OKAFOR, balance: -12_000 },
+    { id: OFFICE, book: FIXTURE_BOOK_ID, customer: '', vendor: OFFICE, balance: 268_286 },
+    {
+        id: WILLAMETTE,
+        book: FIXTURE_BOOK_ID,
+        customer: '',
+        vendor: WILLAMETTE,
+        balance: 1_248_000_00,
+    },
+    { id: PACIFIC, book: FIXTURE_BOOK_ID, customer: '', vendor: PACIFIC, balance: 18_425 },
+    { id: OKAFOR, book: FIXTURE_BOOK_ID, customer: '', vendor: OKAFOR, balance: -12_000 },
 ] satisfies BooksPartyBalances[]
 
 function contact(
     seed: Pick<BooksPartyContacts, 'id' | 'vendor' | 'name'> & Partial<BooksPartyContacts>
 ): BooksPartyContacts {
     return {
+        book: FIXTURE_BOOK_ID,
         customer: '',
         role: '',
         email: '',

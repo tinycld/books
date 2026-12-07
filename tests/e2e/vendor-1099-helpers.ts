@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { accountItem, createAccount, openChart } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { boxOf, type HeldWrite, holdWrite } from './record-form-helpers'
 import {
     field,
@@ -28,7 +29,7 @@ export function visible(page: Page, testId: string): Locator {
 // item then never lands. So the section item is pressed only once the index is the one
 // visible settings screen, with no 1099 section on screen.
 export async function openForm1099(page: Page): Promise<void> {
-    await visible(page, 'books-nav-settings').click()
+    await pressBooksNav(page, 'settings')
     await expect(page).toHaveURL(/\/books\/settings$/)
     await expect(visible(page, 'books-settings')).toHaveCount(1)
     await expect(

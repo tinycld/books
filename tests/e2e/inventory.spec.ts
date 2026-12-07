@@ -13,6 +13,7 @@ import {
     postBill,
     SETTINGS_ROW_PATH,
 } from './bill-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { itemPage, openItemDetails } from './inventory-adjust-helpers'
 import {
     INVOICE_URL,
@@ -147,7 +148,7 @@ function entryView(page: Page) {
 // list opens from the Lists hub: a document or journal entry screen has no way to it of its
 // own.
 async function openItem(page: Page, name: string) {
-    await visibleTestId(page, 'books-nav-lists').click()
+    await pressBooksNav(page, 'lists')
     await openProduct(page, name)
     await expect(itemPage(page)).toBeVisible()
 }
@@ -178,7 +179,7 @@ async function newInvoiceWithItem(page: Page, memo: string) {
 }
 
 async function openAccountingSettings(page: Page) {
-    await visibleTestId(page, 'books-nav-settings').click()
+    await pressBooksNav(page, 'settings')
     await expect(page).toHaveURL(/\/books\/settings$/)
     await visibleTestId(page, 'books-settings-section-accounting').click()
     await expect(page).toHaveURL(/\/books\/settings\/accounting$/)

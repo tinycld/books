@@ -14,6 +14,7 @@ import {
     BANK_FILES,
 } from '../tinycld/books/lib/bank-connection-fixture'
 import { bankConnectionsQuery } from '../tinycld/books/lib/bank-connections-query'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { REVIEW_TRANSACTIONS } from '../tinycld/books/lib/for-review-fixture'
 import {
     RECONCILIATION_FINISHED,
@@ -34,6 +35,7 @@ function balance(
     seed: Pick<BooksAccountBalances, 'id' | 'account' | 'period' | 'debit_total' | 'credit_total'>
 ): BooksAccountBalances {
     return {
+        book: FIXTURE_BOOK_ID,
         month_start: `${seed.period}-01`,
         currency: 'USD',
         created: STAMP,

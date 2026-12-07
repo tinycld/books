@@ -10,6 +10,7 @@ import { useRef, useState } from 'react'
 import { planChart } from '../lib/setup-plan'
 import type { SetupValues } from '../lib/setup-schema'
 import { starterChart } from '../lib/starter-chart'
+import { useBookId } from './useBookId'
 import { useBooksAccess } from './useBooksAccess'
 
 export type SetupOutcome =
@@ -48,6 +49,7 @@ type RunVariables = {
 
 export function useBooksSetup() {
     const [settingsCollection, accountsCollection] = useStore('books_settings', 'books_accounts')
+    const bookId = useBookId()
     const access = useBooksAccess()
     // Explicit keys, so the queries' identity is not rebuilt from their IR on every render.
     const settingsQuery = useLiveQuery({
@@ -81,6 +83,8 @@ export function useBooksSetup() {
         mutationFn: async ({ values, withChart }: RunVariables) => {
             if (!settings)
                 throw new SetupStepError(SETTINGS_LABEL, 'The Books settings could not be found')
+            if (!bookId) throw new SetupStepError(SETTINGS_LABEL, 'The books are still loading')
+            const book = bookId
             const existing = new Map((accounts ?? []).map(a => [a.number, a.id]))
             const hasRetainedEarnings = (accounts ?? []).some(
                 a => a.detail_type === 'retained_earnings'
@@ -142,6 +146,7 @@ export function useBooksSetup() {
                 await step(item.name, () =>
                     accountsCollection.insert({
                         id,
+                        book,
                         name: item.name,
                         number: item.number,
                         type: item.type,

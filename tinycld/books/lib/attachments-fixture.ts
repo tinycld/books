@@ -23,6 +23,7 @@ import {
 } from './attachment-limits'
 import { BILL_IDS } from './bill-form-fixture'
 import { EXPENSE_IDS } from './expense-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_USER_IDS, INVOICE_USER_NAMES } from './invoice-form-fixture'
 
 export type AttachmentRecord = BooksAttachments
@@ -62,6 +63,7 @@ type AttachmentSeed = Pick<AttachmentFixtureRow, 'id' | 'name' | 'mime_type' | '
 
 function attachment(seed: AttachmentSeed): AttachmentFixtureRow {
     return {
+        book: FIXTURE_BOOK_ID,
         bill: '',
         expense: '',
         vendor_credit: '',

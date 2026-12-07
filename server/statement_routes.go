@@ -73,7 +73,9 @@ func requireStatementWriter(re *core.RequestEvent) error {
 }
 
 // requireBooksWriter refuses a caller with no session (signIn), a disabled
-// account or no Books write access (noAccess).
+// account or write access in no book (noAccess). It runs before the body is
+// read, so a caller with no access reads noAccess and not a lookup's answer;
+// each record's own book is checked when it is loaded (canWriteInBook).
 func requireBooksWriter(re *core.RequestEvent, signIn, noAccess string) error {
 	if re.Auth == nil {
 		return re.UnauthorizedError(signIn, nil)
@@ -83,7 +85,7 @@ func requireBooksWriter(re *core.RequestEvent, signIn, noAccess string) error {
 	if re.Auth.GetBool("disabled") {
 		return re.ForbiddenError("Your account is disabled.", nil)
 	}
-	level, err := levelFor(re.App, re.Auth)
+	level, err := highestLevelFor(re.App, re.Auth)
 	if err != nil {
 		return err
 	}
@@ -91,6 +93,16 @@ func requireBooksWriter(re *core.RequestEvent, signIn, noAccess string) error {
 		return re.ForbiddenError(noAccess, nil)
 	}
 	return nil
+}
+
+// canWriteInBook reports whether the caller may write in the record's book. A
+// view rule lets a reader of the book load the record; a send writes to it.
+func canWriteInBook(re *core.RequestEvent, record *core.Record) (bool, error) {
+	level, err := levelInBook(re.App, re.Auth, record.GetString("book"))
+	if err != nil {
+		return false, err
+	}
+	return level.CanWrite(), nil
 }
 
 // decodeStatementBody reads a statement request's body (decodeBooksBody).
@@ -159,6 +171,13 @@ func serveStatementPreview(re *core.RequestEvent) error {
 		}
 		if err != nil {
 			return err
+		}
+		canWrite, err := canWriteInBook(re, customer)
+		if err != nil {
+			return err
+		}
+		if !canWrite {
+			return re.ForbiddenError(msgStatementNoAccess, nil)
 		}
 		data, err := buildStatementData(ctx, re.App, re.Auth, statementInput{
 			Type: body.Type, StatementDate: body.StatementDate, StartDate: body.StartDate, EndDate: body.EndDate,
@@ -257,6 +276,14 @@ func sendStatement(
 	if err != nil {
 		log.ErrorContext(ctx, "read a statement to send", "statement", item.ID, "err", err)
 		return nil, msgStatementNotSent, false
+	}
+	canWrite, err := canWriteInBook(re, record)
+	if err != nil {
+		log.ErrorContext(ctx, "read the access to send a statement", "statement", item.ID, "err", err)
+		return nil, msgStatementNotSent, false
+	}
+	if !canWrite {
+		return nil, msgStatementNoAccess, false
 	}
 	to := strings.TrimSpace(item.To)
 	if !isOneBareAddress(to) || !statementFieldsTake(ctx, re.App, record, to) {

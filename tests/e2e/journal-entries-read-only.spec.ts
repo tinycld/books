@@ -10,6 +10,7 @@ import {
     revealRegisterItem,
     showListsHub,
 } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { searchEntries } from './journal-entries-helpers'
 import {
     expectNotRecordUrl,
@@ -56,8 +57,7 @@ async function openEntries(page: Page) {
         await showListsHub(page)
         await card.click()
     } else {
-        const item = page.getByTestId('books-nav-entries')
-        await item.click()
+        await pressBooksNav(page, 'entries')
     }
     await expect(page.getByTestId('entries-screen')).toBeVisible()
 }

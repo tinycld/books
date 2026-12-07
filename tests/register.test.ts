@@ -8,6 +8,7 @@ import {
     REGISTER_ACCOUNT_ID,
     REGISTER_TODAY,
 } from '../tinycld/books/lib/account-register-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { balanceTone, maxStoredAmount } from '../tinycld/books/lib/money'
 import {
     buildRegister,
@@ -488,6 +489,7 @@ function viewRow(
     return {
         statement,
         id: line.id,
+        book: FIXTURE_BOOK_ID,
         line: line.id,
         account: line.account,
         entry: line.entry,

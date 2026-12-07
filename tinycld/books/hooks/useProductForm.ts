@@ -20,6 +20,7 @@ import { refusalMessage } from '../lib/record-refusals'
 import { applyPatch } from '../lib/record-save'
 import { createTablePlans } from '../lib/table-writes'
 import type { BooksProducts } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 import { useBundleItems } from './useBundleItems'
 import { useHasBinsQuery } from './useHasBins'
 import { useIsShowingNewProduct, useProductNavigation } from './useProductNavigation'
@@ -67,6 +68,7 @@ export function useProductForm(
     const navigation = useProductNavigation()
     const isShowingNew = useIsShowingNewProduct()
     const [productsCollection, itemsCollection] = useStore('books_products', 'books_bundle_items')
+    const bookId = useBookId()
     const stored = base.definition
     // Default bin shows once the book has a bin location. When the read fails the field
     // shows, and its picker gives the load error with Retry (BinPicker reads books_bins).
@@ -84,7 +86,7 @@ export function useProductForm(
         {
             columnsFrom: columns => productColumnsFor(type, columns),
             emptyColumns: EMPTY_PRODUCT_COLUMNS,
-            insert: row => productsCollection.insert(row),
+            insert: row => productsCollection.insert({ ...row, book: requireBookId(bookId) }),
             update: (id, patch, fields) =>
                 productsCollection.update(id, draft => applyPatch(draft, patch, fields)),
             ...PRODUCT_SAVE_TEXTS,
@@ -92,7 +94,8 @@ export function useProductForm(
                 createPlans: tables => createTablePlans(tables, BUNDLE_TABLES),
                 writes: (recordId, plans) =>
                     bundleItemWrites(recordId, plans.items, {
-                        insert: row => itemsCollection.insert(row),
+                        insert: row =>
+                            itemsCollection.insert({ ...row, book: requireBookId(bookId) }),
                         update: (id, values) =>
                             itemsCollection.update(id, draft => Object.assign(draft, values)),
                         remove: id => itemsCollection.delete(id),

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { createAccount, openChart } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { fillLine, type LineInput, openNewEntry, postOpenEntry } from './journal-entries-helpers'
 import { uniqueName } from './record-form-helpers'
 import { visibleScreen } from './screen-helpers'
@@ -34,9 +35,8 @@ export function daysAgo(n: number): string {
 
 // Opens the accounts screen through the desktop sidebar's Accounting item "Reconcile".
 export async function openReconcile(page: Page): Promise<Locator> {
-    const item = page.getByTestId('books-nav-reconcile')
-    await expect(item).toContainText('Reconcile')
-    await item.click()
+    await expect(page.getByTestId('books-nav-reconcile')).toContainText('Reconcile')
+    await pressBooksNav(page, 'reconcile')
     return visibleScreen(page, 'reconcile-accounts-screen')
 }
 

@@ -22,6 +22,7 @@
 import type { BooksPurchaseOrderLines, BooksPurchaseOrders } from '../types'
 import { BILL_USER_IDS } from './bill-form-fixture'
 import { COMPANY_SETTINGS } from './books-settings-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_USER_NAMES } from './invoice-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
 import { PURCHASE_ACCOUNT_TYPES } from './purchase-line-columns'
@@ -132,6 +133,7 @@ function order(seed: OrderSeed): PurchaseOrderRecord {
     const vendor = VENDORS.find(row => row.id === seed.vendor)
     if (!vendor) throw new Error(`purchase order fixture: ${seed.id} names an unknown vendor`)
     return {
+        book: FIXTURE_BOOK_ID,
         sequence: Number(seed.number),
         mailing_address: vendor.address,
         email: vendor.email,
@@ -238,6 +240,7 @@ type LineSeed = Pick<PurchaseOrderLineFixtureRecord, 'kind'> &
 function lines(orderId: string, tag: string, seeds: LineSeed[]): PurchaseOrderLineFixtureRecord[] {
     return seeds.map((seed, position) => ({
         id: `pol${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         purchase_order: orderId,
         account_number: '',
         product: '',

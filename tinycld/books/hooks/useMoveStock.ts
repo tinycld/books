@@ -10,6 +10,7 @@ import { binLabel } from '../lib/adjustment-read'
 import { NO_BIN } from '../lib/inventory-texts'
 import { type MoveStockValues, moveStockSchema } from '../lib/move-stock-schema'
 import { quantityText } from '../lib/stock-display'
+import { requireBookId, useBookId } from './useBookId'
 import { type ItemBinStockRow, useItemBinStock } from './useItemBins'
 
 export type MoveStockState = 'loading' | 'load-error' | 'nothing' | 'form'
@@ -44,6 +45,7 @@ interface MoveStockItem {
  */
 export function useMoveStock(item: MoveStockItem, onClose: () => void) {
     const [transfersCollection] = useStore('books_bin_transfers')
+    const bookId = useBookId()
     const stock = useItemBinStock(item.id)
     const held = useMemo(() => stock.rows.filter(row => row.quantity > 0), [stock.rows])
     const fromOptions = held.map(row => ({
@@ -84,6 +86,7 @@ export function useMoveStock(item: MoveStockItem, onClose: () => void) {
         mutationFn: function* (moved: MoveStockValues & { to: string }) {
             yield transfersCollection.insert({
                 id: newRecordId(),
+                book: requireBookId(bookId),
                 product: item.id,
                 from_bin: moved.from,
                 to_bin: moved.to,

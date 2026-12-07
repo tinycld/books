@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { BANK_CSV_SAMPLE, BANK_OFX_SAMPLE } from '../../tinycld/books/lib/bank-connection-fixture'
 import { createAccount, DESKTOP, openChart, PHONE } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { uniqueName } from './record-form-helpers'
 
 // Shared by the bank-connection e2e specs. The DB is shared by every spec file on two
@@ -15,7 +16,7 @@ export const BANKING_PHONE = PHONE
 // trip away and back, the earlier Banking screen stays stacked and hidden, so only the
 // visible screen counts.
 export async function openBanking(page: Page): Promise<void> {
-    await page.getByTestId('books-nav-banking').click()
+    await pressBooksNav(page, 'banking')
     await expect(
         page
             .getByTestId('bank-strip')

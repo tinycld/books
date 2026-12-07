@@ -8,6 +8,7 @@
 
 import type { BooksCustomers } from '../types'
 import type { CustomerAddress } from './address'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import type { ColumnOf } from './fixture-columns'
 
 export type { CustomerAddress } from './address'
@@ -32,6 +33,7 @@ type CustomerSeed = Pick<CustomerFixtureRecord, 'id' | 'display_name'> &
 
 function customer(seed: CustomerSeed): CustomerFixtureRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         // The server makes the code from the name (server/record_codes.go).
         code: '',
         company: '',

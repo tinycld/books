@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP } from './account-register-helpers'
 import { openAuditLog, openHistoryFromRow } from './audit-log-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { invoiceIdFromUrl, uniqueMemo } from './invoice-helpers'
 import { searchEntries } from './journal-entries-helpers'
 import { expectRecordUrl, recordIdFromUrl } from './record-key-helpers'
@@ -70,8 +71,7 @@ async function sectionWriteOff(page: Page): Promise<{ id: string; number: string
 
 // Desktop sidebar: Journal Entries, pushed over the screen on top.
 async function openEntriesFromSidebar(page: Page) {
-    const navItem = page.getByTestId('books-nav-entries')
-    await navItem.click()
+    await pressBooksNav(page, 'entries')
     await expect(shown(page, 'entries-screen')).toBeVisible()
 }
 

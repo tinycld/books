@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { salesTabOf } from '../../tinycld/books/lib/sales-lists'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     localToday,
     openNewInvoice,
@@ -27,7 +28,7 @@ function visible(page: Page, testId: string) {
 
 // Books must be open at a width that draws the sidebar. Opens All sales.
 export async function openSales(page: Page) {
-    await page.getByTestId('books-nav-sales').click()
+    await pressBooksNav(page, 'sales')
     await expect(page).toHaveURL(salesTabUrl('all'))
     await expect(visible(page, 'sales-list')).toBeVisible()
 }

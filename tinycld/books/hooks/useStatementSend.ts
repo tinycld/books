@@ -19,6 +19,7 @@ export type StatementSendRequest = (items: StatementSendItem[]) => Promise<State
 // every field of the row; the record's own keys (collectionId, …) are kept.
 const sentRowSchema = z.looseObject({
     id: z.string().min(1),
+    book: z.string(),
     customer: z.string(),
     number: z.string(),
     sequence: z.number(),

@@ -5,6 +5,7 @@ import * as expoRouter from 'expo-router'
 import { createElement, type Provider, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSettingsShell } from '../tinycld/books/hooks/useSettingsShell'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksSettings } from '../tinycld/books/types'
 import { seedBooks, sequencesStore, settingsStore } from './accounts-form-harness'
 import { expectLiveQueryError, silenceLog } from './silence-log'
@@ -32,6 +33,7 @@ const { router } = expoRouter
 
 const row: BooksSettings = {
     id: 'bookssettings01',
+    book: FIXTURE_BOOK_ID,
     close_date: '',
     fiscal_year_start_month: 1,
     currency: 'USD',

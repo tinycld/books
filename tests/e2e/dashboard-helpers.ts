@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type Response } from '@playwright/test
 import type { BooksInvoiceDueTotals } from '../../tinycld/books/types'
 import { isPhone } from './account-register-helpers'
 import { fakeReadOnlyAccess } from './banking-helpers'
+import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
 import { swipeFromLeftEdge } from './books-report-helpers'
 import { authToken } from './estimate-public-link-helpers'
 import { holdLoads } from './record-form-helpers'
@@ -32,9 +33,7 @@ export function hideAmountsSwitch(page: Page): Locator {
 // Dashboard entry on a wide screen, the same entry in the Books menu (the drawer) on a
 // phone.
 export async function openDashboard(page: Page): Promise<void> {
-    // The bare /a/books redirects to its landing first; a press before that lands would
-    // stack a second screen.
-    await expect(page).toHaveURL(/\/books\/[^/?]+/)
+    await waitForBooksLanding(page)
     if (/\/books\/dashboard\/?$/.test(new URL(page.url()).pathname)) {
         await expect(dashboardScreen(page)).toBeVisible()
         return
@@ -44,9 +43,9 @@ export async function openDashboard(page: Page): Promise<void> {
         await panel.waitFor({ state: 'attached' })
         await swipeFromLeftEdge(page)
         await expect.poll(async () => (await panel.boundingBox())?.x).toBe(0)
-        await panel.getByTestId('books-nav-dashboard').click()
+        await pressBooksNav(page, 'dashboard', panel)
     } else {
-        await page.getByTestId('books-nav-dashboard').click()
+        await pressBooksNav(page, 'dashboard')
     }
     await expect(page).toHaveURL(/\/books\/dashboard\/?$/)
     await expect(dashboardScreen(page)).toBeVisible()

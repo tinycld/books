@@ -51,6 +51,19 @@ var f1099BalanceTables = []string{"books_account_balances", cashBalancesCollecti
 // f1099EntriesByKey is a read of books_journal_entries by its primary key.
 var f1099EntriesByKey = regexp.MustCompile(`USING (?:COVERING )?INDEX sqlite_autoindex_books_journal_entries_1 \(id=\?\)`)
 
+// f1099BookSeek is a seek of the entries' book index, with or without a
+// lower bound.
+var f1099BookSeek = regexp.MustCompile(`^SEARCH books_journal_entries USING COVERING INDEX idx_books_journal_entries_book(?: \(book>\?\))?$`)
+
+// f1099IsBookCoverSeek is a step of core's cover probe (reports
+// columnShowsEveryRow): once per run it walks the distinct books of the
+// entries, one index seek for each book, to learn that the reader sees every
+// entry, so a line's entry key is read from the line with no join. Its cost
+// grows with the number of books, not with the entries.
+func f1099IsBookCoverSeek(statement string, p planStep) bool {
+	return strings.Contains(statement, "WITH RECURSIVE __cover(v)") && f1099BookSeek.MatchString(p.Detail)
+}
+
 // f1099WholePeriod is run 1's Period: every day of data.
 func f1099WholePeriod(data apDataset) map[string]any { return ebvWholePeriod(data) }
 
@@ -297,7 +310,7 @@ func f1099CheckRunsInto(t *testing.T, b apBook, runs []arRun, mayRefuse bool, re
 					readsLines = true
 				}
 				for _, p := range own {
-					if slices.Contains(p.Tables, arEntries) && !f1099EntriesByKey.MatchString(p.Detail) {
+					if slices.Contains(p.Tables, arEntries) && !f1099EntriesByKey.MatchString(p.Detail) && !f1099IsBookCoverSeek(s, p) {
 						failRun(run.name, "%s: step %q reads books_journal_entries, want only by its primary key\nstatement: %s",
 							reading.name, p.Detail, s)
 					}
@@ -627,16 +640,15 @@ func TestForm1099QueryPlans(t *testing.T) {
 	})
 
 	t.Run("L statistics", func(t *testing.T) {
-		if _, err := os.Stat(filepath.Join("testdata", f1099StatsFileName)); err != nil {
-			t.Skipf("testdata/%s is not there yet (%v): the BOOKS_SCALE run of TestForm1099Scale writes it", f1099StatsFileName, err)
-		}
+		// A missing or stale file fails: the plan bars would go unchecked under
+		// real statistics. The BOOKS_SCALE run of TestForm1099Scale writes it.
 		lStats := arLStatReading(t, "L statistics", f1099StatsFileName)
 		if len(lStats.stats) == 0 || len(lStats.stat4) == 0 {
 			t.Fatalf("testdata/%s has %d sqlite_stat1 rows and %d sqlite_stat4 rows, want both above 0",
 				f1099StatsFileName, len(lStats.stats), len(lStats.stat4))
 		}
 		if stale := f1099StaleIndexStats(t, b.app, lStats.stats); stale != "" {
-			t.Skipf("testdata/%s holds the statistics of an older book (%s): the BOOKS_SCALE run of TestForm1099Scale writes it again", f1099StatsFileName, stale)
+			t.Fatalf("testdata/%s holds the statistics of an older book (%s): run TestForm1099Scale with BOOKS_SCALE=1 to write it again", f1099StatsFileName, stale)
 		}
 		f1099CheckRunsInto(t, b, runs, false, []arReading{lStats}, nil, nil)
 		f1099CheckRun3Reads(t, b, runs[2], lStats)
@@ -697,7 +709,7 @@ func f1099CheckRun3Reads(t *testing.T, b apBook, run arRun, reading arReading) {
 	for i, s := range statements {
 		own := arStepsOf(steps, i)
 		for _, p := range own {
-			if slices.Contains(p.Tables, arEntries) {
+			if slices.Contains(p.Tables, arEntries) && !f1099IsBookCoverSeek(s, p) {
 				t.Errorf("run %s, %s: step %q reads books_journal_entries, want no read of it (the line tables hold the card mark and the doc type)\nstatement: %s",
 					run.name, reading.name, p.Detail, s)
 			}

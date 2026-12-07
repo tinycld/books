@@ -9,6 +9,7 @@ import {
     type BatchOutcome,
     keptAfterBatch,
 } from '../tinycld/books/lib/bank-review'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { useBankingUIStore } from '../tinycld/books/stores/banking-ui-store'
 import type {
     BooksBankCategorizations,
@@ -39,6 +40,7 @@ const CANNOT_CHANGE = 'This transaction cannot be changed.'
 function forReviewRows(count: number): BooksBankTransactions[] {
     return Array.from({ length: count }, (_, i) => ({
         id: `txn_${String(i + 1).padStart(3, '0')}`,
+        book: FIXTURE_BOOK_ID,
         connection: 'bankconncheckng',
         file: 'bankfile_oct_01',
         bank_import: 'bankimport_0001',
@@ -85,6 +87,7 @@ const BOOKS_LOCKED = 'The books are locked.'
 function matchedStore(ids: readonly string[]) {
     const row = (id: string, txnId: string): BooksBankMatches => ({
         id,
+        book: FIXTURE_BOOK_ID,
         bank_transaction: txnId,
         lines: [`line_${txnId}`],
         connection: 'bankconncheckng',
@@ -119,6 +122,7 @@ function seedCategorizations() {
 function categorizedStore(ids: readonly string[]) {
     const row = (id: string, txnId: string): BooksBankCategorizations => ({
         id,
+        book: FIXTURE_BOOK_ID,
         bank_transaction: txnId,
         kind: 'categorize',
         customer: '',

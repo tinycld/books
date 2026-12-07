@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useOverridesPanel } from '../tinycld/books/hooks/useOverridesPanel'
 import { COMPANY_SETTINGS, EMPTY_SETTINGS } from '../tinycld/books/lib/books-settings-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksAccess, BooksCloseOverrides, BooksSettings } from '../tinycld/books/types'
 import {
     holdWrites,
@@ -44,6 +45,7 @@ function pbTime(ms: number) {
 function override(id: string, user: string, expiresMs: number): BooksCloseOverrides {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         user,
         reason: `reason ${id}`,
         expires_at: pbTime(expiresMs),
@@ -56,11 +58,13 @@ function override(id: string, user: string, expiresMs: number): BooksCloseOverri
 function access(id: string, user: string, level: string): BooksAccess {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         user,
         level,
         can_read: true,
         can_write: true,
         is_admin: level === 'admin',
+        is_books_admin: false,
     }
 }
 

@@ -27,6 +27,7 @@ import {
 } from './document-data'
 import { useEstimateSourceReads } from './estimate-data'
 import { customerPartyRead } from './party-read'
+import { requireBookId, useBookId } from './useBookId'
 
 const LOG_CONTEXT = 'books.invoice'
 
@@ -255,6 +256,7 @@ const INVOICE_FORM_START: DocumentScreenReads['formStart'] = {
 // The invoice's writes: its row and its lines, whose insert names the invoice.
 function useInvoiceWrites(): DocumentWrites {
     const [invoicesCollection, linesCollection] = useStore('books_invoices', 'books_invoice_lines')
+    const bookId = useBookId()
     return {
         // The columns were checked by invoiceColumnsFrom before the save started and laid
         // over EMPTY_INVOICE_COLUMNS (DocumentKind.emptyColumns), so they hold every
@@ -263,6 +265,7 @@ function useInvoiceWrites(): DocumentWrites {
         insertRecord: input =>
             invoicesCollection.insert({
                 ...(input.columns as InvoiceInsertColumns),
+                book: requireBookId(bookId),
                 replaces: input.replaces,
                 id: input.id,
                 form: input.form,
@@ -294,6 +297,7 @@ function useInvoiceWrites(): DocumentWrites {
                 insert: write =>
                     linesCollection.insert({
                         id: write.row.id,
+                        book: requireBookId(bookId),
                         invoice: invoiceId,
                         ...lineRecord(write),
                     }),

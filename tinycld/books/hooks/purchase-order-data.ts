@@ -32,6 +32,7 @@ import {
 } from './document-data'
 import { vendorPartyRead } from './party-read'
 import { NO_PURCHASE_TAX_LINES, purchaseLineOps, usePurchaseStart } from './purchase-data'
+import { requireBookId, useBookId } from './useBookId'
 import { useBooksSettings } from './useBooksSettings'
 
 const LOG_CONTEXT = 'books.purchase-order'
@@ -272,6 +273,7 @@ function usePurchaseOrderWrites(): DocumentWrites {
         'books_purchase_orders',
         'books_purchase_order_lines'
     )
+    const bookId = useBookId()
     return {
         // The columns were checked by purchaseOrderColumnsFrom before the save started and
         // laid over EMPTY_PURCHASE_ORDER_COLUMNS (DocumentKind.emptyColumns), so they hold
@@ -280,6 +282,7 @@ function usePurchaseOrderWrites(): DocumentWrites {
         insertRecord: input =>
             ordersCollection.insert({
                 ...(input.columns as PurchaseOrderInsertColumns),
+                book: requireBookId(bookId),
                 id: input.id,
                 form: input.form,
                 fields: input.fields,
@@ -303,7 +306,12 @@ function usePurchaseOrderWrites(): DocumentWrites {
         },
         lineOps: (orderId, mapper) =>
             purchaseLineOps(mapper, {
-                insert: record => linesCollection.insert({ ...record, purchase_order: orderId }),
+                insert: record =>
+                    linesCollection.insert({
+                        ...record,
+                        book: requireBookId(bookId),
+                        purchase_order: orderId,
+                    }),
                 update: (lineId, record) =>
                     linesCollection.update(lineId, draft => {
                         Object.assign(draft, record)

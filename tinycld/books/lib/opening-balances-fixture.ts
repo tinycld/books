@@ -5,12 +5,14 @@
 // the opposite side (accumulated depreciation under Assets).
 import type { BooksAccounts, BooksJournalEntries } from '../types'
 import { withFullNames } from './chart-of-accounts-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 type AccountSeed = Pick<BooksAccounts, 'id' | 'name' | 'type' | 'detail_type'> &
     Partial<Pick<BooksAccounts, 'number' | 'inactive' | 'parent'>>
 
 function account(seed: AccountSeed): Omit<BooksAccounts, 'full_name'> {
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         description: '',
         inactive: false,

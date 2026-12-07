@@ -8,6 +8,7 @@ import {
     pickLineAccount,
     postBill,
 } from './bill-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     EXPENSE_URL,
     expenseCellTestId,
@@ -164,7 +165,7 @@ async function openFromRow(page: Page, name: string) {
     if ((await listsTab.count()) === 0) {
         // A phone has the Lists entry only in the Books menu (the drawer).
         if (isPhone(page)) await showListsHub(page)
-        else await page.getByTestId('books-nav-lists').click()
+        else await pressBooksNav(page, 'lists')
         await expect(listsTab.first()).toBeVisible()
     }
     await openVendorsList(page)

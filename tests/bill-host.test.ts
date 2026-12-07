@@ -192,6 +192,7 @@ describe('books:bill forms host', () => {
         })
         expect(host?.columns).toEqual([
             'id',
+            'book',
             'vendor',
             'status',
             'number',

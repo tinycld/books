@@ -13,6 +13,7 @@ import type {
     BooksSalesReceipts,
 } from '../types'
 import { CUSTOMER_IDS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 // The day the reference is drawn on: Overdue and Expired are computed against it.
 export const CUSTOMER_PAGE_TODAY = '2026-11-13'
@@ -289,15 +290,16 @@ export const CUSTOMER_PAGE_SALES_RECEIPTS = [
 // 1,189,290 is overdue. Alvarez has a credit (a negative balance). Northwind has no row,
 // so its Open is $0.00.
 export const CUSTOMER_PAGE_BALANCES = [
-    { id: HARBOR, customer: HARBOR, vendor: '', balance: 2_781_865 },
-    { id: ST_JUDE, customer: ST_JUDE, vendor: '', balance: 12_480_000 },
-    { id: ALVAREZ, customer: ALVAREZ, vendor: '', balance: -12_000 },
+    { id: HARBOR, book: FIXTURE_BOOK_ID, customer: HARBOR, vendor: '', balance: 2_781_865 },
+    { id: ST_JUDE, book: FIXTURE_BOOK_ID, customer: ST_JUDE, vendor: '', balance: 12_480_000 },
+    { id: ALVAREZ, book: FIXTURE_BOOK_ID, customer: ALVAREZ, vendor: '', balance: -12_000 },
 ] satisfies BooksPartyBalances[]
 
 function contact(
     seed: Pick<BooksPartyContacts, 'id' | 'customer' | 'name'> & Partial<BooksPartyContacts>
 ): BooksPartyContacts {
     return {
+        book: FIXTURE_BOOK_ID,
         vendor: '',
         role: '',
         email: '',

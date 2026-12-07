@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { reconcileTotals } from '../tinycld/books/lib/reconcile'
 import { reconcileHints } from '../tinycld/books/lib/reconcile-hints'
 import type { BooksReconcileLines } from '../tinycld/books/types'
@@ -18,6 +19,7 @@ type LineRow = BooksReconcileLines & { isCleared: boolean; clearedId: string }
 
 function line(seed: Partial<LineRow> & Pick<LineRow, 'id'>): LineRow {
     return {
+        book: FIXTURE_BOOK_ID,
         line: seed.id,
         account: 'acctreconcile01',
         entry: `entry-${seed.id}`,

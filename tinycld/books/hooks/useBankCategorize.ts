@@ -50,6 +50,7 @@ import { centsToText } from '../lib/money'
 import { useBankingUIStore } from '../stores/banking-ui-store'
 import type { BooksBankCategorizations } from '../types'
 import type { BankMatchModel } from './useBankMatch'
+import { requireBookId, useBookId } from './useBookId'
 import { useLinePartyOptions } from './useLinePartyOptions'
 import type { ReviewBatch } from './useReviewBatch'
 import type { ReviewDrawerModel } from './useReviewDrawer'
@@ -149,6 +150,7 @@ export function useBankCategorize({
 }: BankCategorizeInput) {
     const { detail, wayFormNode } = drawer
     const [categorizations] = useStore('books_bank_categorizations')
+    const bookId = useBookId()
     const writes = useServerActionState()
     const openTxnId = useBankingUIStore(s => s.openTxnId)
     const txnWay = useBankingUIStore(s => s.txnWay)
@@ -189,7 +191,7 @@ export function useBankCategorize({
 
     const send = useMutation({
         mutationFn: function* (row: CategorizePayload & { id: string; bank_transaction: string }) {
-            yield categorizations.insert(row)
+            yield categorizations.insert({ ...row, book: requireBookId(bookId) })
         },
         // The caller of mutateAsync shows every failure, in its form or the result line.
         onError: () => {},

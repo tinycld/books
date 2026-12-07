@@ -31,6 +31,7 @@ export type DocumentSendRequest = (items: DocumentSendItem[]) => Promise<unknown
 // every field of the row; the record's own keys (collectionId, …) are kept.
 const sentRowSchema = z.looseObject({
     id: z.string().min(1),
+    book: z.string(),
     doc_type: z.enum(SEND_KINDS),
     document: z.string(),
     number: z.string(),

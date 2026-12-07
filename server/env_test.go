@@ -21,10 +21,21 @@ import (
 )
 
 // newBooksApp returns a database migrated with core's and Books' shipped
-// migrations and no hooks bound, so a rule test measures the rules alone.
-// Tests that need the ledger hooks call registerLedger on it. The migrated
-// template is built once per test binary; each test gets a private copy.
+// migrations and only the book scope bound, so a rule test measures the rules
+// alone. The scope is bound because every create rule reads book, and in
+// production it fills book on a request before the rule runs. Tests that need
+// the ledger hooks call registerLedger on it.
 func newBooksApp(t testing.TB) *tests.TestApp {
+	t.Helper()
+	app := newBareBooksApp(t)
+	registerBookScope(app)
+	return app
+}
+
+// newBareBooksApp is newBooksApp with no hooks bound, for a test that binds
+// Register or counts what each part binds. The migrated template is built
+// once per test binary; each test gets a private copy.
+func newBareBooksApp(t testing.TB) *tests.TestApp {
 	t.Helper()
 	app := rlstest.NewAssembledApp(t, rlstest.MigrationsDir(t, "../pb-migrations"))
 	installStatementLog(t, app)
@@ -432,4 +443,24 @@ func requireNoDrift(t testing.TB, app core.App) {
 	if len(cashMonths) > 0 {
 		t.Fatalf("stored cash months drifted from the cash-basis rows: %+v", cashMonths)
 	}
+}
+
+// defaultBookID is the one book the migration creates.
+func defaultBookID(t testing.TB, app core.App) string {
+	t.Helper()
+	b, err := app.FindFirstRecordByData("books_books", "slug", "main")
+	if err != nil {
+		t.Fatalf("find default book: %v", err)
+	}
+	return b.Id
+}
+
+func mkBook(t testing.TB, app core.App, name, slug, defaultLevel string) *core.Record {
+	t.Helper()
+	return saveRecord(t, app, "books_books", map[string]any{"name": name, "slug": slug, "default_level": defaultLevel})
+}
+
+func addMember(t testing.TB, app core.App, bookID string, user *core.Record, role string) {
+	t.Helper()
+	saveRecord(t, app, "books_book_members", map[string]any{"book": bookID, "user": user.Id, "role": role})
 }

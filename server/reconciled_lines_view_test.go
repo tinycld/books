@@ -137,6 +137,7 @@ func TestReconciledLines_ColumnTypes(t *testing.T) {
 	}
 	want := map[string]string{
 		"id":             core.FieldTypeText,
+		"book":           core.FieldTypeText,
 		"reconciliation": core.FieldTypeRelation,
 		"account":        core.FieldTypeRelation,
 		"entry":          core.FieldTypeRelation,

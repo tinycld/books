@@ -14,6 +14,7 @@ import { type AgencyValues, agencySchema } from '../lib/tax-schemas'
 import { agencyFormDefaults, agencyPatch } from '../lib/tax-writes'
 import { useTaxesStore } from '../stores/taxes-store'
 import type { BooksTaxAgencies } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 import { useFormAccounts } from './useFormAccounts'
 
 // The agency a save changes: null for an add.
@@ -26,6 +27,7 @@ export function useAgencyDialog(id: string | null) {
         'books_tax_agencies',
         'books_accounts'
     )
+    const bookId = useBookId()
     // The edited agency through the dialog's own query, not core useRecord, which has no
     // error state: a refused load shows its error and Retry.
     const storedQuery = useLiveQuery({
@@ -65,6 +67,7 @@ export function useAgencyDialog(id: string | null) {
             // The columns a new top-level account gets from the account form.
             yield accountsCollection.insert({
                 id: accountId,
+                book: requireBookId(bookId),
                 ...newSalesTaxAccount(chart.accounts),
                 parent: '',
                 description: '',
@@ -88,6 +91,7 @@ export function useAgencyDialog(id: string | null) {
             if (stored === null) {
                 yield agenciesCollection.insert({
                     id: newRecordId(),
+                    book: requireBookId(bookId),
                     name: saved.name,
                     account: saved.account,
                     inactive: false,

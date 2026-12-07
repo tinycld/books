@@ -8,6 +8,7 @@
 
 import type { BooksStatements } from '../types'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import {
     STATEMENT_BALANCE_LABELS,
     STATEMENT_TYPE_LABELS,
@@ -84,6 +85,7 @@ function statement(
         Partial<StatementRecord>
 ): StatementRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         customer: ASPEN,
         start_date: '',
         end_date: '',

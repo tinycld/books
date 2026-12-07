@@ -197,7 +197,7 @@ func TestLoadDocumentsChecksAConversionAndKeep(t *testing.T) {
 		{"a conversion of a document that never closes", `"keep": ["estimate"]`, `"keep": ["estimate"], "convert": {"to": "estimates", "link": "customer", "copy": []}`, `convert is only for a document with the lifecycle "quote" or "order"`},
 		// The input is checked against the target's tables; a caller's rows for
 		// a table the source lacks would be dropped with no error.
-		{"a conversion to a writable line table the source lacks", "\"sort\": \"position,id\",\n                    \"readOnly\": true,\n                    \"omit\": [\"invoice\", \"position\", \"date\", \"currency\"],", "\"sort\": \"position,id\",\n                    \"omit\": [\"invoice\", \"position\", \"date\", \"currency\"],", `invoices.tax_lines has no source line table in estimates`},
+		{"a conversion to a writable line table the source lacks", "\"sort\": \"position,id\",\n                    \"readOnly\": true,\n                    \"omit\": [\"book\", \"invoice\", \"position\", \"date\", \"currency\"],", "\"sort\": \"position,id\",\n                    \"omit\": [\"book\", \"invoice\", \"position\", \"date\", \"currency\"],", `invoices.tax_lines has no source line table in estimates`},
 		{"keep of a field a caller sets", `"keep": ["estimate"]`, `"keep": ["memo"]`, `keep names "memo", which is not a read-only field of a posting document`},
 	}
 	for _, tc := range cases {

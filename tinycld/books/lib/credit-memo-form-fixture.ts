@@ -11,6 +11,7 @@
 
 import type { BooksCreditMemoLines, BooksCreditMemos, BooksCreditMemoTaxLines } from '../types'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import {
     DISCOUNT_PRODUCT_ID,
     INVOICE_IDS,
@@ -68,6 +69,7 @@ function memo(seed: MemoSeed): CreditMemoRecord {
     const customer = CUSTOMERS.find(row => row.id === seed.customer)
     if (!customer) throw new Error(`credit memo fixture: ${seed.id} names an unknown customer`)
     return {
+        book: FIXTURE_BOOK_ID,
         number: '',
         sequence: 0,
         bill_to: customer.billing_address,
@@ -219,6 +221,7 @@ type LineSeed = Pick<CreditMemoLineRecord, 'kind'> & Partial<CreditMemoLineRecor
 function lines(memoId: string, tag: string, seeds: LineSeed[]): CreditMemoLineRecord[] {
     return seeds.map((seed, position) => ({
         id: `crml${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         credit_memo: memoId,
         product: '',
         description: '',
@@ -386,6 +389,7 @@ function denverTaxLines(
     if (!row) throw new Error(`credit memo fixture: tax lines name an unknown memo ${memoId}`)
     return DENVER_COMPONENTS.map((part, position) => ({
         id: `crmt${tag}${position}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         credit_memo: memoId,
         rate: TAX_IDS.denverCombined,
         ...part,

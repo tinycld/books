@@ -21,6 +21,7 @@ import type { BooksProducts } from '../tinycld/books/types'
 // row type gains or loses a column, so the host's list cannot drift from the schema.
 const ALL_COLUMNS = {
     id: true,
+    book: true,
     type: true,
     name: true,
     code: true,

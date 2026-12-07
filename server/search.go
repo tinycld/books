@@ -36,8 +36,9 @@ const defaultSearchLimit = 20
 
 func searchBooks(app core.App, userID string, q search.Query) (search.Result, error) {
 	// A direct query: the collection rules do not run here, so the level
-	// they read is checked first.
-	level, err := levelForUser(app, userID)
+	// they read is checked first. Phase 1 has one book, so the best level is
+	// that book's; per-book hits come with the current book in phase 2.
+	level, err := highestLevel(app, userID)
 	if err != nil {
 		return search.Result{}, err
 	}

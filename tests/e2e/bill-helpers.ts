@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { isPhone } from './account-register-helpers'
+import { pressBooksNav } from './books-nav-helpers'
 import { openBooksMenu } from './books-report-helpers'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
@@ -165,9 +166,9 @@ export type PurchaseLinesLabel = 'Accounts and products' | 'Accounts only' | 'Pr
 export async function openPurchasesSettings(page: Page) {
     if (isPhone(page)) {
         await openBooksMenu(page)
-        await page.getByTestId('mobile-drawer-panel').getByTestId('books-nav-settings').click()
+        await pressBooksNav(page, 'settings', page.getByTestId('mobile-drawer-panel'))
     } else {
-        await visibleTestId(page, 'books-nav-settings').click()
+        await pressBooksNav(page, 'settings')
     }
     // On a settings route the press pushes a new Settings root and keeps the old screen
     // hidden in the DOM: wait for the push before the rail click.
@@ -210,8 +211,7 @@ export async function setPurchaseLines(page: Page, label: PurchaseLinesLabel) {
 // route), then Back (a same-document popstate) returns to the draft's form.
 export async function reopenByBack(page: Page) {
     const url = page.url()
-    const navItem = page.getByTestId('books-nav-entries')
-    await navItem.click()
+    await pressBooksNav(page, 'entries')
     // A sidebar push leaves the earlier screen mounted and hidden, so the list may be
     // mounted twice: the pushed one is the last.
     await expect(page.getByTestId('entries-screen').last()).toBeVisible()

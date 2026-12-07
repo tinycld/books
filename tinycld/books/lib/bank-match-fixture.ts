@@ -13,6 +13,7 @@ import type {
     BooksJournalLines,
 } from '../types'
 import { BANK_ACCOUNT_IDS, BANK_USERS } from './bank-connection-fixture'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import {
     REVIEW_ACCOUNTS,
     REVIEW_CONNECTION_IDS,
@@ -178,6 +179,7 @@ function txns(status: Status, lines: readonly BankLine[]): BooksBankTransactions
         txnSerial += 1
         return {
             id: serialId('mtchtxn', txnSerial),
+            book: FIXTURE_BOOK_ID,
             connection: MATCH_CONNECTION_ID,
             file: FILE_ID,
             bank_import: 'revimpchk0aug00',
@@ -258,6 +260,7 @@ const MATCHED: readonly (readonly [string, readonly [string, ...string[]], strin
 
 export const MATCH_MATCHES = MATCHED.map(([bankTransaction, lines, createdBy], index) => ({
     id: serialId('mtchmat', index + 1),
+    book: FIXTURE_BOOK_ID,
     bank_transaction: bankTransaction,
     lines: [...lines],
     connection: MATCH_CONNECTION_ID,
@@ -274,6 +277,7 @@ function lineAmountOf(lineId: string): number {
 export const MATCH_MATCH_LINES = MATCH_MATCHES.flatMap(match =>
     match.lines.map(lineId => ({
         id: serialId('mtchmln', Number(lineId.slice(-8))),
+        book: FIXTURE_BOOK_ID,
         match: match.id,
         bank_transaction: match.bank_transaction,
         line: lineId,
@@ -308,6 +312,7 @@ function suggestionsOf(txn: BooksBankTransactions): BooksBankMatchSuggestions[] 
     })
         .map(line => ({
             id: `${txn.id}${line.id}`,
+            book: FIXTURE_BOOK_ID,
             bank_transaction: txn.id,
             connection: txn.connection,
             line: line.id,

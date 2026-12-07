@@ -27,6 +27,7 @@ import {
     useHeldRecord,
 } from './document-data'
 import { customerPartyRead } from './party-read'
+import { requireBookId, useBookId } from './useBookId'
 
 type CreditMemoInsertColumns = typeof EMPTY_CREDIT_MEMO_COLUMNS
 
@@ -266,6 +267,7 @@ function useCreditMemoWrites(): DocumentWrites {
         'books_credit_memos',
         'books_credit_memo_lines'
     )
+    const bookId = useBookId()
     return {
         // The columns were checked by creditMemoColumnsFrom before the save started and
         // laid over EMPTY_CREDIT_MEMO_COLUMNS (DocumentKind.emptyColumns), so they hold
@@ -274,6 +276,7 @@ function useCreditMemoWrites(): DocumentWrites {
         insertRecord: input =>
             memosCollection.insert({
                 ...(input.columns as CreditMemoInsertColumns),
+                book: requireBookId(bookId),
                 replaces: input.replaces,
                 id: input.id,
                 form: input.form,
@@ -305,6 +308,7 @@ function useCreditMemoWrites(): DocumentWrites {
                 insert: write =>
                     linesCollection.insert({
                         id: write.row.id,
+                        book: requireBookId(bookId),
                         credit_memo: memoId,
                         ...lineRecord(write),
                     }),

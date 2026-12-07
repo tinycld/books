@@ -8,6 +8,7 @@ import {
 } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP, isPhone, PHONE, showListsHub } from './account-register-helpers'
+import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
 
 // Shared by the record-form e2e specs (customers, vendors). Records are created by
 // driving the form, never by raw PocketBase writes. The database is shared by every
@@ -500,6 +501,7 @@ export function recordFormHelpers(kind: RecordKind) {
         const landed = list.or(pageBack).or(panelClose).or(notFoundBack).or(listCard).or(dashboard)
         const sidebarLists = page.getByTestId('books-nav-lists').filter({ visible: true })
         const ready = isPhone(page) ? landed : landed.or(sidebarLists)
+        await waitForBooksLanding(page)
         await expect(ready.first()).toBeAttached()
 
         // The URL and the record's screen do not change together. A record arriving: the
@@ -546,7 +548,7 @@ export function recordFormHelpers(kind: RecordKind) {
 
         await showListsHub(page)
         if (!isPhone(page) && !(await listCard.isVisible())) {
-            await page.getByTestId('books-nav-lists').click()
+            await pressBooksNav(page, 'lists')
         }
         await listCard.click()
         await expect(list).toBeVisible()

@@ -84,7 +84,9 @@ func resetBook(txApp core.App) error {
 	}
 	var names []any
 	for _, c := range collections {
-		if !strings.HasPrefix(c.Name, "books_") {
+		// The book itself stays: the settings row and the sequences that the
+		// reset keeps are filed under it, as on a new install.
+		if !strings.HasPrefix(c.Name, "books_") || c.Name == "books_books" {
 			continue
 		}
 		names = append(names, c.Name)

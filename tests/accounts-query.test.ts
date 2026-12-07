@@ -7,12 +7,14 @@ import {
 import { describe, expect, it } from 'vitest'
 import { accountsWithBalances } from '../tinycld/books/lib/accounts-query'
 import { ACCOUNTS, BALANCES } from '../tinycld/books/lib/chart-of-accounts-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksAccountBalances, BooksAccounts } from '../tinycld/books/types'
 
 function extraBalance(
     seed: Pick<BooksAccountBalances, 'id' | 'account' | 'period' | 'debit_total' | 'credit_total'>
 ): BooksAccountBalances {
     return {
+        book: FIXTURE_BOOK_ID,
         month_start: `${seed.period}-01`,
         currency: 'USD',
         created: '2026-01-01 00:00:00.000Z',

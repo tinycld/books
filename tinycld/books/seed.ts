@@ -39,6 +39,7 @@ import {
 } from './lib/estimate-public-link-fixture'
 import { EXPENSE_LINES, EXPENSE_SEED_IDS, EXPENSES } from './lib/expense-form-fixture'
 import { EXPENSES_BY_VENDOR_SEED } from './lib/expenses-by-vendor-fixture'
+import { FIXTURE_BOOK_ID } from './lib/fixture-book'
 import { REVIEW_SEED_STATEMENT } from './lib/for-review-fixture'
 import {
     GENERAL_LEDGER_LONG_SECTION,
@@ -288,7 +289,46 @@ async function acceptSeedTerms(pb: PocketBase, ownerId: string): Promise<void> {
     })
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+// Fixture rows carry FIXTURE_BOOK_ID, a book that only the unit tests know, and the
+// server refuses a book that does not exist. A row sent with no book is filed under
+// the install's one book (server/book_scope.go), so the seed drops the fixture's book
+// from every request body.
+export function withoutFixtureBook(body: unknown): unknown {
+    if (typeof FormData !== 'undefined' && body instanceof FormData) {
+        if (body.get('book') === FIXTURE_BOOK_ID) body.delete('book')
+        return body
+    }
+    if (!isRecord(body) || body.book !== FIXTURE_BOOK_ID) return body
+    const { book: _book, ...rest } = body
+    return rest
+}
+
+function dropFixtureBook(pb: PocketBase): () => void {
+    const before = pb.beforeSend
+    pb.beforeSend = async (url, options) => {
+        const sent = before ? await before(url, options) : {}
+        const next = sent.options ?? options
+        return { url: sent.url ?? url, options: { ...next, body: withoutFixtureBook(next.body) } }
+    }
+    return () => {
+        pb.beforeSend = before
+    }
+}
+
 export default async function seed(pb: PocketBase, ctx: SeedContext): Promise<void> {
+    const restore = dropFixtureBook(pb)
+    try {
+        await seedBook(pb, ctx)
+    } finally {
+        restore()
+    }
+}
+
+async function seedBook(pb: PocketBase, ctx: SeedContext): Promise<void> {
     await acceptSeedTerms(pb, ctx.user.id)
     // The settings row is not seeded from the fixture: it holds fake user ids and
     // setup_completed: true, which would hide the setup card the setup e2e opens.

@@ -1,5 +1,6 @@
 import type { Transaction } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { requireBookId, useBookId } from './useBookId'
 
 // A deposit header as a save writes it; the server fills the number, the totals and the
 // entry.
@@ -35,10 +36,17 @@ export function useDepositWrites() {
         'books_deposit_items',
         'books_deposit_lines'
     )
+    const bookId = useBookId()
     return {
         // A new deposit is a draft; `replaces` names the posted deposit a correction edits.
         insertHeader: (id: string, header: DepositHeaderWrite, replaces: string) =>
-            depositsCollection.insert({ id, status: 'draft', replaces, ...header }),
+            depositsCollection.insert({
+                id,
+                book: requireBookId(bookId),
+                status: 'draft',
+                replaces,
+                ...header,
+            }),
         updateHeader: (id: string, header: DepositHeaderWrite) =>
             depositsCollection.update(id, draft => {
                 Object.assign(draft, header)
@@ -49,10 +57,10 @@ export function useDepositWrites() {
             }),
         deleteHeader: (id: string) => depositsCollection.delete(id),
         insertItem: (item: { id: string; deposit: string; line: string; position: number }) =>
-            itemsCollection.insert(item),
+            itemsCollection.insert({ ...item, book: requireBookId(bookId) }),
         deleteItem: (id: string) => itemsCollection.delete(id),
         insertLine: (line: DepositLineWrite & { id: string; deposit: string }) =>
-            linesCollection.insert(line),
+            linesCollection.insert({ ...line, book: requireBookId(bookId) }),
         updateLine: (id: string, line: DepositLineWrite) =>
             linesCollection.update(id, draft => {
                 Object.assign(draft, line)

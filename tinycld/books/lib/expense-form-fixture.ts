@@ -17,6 +17,7 @@
 // account's id.
 
 import type { BooksExpenseLines, BooksExpenses } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVOICE_USER_IDS } from './invoice-form-fixture'
 import { PAID_FROM_TYPES } from './paid-from-method'
 import { PRODUCT_IDS, PRODUCTS } from './products-services-fixture'
@@ -75,6 +76,7 @@ type ExpenseSeed = Pick<
 
 function expense(seed: ExpenseSeed): ExpenseFixtureRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         reference_no: '',
         number: '',
         sequence: 0,
@@ -176,6 +178,7 @@ type LineSeed = Pick<ExpenseLineFixtureRecord, 'kind'> & Partial<ExpenseLineFixt
 function lines(expenseId: string, tag: string, seeds: LineSeed[]): ExpenseLineFixtureRecord[] {
     return seeds.map((seed, position) => ({
         id: `expl${tag}${String(position).padStart(2, '0')}`.padEnd(15, '0'),
+        book: FIXTURE_BOOK_ID,
         expense: expenseId,
         account_number: '',
         product: '',

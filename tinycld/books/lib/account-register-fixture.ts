@@ -7,6 +7,7 @@ import type {
     BooksJournalLines,
     BooksSettings,
 } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 export const REGISTER_ACCOUNT_ID = 'acct_bank_0002'
 // "Today" for the reference captures, so "This month" is stable.
@@ -31,6 +32,7 @@ export const OTHER_ACCOUNT_NAMES: Record<string, string> = {
 
 export const SETTINGS = {
     id: 'settings_001',
+    book: FIXTURE_BOOK_ID,
     close_date: '',
     fiscal_year_start_month: 1,
     currency: 'USD',
@@ -64,6 +66,7 @@ type EntrySeed = Pick<BooksJournalEntries, 'id' | 'date' | 'number' | 'memo'> &
 function entry(seed: EntrySeed): BooksJournalEntries {
     const status = seed.status ?? 'posted'
     return {
+        book: FIXTURE_BOOK_ID,
         doc_type: 'journal',
         status,
         origin: 'manual',
@@ -99,6 +102,7 @@ function line(seed: LineSeed, parent: BooksJournalEntries): BooksJournalLines {
     const isPosted = parent.status !== 'draft'
     return {
         id: `line_${String(lineCounter).padStart(4, '0')}`,
+        book: FIXTURE_BOOK_ID,
         debit: 0,
         credit: 0,
         memo: '',
@@ -419,6 +423,7 @@ export const LINES: BooksJournalLines[] = POSTINGS.flatMap(p => p.lines)
 export const BALANCES = [
     {
         id: 'bal_bank_0002_202608',
+        book: FIXTURE_BOOK_ID,
         account: ME,
         period: '2026-08',
         month_start: '2026-08-01',
@@ -430,6 +435,7 @@ export const BALANCES = [
     },
     {
         id: 'bal_bank_0002_202609',
+        book: FIXTURE_BOOK_ID,
         account: ME,
         period: '2026-09',
         month_start: '2026-09-01',
@@ -441,6 +447,7 @@ export const BALANCES = [
     },
     {
         id: 'bal_bank_0002_202610',
+        book: FIXTURE_BOOK_ID,
         account: ME,
         period: '2026-10',
         month_start: '2026-10-01',

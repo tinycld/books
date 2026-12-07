@@ -24,6 +24,7 @@ function builtin(key: string) {
 // generated type gains or loses a column this list does not name.
 const MEMO_COLUMNS = {
     id: true,
+    book: true,
     customer: true,
     status: true,
     number: true,

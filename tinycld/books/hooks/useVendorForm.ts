@@ -6,6 +6,7 @@ import { applyPatch } from '../lib/record-save'
 import { EMPTY_VENDOR_COLUMNS, EMPTY_VENDOR_FIELDS, vendorColumnsFrom } from '../lib/vendor-columns'
 import { VENDOR_SAVE_TEXTS } from '../lib/vendor-messages'
 import type { BooksVendors } from '../types'
+import { requireBookId, useBookId } from './useBookId'
 import { useRecordForm } from './useRecordForm'
 import { type RecordSaveFollowUps, useRecordSave } from './useRecordSave'
 import { useVendorNavigation } from './useVendorNavigation'
@@ -35,6 +36,7 @@ export function useVendorForm(
     })
     const navigation = useVendorNavigation()
     const [vendorsCollection] = useStore('books_vendors')
+    const bookId = useBookId()
     const followUps: RecordSaveFollowUps =
         target.mode === 'new'
             ? { afterCreate: id => navigation.open(id) }
@@ -47,7 +49,7 @@ export function useVendorForm(
         {
             columnsFrom: vendorColumnsFrom,
             emptyColumns: EMPTY_VENDOR_COLUMNS,
-            insert: row => vendorsCollection.insert(row),
+            insert: row => vendorsCollection.insert({ ...row, book: requireBookId(bookId) }),
             update: (id, patch, fields) =>
                 vendorsCollection.update(id, draft => applyPatch(draft, patch, fields)),
             ...VENDOR_SAVE_TEXTS,

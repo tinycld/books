@@ -91,7 +91,7 @@ func registerReconcile(app core.App) {
 			stampActorName(e.Record, "finished_by_name", e.Auth)
 		}
 		if from == reconcileFinished && to == reconcileInProgress {
-			if err := checkUndoLevel(e.App, e.Auth); err != nil {
+			if err := checkUndoLevel(e.App, e.Auth, e.Record.Original().GetString("book")); err != nil {
 				return err
 			}
 		}
@@ -267,15 +267,15 @@ func storedReconciliation(tx core.App, id string) (*core.Record, error) {
 	return stored, nil
 }
 
-// checkUndoLevel refuses an undo request by a user whose Books level is not
-// admin. The update rule lets a writer's undo reach the request hook, so a
-// bookkeeper reads this text and not the rule's 404. A save from Go (no
-// request) and a superuser's request pass.
-func checkUndoLevel(app core.App, auth *core.Record) error {
+// checkUndoLevel refuses an undo request by a user who is not admin in the
+// reconciliation's book. The update rule lets a writer's undo reach the
+// request hook, so a bookkeeper reads this text and not the rule's 404. A save
+// from Go (no request) and a superuser's request pass.
+func checkUndoLevel(app core.App, auth *core.Record, bookID string) error {
 	if auth == nil || auth.IsSuperuser() {
 		return nil
 	}
-	level, err := levelFor(app, auth)
+	level, err := levelInBook(app, auth, bookID)
 	if err != nil {
 		return err
 	}

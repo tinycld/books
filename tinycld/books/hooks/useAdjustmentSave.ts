@@ -24,6 +24,7 @@ import { tableWriteSteps } from '../lib/table-writes'
 import { useAdjustmentSaveStore } from '../stores/adjustment-save-store'
 import type { AdjustmentForm } from './useAdjustmentForm'
 import { useAdjustmentDelete } from './useAdjustmentReadActions'
+import { requireBookId, useBookId } from './useBookId'
 import { useFormLeaveGuard } from './useFormLeaveGuard'
 import { useRecordNavigation } from './useRecordNavigation'
 import { usePopToRecordPageBelow } from './useStackScreens'
@@ -128,6 +129,7 @@ function useAdjustmentWrites() {
         'books_inventory_adjustments',
         'books_inventory_adjustment_lines'
     )
+    const bookId = useBookId()
     const lineFields = (row: LineRow) => ({
         product: row.product,
         bin: row.bin,
@@ -147,6 +149,7 @@ function useAdjustmentWrites() {
         ) =>
             adjustmentsCollection.insert({
                 id,
+                book: requireBookId(bookId),
                 status: 'draft',
                 kind: 'manual',
                 replaces,
@@ -161,7 +164,12 @@ function useAdjustmentWrites() {
                 draft.status = 'posted'
             }),
         insertLine: (adjustment: string, row: LineRow) =>
-            linesCollection.insert({ id: row.id, adjustment, ...lineFields(row) }),
+            linesCollection.insert({
+                id: row.id,
+                book: requireBookId(bookId),
+                adjustment,
+                ...lineFields(row),
+            }),
         updateLine: (row: LineRow) =>
             linesCollection.update(row.id, draft => {
                 Object.assign(draft, lineFields(row))

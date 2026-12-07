@@ -333,6 +333,14 @@ export function registerCollections(
         collectionOptions: indexed,
     })
 
+    // Read only: the client files each new row under a book (useBookId). The server
+    // creates and changes books until a screen manages them.
+    const books_books = newCollection('books_books', {
+        omitOnInsert: ['created', 'updated'] as const,
+        ...onDemand,
+        collectionOptions: indexed,
+    })
+
     // A view, never written: the server signals its topic when a user's role, core
     // access or Books admin grant changes (server/register.go), so a level change
     // reaches an open app with no reload.
@@ -1221,6 +1229,7 @@ export function registerCollections(
         books_close_overrides,
         books_admins,
         books_access,
+        books_books,
         books_customers,
         books_vendors,
         books_products,

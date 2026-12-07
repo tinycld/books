@@ -4,6 +4,7 @@
 import type { BooksCloseOverrides, BooksDocSequences, BooksSettings } from '../types'
 import type { BooksLevel } from './access'
 import type { OrgRole } from './access-levels'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 
 const STAMP = '2026-10-01 00:00:00.000Z'
 
@@ -11,6 +12,7 @@ export type SettingsRow = BooksSettings
 
 export const COMPANY_SETTINGS = {
     id: 'bookssettings01',
+    book: FIXTURE_BOOK_ID,
     close_date: '2026-09-30',
     fiscal_year_start_month: 1,
     currency: 'USD',
@@ -54,6 +56,7 @@ export const EMPTY_SETTINGS = {
 export const SEQUENCES: BooksDocSequences[] = [
     {
         id: 'booksseq0000001',
+        book: FIXTURE_BOOK_ID,
         doc_type: 'journal',
         prefix: 'JE-',
         next_number: 1001,
@@ -77,6 +80,7 @@ export interface OverrideRow extends BooksCloseOverrides {
 export const OVERRIDES: OverrideRow[] = [
     {
         id: 'booksovr0000001',
+        book: FIXTURE_BOOK_ID,
         user: 'usermaya0000001',
         userName: 'Maya Ruiz',
         reason: 'Year-end adjustments',
@@ -90,6 +94,7 @@ export const OVERRIDES: OverrideRow[] = [
     },
     {
         id: 'booksovr0000002',
+        book: FIXTURE_BOOK_ID,
         user: 'userdana0000001',
         userName: 'Dana Whitfield',
         reason: 'Reclassify the September freight accruals after the carrier sent corrected invoices for the third quarter',
@@ -103,6 +108,7 @@ export const OVERRIDES: OverrideRow[] = [
     },
     {
         id: 'booksovr0000003',
+        book: FIXTURE_BOOK_ID,
         user: 'usermaya0000001',
         userName: 'Maya Ruiz',
         reason: 'Late vendor bill',
@@ -116,6 +122,7 @@ export const OVERRIDES: OverrideRow[] = [
     },
     {
         id: 'booksovr0000004',
+        book: FIXTURE_BOOK_ID,
         user: 'userlee00000001',
         userName: 'Lee Kim',
         reason: 'Audit follow-up',

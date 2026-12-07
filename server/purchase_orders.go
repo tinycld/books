@@ -196,11 +196,12 @@ func bindPurchaseOrderHooks(app core.App, kind salesDocKind) {
 }
 
 // checkOrderStatusRequest is the request rule of an order's status change:
-// only a Books admin (or a superuser) closes or reopens an order, and a Close
-// stamps the admin as who closed it. The update rule already refuses a
-// writer's status; this holds the same for a rule that lets one through.
+// only an admin of the order's book (or a superuser) closes or reopens an
+// order, and a Close stamps the admin as who closed it. The update rule
+// already refuses a writer's status; this holds the same for a rule that lets
+// one through. The stored book is read, because a request may not move it.
 func checkOrderStatusRequest(e *core.RecordRequestEvent, to string) error {
-	level, err := levelFor(e.App, e.Auth)
+	level, err := levelInBook(e.App, e.Auth, e.Record.Original().GetString("book"))
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import { newRecordId } from 'pbtsdb/core'
 import { useMemo } from 'react'
 import type { LiveRecovery } from '../lib/live-recovery'
 import { DEFAULT_SHORTCUTS, parseShortcuts, type Shortcut } from '../lib/sidebar-shortcuts'
+import { requireBookId, useBookId } from './useBookId'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 const NO_SHORTCUTS: Shortcut[] = []
@@ -38,6 +39,7 @@ function reportSaveError(error: Error) {
  */
 export function useSidebarShortcuts() {
     const [shortcutsCollection] = useStore('books_sidebar_shortcuts')
+    const bookId = useBookId()
     const userId = useAuth({ throwIfAnon: false }).user?.id ?? ''
     const {
         data: row,
@@ -76,7 +78,12 @@ export function useSidebarShortcuts() {
                     draft.items = next
                 })
             } else {
-                yield shortcutsCollection.insert({ id: newRecordId(), user: userId, items: next })
+                yield shortcutsCollection.insert({
+                    id: newRecordId(),
+                    book: requireBookId(bookId),
+                    user: userId,
+                    items: next,
+                })
             }
         },
         onError: reportSaveError,

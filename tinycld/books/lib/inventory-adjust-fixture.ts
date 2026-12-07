@@ -23,6 +23,7 @@ import type {
     BooksStockLayers,
     BooksStockMoves,
 } from '../types'
+import { FIXTURE_BOOK_ID } from './fixture-book'
 import { INVENTORY_TEXTS, NO_BIN, NO_BIN_LABEL } from './inventory-texts'
 import { INVOICE_USER_IDS, INVOICE_USER_NAMES } from './invoice-form-fixture'
 import { PRODUCT_IDS } from './products-services-fixture'
@@ -51,6 +52,7 @@ export const BIN_IDS = {
 export const BINS: BinRecord[] = [
     {
         id: BIN_IDS.aisle3,
+        book: FIXTURE_BOOK_ID,
         name: 'Aisle 3, shelf B',
         note: 'Labels, paper and small devices. Left side, at eye level.',
         inactive: false,
@@ -59,6 +61,7 @@ export const BINS: BinRecord[] = [
     },
     {
         id: BIN_IDS.frontCounter,
+        book: FIXTURE_BOOK_ID,
         name: 'Front counter',
         note: '',
         inactive: false,
@@ -67,6 +70,7 @@ export const BINS: BinRecord[] = [
     },
     {
         id: BIN_IDS.backRoom,
+        book: FIXTURE_BOOK_ID,
         name: 'Back room',
         note: 'Closed in November 2026. Move what is left to Aisle 3, shelf B before the year-end count.',
         inactive: true,
@@ -256,15 +260,24 @@ export function inventoryItem(id: string): InventoryItemRecord {
 // A `bin` of '' is No bin.
 export type BinStockRecord = BooksBinStock
 
+export function binStockRow(
+    id: string,
+    product: string,
+    bin: string,
+    quantity: number
+): BinStockRecord {
+    return { id, book: FIXTURE_BOOK_ID, product, bin, quantity }
+}
+
 export const BIN_STOCK: BinStockRecord[] = [
-    { id: 'bstklabelaisle3', product: ITEM.labels, bin: BIN_IDS.aisle3, quantity: 32 },
-    { id: 'bstklabelfront1', product: ITEM.labels, bin: BIN_IDS.frontCounter, quantity: 4 },
-    { id: 'bstkpaperfront1', product: ITEM.paperRoll, bin: BIN_IDS.frontCounter, quantity: 3 },
-    { id: 'bstkscanaisle31', product: ITEM.scanner, bin: BIN_IDS.aisle3, quantity: 12 },
-    { id: 'bstkscanbackrm1', product: ITEM.scanner, bin: BIN_IDS.backRoom, quantity: 2 },
-    { id: 'bstktapenobin01', product: ITEM.tape, bin: NO_BIN, quantity: 20.5 },
+    binStockRow('bstklabelaisle3', ITEM.labels, BIN_IDS.aisle3, 32),
+    binStockRow('bstklabelfront1', ITEM.labels, BIN_IDS.frontCounter, 4),
+    binStockRow('bstkpaperfront1', ITEM.paperRoll, BIN_IDS.frontCounter, 3),
+    binStockRow('bstkscanaisle31', ITEM.scanner, BIN_IDS.aisle3, 12),
+    binStockRow('bstkscanbackrm1', ITEM.scanner, BIN_IDS.backRoom, 2),
+    binStockRow('bstktapenobin01', ITEM.tape, NO_BIN, 20.5),
     // A sale took more from the counter than it held: a bin may go below zero (Q9).
-    { id: 'bstktapefront01', product: ITEM.tape, bin: BIN_IDS.frontCounter, quantity: -2 },
+    binStockRow('bstktapefront01', ITEM.tape, BIN_IDS.frontCounter, -2),
 ]
 
 export function binStockOf(product: string): BinStockRecord[] {
@@ -289,6 +302,7 @@ export type BinTransferRecord = BooksBinTransfers
 export const BIN_TRANSFERS: BinTransferRecord[] = [
     {
         id: 'bxfrlabels00002',
+        book: FIXTURE_BOOK_ID,
         product: ITEM.labels,
         from_bin: BIN_IDS.aisle3,
         to_bin: BIN_IDS.frontCounter,
@@ -299,6 +313,7 @@ export const BIN_TRANSFERS: BinTransferRecord[] = [
     },
     {
         id: 'bxfrlabels00001',
+        book: FIXTURE_BOOK_ID,
         product: ITEM.labels,
         from_bin: NO_BIN,
         to_bin: BIN_IDS.aisle3,
@@ -623,6 +638,7 @@ const SHRINKAGE = 'Inventory shrinkage'
 function adjustment(seed: AdjustmentSeed): AdjustmentRecord {
     const isPosted = seed.status !== 'draft'
     return {
+        book: FIXTURE_BOOK_ID,
         kind: 'manual',
         sequence: Number(seed.number) || 0,
         account_name: SHRINKAGE,
@@ -719,6 +735,7 @@ type LineSeed = Pick<AdjustmentLineRecord, 'id' | 'adjustment' | 'product' | 'po
 
 function line(seed: LineSeed): AdjustmentLineRecord {
     return {
+        book: FIXTURE_BOOK_ID,
         quantity: 0,
         value: 0,
         value_given: false,

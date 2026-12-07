@@ -1,4 +1,5 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { requireBookId, useBookId } from './useBookId'
 import { useDeleteDraftDocument } from './useDeleteDraftDocument'
 import type { PaymentHeaderWrite, PaymentWrites } from './usePaymentWrites'
 
@@ -13,6 +14,7 @@ export function useVendorRefundWrites(): PaymentWrites {
         'books_vendor_refunds',
         'books_vendor_refund_lines'
     )
+    const bookId = useBookId()
     const deleteDraft = useDeleteDraftDocument()
     const fieldsOf = (header: Omit<PaymentHeaderWrite, 'replaces'>) => ({
         vendor: header.party,
@@ -27,6 +29,7 @@ export function useVendorRefundWrites(): PaymentWrites {
         insertHeader: (id, header) =>
             refundsCollection.insert({
                 id,
+                book: requireBookId(bookId),
                 status: 'draft',
                 replaces: header.replaces,
                 ...fieldsOf(header),
@@ -43,6 +46,7 @@ export function useVendorRefundWrites(): PaymentWrites {
         insertLine: line =>
             linesCollection.insert({
                 id: line.id,
+                book: requireBookId(bookId),
                 refund: line.header,
                 vendor_credit: line.document,
                 amount: line.amount,
