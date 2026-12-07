@@ -5,6 +5,7 @@
 import { dateTimeText } from '@tinycld/core/reports/lib/date-time'
 import { shortDay } from '@tinycld/core/reports/lib/dates'
 import type { SelectOption } from '@tinycld/core/reports/lib/types'
+import { ACCESS_LEVELS } from './access-levels'
 import { ACCOUNT_TYPES } from './account-types'
 import type { AuditEvent, AuditFieldChange, AuditLogRow } from './audit-log'
 import { AMOUNT_COLUMNS_OPTIONS, SIGN_OPTIONS } from './bank-import-view'
@@ -106,6 +107,8 @@ const PURCHASE_ORDER_CLOSED_REASON = [
     { value: 'manual', label: 'Closed by hand' },
     { value: 'received', label: 'Every line received' },
 ]
+// A book's default access and a member's role, as the access screens label them.
+const BOOK_LEVELS = ACCESS_LEVELS.map(level => ({ value: level.value, label: level.label }))
 const TERMS = optionsOf(PAYMENT_TERMS)
 const PAYMENT_METHOD = optionsOf(PAYMENT_METHODS)
 const ACCOUNT_TYPE = optionsOf(ACCOUNT_TYPES)
@@ -1046,6 +1049,23 @@ const AUDIT_FIELD_MAPS = {
     books_admins: {
         user: relation('User', 'users'),
         ...ROW_STAMPS,
+    },
+    // A book is not filed under a book; its copy fields only carry the create request
+    // and are cleared in the same write.
+    books_books: {
+        name: text('Name'),
+        slug: text('Slug'),
+        default_level: select('Default access', BOOK_LEVELS),
+        archived: bool('Archived'),
+        sort: internal('Sort order'),
+        copy_from: internal('Copied from'),
+        copy_kinds: internal('Copied lists'),
+        ...ROW_STAMPS,
+    },
+    books_book_members: {
+        user: relation('User', 'users'),
+        role: select('Role', BOOK_LEVELS),
+        ...STAMPS,
     },
 } satisfies Record<string, AuditFieldMap>
 

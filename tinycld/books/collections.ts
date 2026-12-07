@@ -341,6 +341,15 @@ export function registerCollections(
         collectionOptions: indexed,
     })
 
+    // Read only, as books_books: the record history reads a membership by its audit
+    // record type.
+    const books_book_members = newCollection('books_book_members', {
+        omitOnInsert: ['created', 'updated'] as const,
+        ...onDemand,
+        relations: { user: coreStores.users },
+        collectionOptions: indexed,
+    })
+
     // A view, never written: the server signals its topic when a user's role, core
     // access or Books admin grant changes (server/register.go), so a level change
     // reaches an open app with no reload.
@@ -1230,6 +1239,7 @@ export function registerCollections(
         books_admins,
         books_access,
         books_books,
+        books_book_members,
         books_customers,
         books_vendors,
         books_products,

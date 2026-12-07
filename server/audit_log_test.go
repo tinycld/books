@@ -3,12 +3,14 @@ package books
 import (
 	"encoding/json"
 	"maps"
+	"net/http"
 	"os"
 	"reflect"
 	"slices"
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/dbx"
 
 	"tinycld.org/core/changesignal"
 	"tinycld.org/core/reports"
@@ -21,7 +23,10 @@ const auditLogView = "books_audit_log"
 // enabled user whose Books access row in the row's book grants read
 // (2100000056 added the book), and the row is in the ?book= a report names
 // (2100000058).
-const booksReadRule = `(@request.auth.id != "" && @request.auth.disabled != true && @collection.books_access:me.user ?= @request.auth.id && @collection.books_access:me.book ?= book && @collection.books_access:me.can_read ?= true) && ` + queryBookTerm
+const booksReadRule = `(` + booksBookReadTerms + `) && ` + queryBookTerm
+
+// booksBookReadTerms are the terms of Books READ inside its parentheses.
+const booksBookReadTerms = `@request.auth.id != "" && @request.auth.disabled != true && @collection.books_access:me.user ?= @request.auth.id && @collection.books_access:me.book ?= book && @collection.books_access:me.can_read ?= true`
 
 // booksAnyBookReadRule is the READ rule of an org-wide Books collection: read
 // access in any book.
@@ -90,22 +95,38 @@ func readAuditGolden(t *testing.T) auditGolden {
 	return g
 }
 
+// auditAdminOnlyTerm is the term 2100000062 adds to the view's rules: a book's
+// and its memberships' rows only for an admin of the book (Q42).
+const auditAdminOnlyTerm = ` && ((record_type != "books_books" && record_type != "books_book_members") || @collection.books_access:me.is_admin ?= true)`
+
+// auditAdminOnly are the audited collections whose audit rows only a book's
+// admins read (Q42). Their own rules are the access tables' rules, not Books
+// READ.
+var auditAdminOnly = map[string]bool{"books_books": true, "books_book_members": true}
+
 // Spec §5 "Visibility rule": a reader who can see a record can see its audit
 // rows. Every audited collection is readable by every Books reader, so the
 // view's rule is Books READ; this fails when either side narrows alone. The
-// org-wide books_admins is read with read access in any book.
+// org-wide books_admins is read with read access in any book. A book's and its
+// memberships' rows are narrowed to the book's admins by the view's own term.
 func TestAuditLogRuleFollowsAudited(t *testing.T) {
 	app := newBooksApp(t)
 	names := append(slices.Sorted(maps.Keys(auditedCollections(app))), auditLogView)
 	for _, name := range names {
+		if auditAdminOnly[name] {
+			continue
+		}
 		col, err := app.FindCollectionByNameOrId(name)
 		if err != nil {
 			t.Errorf("collection %s: %v", name, err)
 			continue
 		}
 		want := booksReadRule
-		if name == "books_admins" {
+		switch name {
+		case "books_admins":
 			want = booksAnyBookReadRule
+		case auditLogView:
+			want = `(` + booksBookReadTerms + auditAdminOnlyTerm + `) && ` + queryBookTerm
 		}
 		for rule, got := range map[string]*string{"list": col.ListRule, "view": col.ViewRule} {
 			if got == nil {
@@ -158,8 +179,8 @@ func TestAuditRecordTypesCoverAudited(t *testing.T) {
 
 // The view is live through core's change signal: its sources are audit_logs,
 // users (the actor's name), the line collections it reads a parent from
-// (P10), and books_books and every scoped collection it reads a row's book
-// from, and CheckViews accepts them on an app wired as production is.
+// (P10), and books_books, books_book_members and every scoped collection it
+// reads a row's book from, and CheckViews accepts them on an app wired as production is.
 func TestAuditLogViewIsLive(t *testing.T) {
 	changesignal.ResetForTesting()
 	app, _ := newRegisteredApp(t)
@@ -168,7 +189,7 @@ func TestAuditLogViewIsLive(t *testing.T) {
 		t.Errorf("auditParentFields = %v, want %v", auditParentFields, wantAuditParentFields)
 	}
 	// Core stores each view's sources sorted (changesignal.RegisterView).
-	want := append([]string{"audit_logs", "users", "books_books"}, slices.Collect(maps.Keys(wantAuditParentFields))...)
+	want := append([]string{"audit_logs", "users", "books_books", "books_book_members"}, slices.Collect(maps.Keys(wantAuditParentFields))...)
 	want = append(want, bookScopedCollections...)
 	slices.Sort(want)
 	want = slices.Compact(want)
@@ -219,5 +240,177 @@ func TestAuditLogViewColumns(t *testing.T) {
 	}
 	if types["created"] != core.FieldTypeAutodate {
 		t.Errorf("%s.created is a %q field, want autodate (audit_logs.created, bare)", auditLogView, types["created"])
+	}
+}
+
+// auditViewRow is the books_audit_log row of one audit_logs row.
+func auditViewRow(t testing.TB, app core.App, auditID string) *core.Record {
+	t.Helper()
+	r, err := app.FindRecordById(auditLogView, auditID)
+	if err != nil {
+		t.Fatalf("find the %s row of audit row %s: %v", auditLogView, auditID, err)
+	}
+	return r
+}
+
+// Q42: a book's rename and a new member are audited, and the view files both
+// rows under that book.
+func TestAuditLog_BookAndMemberChangesAreAudited(t *testing.T) {
+	app, _ := newAuditedApp(t)
+	b := mkBook(t, app, "Second", "second", "none")
+	owner := namedUser(t, app, "owner", "Olive Owner")
+	member := namedUser(t, app, "member", "Mia Member")
+	const memberID = "bkmember0000001"
+
+	apiSeq(t, app,
+		apiReq{
+			method: http.MethodPatch, url: "/api/collections/books_books/records/" + b.Id,
+			token: tokenFor(t, owner), body: `{"name":"Second renamed"}`, want: http.StatusOK,
+		},
+		apiReq{
+			method: http.MethodPost, url: "/api/collections/books_book_members/records",
+			token: tokenFor(t, owner), want: http.StatusOK,
+			body: `{"id":"` + memberID + `","book":"` + b.Id + `","user":"` + member.Id + `","role":"bookkeeper"}`,
+		},
+	)
+
+	renamed := awaitAuditRow(t, app, "books_books", "updated", b.Id)
+	added := awaitAuditRow(t, app, "books_book_members", "created", memberID)
+	if got := renamed.GetString("resource_label"); got != "Second renamed" {
+		t.Errorf("the rename's label = %q, want the book's name", got)
+	}
+	if got, want := added.GetString("resource_label"), userLabel(app, member.Id)+" (Bookkeeper)"; got != want {
+		t.Errorf("the new member's label = %q, want %q", got, want)
+	}
+	for _, row := range []*core.Record{renamed, added} {
+		if got := auditViewRow(t, app, row.Id).GetString("book"); got != b.Id {
+			t.Errorf("%s audit row's book = %q, want book B %q", row.GetString("resource_type"), got, b.Id)
+		}
+	}
+}
+
+// A book's create through REST leaves one audit row, the book's: the settings
+// and number sequences the lifecycle hook writes are Go writes, which core's
+// request hooks never see. The hook clears copy_from with a raw UPDATE, so a
+// later change's diff does not name it.
+func TestAuditLog_BookCreateLeavesOneRow(t *testing.T) {
+	app, _ := newAuditedApp(t)
+	owner := mkUser(t, app, "owner")
+	const bookID = "bkbookcopy00001"
+	// A row to copy, so the copy writes rows of its own.
+	mkAccount(t, app, "Checking", "bank", "checking")
+	before := countOf(t, app, "audit_logs", nil)
+
+	apiSeq(t, app,
+		apiReq{
+			method: http.MethodPost, url: "/api/collections/books_books/records",
+			token: tokenFor(t, owner), want: http.StatusOK,
+			body: `{"id":"` + bookID + `","name":"Copy","slug":"copy","default_level":"none","copy_from":"` +
+				defaultBookID(t, app) + `","copy_kinds":["accounts"]}`,
+		},
+		apiReq{
+			method: http.MethodPatch, url: "/api/collections/books_books/records/" + bookID,
+			token: tokenFor(t, owner), body: `{"name":"Copy renamed"}`, want: http.StatusOK,
+		},
+	)
+	awaitAuditRow(t, app, "books_books", "created", bookID)
+	renamed := awaitAuditRow(t, app, "books_books", "updated", bookID)
+	drainAuditJobs(t, app)
+
+	if n := countOf(t, app, "books_doc_sequences", dbx.HashExp{"book": bookID}); n == 0 {
+		t.Fatal("the new book has no number sequences: the lifecycle hook did not run")
+	}
+	if n := countOf(t, app, "books_accounts", dbx.HashExp{"book": bookID}); n == 0 {
+		t.Fatal("the new book has no accounts: the copy did not run")
+	}
+	if got := countOf(t, app, "audit_logs", nil) - before; got != 2 {
+		t.Errorf("the create and the rename left %d audit rows, want 2 (the book's own)", got)
+	}
+	changes := auditJSONField(t, renamed, "changes")
+	for _, field := range []string{"copy_from", "copy_kinds"} {
+		if _, ok := changes[field]; ok {
+			t.Errorf("the rename's diff names %s: %v", field, changes)
+		}
+	}
+	if _, ok := changes["name"]; !ok {
+		t.Errorf("the rename's diff = %v, want the name", changes)
+	}
+}
+
+// visibleAuditTypes are the record types of the books_audit_log rows that
+// reader's list rule passes, with no ?book=.
+func visibleAuditTypes(t testing.TB, app core.App, reader *core.Record) map[string]bool {
+	t.Helper()
+	col, err := app.FindCollectionByNameOrId(auditLogView)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := app.FindAllRecords(auditLogView)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := &core.RequestInfo{Auth: reader, Query: map[string]string{}}
+	seen := map[string]bool{}
+	for _, row := range rows {
+		ok, err := app.CanAccessRecord(row, info, col.ListRule)
+		if err != nil {
+			t.Fatalf("the list rule of %s on row %s: %v", auditLogView, row.Id, err)
+		}
+		if ok {
+			seen[row.GetString("record_type")] = true
+		}
+	}
+	return seen
+}
+
+// Q42: the audit rows of a book and of its memberships are shown only to an
+// admin of that book; its other rows to every reader of it.
+func TestAuditLog_OnlyABooksAdminsSeeMembershipRows(t *testing.T) {
+	app := newBooksApp(t)
+	a := defaultBookID(t, app)
+	b := mkBook(t, app, "Second", "second", "read_only")
+	bookkeeperB := mkUser(t, app, "member")
+	addMember(t, app, b.Id, bookkeeperB, "bookkeeper")
+	adminB := mkUser(t, app, "member")
+	addMember(t, app, b.Id, adminB, "admin")
+	// An admin of A only still reads B (its default level), so a hidden row
+	// for them is the admin term's doing.
+	adminA := mkUser(t, app, "member")
+	addMember(t, app, a, adminA, "admin")
+	membership, err := app.FindFirstRecordByFilter("books_book_members", "book = {:b} && user = {:u}",
+		dbx.Params{"b": b.Id, "u": bookkeeperB.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	customer := saveRecord(t, app, "books_customers", map[string]any{"book": b.Id, "display_name": "Acme", "code": "ACME"})
+
+	mkAuditRow(t, app, auditRowInput{action: "updated", resourceType: "books_books", resourceID: b.Id, label: "Second"})
+	mkAuditRow(t, app, auditRowInput{action: "created", resourceType: "books_book_members", resourceID: membership.Id, label: "member"})
+	mkAuditRow(t, app, auditRowInput{action: "created", resourceType: "books_customers", resourceID: customer.Id, label: "Acme"})
+	// A removed membership keeps its book in the delete snapshot.
+	mkAuditRow(t, app, auditRowInput{
+		action: "deleted", resourceType: "books_book_members", resourceID: "bkgonemember001", label: "gone",
+		snapshot: map[string]any{"id": "bkgonemember001", "book": b.Id, "user": adminA.Id, "role": "read_only"},
+	})
+
+	cases := []struct {
+		name    string
+		reader  *core.Record
+		members bool
+	}{
+		{"bookkeeper of B", bookkeeperB, false},
+		{"admin of B", adminB, true},
+		{"admin of A only", adminA, false},
+	}
+	for _, c := range cases {
+		seen := visibleAuditTypes(t, app, c.reader)
+		if !seen["books_customers"] {
+			t.Errorf("%s does not see B's customer row: %v", c.name, seen)
+		}
+		for _, typ := range []string{"books_books", "books_book_members"} {
+			if seen[typ] != c.members {
+				t.Errorf("%s sees %s rows = %v, want %v", c.name, typ, seen[typ], c.members)
+			}
+		}
 	}
 }

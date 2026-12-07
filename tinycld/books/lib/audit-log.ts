@@ -103,6 +103,8 @@ export const AUDIT_RECORD_TYPE_OPTIONS: SelectOption[] = [
     { value: 'books_doc_sequences', label: 'Document numbering' },
     { value: 'books_close_overrides', label: 'Close date override' },
     { value: 'books_admins', label: 'Books admin' },
+    { value: 'books_books', label: 'Book' },
+    { value: 'books_book_members', label: 'Book member' },
 ]
 
 export function recordTypeLabel(collection: string): string {

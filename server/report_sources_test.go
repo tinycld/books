@@ -1793,6 +1793,8 @@ func TestSettingsSource(t *testing.T) {
 // order and Purchase order line record types.
 // books.audit_log was recorded again when inventory-adjust added its Bin
 // location and Move between bins record types.
+// books.audit_log was recorded again when multi-company added its Book and
+// Book member record types.
 // books.open_purchase_orders was recorded when purchase-orders shipped it,
 // with its detail opening the order by its number key.
 // The detail open paths were recorded again when inventory-adjust added its
@@ -1813,7 +1815,7 @@ var shippedSpecSHA256 = map[string]string{
 	"books.expenses_by_vendor":        "c3dc57b0e20bce7d91035ad64c3fb4d95d4330d43d86b30c7533810b2ac51fa8",
 	"books.sales_by_customer":         "a1814d08b15a4ee1385f9ddd05e45c330f209ea61acbab008750339ae791a77b",
 	"books.sales_by_product":          "fe28d32dd0292f0344905c0147f1b8dd10d4d49e40feaf20fcbfcedcf7cc99b3",
-	"books.audit_log":                 "5f500348d41281446830e0a9faa7257562833c49f33dee52dce52932932f0201",
+	"books.audit_log":                 "00362e8ef3c73f99e949ac2ff72847f2d8bee66180660e28707190cb55a78cce",
 	"books.statement_balance_forward": "401cda8e834748a07211f7edd153049bfe47895e36ab3769bc141c37af2ad118",
 	"books.statement_open_items":      "3750641961b4253d572d83d623c4db2f2b9571511de3ae1b206b4ee7e2f595e9",
 	"books.open_purchase_orders":      "1d6a39da1021b9e038dba4a50df4e68b66fb495bf918a3f74fb59b50865a8886",

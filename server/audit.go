@@ -136,6 +136,12 @@ func auditedCollections(app core.App) map[string]*audit.CollectionConfig {
 		"books_doc_sequences":   {ExtractLabel: audit.LabelFromField("doc_type")},
 		"books_close_overrides": {ExtractLabel: audit.LabelFromField("reason")},
 		"books_admins":          {ExtractLabel: func(r *core.Record) string { return userLabel(app, r.GetString("user")) }},
+		// A book's and its memberships' rows are shown only to the book's
+		// admins (2100000062).
+		"books_books": {ExtractLabel: audit.LabelFromField("name")},
+		"books_book_members": {
+			ExtractLabel: func(r *core.Record) string { return bookMemberLabel(app, r) },
+		},
 		"books_bank_connections": {
 			ExtractLabel: func(r *core.Record) string { return bankConnectionLabel(app, r) },
 		},
@@ -265,6 +271,8 @@ func auditRecordTypeOptions() []reports.Option {
 		{Value: "books_doc_sequences", Label: "Document numbering"},
 		{Value: "books_close_overrides", Label: "Close date override"},
 		{Value: "books_admins", Label: "Books admin"},
+		{Value: "books_books", Label: "Book"},
+		{Value: "books_book_members", Label: "Book member"},
 	}
 }
 
@@ -664,6 +672,24 @@ func userLabel(app core.App, userID string) string {
 		return userID
 	}
 	return u.GetString("name") + " <" + u.Email() + ">"
+}
+
+// bookRoleLabels are the words for a member's role, as the client's
+// ACCESS_LEVELS (lib/access-levels.ts) labels them.
+var bookRoleLabels = map[string]string{
+	"read_only":  "Read-only",
+	"bookkeeper": "Bookkeeper",
+	"admin":      "Admin",
+}
+
+// bookMemberLabel names a membership by its user and role: "Name <email>
+// (Bookkeeper)". A role not listed shows as stored.
+func bookMemberLabel(app core.App, r *core.Record) string {
+	role := r.GetString("role")
+	if label, ok := bookRoleLabels[role]; ok {
+		role = label
+	}
+	return userLabel(app, r.GetString("user")) + " (" + role + ")"
 }
 
 // bankImportLabel names an import by the file it read. A file that cannot be

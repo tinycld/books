@@ -128,6 +128,9 @@ const AFTER_AUDIT_FIELDS: string[] = [
     // Book lifecycle: two fields on the books, their rules and the access view's
     // archived cap; no collection.
     '2100000061_books_books_lifecycle.js',
+    // The audit view files a book's and a membership's rows under their book, and its
+    // rules show them to the book's admins only; it changes the view, no collection.
+    '2100000062_books_audit_books_and_members.js',
 ]
 
 // The migrations between the inventory migration and the audit view, in their order.

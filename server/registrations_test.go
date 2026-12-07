@@ -59,10 +59,6 @@ var serverOnly = map[string]bool{
 	// The bin stock is written by every stock move and every move between bins,
 	// each of which is audited or a replay of one (inventory-adjust spec §4).
 	"books_bin_stock": true,
-	// Companies and their members are written by the server only until a later
-	// migration sets their rules and audits the screens that edit them.
-	"books_books":        true,
-	"books_book_members": true,
 }
 
 // personalOnly are the collections that hold one user's own screen arrangement.
@@ -115,6 +111,11 @@ func TestAudit_CoversEveryCollectionPeopleWrite(t *testing.T) {
 	for _, c := range booksCollections(t, app, core.CollectionTypeBase) {
 		if _, ok := audited[c.Name]; !ok && !serverOnly[c.Name] && !personalOnly[c.Name] {
 			t.Errorf("%s is neither audited nor listed as server-only or personal", c.Name)
+		}
+	}
+	for name := range serverOnly {
+		if _, ok := audited[name]; ok {
+			t.Errorf("%s is audited and also listed as server-only", name)
 		}
 	}
 	for name := range audited {

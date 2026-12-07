@@ -138,9 +138,10 @@ func Register(app *pocketbase.PocketBase) {
 }
 
 // auditLogSources are the tables the books_audit_log view reads, sorted and
-// without repeats (every line collection is also a scoped one).
+// without repeats (every line collection is also a scoped one). A membership
+// row gives its audit rows their book (2100000062).
 func auditLogSources() []string {
-	sources := append([]string{"audit_logs", "users", "books_books"}, auditLineCollections()...)
+	sources := append([]string{"audit_logs", "users", "books_books", "books_book_members"}, auditLineCollections()...)
 	sources = append(sources, bookScopedCollections...)
 	slices.Sort(sources)
 	return slices.Compact(sources)
