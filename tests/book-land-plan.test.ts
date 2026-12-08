@@ -43,19 +43,30 @@ describe('bookLandPlan', () => {
 })
 
 describe('bookSwitchPlan', () => {
-    const outer = (index: number, routes: ReturnType<typeof book>[]) => ({
+    // The package tabs: Books (with its outer stack) and core Settings; `tab` is the shown one.
+    const outer = (
+        index: number,
+        routes: ReturnType<typeof book>[],
+        tab: 'books' | 'settings' = 'books',
+        isKeyed = true
+    ) => ({
         index: 0,
         routes: [
             {
                 key: 'app',
                 name: 'a',
                 state: {
-                    index: 0,
+                    index: tab === 'books' ? 0 : 1,
                     routes: [
                         {
                             key: 'books',
                             name: 'books',
-                            state: { key: 'books-stack', index, routes },
+                            state: { key: isKeyed ? 'books-stack' : undefined, index, routes },
+                        },
+                        {
+                            key: 'settings',
+                            name: 'settings',
+                            state: { index: 0, routes: [landing] },
                         },
                     ],
                 },
@@ -69,12 +80,36 @@ describe('bookSwitchPlan', () => {
             count: 1,
             dashboard: null,
             stack: { source: 'book-side', target: 'books-stack' },
+            isShown: true,
         })
     })
     it('replaces when the Books stack does not hold the book', () => {
         expect(bookSwitchPlan(outer(0, [book('main')]), 'side')).toEqual({ kind: 'replace' })
     })
-    it('is outside when no book is focused', () => {
+    it('replaces inside Books when the stack has no keys yet', () => {
+        const routes = [book('main'), book('side')]
+        expect(bookSwitchPlan(outer(1, routes, 'books', false), 'main')).toEqual({
+            kind: 'replace',
+        })
+    })
+    it('from another package, pops the hidden Books stack back to a copy of the book', () => {
+        const routes = [book('main'), book('side')]
+        expect(bookSwitchPlan(outer(1, routes, 'settings'), 'main')).toEqual({
+            kind: 'pop',
+            count: 1,
+            dashboard: null,
+            stack: { source: 'book-side', target: 'books-stack' },
+            isShown: false,
+        })
+    })
+    it('from another package, is outside when the Books stack holds no copy below its top', () => {
+        const routes = [book('main'), book('side')]
+        expect(bookSwitchPlan(outer(1, routes, 'settings'), 'side')).toEqual({ kind: 'outside' })
+        expect(bookSwitchPlan(outer(0, [book('main')], 'settings'), 'side')).toEqual({
+            kind: 'outside',
+        })
+    })
+    it('is outside when no book is focused and no Books stack is mounted', () => {
         expect(bookSwitchPlan({ index: 0, routes: [landing] }, 'main')).toEqual({ kind: 'outside' })
         expect(bookSwitchPlan(undefined, 'main')).toEqual({ kind: 'outside' })
         const settings = {

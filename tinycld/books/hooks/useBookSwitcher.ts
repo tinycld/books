@@ -8,10 +8,11 @@ import { useBook, useOptionalBook } from './useBook'
 import { useReadableBooks } from './useReadableBooks'
 import { popToHeldBook } from './useStackScreens'
 
-// Opens `path` in the book `slug`. In the current book it pushes. Inside Books, another
-// book uses the switcher's plan: pop back to a held copy, else replace, so the outer stack
-// never holds two copies of one book (D7), and Back does not return into the other book's
-// screens (Q49). Outside Books (core Settings) no Books stack is shown, so it pushes.
+// Opens `path` in the book `slug`, so Books' outer stack never holds two copies of one book
+// (D7). When that stack holds a copy of the book below its focused route, it pops back to
+// it and pushes `path` there; inside Books that pop already shows the dashboard. Else, in
+// the current book it pushes; another book inside Books replaces, so Back does not return
+// into the other book's screens (Q49); outside Books (core Settings) it pushes.
 export function useOpenInBook() {
     const orgHref = useOrgHref()
     const container = useNavigationContainerRef()
@@ -20,17 +21,26 @@ export function useOpenInBook() {
         const href = orgHref(bookPath(slug, path))
         const root = container.isReady() ? container.getRootState() : undefined
         const plan = bookSwitchPlan(root, slug)
-        if (plan.kind === 'outside' || slug === current?.slug) {
-            router.push(href)
+        if (plan.kind === 'pop') {
+            if (plan.isShown && path === 'dashboard') {
+                popToHeldBook(container.dispatch, plan, plan.stack, slug)
+                return
+            }
+            // The router reads the navigation state when it runs the push. Sent at once, the
+            // push can run before the pop lands, and it then pushes a second copy of the book
+            // over the one it left. So it waits for the state that the pop makes.
+            const off = container.addListener('state', () => {
+                off()
+                router.push(href)
+            })
+            popToHeldBook(container.dispatch, plan, plan.stack, slug)
             return
         }
-        if (plan.kind === 'replace') {
+        if (plan.kind === 'replace' && slug !== current?.slug) {
             router.replace(href)
             return
         }
-        popToHeldBook(container.dispatch, plan, plan.stack, slug)
-        // The pop already shows the book's dashboard.
-        if (path !== 'dashboard') router.push(href)
+        router.push(href)
     }
 }
 

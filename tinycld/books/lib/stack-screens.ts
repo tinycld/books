@@ -269,29 +269,50 @@ export function bookLandPlan(
     return { kind: 'pop', count, dashboard }
 }
 
+// A pop back to a copy of the book `slug` that Books' outer stack holds below its focused
+// route, pinned to that route. `isShown` says if the stack is on the focused path.
+export type BookSwitchPop = BookPopPlan & { stack: PinnedTo; isShown: boolean }
+
+export type BookSwitchPlan = { kind: 'replace' } | { kind: 'outside' } | BookSwitchPop
+
+function popToCopy(state: StackState, slug: string, isShown: boolean): BookSwitchPop | null {
+    const index = state.index ?? state.routes.length - 1
+    const focused = state.routes[index]
+    if (!state.key || !focused?.key) return null
+    const plan = bookLandPlan({ index, routes: state.routes }, slug)
+    if (plan.kind === 'replace') return null
+    return { ...plan, stack: { source: focused.key, target: state.key }, isShown }
+}
+
+// Books' outer stack anywhere in the root state: the first stack that holds a book route.
+// The Books tab stays mounted while another package is shown, so its stack stays there.
+function booksStack(state: StackState): StackState | null {
+    if (state.routes.some(route => route.name === '[bookSlug]')) return state
+    for (const route of state.routes) {
+        const found = route.state ? booksStack(route.state) : null
+        if (found) return found
+    }
+    return null
+}
+
 /**
- * The book switcher's move. It sits outside the Books routes, so it reads the root state:
- * Books' outer stack is the one on the focused path whose focused route is a book, and the
- * pop is pinned to that book route. `outside` when the focused path holds no book (core
- * Settings, or a navigation that is not ready yet): no Books stack is shown to keep free of
- * a second copy.
+ * The move to the book `slug`, from inside Books or from another package. It reads the
+ * root state. Inside Books, the outer stack is the one on the focused path whose focused
+ * route is a book: pop back to a copy of the book below that route, else replace. Outside
+ * Books (core Settings) the Books stack is not shown but stays mounted, and a push to a
+ * book path goes into it. So when that stack holds a copy of the book below its focused
+ * route, the plan pops back to it; else `outside` (also when the navigation is not ready).
  */
-export function bookSwitchPlan(
-    root: StackState | undefined,
-    slug: string
-): { kind: 'replace' } | { kind: 'outside' } | (BookPopPlan & { stack: PinnedTo }) {
+export function bookSwitchPlan(root: StackState | undefined, slug: string): BookSwitchPlan {
     let state = root
     while (state) {
         const index = state.index ?? state.routes.length - 1
         const focused = state.routes[index]
         if (!focused) break
-        if (focused.name === '[bookSlug]') {
-            if (!state.key || !focused.key) return { kind: 'replace' }
-            const plan = bookLandPlan({ index, routes: state.routes }, slug)
-            if (plan.kind === 'replace') return plan
-            return { ...plan, stack: { source: focused.key, target: state.key } }
-        }
+        if (focused.name === '[bookSlug]')
+            return popToCopy(state, slug, true) ?? { kind: 'replace' }
         state = focused.state
     }
-    return { kind: 'outside' }
+    const held = root ? booksStack(root) : null
+    return (held && popToCopy(held, slug, false)) ?? { kind: 'outside' }
 }

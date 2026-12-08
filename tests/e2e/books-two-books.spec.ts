@@ -151,11 +151,42 @@ test.describe('two books', () => {
         await openMembersOf(page, secondBookUrl, BOOK_SLUG)
         await expect(page).toHaveURL(bookUrl('settings/access$'))
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
-        expect(await bookStacks(page, SECOND_BOOK.slug).count()).toBeLessThanOrEqual(1)
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
 
         // Members of the book on screen stays in that book's own stack.
         await openMembersOf(page, bookUrl, BOOK_SLUG)
         await expect(page).toHaveURL(bookUrl('settings/access$'))
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+    })
+
+    // The stack is [main, second] after the search hit, so Members of main pops back to the
+    // held main and opens Access there.
+    test('Members of a held book pops back to it', async ({ page }) => {
+        await searchIntoSecondBook(page)
+
+        await openMembersOf(page, secondBookUrl, BOOK_SLUG)
+        await expect(page).toHaveURL(bookUrl('settings/access$'))
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
+    })
+
+    // Core Settings is another package tab. The Books stack stays mounted under it, so
+    // Members of main, which that stack holds below `second`, must pop back to it.
+    test('Members from core Settings of a book the Books stack holds keeps one copy', async ({
+        page,
+    }) => {
+        await searchIntoSecondBook(page)
+
+        await page.getByTestId('nav-settings').click()
+        const index = page.getByTestId('settings-index')
+        await index.waitFor({ state: 'visible' })
+        await index.getByTestId('settings-org-books-books').click()
+        await expect(page).toHaveURL(/\/a\/settings\/books\/books$/)
+        const panel = shownTestId(page, 'books-settings-panel')
+        await panel.getByTestId(`books-book-members-${BOOK_SLUG}`).click()
+
+        await expect(page).toHaveURL(bookUrl('settings/access$'))
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
     })
 })
