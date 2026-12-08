@@ -21,15 +21,22 @@ func (s *staticStore) Load() (client.TokenSet, error) { return s.tok, nil }
 func (s *staticStore) Save(t client.TokenSet) error   { s.tok = t; return nil }
 
 // clientFor serves handler on a test server and returns a signed-in client of
-// it.
+// it, in the context "test".
 func clientFor(t *testing.T, handler http.Handler) *client.Client {
+	t.Helper()
+	return clientIn(t, "test", handler)
+}
+
+// clientIn is clientFor in the named context, for a test of what one context
+// keeps apart from another.
+func clientIn(t *testing.T, name string, handler http.Handler) *client.Client {
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	store := &staticStore{tok: client.TokenSet{
 		AccessToken: "test-token", RefreshToken: "r", ExpiresAt: time.Now().Add(time.Hour),
 	}}
-	return client.New(srv.URL, store, srv.Client())
+	return client.NewInContext(name, srv.URL, store, srv.Client())
 }
 
 // newTestRoot mirrors the shell root (tinycld/cli/root.go newRootCmd): its

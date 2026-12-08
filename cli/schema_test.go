@@ -127,7 +127,7 @@ func TestSchemaOfEverything(t *testing.T) {
 	if got := strings.Join(codes, " "); got != "0=ok 1=failed 2=usage 3=auth 4=forbidden 5=not_found 6=refused 7=unavailable" {
 		t.Errorf("exit codes = %s", got)
 	}
-	if got := flagNames(doc.Conventions.GlobalFlags); got != "--context --json --no-color --output --quiet --yes" {
+	if got := flagNames(doc.Conventions.GlobalFlags); got != "--book --context --json --no-color --output --quiet --yes" {
 		t.Errorf("global flags = %s", got)
 	}
 	for _, f := range doc.Conventions.GlobalFlags {
@@ -146,7 +146,7 @@ func TestSchemaOfEverything(t *testing.T) {
 		commands = append(commands, strings.TrimPrefix(c.Command, "tinycld books "))
 	}
 	for _, want := range []string{"accounts list", "accounts show", "accounts add", "accounts edit",
-		"accounts activate", "accounts deactivate", "accounts delete", "accounts types", "schema"} {
+		"accounts activate", "accounts deactivate", "accounts delete", "accounts types", "schema", "list", "use"} {
 		found := false
 		for _, have := range commands {
 			found = found || have == want

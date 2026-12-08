@@ -31,6 +31,7 @@ Each list has its own group of commands:
 - `tinycld books tax-agencies`: the agencies you pay [sales tax](help://books:sales-tax) to
 - `tinycld books tax-rates`: sales tax rates and groups
 - `tinycld books statements`: [statements](help://books:statements) for customers; a statement has no `edit`
+- `tinycld books list`: the books you can open. `tinycld books use <slug>` sets the default book of this context
 
 ## To list and show records
 

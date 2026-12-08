@@ -23,6 +23,8 @@ import (
 func Register(root *cobra.Command, c *client.Client) {
 	books := newGroup("books", "Books: the lists (accounts, customers, vendors, products, sales tax) and the transactions")
 	books.Aliases = []string{"book"}
+	books.PersistentFlags().String("book", "", "the slug of the book to act in (see \"tinycld books list\")")
+	books.AddCommand(newBooksListCmd(c), newBooksUseCmd(c))
 	for i := range resources {
 		group := newResourceCmd(c, &resources[i])
 		if resources[i].Name == "accounts" {
