@@ -71,6 +71,7 @@ const READY = {
     isAccessError: false,
     canRead: true,
     isAdmin: true,
+    isBookAdmin: true,
     isSettingsReady: true,
     isSettingsError: false,
     hasSettings: true,
@@ -101,9 +102,16 @@ describe('sectionPanelState', () => {
     })
 
     it('keeps the admin-only section from a person who is not a Books admin', () => {
-        const bookkeeper = { ...READY, isAdmin: false }
+        const bookkeeper = { ...READY, isAdmin: false, isBookAdmin: false }
         expect(sectionPanelState('access', bookkeeper)).toBe('admin-only')
         expect(sectionPanelState('company', bookkeeper)).toBe('body')
+    })
+
+    // P16: in an archived book the level (isAdmin) is capped, but is_admin stays.
+    it('gives Access, and only Access, to an admin of an archived book', () => {
+        const archivedAdmin = { ...READY, isAdmin: false, isBookAdmin: true }
+        expect(sectionPanelState('access', archivedAdmin)).toBe('body')
+        expect(sectionPanelState('books', archivedAdmin)).toBe('admin-only')
     })
 })
 

@@ -3,6 +3,7 @@ import {
     ACCESS_LEVELS,
     accessRowControl,
     filterPeople,
+    isRoleSelectDisabled,
     levelPlan,
     levelSource,
     levelWrites,
@@ -196,6 +197,20 @@ describe('levelSource', () => {
             'Book default',
         ])
     })
+})
+
+describe('isRoleSelectDisabled', () => {
+    const base = { source: 'book-default', isSelf: false, isPending: false } as const
+    it.each([
+        [{}, false],
+        [{ source: 'book-role' }, false],
+        [{ source: 'core-access' }, false],
+        [{ source: 'org-role' }, true],
+        [{ source: 'books-admin' }, true],
+        [{ isSelf: true }, true],
+        [{ isPending: true }, true],
+    ] as const)('%o → %s', (change, disabled) =>
+        expect(isRoleSelectDisabled({ ...base, ...change })).toBe(disabled))
 })
 
 describe('resolvedLevel', () => {

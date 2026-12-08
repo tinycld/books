@@ -30,13 +30,29 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     { id: 'books', label: 'Books', adminOnly: true },
 ]
 
-// The Books section is listed for a Books admin even where this book does not make them an
-// admin: an archived book caps every level at read-only, and unarchiving is done from it
-// (P15). It gates itself on the user's rows in every book.
-export function visibleSections(isAdmin: boolean, isBooksAdmin = false): SettingsSection[] {
-    return SETTINGS_SECTIONS.filter(
-        s => isAdmin || !s.adminOnly || (s.id === 'books' && isBooksAdmin)
-    )
+// An archived book caps every level at read-only, so two admin sections do not follow the
+// capped level. The Books section is listed for a Books admin, because unarchiving is done
+// from it (P15); it gates itself on the user's rows in every book. Access is listed for an
+// admin of this book (books_access.is_admin, which the archive keeps), because the server
+// lets them manage the book's members there (migration 2100000061, P16).
+function isSectionAllowed(
+    section: SettingsSection,
+    isAdmin: boolean,
+    isBooksAdmin: boolean,
+    isBookAdmin: boolean
+): boolean {
+    if (isAdmin || !section.adminOnly) return true
+    if (section.id === 'books') return isBooksAdmin
+    if (section.id === 'access') return isBookAdmin
+    return false
+}
+
+export function visibleSections(
+    isAdmin: boolean,
+    isBooksAdmin = false,
+    isBookAdmin = false
+): SettingsSection[] {
+    return SETTINGS_SECTIONS.filter(s => isSectionAllowed(s, isAdmin, isBooksAdmin, isBookAdmin))
 }
 
 export type SectionPanelState = 'loading' | 'error' | 'no-access' | 'admin-only' | 'body'
@@ -46,6 +62,8 @@ interface SectionPanelReads {
     isAccessError: boolean
     canRead: boolean
     isAdmin: boolean
+    // books_access.is_admin, not capped in an archived book.
+    isBookAdmin: boolean
     isSettingsReady: boolean
     isSettingsError: boolean
     hasSettings: boolean
@@ -59,8 +77,11 @@ export function sectionPanelState(section: SectionId, reads: SectionPanelReads):
     if (reads.isAccessError) return 'error'
     if (!reads.isAccessReady) return 'loading'
     if (!reads.canRead) return 'no-access'
-    const adminOnly = SETTINGS_SECTIONS.find(s => s.id === section)?.adminOnly ?? false
-    if (adminOnly && !reads.isAdmin) return 'admin-only'
+    const listed = SETTINGS_SECTIONS.find(s => s.id === section)
+    // The Books section does not come here (SectionPanel draws it apart), so it counts as no Books admin.
+    if (listed && !isSectionAllowed(listed, reads.isAdmin, false, reads.isBookAdmin)) {
+        return 'admin-only'
+    }
     if (reads.isSettingsError) return 'error'
     if (!reads.isSettingsReady) return 'loading'
     // A ready read with no settings row has nothing to show.

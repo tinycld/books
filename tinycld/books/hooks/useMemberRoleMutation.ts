@@ -1,10 +1,10 @@
-import { log } from '@tinycld/core/lib/logger'
 import { performMutations, useMutation } from '@tinycld/core/lib/mutations'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { newRecordId } from 'pbtsdb/core'
-import type { BooksLevel } from '../lib/access'
-import { type CoreAccess, type MemberRole, type OrgRole, resolvedLevel } from '../lib/access-levels'
-import { messageOnlyRefusal, writeRefusalText } from '../lib/refusal'
+import { type MemberRole, resolvedLevel } from '../lib/access-levels'
+import { logUnlessRefusal, reloadAccessRow } from '../lib/access-reload'
+import { writeRefusalText } from '../lib/refusal'
+import type { AccessPerson } from './useAccessList'
 import { useBook } from './useBook'
 
 const RELOAD_FAILED_MESSAGE =
@@ -12,16 +12,17 @@ const RELOAD_FAILED_MESSAGE =
 
 export type RoleChoice = MemberRole | 'default'
 
-type Person = {
-    id: string
-    accessId: string
-    orgRole: OrgRole
-    level: BooksLevel
-    coreAccess: CoreAccess | undefined
-    isBooksAdmin: boolean
-    memberId: string | undefined
-    memberRole: MemberRole | undefined
-}
+type Person = Pick<
+    AccessPerson,
+    | 'id'
+    | 'accessId'
+    | 'orgRole'
+    | 'level'
+    | 'coreAccess'
+    | 'isBooksAdmin'
+    | 'memberId'
+    | 'memberRole'
+>
 
 // Sets the person's role in the current book: a books_book_members row, or none for the
 // book's default level.
@@ -52,9 +53,6 @@ export function useMemberRoleMutation(person: Person) {
             } catch (error) {
                 failure = { error }
             }
-            // As in useAccessMutation: books_access's change signal is coalesced, so the row
-            // reloads here to show the new level at once, and a reload cut short by a concurrent
-            // sync run (no data) gets one more try.
             const level = resolvedLevel({
                 orgRole: person.orgRole,
                 coreAccess: person.coreAccess,
@@ -63,29 +61,15 @@ export function useMemberRoleMutation(person: Person) {
                 defaultLevel: book.default_level,
                 archived: book.archived,
             })
-            let reloadFailure: unknown = null
-            try {
-                await accessCollection.reload()
-                if (!failure && accessCollection.get(person.accessId)?.level !== level) {
-                    await accessCollection.reload()
-                    if (accessCollection.get(person.accessId)?.level !== level) {
-                        reloadFailure = new Error(
-                            'books_access reload did not return the level of the saved role'
-                        )
-                    }
-                }
-            } catch (error) {
-                reloadFailure = error
-            }
-            if (reloadFailure) log.error('books.access', reloadFailure)
+            const reloadFailure = await reloadAccessRow(
+                accessCollection,
+                person.accessId,
+                failure ? null : level
+            )
             if (failure) throw failure.error
             return { reloadFailed: reloadFailure !== null, level }
         },
-        // A refusal shows on the row; the default handler would add a toast and a Sentry
-        // event for an expected one.
-        onError: error => {
-            if (messageOnlyRefusal(error) === null) log.error('books.access', error)
-        },
+        onError: logUnlessRefusal,
     })
 
     const savedChoice: RoleChoice = person.memberRole ?? 'default'

@@ -792,7 +792,9 @@ test.describe('books-settings: Settings screens', () => {
 
 // A role in the book is a books_book_members row of the shared e2e book. The test takes
 // core's `freshMember`, a member of its own whom no other test reads, so it runs on the
-// normal parallel workers and changes no level that another test sees.
+// normal parallel workers and changes no level that another test sees. The Book default at
+// the end is a step of the test, not a restore: a failure part-way leaves a role only on
+// that member, whom no other test reads.
 memberTest.describe('books-settings: Access role in this book', () => {
     memberTest(
         'Access: the owner sets a role in this book and puts back the book default',
@@ -822,23 +824,26 @@ memberTest.describe('books-settings: Access role in this book', () => {
             await expect(source).toHaveText('Book default')
         }
     )
+})
 
-    memberTest(
-        'Access: the role select is off for a person whose level is the org role',
-        async ({ page }) => {
-            await openSettings(page)
-            await openRailSection(page, 'access')
-            const owner = accessRow(page, TEST_USER_EMAIL)
-            const userId = await userIdOf(owner)
-            await expect(id(page, `books-settings-access-source-${userId}`)).toHaveText(
-                'Organization role'
-            )
-            await expect(id(page, `books-settings-access-book-role-${userId}`)).toHaveAttribute(
-                'aria-disabled',
-                'true'
-            )
-        }
-    )
+// The owner row is both the org role and the viewer's own row; the unit test of
+// isRoleSelectDisabled tells the two causes apart.
+test.describe('books-settings: Access level source', () => {
+    test('Access: the role select is off for a person whose level is the org role', async ({
+        page,
+    }) => {
+        await openSettings(page)
+        await openRailSection(page, 'access')
+        const owner = accessRow(page, TEST_USER_EMAIL)
+        const userId = await userIdOf(owner)
+        await expect(id(page, `books-settings-access-source-${userId}`)).toHaveText(
+            'Organization role'
+        )
+        await expect(id(page, `books-settings-access-book-role-${userId}`)).toHaveAttribute(
+            'aria-disabled',
+            'true'
+        )
+    })
 })
 
 const SETTINGS_ROW_ID = 'bookssettings01'

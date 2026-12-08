@@ -28,6 +28,16 @@ describe('visibleSections', () => {
         expect(visibleSections(false).map(s => s.id)).not.toContain('books')
     })
 
+    // P16: an archived book caps the level but keeps is_admin, and its admin still manages its members.
+    it('shows Access, and no other admin section, to an admin of this book whose level is capped', () => {
+        const ids = visibleSections(false, false, true).map(s => s.id)
+        expect(ids).toContain('access')
+        expect(ids).not.toContain('books')
+        expect(visibleSections(false, true, true).map(s => s.id)).toEqual(
+            expect.arrayContaining(['access', 'books'])
+        )
+    })
+
     it('shows every section to an admin in order', () => {
         expect(visibleSections(true)).toEqual(SETTINGS_SECTIONS)
     })

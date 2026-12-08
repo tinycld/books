@@ -40,7 +40,7 @@ export function useSettingsShell(section: SectionId | undefined) {
     const isWide = useBreakpoint() !== 'mobile'
     const { isAdmin } = access
 
-    const allowed = visibleSections(isAdmin, access.isBooksAdmin)
+    const allowed = visibleSections(isAdmin, access.isBooksAdmin, access.isBookAdmin)
     const requested = allowed.find(s => s.id === section)?.id
     const open = isWide ? (requested ?? 'company') : requested
 

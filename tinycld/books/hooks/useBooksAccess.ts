@@ -49,6 +49,9 @@ export function useBooksAccessIn(bookId: string | undefined) {
         ...accessFromRow(data?.[0], !!bookId && isReady),
         // Admin of every book, whatever this book's level (an archived book caps it).
         isBooksAdmin: !!bookId && isReady && data?.[0]?.is_books_admin === true,
+        // Admin of this book even when it is archived: the archive caps `level` (so isAdmin)
+        // but keeps is_admin, and the server lets that admin manage the book's members (P16).
+        isBookAdmin: !!bookId && isReady && data?.[0]?.is_admin === true,
         isError,
         collection,
         retry,

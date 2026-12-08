@@ -12,6 +12,7 @@ import {
     ACCESS_LEVELS,
     accessRowControl,
     asBooksLevel,
+    isRoleSelectDisabled,
     levelDescription,
     levelLabel,
     levelSource,
@@ -89,11 +90,10 @@ function LevelSelect({
 // and where their level comes from.
 function useRoleRow(person: AccessPerson, viewerId: string) {
     const book = useBook()
-    const { isAdmin } = useBooksAccess()
+    // is_admin, not the level an archived book caps: the book's admin still sets roles there (P16).
+    const { isBookAdmin } = useBooksAccess()
     const role = useMemberRoleMutation(person)
     const source = levelSource({ ...person, defaultLevel: book.default_level })
-    // The org role and a Books admin grant come before the member row, so the row would not change the level.
-    const isOverridden = source === 'org-role' || source === 'books-admin'
     const options: RoleOption[] = ROLE_CHOICES.map(choice => ({
         value: choice,
         label:
@@ -105,8 +105,12 @@ function useRoleRow(person: AccessPerson, viewerId: string) {
         ...role,
         sourceText: sourceLabel(source),
         options,
-        isVisible: isAdmin,
-        isDisabled: isOverridden || person.id === viewerId || role.isPending,
+        isVisible: isBookAdmin,
+        isDisabled: isRoleSelectDisabled({
+            source,
+            isSelf: person.id === viewerId,
+            isPending: role.isPending,
+        }),
     }
 }
 

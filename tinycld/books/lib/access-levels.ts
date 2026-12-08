@@ -119,8 +119,9 @@ const SOURCE_LABELS: Record<LevelSource, string> = {
     'book-default': 'Book default',
 }
 
-// The order of the books_access view (migrations 2100000056 and 2100000061). An absent core row
-// resolves to the view's default.
+// The order of the books_access view (migrations 2100000056 and 2100000061; server
+// book_access_test.go pins the table), so a change to the view must change this too. An
+// absent core row resolves to the view's default.
 export function levelSource(input: LevelInput): LevelSource {
     const { orgRole, coreAccess, isBooksAdmin, memberRole } = input
     const core = coreAccess ?? (orgRole === 'guest' ? 'none' : 'full')
@@ -129,6 +130,17 @@ export function levelSource(input: LevelInput): LevelSource {
     if (isBooksAdmin) return 'books-admin'
     if (memberRole) return 'book-role'
     return 'book-default'
+}
+
+// The org role and a Books admin grant come before the member row, so the row would not
+// change the level; the viewer's own row is never theirs to change.
+export function isRoleSelectDisabled(input: {
+    source: LevelSource
+    isSelf: boolean
+    isPending: boolean
+}): boolean {
+    const { source, isSelf, isPending } = input
+    return source === 'org-role' || source === 'books-admin' || isSelf || isPending
 }
 
 export function sourceLabel(source: LevelSource): string {

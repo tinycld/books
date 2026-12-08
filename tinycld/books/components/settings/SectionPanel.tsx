@@ -100,6 +100,7 @@ function BookSectionPanel({
         isAccessError: access.isError,
         canRead: access.canRead,
         isAdmin: access.isAdmin,
+        isBookAdmin: access.isBookAdmin,
         isSettingsReady: settings.isReady,
         isSettingsError: settings.hasLoadError,
         hasSettings: settings.settings !== undefined,
