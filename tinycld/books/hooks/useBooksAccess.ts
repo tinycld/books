@@ -3,15 +3,17 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMyLiveQuery } from '@tinycld/core/lib/use-my-live-query'
-import { accessFromRow } from '../lib/access'
+import { accessFromRow, capForArchived } from '../lib/access'
 import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
-import { useBookId } from './useBook'
+import { useBook } from './useBook'
 
 // The caller's Books level, from the same books_access view the server rules
-// read. Shared because every Books screen gates its writes on it.
+// read. Shared because every Books screen gates its writes on it. The book row
+// is the first to know of an archive, so its flag caps the level at once.
 export function useBooksAccess() {
-    return useBooksAccessIn(useBookId())
+    const book = useBook()
+    return capForArchived(useBooksAccessIn(book.id), book.archived)
 }
 
 // The caller's level in a book the caller names; not ready while that book is not known.

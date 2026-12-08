@@ -7,10 +7,10 @@ import { shownTestId } from './shown-test-id'
 // The Books settings section, as the seeded owner (a Books admin), on a desktop window.
 // The section is a list of rows at every width, so a phone run would repeat the same code.
 //
-// The e2e database holds two books: `main` and the seed's second book. Creating a book is
-// covered by phase 4's two-book e2e. These tests create no book, because a third book, even
-// for a moment, changes what parallel specs see (search meta, the switcher, the core
-// Settings picker). The Delete rule for the last book cannot be seen here: no Books admin
+// The e2e database holds two books: `main` and the seed's second book. Creating, archiving
+// and deleting a book is covered by books-lifecycle.spec.ts, in its own project after this
+// one. These tests create no book, because a third book, even for a moment, changes what
+// parallel specs see (search meta, the switcher, the core Settings picker). The Delete rule for the last book cannot be seen here: no Books admin
 // reads one book only (`bookActions` in tests/book-forms.test.ts covers it).
 
 const DESKTOP = { width: 1280, height: 800 }
