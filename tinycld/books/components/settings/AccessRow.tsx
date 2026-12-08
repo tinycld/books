@@ -190,11 +190,13 @@ export function AccessRow({ person, viewerOrgRole, viewerId }: AccessRowProps) {
     const { setLevel, shownLevel, error, isReady, isPending, readFailed } =
         useAccessMutation(person)
     const role = useRoleRow(person, viewerId)
+    const { archived } = useBook()
     const control = accessRowControl({
         viewerOrgRole,
         viewerIsSelf: person.id === viewerId,
         targetOrgRole: person.orgRole,
         level: person.level,
+        archived,
     })
     const isLocked = control.lockedText !== null
     const note = control.lockedText ?? control.disabledText ?? levelDescription(shownLevel)

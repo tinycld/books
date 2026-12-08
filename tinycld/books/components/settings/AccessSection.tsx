@@ -5,6 +5,7 @@ import { Text, View } from 'react-native'
 import type { AccessPerson } from '../../hooks/useAccessList'
 import { useAccessSection } from '../../hooks/useAccessSection'
 import type { OrgRole } from '../../lib/access-levels'
+import { canOpenSection } from '../../lib/settings-sections'
 import { AccessRow } from './AccessRow'
 import { SectionCard } from './SectionCard'
 
@@ -92,8 +93,9 @@ function AccessBody() {
     )
 }
 
-// The write controls exist only for a Books admin; no other level builds them.
-export function AccessSection({ isAdmin }: { isAdmin: boolean }) {
-    if (!isAdmin) return null
+// The write controls exist only for an admin of this book, archived or not (P16); no other
+// level builds them. The gate is the section list's own.
+export function AccessSection(gates: { isAdmin: boolean; isBookAdmin: boolean }) {
+    if (!canOpenSection('access', gates)) return null
     return <AccessBody />
 }

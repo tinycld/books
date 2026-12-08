@@ -49,17 +49,26 @@ export function levelWrites(level: BooksLevel): { access: CoreAccess; adminRow: 
 
 const GRANT_LEVELS: BooksLevel[] = ['bookkeeper', 'admin']
 
+export const ARCHIVED_LEVEL_TEXT =
+    'This book is archived. Change the Books level from a book that is not archived.'
+
 export function accessRowControl(input: {
     viewerOrgRole: OrgRole
     viewerIsSelf: boolean
     targetOrgRole: OrgRole
     level: BooksLevel
+    archived: boolean
 }): { lockedText: string | null; options: BooksLevel[]; disabledText: string | null } {
     const { viewerOrgRole, viewerIsSelf, targetOrgRole, level } = input
     const locked = (lockedText: string) => ({ lockedText, options: [], disabledText: null })
     if (targetOrgRole === 'owner') return locked('Organization owner')
     if (targetOrgRole === 'admin') return locked('Organization admin')
     if (viewerIsSelf) return locked('You cannot change your own access.')
+    // The server takes this org-wide write in an archived book, but the row shows the level the
+    // archive caps, so the chosen level would never show and its reload check would fail.
+    if (input.archived) {
+        return { lockedText: null, options: [], disabledText: ARCHIVED_LEVEL_TEXT }
+    }
     if (viewerOrgRole === 'owner' || viewerOrgRole === 'admin') {
         return { lockedText: null, options: ACCESS_LEVELS.map(l => l.value), disabledText: null }
     }

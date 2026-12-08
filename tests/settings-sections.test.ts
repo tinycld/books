@@ -5,6 +5,7 @@ import {
     DEPOSIT_ACCOUNTS,
 } from '../tinycld/books/lib/sales-receipt-form-fixture'
 import {
+    canOpenSection,
     form1099Summary,
     purchasesSummary,
     SETTINGS_SECTIONS,
@@ -13,6 +14,25 @@ import {
     visibleSections,
 } from '../tinycld/books/lib/settings-sections'
 import { ACCOUNTS_1099, NO_EXPENSE_ACCOUNTS_1099 } from '../tinycld/books/lib/vendor-1099-fixture'
+
+// The gate of the section list, the panel and the Access body (AccessSection).
+describe('canOpenSection', () => {
+    it('opens Access to an admin of an archived book, whose capped level is not admin (P16)', () => {
+        expect(canOpenSection('access', { isAdmin: false, isBookAdmin: true })).toBe(true)
+        expect(canOpenSection('access', { isAdmin: true, isBookAdmin: true })).toBe(true)
+        expect(canOpenSection('access', { isAdmin: false, isBookAdmin: false })).toBe(false)
+    })
+
+    it('opens Books only to a Books admin or an admin, and no other admin gate opens it', () => {
+        expect(canOpenSection('books', { isAdmin: false, isBooksAdmin: true })).toBe(true)
+        expect(canOpenSection('books', { isAdmin: false, isBookAdmin: true })).toBe(false)
+        expect(canOpenSection('access', { isAdmin: false, isBooksAdmin: true })).toBe(false)
+    })
+
+    it('opens every section that is not admin-only to anyone', () => {
+        expect(canOpenSection('company', { isAdmin: false })).toBe(true)
+    })
+})
 
 describe('visibleSections', () => {
     it('hides admin-only sections from a non-admin', () => {

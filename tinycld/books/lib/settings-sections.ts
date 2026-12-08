@@ -35,15 +35,15 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 // from it (P15); it gates itself on the user's rows in every book. Access is listed for an
 // admin of this book (books_access.is_admin, which the archive keeps), because the server
 // lets them manage the book's members there (migration 2100000061, P16).
-function isSectionAllowed(
-    section: SettingsSection,
-    isAdmin: boolean,
-    isBooksAdmin: boolean,
-    isBookAdmin: boolean
+// The one gate of the section list, the panel and the section bodies.
+export function canOpenSection(
+    id: SectionId,
+    gates: { isAdmin: boolean; isBooksAdmin?: boolean; isBookAdmin?: boolean }
 ): boolean {
-    if (isAdmin || !section.adminOnly) return true
-    if (section.id === 'books') return isBooksAdmin
-    if (section.id === 'access') return isBookAdmin
+    const adminOnly = SETTINGS_SECTIONS.find(s => s.id === id)?.adminOnly ?? false
+    if (gates.isAdmin || !adminOnly) return true
+    if (id === 'books') return gates.isBooksAdmin === true
+    if (id === 'access') return gates.isBookAdmin === true
     return false
 }
 
@@ -52,7 +52,9 @@ export function visibleSections(
     isBooksAdmin = false,
     isBookAdmin = false
 ): SettingsSection[] {
-    return SETTINGS_SECTIONS.filter(s => isSectionAllowed(s, isAdmin, isBooksAdmin, isBookAdmin))
+    return SETTINGS_SECTIONS.filter(s =>
+        canOpenSection(s.id, { isAdmin, isBooksAdmin, isBookAdmin })
+    )
 }
 
 export type SectionPanelState = 'loading' | 'error' | 'no-access' | 'admin-only' | 'body'
@@ -77,9 +79,8 @@ export function sectionPanelState(section: SectionId, reads: SectionPanelReads):
     if (reads.isAccessError) return 'error'
     if (!reads.isAccessReady) return 'loading'
     if (!reads.canRead) return 'no-access'
-    const listed = SETTINGS_SECTIONS.find(s => s.id === section)
     // The Books section does not come here (SectionPanel draws it apart), so it counts as no Books admin.
-    if (listed && !isSectionAllowed(listed, reads.isAdmin, false, reads.isBookAdmin)) {
+    if (!canOpenSection(section, { isAdmin: reads.isAdmin, isBookAdmin: reads.isBookAdmin })) {
         return 'admin-only'
     }
     if (reads.isSettingsError) return 'error'

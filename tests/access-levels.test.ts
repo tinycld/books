@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     ACCESS_LEVELS,
+    ARCHIVED_LEVEL_TEXT,
     accessRowControl,
     filterPeople,
     isRoleSelectDisabled,
@@ -43,6 +44,7 @@ describe('accessRowControl', () => {
         viewerIsSelf: false,
         targetOrgRole: 'member',
         level: 'bookkeeper',
+        archived: false,
     } as const
     const ALL = ['none', 'read_only', 'bookkeeper', 'admin']
 
@@ -87,6 +89,19 @@ describe('accessRowControl', () => {
                 disabledText: 'Ask an organization owner or admin to change this.',
             })
         }
+    })
+
+    // The row shows the level the archive caps, so a level chosen there would never show.
+    it('disables the level in an archived book for every viewer, after the locks', () => {
+        for (const viewerOrgRole of ['owner', 'member'] as const) {
+            expect(accessRowControl({ ...base, viewerOrgRole, archived: true })).toEqual({
+                lockedText: null,
+                options: [],
+                disabledText: ARCHIVED_LEVEL_TEXT,
+            })
+        }
+        const owner = accessRowControl({ ...base, targetOrgRole: 'owner', archived: true })
+        expect(owner.lockedText).toBe('Organization owner')
     })
 })
 

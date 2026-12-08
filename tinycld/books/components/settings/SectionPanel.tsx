@@ -61,14 +61,23 @@ function PanelBody({
     section,
     settings,
     isAdmin,
+    isBookAdmin,
 }: {
     isVisible: boolean
     section: SectionId
     settings: BooksSettings | undefined
     isAdmin: boolean
+    isBookAdmin: boolean
 }) {
     if (!isVisible || !settings) return null
-    return <SectionBody section={section} settings={settings} isAdmin={isAdmin} />
+    return (
+        <SectionBody
+            section={section}
+            settings={settings}
+            isAdmin={isAdmin}
+            isBookAdmin={isBookAdmin}
+        />
+    )
 }
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -139,6 +148,7 @@ function BookSectionPanel({
                 section={section}
                 settings={row}
                 isAdmin={access.isAdmin}
+                isBookAdmin={access.isBookAdmin}
             />
         </>
     )

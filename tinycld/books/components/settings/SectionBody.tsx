@@ -14,6 +14,8 @@ import { SalesSection } from './SalesSection'
 interface BodyProps {
     settings: BooksSettings
     isAdmin: boolean
+    // books_access.is_admin, which an archived book does not cap (P16).
+    isBookAdmin: boolean
 }
 
 interface SectionBodyProps extends BodyProps {
@@ -31,8 +33,8 @@ const BODIES: Partial<Record<SectionId, ComponentType<BodyProps>>> = {
     // `books` spans books, so SectionPanel draws BooksSection without this book's reads.
 }
 
-export function SectionBody({ section, settings, isAdmin }: SectionBodyProps) {
+export function SectionBody({ section, ...props }: SectionBodyProps) {
     const Body = BODIES[section]
     if (!Body) return null
-    return <Body settings={settings} isAdmin={isAdmin} />
+    return <Body {...props} />
 }
