@@ -43,20 +43,24 @@ func newBankingMatchCmd(c *client.Client) *cobra.Command {
 		}
 		id := chosenID(cmd, chosen)
 		show := cmd.Parent().CommandPath() + " show " + args[0]
-		if err := refuseStoredOf(cmd, c, bankMatchesCollection, id, "match", "bank_transaction", bankTransactionsResource.Singular); err != nil {
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		if err := refuseStoredOf(cmd, c, b, bankMatchesCollection, id, "match", "bank_transaction", bankTransactionsResource.Singular); err != nil {
 			return err
 		}
 		body := map[string]any{"id": id, "bank_transaction": args[0], "lines": given["lines"]}
 		send := func() error {
-			_, err := client.CreateRecord[rawRecord](cmd.Context(), c, bankMatchesCollection, body)
+			_, err := createIn(cmd.Context(), c, b, bankMatchesCollection, body)
 			return err
 		}
-		stored := func() (bool, error) { return recordExists(cmd.Context(), c, bankMatchesCollection, id) }
+		stored := func() (bool, error) { return recordExists(cmd.Context(), c, b, bankMatchesCollection, id) }
 		if err := sendResent(cmd.Context(), send, stored); err != nil {
 			return prefixID(&bankTransactionsResource, args[0], explain(err, "the match "+id+" of bank transaction "+args[0], checkThenResend(show, id)))
 		}
 		o.Info(cmd.ErrOrStderr(), "matched bank transaction %s: `%s unmatch %s` takes it back", args[0], cmd.Parent().CommandPath(), args[0])
-		return writeBankTransaction(cmd, c, o, args[0])
+		return writeBankTransaction(cmd, c, b, o, args[0])
 	})
 	bindInput(cmd, &input)
 	bindID(cmd, &chosen, "the id of the new match")

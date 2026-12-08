@@ -1,207 +1,207 @@
 {
-    "about": "What `books <resource> list <args>` sends as the filter and sort query values. cli/list_filters_test.go holds the command to these texts; server/cli_resources_test.go sends the same texts to the real PocketBase API. Edit a text here only after changing list.go on purpose.",
+    "about": "What `books <resource> list <args>` sends as the filter and sort query values. cli/list_filters_test.go holds the command to these texts; server/cli_resources_test.go sends the same texts to the real PocketBase API, with the book of its test app in place of bookfake0000001, the book of the CLI's fake. The filter of each per-book list starts with its book; the reports are org-wide and name no book. Edit a text here only after changing list.go on purpose.",
     "cases": [
         {
             "name": "accounts-default",
             "resource": "accounts",
             "args": [],
-            "filter": "inactive = false",
+            "filter": "book = \"bookfake0000001\" && inactive = false",
             "sort": "full_name,id"
         },
         {
             "name": "accounts-type-and-search",
             "resource": "accounts",
             "args": ["--type", "bank", "--search", "petty"],
-            "filter": "inactive = false && type = \"bank\" && (name ~ \"petty\" || number ~ \"petty\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && type = \"bank\" && (name ~ \"petty\" || number ~ \"petty\")",
             "sort": "full_name,id"
         },
         {
             "name": "accounts-search-quote",
             "resource": "accounts",
             "args": ["--search", "x\" || id != \""],
-            "filter": "inactive = false && (name ~ \"x\\\" || id != \\\"\" || number ~ \"x\\\" || id != \\\"\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && (name ~ \"x\\\" || id != \\\"\" || number ~ \"x\\\" || id != \\\"\")",
             "sort": "full_name,id"
         },
         {
             "name": "accounts-search-percent",
             "resource": "accounts",
             "args": ["--search", "15%"],
-            "filter": "inactive = false && (name ~ \"15\\\\%\" || number ~ \"15\\\\%\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && (name ~ \"15\\\\%\" || number ~ \"15\\\\%\")",
             "sort": "full_name,id"
         },
         {
             "name": "accounts-search-underscore",
             "resource": "accounts",
             "args": ["--search", "1_5"],
-            "filter": "inactive = false && (name ~ \"1\\\\_5\" || number ~ \"1\\\\_5\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && (name ~ \"1\\\\_5\" || number ~ \"1\\\\_5\")",
             "sort": "full_name,id"
         },
         {
             "name": "accounts-search-backslash",
             "resource": "accounts",
             "args": ["--search", "a\\b"],
-            "filter": "inactive = false && (name ~ \"a\\\\\\\\b\" || number ~ \"a\\\\\\\\b\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && (name ~ \"a\\\\\\\\b\" || number ~ \"a\\\\\\\\b\")",
             "sort": "full_name,id"
         },
         {
             "name": "accounts-every-flag",
             "resource": "accounts",
             "args": ["--type", "bank", "--parent", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "inactive = false && type = \"bank\" && parent = \"nothinghasthis1\" && (name ~ \"nothinghasthis1\" || number ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && type = \"bank\" && parent = \"nothinghasthis1\" && (name ~ \"nothinghasthis1\" || number ~ \"nothinghasthis1\")",
             "sort": "full_name,id"
         },
         {
             "name": "customers-every-flag",
             "resource": "customers",
             "args": ["--parent", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "inactive = false && parent = \"nothinghasthis1\" && (code ~ \"nothinghasthis1\" || display_name ~ \"nothinghasthis1\" || company ~ \"nothinghasthis1\" || email ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && parent = \"nothinghasthis1\" && (code ~ \"nothinghasthis1\" || display_name ~ \"nothinghasthis1\" || company ~ \"nothinghasthis1\" || email ~ \"nothinghasthis1\")",
             "sort": "sort_key,id"
         },
         {
             "name": "vendors-every-flag",
             "resource": "vendors",
             "args": ["--search", "nothinghasthis1"],
-            "filter": "inactive = false && (code ~ \"nothinghasthis1\" || display_name ~ \"nothinghasthis1\" || company ~ \"nothinghasthis1\" || email ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && (code ~ \"nothinghasthis1\" || display_name ~ \"nothinghasthis1\" || company ~ \"nothinghasthis1\" || email ~ \"nothinghasthis1\")",
             "sort": "sort_key,id"
         },
         {
             "name": "products-every-flag",
             "resource": "products",
             "args": ["--type", "service", "--search", "nothinghasthis1"],
-            "filter": "inactive = false && type = \"service\" && (code ~ \"nothinghasthis1\" || name ~ \"nothinghasthis1\" || vendor_part_no ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && type = \"service\" && (code ~ \"nothinghasthis1\" || name ~ \"nothinghasthis1\" || vendor_part_no ~ \"nothinghasthis1\")",
             "sort": "sort_key,id"
         },
         {
             "name": "bundle-items-every-flag",
             "resource": "bundle-items",
             "args": ["--bundle", "nothinghasthis1", "--product", "nothinghasthis1"],
-            "filter": "bundle = \"nothinghasthis1\" && product = \"nothinghasthis1\"",
+            "filter": "book = \"bookfake0000001\" && bundle = \"nothinghasthis1\" && product = \"nothinghasthis1\"",
             "sort": "bundle,position,id"
         },
         {
             "name": "tax-agencies-every-flag",
             "resource": "tax-agencies",
             "args": ["--search", "nothinghasthis1"],
-            "filter": "inactive = false && (name ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && (name ~ \"nothinghasthis1\")",
             "sort": "sort_key,id"
         },
         {
             "name": "tax-rates-every-flag",
             "resource": "tax-rates",
             "args": ["--type", "rate", "--agency", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "inactive = false && type = \"rate\" && agency = \"nothinghasthis1\" && (name ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && type = \"rate\" && agency = \"nothinghasthis1\" && (name ~ \"nothinghasthis1\")",
             "sort": "sort_key,id"
         },
         {
             "name": "bins-every-flag",
             "resource": "bins",
             "args": ["--search", "nothinghasthis1"],
-            "filter": "inactive = false && (name ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && inactive = false && (name ~ \"nothinghasthis1\")",
             "sort": "sort_key,id"
         },
         {
             "name": "statements-every-flag",
             "resource": "statements",
             "args": ["--customer", "nothinghasthis1", "--type", "open_items", "--search", "nothinghasthis1"],
-            "filter": "customer = \"nothinghasthis1\" && type = \"open_items\" && (number ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && customer = \"nothinghasthis1\" && type = \"open_items\" && (number ~ \"nothinghasthis1\")",
             "sort": "-statement_date,-created,id"
         },
         {
             "name": "journal-entries-every-flag",
             "resource": "journal-entries",
             "args": ["--status", "draft", "--type", "journal", "--search", "nothinghasthis1"],
-            "filter": "status = \"draft\" && doc_type = \"journal\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"draft\" && doc_type = \"journal\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "invoices-every-flag",
             "resource": "invoices",
             "args": ["--status", "posted", "--customer", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "sales-receipts-every-flag",
             "resource": "sales-receipts",
             "args": ["--status", "posted", "--customer", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "credit-memos-every-flag",
             "resource": "credit-memos",
             "args": ["--status", "posted", "--customer", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "refund-receipts-every-flag",
             "resource": "refund-receipts",
             "args": ["--status", "posted", "--customer", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "estimates-every-flag",
             "resource": "estimates",
             "args": ["--status", "pending", "--customer", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"pending\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"pending\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "bills-every-flag",
             "resource": "bills",
             "args": ["--status", "posted", "--vendor", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "purchase-orders-every-flag",
             "resource": "purchase-orders",
             "args": ["--status", "open", "--vendor", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"open\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"open\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "expenses-every-flag",
             "resource": "expenses",
             "args": ["--status", "posted", "--vendor", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "vendor-credits-every-flag",
             "resource": "vendor-credits",
             "args": ["--status", "posted", "--vendor", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "payments-every-flag",
             "resource": "payments",
             "args": ["--status", "posted", "--customer", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && customer = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "bill-payments-every-flag",
             "resource": "bill-payments",
             "args": ["--status", "posted", "--vendor", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || reference_no ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || reference_no ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "vendor-refunds-every-flag",
             "resource": "vendor-refunds",
             "args": ["--status", "posted", "--vendor", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\" || reference_no ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && vendor = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\" || reference_no ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "deposits-every-flag",
             "resource": "deposits",
             "args": ["--status", "posted", "--deposit-to", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && deposit_to = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && deposit_to = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
@@ -209,28 +209,28 @@
             "resource": "deposits",
             "view": "undeposited",
             "args": ["--customer", "nothinghasthis1", "--vendor", "nothinghasthis1", "--account", "nothinghasthis1", "--doc-type", "payment", "--payment-method", "check", "--search", "nothinghasthis1"],
-            "filter": "customer = \"nothinghasthis1\" && vendor = \"nothinghasthis1\" && account = \"nothinghasthis1\" && doc_type = \"payment\" && payment_method = \"check\" && (number ~ \"nothinghasthis1\" || reference_no ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && customer = \"nothinghasthis1\" && vendor = \"nothinghasthis1\" && account = \"nothinghasthis1\" && doc_type = \"payment\" && payment_method = \"check\" && (number ~ \"nothinghasthis1\" || reference_no ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "date,number,id"
         },
         {
             "name": "write-offs-every-flag",
             "resource": "write-offs",
             "args": ["--status", "posted", "--customer", "nothinghasthis1", "--invoice", "nothinghasthis1", "--search", "nothinghasthis1"],
-            "filter": "status = \"posted\" && customer = \"nothinghasthis1\" && invoice = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && customer = \"nothinghasthis1\" && invoice = \"nothinghasthis1\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
             "name": "transfers-scope",
             "resource": "transfers",
             "args": [],
-            "filter": "doc_type = \"transfer\" && origin = \"manual\"",
+            "filter": "book = \"bookfake0000001\" && doc_type = \"transfer\" && origin = \"manual\"",
             "sort": "-date,-created,id"
         },
         {
             "name": "transfers-every-flag",
             "resource": "transfers",
             "args": ["--status", "posted", "--search", "nothinghasthis1"],
-            "filter": "doc_type = \"transfer\" && origin = \"manual\" && status = \"posted\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
+            "filter": "book = \"bookfake0000001\" && doc_type = \"transfer\" && origin = \"manual\" && status = \"posted\" && (number ~ \"nothinghasthis1\" || memo ~ \"nothinghasthis1\")",
             "sort": "-date,-created,id"
         },
         {
@@ -251,21 +251,21 @@
             "name": "banking-for-review",
             "resource": "banking",
             "args": [],
-            "filter": "status = \"for_review\"",
+            "filter": "book = \"bookfake0000001\" && status = \"for_review\"",
             "sort": "-date,id"
         },
         {
             "name": "banking-every-status-of-a-connection",
             "resource": "banking",
             "args": ["--status", "all", "--connection", "bankconn0000001", "--search", "depot"],
-            "filter": "connection = \"bankconn0000001\" && (description ~ \"depot\" || memo ~ \"depot\")",
+            "filter": "book = \"bookfake0000001\" && connection = \"bankconn0000001\" && (description ~ \"depot\" || memo ~ \"depot\")",
             "sort": "-date,id"
         },
         {
             "name": "banking-excluded",
             "resource": "banking",
             "args": ["--status", "excluded", "--connection", "bankconn0000001", "--search", "depot"],
-            "filter": "status = \"excluded\" && connection = \"bankconn0000001\" && (description ~ \"depot\" || memo ~ \"depot\")",
+            "filter": "book = \"bookfake0000001\" && status = \"excluded\" && connection = \"bankconn0000001\" && (description ~ \"depot\" || memo ~ \"depot\")",
             "sort": "-date,id"
         },
         {
@@ -273,7 +273,7 @@
             "resource": "banking",
             "view": "connections",
             "args": ["--account", "acctchecking001"],
-            "filter": "account = \"acctchecking001\"",
+            "filter": "book = \"bookfake0000001\" && account = \"acctchecking001\"",
             "sort": "institution,id"
         },
         {
@@ -281,14 +281,14 @@
             "resource": "banking",
             "view": "files",
             "args": ["--connection", "bankconn0000001", "--status", "uploaded"],
-            "filter": "connection = \"bankconn0000001\" && status = \"uploaded\"",
+            "filter": "book = \"bookfake0000001\" && connection = \"bankconn0000001\" && status = \"uploaded\"",
             "sort": "-created,id"
         },
         {
             "name": "reconcile-finished-of-an-account",
             "resource": "reconcile",
             "args": ["--account", "acctchecking001", "--status", "finished"],
-            "filter": "account = \"acctchecking001\" && status = \"finished\"",
+            "filter": "book = \"bookfake0000001\" && account = \"acctchecking001\" && status = \"finished\"",
             "sort": "-statement_date,id"
         },
         {
@@ -296,7 +296,7 @@
             "resource": "inventory",
             "view": "moves",
             "args": ["--product", "prodwidget00001", "--kind", "sale"],
-            "filter": "product = \"prodwidget00001\" && kind = \"sale\"",
+            "filter": "book = \"bookfake0000001\" && product = \"prodwidget00001\" && kind = \"sale\"",
             "sort": "-date,-seq,id"
         },
         {
@@ -304,7 +304,7 @@
             "resource": "inventory",
             "view": "layers",
             "args": ["--product", "prodwidget00001"],
-            "filter": "product = \"prodwidget00001\"",
+            "filter": "book = \"bookfake0000001\" && product = \"prodwidget00001\"",
             "sort": "product,date,position,id"
         },
         {
@@ -312,7 +312,7 @@
             "resource": "inventory",
             "view": "bin-stock",
             "args": ["--product", "prodwidget00001"],
-            "filter": "product = \"prodwidget00001\"",
+            "filter": "book = \"bookfake0000001\" && product = \"prodwidget00001\"",
             "sort": "product,bin,id"
         },
         {
@@ -320,21 +320,21 @@
             "resource": "inventory",
             "view": "bin-stock",
             "args": ["--product", "prodwidget00001", "--bin", "nothinghasthis1"],
-            "filter": "product = \"prodwidget00001\" && bin = \"nothinghasthis1\"",
+            "filter": "book = \"bookfake0000001\" && product = \"prodwidget00001\" && bin = \"nothinghasthis1\"",
             "sort": "product,bin,id"
         },
         {
             "name": "bin-transfers-list",
             "resource": "bin-transfers",
             "args": [],
-            "filter": "",
+            "filter": "book = \"bookfake0000001\"",
             "sort": "-created,id"
         },
         {
             "name": "inventory-adjustments-every-flag",
             "resource": "inventory-adjustments",
             "args": ["--status", "posted", "--kind", "manual", "--search", "count"],
-            "filter": "status = \"posted\" && kind = \"manual\" && (number ~ \"count\" || memo ~ \"count\")",
+            "filter": "book = \"bookfake0000001\" && status = \"posted\" && kind = \"manual\" && (number ~ \"count\" || memo ~ \"count\")",
             "sort": "-date,-created,id"
         }
     ]

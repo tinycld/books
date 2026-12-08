@@ -186,7 +186,7 @@ func TestBankingRows(t *testing.T) {
 	if !strings.Contains(stderr, "2 of 3 rows shown") {
 		t.Errorf("stderr = %s", stderr)
 	}
-	if filter := f.lastQuery.Get("filter"); filter != `file = "`+bankFileOct+`"` {
+	if filter := f.lastQuery.Get("filter"); filter != inFakeBook(`file = "`+bankFileOct+`"`) {
 		t.Errorf("filter = %q", filter)
 	}
 	table, _, err := runCmd(t, f.serve(), "", "books", "banking", "rows", bankFileOct, "--limit", "0")

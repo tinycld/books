@@ -93,9 +93,9 @@ func TestReconcileShow(t *testing.T) {
 		t.Errorf("open = %+v", got.Open)
 	}
 	queries := f.listed[reconcileLinesCollection]
-	if len(queries) != 2 || queries[0].Get("filter") != `reconciliation = "`+reconSept+`"` || queries[0].Get("sort") != "date,id" ||
+	if len(queries) != 2 || queries[0].Get("filter") != inFakeBook(`reconciliation = "`+reconSept+`"`) || queries[0].Get("sort") != "date,id" ||
 		queries[1].Get("sort") != "date,id" ||
-		queries[1].Get("filter") != `account = "acctchecking001" && reconciliation = "" && date <= "2026-09-30"` {
+		queries[1].Get("filter") != inFakeBook(`account = "acctchecking001" && reconciliation = "" && date <= "2026-09-30"`) {
 		t.Errorf("the reads of the view = %v", queries)
 	}
 }

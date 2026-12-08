@@ -20,9 +20,9 @@ func prefixID(res *resource, id string, err error) error {
 	return fmt.Errorf("%s %s: %w", res.Singular, id, err)
 }
 
-// fetchRecord reads one record.
-func fetchRecord(ctx context.Context, c *client.Client, res *resource, id string) (record, error) {
-	raw, err := client.GetRecord[rawRecord](ctx, c, res.Collection, id)
+// fetchRecord reads one record of book b.
+func fetchRecord(ctx context.Context, c *client.Client, b book, res *resource, id string) (record, error) {
+	raw, err := getIn(ctx, c, b, res.Collection, id)
 	if err != nil {
 		return record{}, prefixID(res, id, err)
 	}
@@ -46,7 +46,11 @@ func newShowCmd(c *client.Client, res *resource) *cobra.Command {
 		Args:    idArg(res),
 		Output:  recordSchema(res),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		rec, err := fetchRecord(cmd.Context(), c, res, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		rec, err := fetchRecord(cmd.Context(), c, b, res, args[0])
 		if err != nil {
 			return err
 		}

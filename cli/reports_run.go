@@ -76,10 +76,11 @@ func (r reportRequest) body(cursor string) map[string]any {
 	return body
 }
 
-// runReportPage runs one page of a report, from cursor ("" for the first).
-func runReportPage(ctx context.Context, c *client.Client, req reportRequest, cursor string) (reportResult, error) {
+// runReportPage runs one page of a report over book b, from cursor ("" for
+// the first).
+func runReportPage(ctx context.Context, c *client.Client, b book, req reportRequest, cursor string) (reportResult, error) {
 	var page reportPage
-	if err := c.PostJSON(ctx, reportRunPath, req.body(cursor), &page); err != nil {
+	if err := postIn(ctx, c, b, reportRunPath, req.body(cursor), &page); err != nil {
 		return reportResult{}, err
 	}
 	res := reportResult{
@@ -242,10 +243,10 @@ func (n reportNotice) join(other reportNotice) reportNotice {
 
 // runWholeReport runs every page of a report, from cursor, and gives the rows
 // of all of them in one result with no next page.
-func runWholeReport(ctx context.Context, c *client.Client, req reportRequest, cursor string) (reportResult, error) {
+func runWholeReport(ctx context.Context, c *client.Client, b book, req reportRequest, cursor string) (reportResult, error) {
 	var pages reportPages
 	for n := 1; ; n++ {
-		page, err := runReportPage(ctx, c, req, cursor)
+		page, err := runReportPage(ctx, c, b, req, cursor)
 		if err != nil {
 			return reportResult{}, err
 		}
@@ -388,6 +389,10 @@ func newReportRunCmd(c *client.Client) *cobra.Command {
 		Input:  reportInputSchema,
 		Output: reportResultSchema,
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
 		raw, err := findReport(cmd.Context(), c, args[0])
 		if err != nil {
 			return err
@@ -400,7 +405,7 @@ func newReportRunCmd(c *client.Client) *cobra.Command {
 		if fl.all {
 			run = runWholeReport
 		}
-		res, err := run(cmd.Context(), c, req, fl.cursor)
+		res, err := run(cmd.Context(), c, b, req, fl.cursor)
 		if err != nil {
 			return err
 		}

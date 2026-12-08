@@ -21,11 +21,15 @@ type statusChange struct {
 	done string
 	// refuse, when set, refuses a record whose status cannot change.
 	refuse func(id string, rec record) error
-	write  func(cmd *cobra.Command, c *client.Client, o output.Options, id string) error
+	write  func(cmd *cobra.Command, c *client.Client, b book, o output.Options, id string) error
 }
 
 func (s statusChange) run(cmd *cobra.Command, c *client.Client, o output.Options, id string) error {
-	rec, err := fetchRecord(cmd.Context(), c, s.res, id)
+	b, err := bookFor(cmd, c)
+	if err != nil {
+		return err
+	}
+	rec, err := fetchRecord(cmd.Context(), c, b, s.res, id)
 	if err != nil {
 		return err
 	}
@@ -36,11 +40,11 @@ func (s statusChange) run(cmd *cobra.Command, c *client.Client, o output.Options
 	}
 	if rec.cell("status") == s.status {
 		o.Info(cmd.ErrOrStderr(), "%s %s is %s already: nothing was changed", s.res.Singular, id, s.state)
-		return s.write(cmd, c, o, id)
+		return s.write(cmd, c, b, o, id)
 	}
-	if _, err := client.UpdateRecord[rawRecord](cmd.Context(), c, s.res.Collection, id, map[string]any{"status": s.status}); err != nil {
+	if _, err := updateIn(cmd.Context(), c, b, s.res.Collection, id, map[string]any{"status": s.status}); err != nil {
 		return prefixID(s.res, id, err)
 	}
 	o.Info(cmd.ErrOrStderr(), s.done, id)
-	return s.write(cmd, c, o, id)
+	return s.write(cmd, c, b, o, id)
 }

@@ -11,8 +11,8 @@ import (
 
 // fetchHeader reads a document without its lines, for a command that changes
 // only the status.
-func fetchHeader(cmd *cobra.Command, c *client.Client, doc *document, id string) (record, error) {
-	raw, err := client.GetRecord[rawRecord](cmd.Context(), c, doc.Collection, id)
+func fetchHeader(cmd *cobra.Command, c *client.Client, b book, doc *document, id string) (record, error) {
+	raw, err := getIn(cmd.Context(), c, b, doc.Collection, id)
 	if err != nil {
 		return record{}, prefixID(&doc.resource, id, err)
 	}
@@ -22,12 +22,12 @@ func fetchHeader(cmd *cobra.Command, c *client.Client, doc *document, id string)
 
 // patchStatus sends one status change and prints the document the server then
 // holds.
-func patchStatus(cmd *cobra.Command, c *client.Client, doc *document, o output.Options, id string, body map[string]any, done string) error {
-	raw, err := client.UpdateRecord[rawRecord](cmd.Context(), c, doc.Collection, id, body)
+func patchStatus(cmd *cobra.Command, c *client.Client, b book, doc *document, o output.Options, id string, body map[string]any, done string) error {
+	raw, err := updateIn(cmd.Context(), c, b, doc.Collection, id, body)
 	if err != nil {
 		return prefixID(&doc.resource, id, err)
 	}
-	rec, err := withLines(cmd.Context(), c, doc, raw)
+	rec, err := withLines(cmd.Context(), c, b, doc, raw)
 	if err != nil {
 		return storedReadError(doc, id, done, err)
 	}
@@ -44,7 +44,11 @@ func newDocumentPostCmd(c *client.Client, doc *document) *cobra.Command {
 		Args:   idArg(&doc.resource),
 		Output: documentSchema(doc),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		current, err := fetchHeader(cmd, c, doc, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		current, err := fetchHeader(cmd, c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
@@ -55,7 +59,7 @@ func newDocumentPostCmd(c *client.Client, doc *document) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return patchStatus(cmd, c, doc, o, current.id(), postOp(doc, current.id(), revision+1).Body, "posted")
+		return patchStatus(cmd, c, b, doc, o, current.id(), postOp(doc, current.id(), revision+1).Body, "posted")
 	})
 }
 
@@ -72,7 +76,11 @@ func newDocumentVoidCmd(c *client.Client, doc *document) *cobra.Command {
 		if !yes && !canPrompt(o) {
 			return usagef("refusing to prompt without a terminal; pass --yes to void")
 		}
-		current, err := fetchHeader(cmd, c, doc, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		current, err := fetchHeader(cmd, c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
@@ -87,13 +95,13 @@ func newDocumentVoidCmd(c *client.Client, doc *document) *cobra.Command {
 		}
 		if !ok {
 			o.Info(cmd.ErrOrStderr(), "not voided")
-			rec, err := fetchDocument(cmd.Context(), c, doc, current.id())
+			rec, err := fetchDocument(cmd.Context(), c, b, doc, current.id())
 			if err != nil {
 				return err
 			}
 			return writeDocument(cmd, o, doc, rec)
 		}
-		return patchStatus(cmd, c, doc, o, current.id(), map[string]any{"status": statusVoid}, "voided")
+		return patchStatus(cmd, c, b, doc, o, current.id(), map[string]any{"status": statusVoid}, "voided")
 	})
 }
 

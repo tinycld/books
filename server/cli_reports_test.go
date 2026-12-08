@@ -139,12 +139,14 @@ func TestCLIReports_ListShowAndExportWithAToken(t *testing.T) {
 		t.Fatalf("save the other report: %v", err)
 	}
 	const list = "/api/collections/reports/records?"
+	// The reports are org-wide: their filters name no book, so the book changes nothing.
+	book := defaultBookID(t, env.app)
 	env.serve(t, func(send func(method, url, auth, body string) *httptest.ResponseRecorder) {
-		rec := send("GET", list+listFilterCaseNamed(t, "reports-list").query(), env.token, "")
+		rec := send("GET", list+listFilterCaseNamed(t, "reports-list").query(book), env.token, "")
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), fmt.Sprintf(`"totalItems":%d`, len(env.shipped))) {
 			t.Errorf("list answered %d: %.300s", rec.Code, rec.Body.String())
 		}
-		rec = send("GET", list+listFilterCaseNamed(t, "reports-search").query(), env.token, "")
+		rec = send("GET", list+listFilterCaseNamed(t, "reports-search").query(book), env.token, "")
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"totalItems":1`) || !strings.Contains(rec.Body.String(), `"title":"Trial Balance"`) {
 			t.Errorf("list --search answered %d: %.300s", rec.Code, rec.Body.String())
 		}

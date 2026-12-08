@@ -65,7 +65,7 @@ func TestListSendsSortPageAndTheActiveFilter(t *testing.T) {
 	f := chart(t)
 	listJSON(t, f, "books", "accounts", "list")
 	q := f.lastQuery
-	if q.Get("filter") != "inactive = false" || q.Get("sort") != "full_name,id" {
+	if q.Get("filter") != inFakeBook("inactive = false") || q.Get("sort") != "full_name,id" {
 		t.Errorf("filter = %q, sort = %q", q.Get("filter"), q.Get("sort"))
 	}
 	if q.Get("page") != "1" || q.Get("perPage") != "200" {
@@ -98,8 +98,8 @@ func TestListInactiveAndAll(t *testing.T) {
 	if got := listJSON(t, f, "books", "accounts", "list", "--all"); got.Total != 4 {
 		t.Errorf("--all listed %d of 4", got.Total)
 	}
-	if f.lastQuery.Get("filter") != "" {
-		t.Errorf("--all sent the filter %q", f.lastQuery.Get("filter"))
+	if f.lastQuery.Get("filter") != bookClause {
+		t.Errorf("--all sent the filter %q, want the book alone", f.lastQuery.Get("filter"))
 	}
 	_, _, err := runCmd(t, chart(t).serve(), "", "books", "accounts", "list", "--all", "--inactive")
 	if got := exitcode.Of(err); got != exitcode.Usage {
@@ -112,13 +112,13 @@ func TestListFilterFlagsAndSearch(t *testing.T) {
 	if got := names(listJSON(t, f, "books", "accounts", "list", "--type", "bank")); fmt.Sprint(got) != "[Checking Savings]" {
 		t.Errorf("--type bank listed %v", got)
 	}
-	if got := f.lastQuery.Get("filter"); got != `inactive = false && type = "bank"` {
+	if got := f.lastQuery.Get("filter"); got != inFakeBook(`inactive = false && type = "bank"`) {
 		t.Errorf("filter = %q", got)
 	}
 	if got := names(listJSON(t, f, "books", "accounts", "list", "--search", "sav")); fmt.Sprint(got) != "[Savings]" {
 		t.Errorf("--search sav listed %v", got)
 	}
-	if got := f.lastQuery.Get("filter"); got != `inactive = false && (name ~ "sav" || number ~ "sav")` {
+	if got := f.lastQuery.Get("filter"); got != inFakeBook(`inactive = false && (name ~ "sav" || number ~ "sav")`) {
 		t.Errorf("filter = %q", got)
 	}
 	if got := names(listJSON(t, f, "books", "accounts", "list", "--search", "40", "--type", "income")); fmt.Sprint(got) != "[Consulting Income]" {
@@ -126,7 +126,7 @@ func TestListFilterFlagsAndSearch(t *testing.T) {
 	}
 	// An empty value is a filter too: the top-level accounts.
 	listJSON(t, f, "books", "accounts", "list", "--parent", "")
-	if got := f.lastQuery.Get("filter"); got != `inactive = false && parent = ""` {
+	if got := f.lastQuery.Get("filter"); got != inFakeBook(`inactive = false && parent = ""`) {
 		t.Errorf("filter = %q", got)
 	}
 }
@@ -159,7 +159,7 @@ func TestListSearchTextCannotChangeTheFilter(t *testing.T) {
 	f := chart(t)
 	f.rawFilter = true
 	listJSON(t, f, "books", "accounts", "list", "--search", `x" || id != "`, "--parent", `a\"b`)
-	want := `inactive = false && parent = "a\\\"b" && (name ~ "x\" || id != \"" || number ~ "x\" || id != \"")`
+	want := inFakeBook(`inactive = false && parent = "a\\\"b" && (name ~ "x\" || id != \"" || number ~ "x\" || id != \"")`)
 	if got := f.lastQuery.Get("filter"); got != want {
 		t.Errorf("filter =\n  %s\nwant\n  %s", got, want)
 	}
@@ -177,7 +177,7 @@ func TestListSearchEscapesLikeWildcards(t *testing.T) {
 		f := chart(t)
 		f.rawFilter = true
 		listJSON(t, f, "books", "accounts", "list", "--search", tc.search)
-		if got := f.lastQuery.Get("filter"); got != tc.want {
+		if got := f.lastQuery.Get("filter"); got != inFakeBook(tc.want) {
 			t.Errorf("--search %q: filter =\n  %s\nwant\n  %s", tc.search, got, tc.want)
 		}
 	}

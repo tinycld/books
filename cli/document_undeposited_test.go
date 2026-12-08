@@ -66,7 +66,7 @@ func idsOf(t *testing.T, out string) []string {
 }
 
 // The list sorts as the bank deposit form does: by date, then number, then the
-// line, and asks for the whole view with no filter.
+// line, and asks for the whole view of its book with no other filter.
 // server/cli_deposits_test.go sends a copy of the query.
 func TestUndepositedListsInTheOrderOfTheForm(t *testing.T) {
 	f := undeposited(t)
@@ -74,7 +74,7 @@ func TestUndepositedListsInTheOrderOfTheForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := strings.Join(listedQueries(f), ";"), ` | date,number,id | 1 | 200`; got != want {
+	if got, want := strings.Join(listedQueries(f), ";"), bookClause+` | date,number,id | 1 | 200`; got != want {
 		t.Errorf("the request = %q, want %q", got, want)
 	}
 	if got, want := strings.Join(idsOf(t, out), ","), "lineundep00001,lineundep00002,lineundep00003,lineundep00004"; got != want {
@@ -166,7 +166,7 @@ func TestUndepositedFilters(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, want := strings.Join(listedQueries(f), ";"), tc.want+` | date,number,id | 1 | 200`; got != want {
+			if got, want := strings.Join(listedQueries(f), ";"), inFakeBook(tc.want)+` | date,number,id | 1 | 200`; got != want {
 				t.Errorf("the request = %q, want %q", got, want)
 			}
 			if got := strings.Join(idsOf(t, out), ","); got != tc.ids {
@@ -184,7 +184,7 @@ func TestUndepositedBindsWhatTheCallerTypes(t *testing.T) {
 	if _, _, err := runCmd(t, f.serve(), "", "books", "deposits", "undeposited", "--json", "--customer", typed, "--search", typed); err != nil {
 		t.Fatal(err)
 	}
-	want := `customer = "x\" || id != \"" && (number ~ "x\" || id != \"" || reference_no ~ "x\" || id != \"" || memo ~ "x\" || id != \"")`
+	want := inFakeBook(`customer = "x\" || id != \"" && (number ~ "x\" || id != \"" || reference_no ~ "x\" || id != \"" || memo ~ "x\" || id != \"")`)
 	if got := f.lastQuery.Get("filter"); got != want {
 		t.Errorf("filter = %s\nwant     %s", got, want)
 	}

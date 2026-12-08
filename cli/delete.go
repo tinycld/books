@@ -58,7 +58,11 @@ func newGuardedDeleteCmd(c *client.Client, res *resource, guard func(record) err
 		if !yes && !canPrompt(o) {
 			return usagef("refusing to prompt without a terminal; pass --yes to delete")
 		}
-		rec, err := fetchRecord(cmd.Context(), c, res, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		rec, err := fetchRecord(cmd.Context(), c, b, res, args[0])
 		if err != nil {
 			return err
 		}
@@ -76,7 +80,7 @@ func newGuardedDeleteCmd(c *client.Client, res *resource, guard func(record) err
 		}
 		result := deleteResult{ID: rec.id(), Deleted: ok}
 		if ok {
-			if err := client.DeleteRecord(cmd.Context(), c, res.Collection, rec.id()); err != nil {
+			if err := deleteIn(cmd.Context(), c, b, res.Collection, rec.id()); err != nil {
 				return prefixID(res, rec.id(), err)
 			}
 			o.Info(cmd.ErrOrStderr(), "deleted %s %s (%s)", res.Singular, rec.label(res), rec.id())

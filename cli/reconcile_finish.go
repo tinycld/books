@@ -40,18 +40,22 @@ func newReconcileEditCmd(c *client.Client) *cobra.Command {
 		if err := checkInput(&reconcileEditInput, body, false); err != nil {
 			return err
 		}
-		rec, err := fetchRecord(cmd.Context(), c, &reconciliationsResource, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		rec, err := fetchRecord(cmd.Context(), c, b, &reconciliationsResource, args[0])
 		if err != nil {
 			return err
 		}
 		if err := refuseFinished(cmd, rec); err != nil {
 			return err
 		}
-		if _, err := client.UpdateRecord[rawRecord](cmd.Context(), c, reconciliationsCollection, args[0], body); err != nil {
+		if _, err := updateIn(cmd.Context(), c, b, reconciliationsCollection, args[0], body); err != nil {
 			return prefixID(&reconciliationsResource, args[0], err)
 		}
 		o.Info(cmd.ErrOrStderr(), "updated reconciliation %s", args[0])
-		return writeReconciliation(cmd, c, o, args[0])
+		return writeReconciliation(cmd, c, b, o, args[0])
 	})
 	bindInput(cmd, &input)
 	return cmd

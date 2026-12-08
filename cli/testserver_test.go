@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,20 @@ import (
 	"tinycld.org/cli/exitcode"
 	"tinycld.org/cli/output"
 )
+
+// TestMain points the config dir at an empty temp dir: every per-book command
+// reads books.toml, and a test must not read the default book of the person
+// who runs it. A test that saves a default sets its own dir.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "books-cli-test-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("TINYCLD_CONFIG_DIR", dir)
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
 
 type staticStore struct{ tok client.TokenSet }
 

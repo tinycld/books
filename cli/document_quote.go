@@ -25,8 +25,8 @@ var (
 // openQuote reads a quote for a status change. Books closes a quote when an
 // invoice is made from it, and then a person cannot change it: the server
 // answers such a change with 404, so the command says what the status is.
-func openQuote(cmd *cobra.Command, c *client.Client, doc *document, id string) (record, int64, error) {
-	current, err := fetchHeader(cmd, c, doc, id)
+func openQuote(cmd *cobra.Command, c *client.Client, b book, doc *document, id string) (record, int64, error) {
+	current, err := fetchHeader(cmd, c, b, doc, id)
 	if err != nil {
 		return record{}, 0, err
 	}
@@ -46,12 +46,16 @@ func newQuoteStatusCmd(c *client.Client, doc *document, change quoteChange) *cob
 		Args:   idArg(&doc.resource),
 		Output: documentSchema(doc),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		current, revision, err := openQuote(cmd, c, doc, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		current, revision, err := openQuote(cmd, c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
 		body := map[string]any{"status": change.status, "revision": revision + 1}
-		return patchStatus(cmd, c, doc, o, current.id(), body, change.done)
+		return patchStatus(cmd, c, b, doc, o, current.id(), body, change.done)
 	})
 }
 
@@ -69,12 +73,16 @@ func newQuoteAcceptCmd(c *client.Client, doc *document) *cobra.Command {
 		if _, err := time.Parse(time.DateOnly, date); err != nil {
 			return usagef("--date is required, as YYYY-MM-DD: the day the customer accepted the %s", doc.Singular)
 		}
-		current, revision, err := openQuote(cmd, c, doc, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		current, revision, err := openQuote(cmd, c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
 		body := map[string]any{"status": statusAccepted, "accepted_date": date, "accepted_by": by, "revision": revision + 1}
-		return patchStatus(cmd, c, doc, o, current.id(), body, "accepted")
+		return patchStatus(cmd, c, b, doc, o, current.id(), body, "accepted")
 	})
 	cmd.Flags().StringVar(&date, "date", "", "the day the customer accepted it, as YYYY-MM-DD (required)")
 	cmd.Flags().StringVar(&by, "by", "", "who accepted it")

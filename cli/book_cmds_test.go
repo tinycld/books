@@ -16,10 +16,9 @@ import (
 	"tinycld.org/cli/pkgconfig"
 )
 
-// twoBooks is a fake that holds the books main and second.
+// twoBooks is a fake that holds the books main (the fake's own) and second.
 func twoBooks(t *testing.T) *fakeBooks {
 	f := newFakeBooks(t)
-	f.add("books_books", mainBook.ID, map[string]any{"slug": "main", "name": "Main", "archived": false})
 	f.add("books_books", secondBook.ID, map[string]any{"slug": "second", "name": "Second", "archived": true})
 	return f
 }
@@ -133,20 +132,17 @@ func TestBooksUse_AnUnknownSlugExits5AndSavesNothing(t *testing.T) {
 	}
 }
 
-// The per-book commands call bookFor in Task 3. Until then the probe stands
-// in for one: the group's --book reaches bookFor, and an unknown slug stops
-// the command before its write.
+// The group's --book reaches bookFor, and an unknown slug stops the command
+// before its write.
 func TestBookFlag_AnUnknownSlugExits5BeforeAnyWrite(t *testing.T) {
 	t.Setenv("TINYCLD_CONFIG_DIR", t.TempDir())
-	var got book
-	wrote := false
-	root := probeBookRoot(twoBooks(t).serve(), &got, &wrote)
-	_, _, err := runRoot(t, root, "", "books", "probe", "--book", "nope")
+	f := twoBooks(t)
+	_, _, err := runCmd(t, f.serve(), `{"display_name": "New"}`, "books", "customers", "add", "--input", "-", "--book", "nope")
 	if exitcode.Of(err) != exitcode.NotFound || !strings.Contains(err.Error(), "tinycld books list") {
 		t.Fatalf("err = %v (exit %d), want exit 5 that names tinycld books list", err, exitcode.Of(err))
 	}
-	if wrote {
-		t.Error("the command went on to its write")
+	if len(f.requests) != 0 {
+		t.Errorf("the command went on past the book: %v", f.requests)
 	}
 }
 

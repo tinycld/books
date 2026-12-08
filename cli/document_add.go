@@ -83,8 +83,8 @@ func (e *storedError) Unwrap() error { return e.error }
 
 // readBack reads a document after a write that the server accepted. A failure
 // here must not read as a failed write: the caller would send it again.
-func readBack(cmd *cobra.Command, c *client.Client, doc *document, id, done string) (record, error) {
-	rec, err := fetchDocument(cmd.Context(), c, doc, id)
+func readBack(cmd *cobra.Command, c *client.Client, b book, doc *document, id, done string) (record, error) {
+	rec, err := fetchDocument(cmd.Context(), c, b, doc, id)
 	if err != nil {
 		return record{}, storedReadError(doc, id, done, err)
 	}
@@ -154,7 +154,11 @@ func newDocumentAddCmd(c *client.Client, doc *document) *cobra.Command {
 		}
 		id := chosenID(cmd, chosen)
 		show := group + " show " + id
-		if err := refuseStoredID(cmd, c, doc.Collection, id, doc.Singular, show); err != nil {
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		if err := refuseStoredID(cmd, c, b, doc.Collection, id, doc.Singular, show); err != nil {
 			return err
 		}
 		ops := createOps(doc, id, in, "")
@@ -166,10 +170,10 @@ func newDocumentAddCmd(c *client.Client, doc *document) *cobra.Command {
 		if post {
 			ops = append(ops, postOp(doc, id, 1))
 		}
-		if err := sendCreate(cmd.Context(), c, doc, id, ops); err != nil {
+		if err := sendCreate(cmd.Context(), c, b, doc, id, ops); err != nil {
 			return explain(err, doc.Singular+" "+id, checkThenResend(show, id))
 		}
-		rec, err := readBack(cmd, c, doc, id, done)
+		rec, err := readBack(cmd, c, b, doc, id, done)
 		if err != nil {
 			return err
 		}

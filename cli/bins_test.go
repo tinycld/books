@@ -74,13 +74,13 @@ func TestBinsListSearchesTheNameAndLeavesInactiveBinsOut(t *testing.T) {
 	if got := itemIDs(listJSON(t, f, "books", "bins", "list")); got != "["+binAisle+" "+binCounter+"]" {
 		t.Errorf("bins list = %s, want the two active bins", got)
 	}
-	if got := f.lastQuery.Get("filter"); got != "inactive = false" {
+	if got := f.lastQuery.Get("filter"); got != inFakeBook("inactive = false") {
 		t.Errorf("bins list filter = %q, want the active filter", got)
 	}
 	if got := itemIDs(listJSON(t, f, "books", "bins", "list", "--search", "aisle")); got != "["+binAisle+"]" {
 		t.Errorf("bins list --search aisle = %s", got)
 	}
-	if got := f.lastQuery.Get("filter"); got != `inactive = false && (name ~ "aisle")` {
+	if got := f.lastQuery.Get("filter"); got != inFakeBook(`inactive = false && (name ~ "aisle")`) {
 		t.Errorf("bins list --search filter = %q, want a search of the name only", got)
 	}
 	if got := itemIDs(listJSON(t, f, "books", "bins", "list", "--all")); got != "["+binAisle+" "+binCounter+" "+binBackRoom+"]" {
@@ -237,7 +237,7 @@ func binStockFake(t *testing.T) *fakeBooks {
 func TestInventoryBinStockFiltersByProductAndBin(t *testing.T) {
 	f := binStockFake(t)
 	got := listJSON(t, f, "books", "inventory", "bin-stock", "--product", stockWidget, "--bin", binAisle)
-	if f.lastQuery.Get("filter") != `product = "`+stockWidget+`" && bin = "`+binAisle+`"` {
+	if f.lastQuery.Get("filter") != inFakeBook(`product = "`+stockWidget+`" && bin = "`+binAisle+`"`) {
 		t.Errorf("bin-stock filter = %q", f.lastQuery.Get("filter"))
 	}
 	if ids := itemIDs(got); ids != "[binstockrow0001]" {
@@ -267,7 +267,7 @@ func TestInventoryBinStockFiltersByProductAndBin(t *testing.T) {
 func TestInventoryBinStockEmptyBinIsNoBin(t *testing.T) {
 	f := binStockFake(t)
 	got := listJSON(t, f, "books", "inventory", "bin-stock", "--bin", "")
-	if f.lastQuery.Get("filter") != `bin = ""` {
+	if f.lastQuery.Get("filter") != inFakeBook(`bin = ""`) {
 		t.Errorf("bin-stock --bin \"\" filter = %q, want the rows of No bin", f.lastQuery.Get("filter"))
 	}
 	if ids := itemIDs(got); ids != "[binstockrow0002]" {

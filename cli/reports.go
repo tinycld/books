@@ -61,7 +61,7 @@ func findReport(ctx context.Context, c *client.Client, ref string) (rawRecord, e
 	missing := exitcode.New(exitcode.NotFound, fmt.Errorf("no Books report %q: see `tinycld books reports list`", ref))
 	var raw rawRecord
 	if strings.Contains(ref, ".") {
-		page, err := client.ListRecords[rawRecord](ctx, c, reportsCollection, client.ListOptions{
+		page, err := listOrgWide[rawRecord](ctx, c, reportsCollection, client.ListOptions{
 			Filter: client.Filter("shipped_key = {:key}", map[string]any{"key": ref}), Page: 1, PerPage: 1,
 		})
 		if err != nil {
@@ -73,7 +73,7 @@ func findReport(ctx context.Context, c *client.Client, ref string) (rawRecord, e
 		raw = page.Items[0]
 	} else {
 		var err error
-		if raw, err = client.GetRecord[rawRecord](ctx, c, reportsCollection, ref); err != nil {
+		if raw, err = getOrgWide(ctx, c, reportsCollection, ref); err != nil {
 			return nil, prefixID(&reportsResource, ref, err)
 		}
 	}

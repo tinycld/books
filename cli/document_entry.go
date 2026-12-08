@@ -23,7 +23,11 @@ func newDocumentEntryCmd(c *client.Client, doc *document) *cobra.Command {
 		Args:   idArg(&doc.resource),
 		Output: documentSchema(journal),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		current, err := fetchHeader(cmd, c, doc, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		current, err := fetchHeader(cmd, c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
@@ -36,7 +40,7 @@ func newDocumentEntryCmd(c *client.Client, doc *document) *cobra.Command {
 			return refusedf("%s %s is draft: it has no journal entry; Books writes one when the %s is posted: post it with `%s post`",
 				doc.Singular, current.id(), doc.Singular, cmd.Parent().CommandPath())
 		}
-		rec, err := fetchDocument(cmd.Context(), c, journal, entryID)
+		rec, err := fetchDocument(cmd.Context(), c, b, journal, entryID)
 		if err != nil {
 			return fmt.Errorf("the journal entry of %s %s: %w", doc.Singular, current.id(), err)
 		}

@@ -58,6 +58,19 @@ func newViewListCmd(c *client.Client, view *listView) *cobra.Command {
 	return buildListCmd(c, &view.resource, commandDef{Name: view.Word, Short: view.Summary, Long: long})
 }
 
+// listPage reads one page of res: in the command's book, or across books for
+// core's reports.
+func listPage(cmd *cobra.Command, c *client.Client, res *resource, o client.ListOptions) (client.ListResult[rawRecord], error) {
+	if orgWideCollections[res.Collection] {
+		return listOrgWide[rawRecord](cmd.Context(), c, res.Collection, o)
+	}
+	b, err := bookFor(cmd, c)
+	if err != nil {
+		return client.ListResult[rawRecord]{}, err
+	}
+	return listIn[rawRecord](cmd.Context(), c, b, res.Collection, o)
+}
+
 // buildListCmd lists the records of res; def names the command and its help.
 func buildListCmd(c *client.Client, res *resource, def commandDef) *cobra.Command {
 	opts := listOptions{filters: map[string]*string{}}
@@ -77,7 +90,7 @@ func buildListCmd(c *client.Client, res *resource, def commandDef) *cobra.Comman
 		if err := checkFilterValues(cmd, res, opts); err != nil {
 			return err
 		}
-		page, err := client.ListRecords[rawRecord](cmd.Context(), c, res.Collection, client.ListOptions{
+		page, err := listPage(cmd, c, res, client.ListOptions{
 			Filter: listFilter(cmd, res, opts), Sort: res.Sort, Page: opts.page, PerPage: opts.limit,
 		})
 		if err != nil {

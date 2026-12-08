@@ -43,22 +43,26 @@ func newDocumentApplyCmd(c *client.Client, doc *document, table *lineTable) *cob
 		}
 		id := chosenID(cmd, chosen)
 		show := cmd.Parent().CommandPath() + " show " + args[0]
-		if err := refuseStoredID(cmd, c, table.Collection, id, table.Singular, show); err != nil {
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		if err := refuseStoredID(cmd, c, b, table.Collection, id, table.Singular, show); err != nil {
 			return err
 		}
 		row := maps.Clone(body)
 		row["id"] = id
 		row[table.Parent] = args[0]
 		send := func() error {
-			_, err := client.CreateRecord[rawRecord](cmd.Context(), c, table.Collection, row)
+			_, err := createIn(cmd.Context(), c, b, table.Collection, row)
 			return err
 		}
-		stored := func() (bool, error) { return recordExists(cmd.Context(), c, table.Collection, id) }
+		stored := func() (bool, error) { return recordExists(cmd.Context(), c, b, table.Collection, id) }
 		if err := sendResent(cmd.Context(), send, stored); err != nil {
 			what := table.Singular + " " + id + " of " + doc.Singular + " " + args[0]
 			return applyCreateError(doc, table, args[0], explain(err, what, checkThenResend(show, id)))
 		}
-		rec, err := readBack(cmd, c, doc, args[0], "applied")
+		rec, err := readBack(cmd, c, b, doc, args[0], "applied")
 		if err != nil {
 			return err
 		}
@@ -97,17 +101,21 @@ func newDocumentUnapplyCmd(c *client.Client, doc *document, table *lineTable) *c
 			argSpec{Name: table.Singular + "-id", Help: "the id of the " + table.Singular + ", as `show` prints it"}),
 		Output: documentSchema(doc),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		raw, err := client.GetRecord[rawRecord](cmd.Context(), c, table.Collection, args[1])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		raw, err := getIn(cmd.Context(), c, b, table.Collection, args[1])
 		if err != nil {
 			return prefixID(res, args[1], err)
 		}
 		if owner, _ := raw[table.Parent].(string); owner != args[0] {
 			return exitcode.New(exitcode.NotFound, fmt.Errorf("%s %s is not of %s %s", table.Singular, args[1], doc.Singular, args[0]))
 		}
-		if err := client.DeleteRecord(cmd.Context(), c, table.Collection, args[1]); err != nil {
+		if err := deleteIn(cmd.Context(), c, b, table.Collection, args[1]); err != nil {
 			return prefixID(res, args[1], err)
 		}
-		rec, err := readBack(cmd, c, doc, args[0], "unapplied")
+		rec, err := readBack(cmd, c, b, doc, args[0], "unapplied")
 		if err != nil {
 			return err
 		}

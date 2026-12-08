@@ -96,23 +96,23 @@ func checkSplitLines(value any) error {
 
 // sendCategorization creates the categorization of a bank transaction, with its
 // resends, and prints the transaction as `show` does.
-func sendCategorization(cmd *cobra.Command, c *client.Client, o output.Options, txn, chosen string, body map[string]any) error {
+func sendCategorization(cmd *cobra.Command, c *client.Client, b book, o output.Options, txn, chosen string, body map[string]any) error {
 	id := chosenID(cmd, chosen)
 	show := cmd.Parent().CommandPath() + " show " + txn
-	if err := refuseStoredOf(cmd, c, bankCategorizationsCollection, id, "categorization", "bank_transaction", bankTransactionsResource.Singular); err != nil {
+	if err := refuseStoredOf(cmd, c, b, bankCategorizationsCollection, id, "categorization", "bank_transaction", bankTransactionsResource.Singular); err != nil {
 		return err
 	}
 	body["id"], body["bank_transaction"] = id, txn
 	send := func() error {
-		_, err := client.CreateRecord[rawRecord](cmd.Context(), c, bankCategorizationsCollection, body)
+		_, err := createIn(cmd.Context(), c, b, bankCategorizationsCollection, body)
 		return err
 	}
-	stored := func() (bool, error) { return recordExists(cmd.Context(), c, bankCategorizationsCollection, id) }
+	stored := func() (bool, error) { return recordExists(cmd.Context(), c, b, bankCategorizationsCollection, id) }
 	if err := sendResent(cmd.Context(), send, stored); err != nil {
 		return prefixID(&bankTransactionsResource, txn, explain(err, "the categorization "+id+" of bank transaction "+txn, checkThenResend(show, id)))
 	}
 	o.Info(cmd.ErrOrStderr(), "added bank transaction %s to Books: `%s undo %s` voids its entry", txn, cmd.Parent().CommandPath(), txn)
-	return writeBankTransaction(cmd, c, o, txn)
+	return writeBankTransaction(cmd, c, b, o, txn)
 }
 
 func newBankingCategorizeCmd(c *client.Client) *cobra.Command {
@@ -139,7 +139,11 @@ func newBankingCategorizeCmd(c *client.Client) *cobra.Command {
 		if err := checkInput(&bankCategorizeInput, given, true); err != nil {
 			return err
 		}
-		txn, err := fetchRecord(cmd.Context(), c, &bankTransactionsResource, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		txn, err := fetchRecord(cmd.Context(), c, b, &bankTransactionsResource, args[0])
 		if err != nil {
 			return err
 		}
@@ -158,7 +162,7 @@ func newBankingCategorizeCmd(c *client.Client) *cobra.Command {
 			body["kind"] = bankKindCategorize
 		}
 		body["lines"] = []any{line}
-		return sendCategorization(cmd, c, o, args[0], chosen, body)
+		return sendCategorization(cmd, c, b, o, args[0], chosen, body)
 	})
 	bindInput(cmd, &input)
 	bindID(cmd, &chosen, "the id of the new categorization")
@@ -194,7 +198,11 @@ func newBankingSplitCmd(c *client.Client) *cobra.Command {
 			return err
 		}
 		body["kind"], body["lines"] = bankKindCategorize, lines
-		return sendCategorization(cmd, c, o, args[0], chosen, body)
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		return sendCategorization(cmd, c, b, o, args[0], chosen, body)
 	})
 	bindInput(cmd, &input)
 	bindID(cmd, &chosen, "the id of the new categorization")
@@ -205,10 +213,14 @@ func newBankingSplitCmd(c *client.Client) *cobra.Command {
 // transaction, and prints the transaction. missing is the refusal for a
 // transaction that has none.
 func removeReview(cmd *cobra.Command, c *client.Client, o output.Options, collection, txn, missing, done string) error {
-	if _, err := fetchRecord(cmd.Context(), c, &bankTransactionsResource, txn); err != nil {
+	b, err := bookFor(cmd, c)
+	if err != nil {
 		return err
 	}
-	review, err := reviewOf(cmd.Context(), c, collection, txn)
+	if _, err := fetchRecord(cmd.Context(), c, b, &bankTransactionsResource, txn); err != nil {
+		return err
+	}
+	review, err := reviewOf(cmd.Context(), c, b, collection, txn)
 	if err != nil {
 		return err
 	}
@@ -216,11 +228,11 @@ func removeReview(cmd *cobra.Command, c *client.Client, o output.Options, collec
 		return refusedf("bank transaction %s %s", txn, missing)
 	}
 	id, _ := review["id"].(string)
-	if err := client.DeleteRecord(cmd.Context(), c, collection, id); err != nil {
+	if err := deleteIn(cmd.Context(), c, b, collection, id); err != nil {
 		return prefixID(&bankTransactionsResource, txn, err)
 	}
 	o.Info(cmd.ErrOrStderr(), "%s bank transaction %s: it is For review again", done, txn)
-	return writeBankTransaction(cmd, c, o, txn)
+	return writeBankTransaction(cmd, c, b, o, txn)
 }
 
 func newBankingUndoCmd(c *client.Client) *cobra.Command {

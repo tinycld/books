@@ -79,7 +79,7 @@ func TestDocumentShowPrintsTheHeaderThenTheLines(t *testing.T) {
 	if !strings.HasPrefix(out, "{\n    \"id\": \"entrydraft00001\",\n    \"date\": \"2026-07-15\"") || strings.Index(out, `"lines"`) < strings.Index(out, `"updated"`) {
 		t.Errorf("the keys are not in the declared order:\n%s", out)
 	}
-	if got := f.lastQuery.Get("filter"); got != `entry = "entrydraft00001"` || f.lastQuery.Get("sort") != "position,id" {
+	if got := f.lastQuery.Get("filter"); got != inFakeBook(`entry = "entrydraft00001"`) || f.lastQuery.Get("sort") != "position,id" {
 		t.Errorf("the lines were asked for with filter %q, sort %q", got, f.lastQuery.Get("sort"))
 	}
 }
@@ -145,7 +145,7 @@ func TestDocumentListFiltersByStatusAndType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.lastQuery.Get("filter"); got != `status = "posted" && doc_type = "invoice"` {
+	if got := f.lastQuery.Get("filter"); got != inFakeBook(`status = "posted" && doc_type = "invoice"`) {
 		t.Errorf("filter = %q", got)
 	}
 	if got := f.lastQuery.Get("sort"); got != "-date,-created,id" {

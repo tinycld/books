@@ -60,7 +60,7 @@ func TestBankingShowAForReviewTransaction(t *testing.T) {
 		t.Errorf("categorization = %v, want null", cat)
 	}
 	query := f.listed[bankSuggestionsCollection][0]
-	if query.Get("filter") != `bank_transaction = "`+bankTxnDepot+`"` || query.Get("sort") != "days_apart,date,line" {
+	if query.Get("filter") != inFakeBook(`bank_transaction = "`+bankTxnDepot+`"`) || query.Get("sort") != "days_apart,date,line" {
 		t.Errorf("suggestions query = %v", query)
 	}
 }

@@ -25,7 +25,7 @@ type book struct {
 // readableBooks lists the books the user can read (the books_books list rule),
 // oldest first, as the server picks a book (server/request_book.go).
 func readableBooks(ctx context.Context, c *client.Client) ([]book, error) {
-	return client.ListAll[book](ctx, c, booksCollection, "", "created,id")
+	return listAllOrgWide[book](ctx, c, booksCollection, "", "created,id")
 }
 
 // chooseBook is the book of a per-book command (spec Q24, D1): --book, else the
@@ -44,7 +44,7 @@ func chooseBook(books []book, flag, saved string) (book, error) {
 		if b, ok := bookBySlug(books, saved); ok {
 			return b, nil
 		}
-		return book{}, exitcode.New(exitcode.NotFound, fmt.Errorf("the default book %q of this context is gone or closed to you: choose another with \"tinycld books use <slug>\"", saved))
+		return book{}, exitcode.New(exitcode.NotFound, fmt.Errorf("the default book %q of this context is gone or closed to you: run \"tinycld books list\", then choose a book with \"tinycld books use <slug>\"", saved))
 	}
 	switch len(books) {
 	case 0:

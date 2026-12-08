@@ -29,8 +29,8 @@ func refuseFinished(cmd *cobra.Command, rec record) error {
 
 // clearedRowIDs are the ids of the cleared rows of a reconciliation, by the
 // journal line of each.
-func clearedRowIDs(cmd *cobra.Command, c *client.Client, id string) (map[string]string, error) {
-	rows, err := client.ListAll[rawRecord](cmd.Context(), c, clearedRowsCollection,
+func clearedRowIDs(cmd *cobra.Command, c *client.Client, b book, id string) (map[string]string, error) {
+	rows, err := listAllIn[rawRecord](cmd.Context(), c, b, clearedRowsCollection,
 		client.Filter("reconciliation = {:id}", map[string]any{"id": id}), "")
 	if err != nil {
 		return nil, err
@@ -70,7 +70,11 @@ func newReconcileLinesCmd(c *client.Client, name, short, long string, clear bool
 		if len(lines) > maxBatchWrites {
 			return usagef(`"lines" has %d ids: one command takes %d; send the rest in a second command`, len(lines), maxBatchWrites)
 		}
-		rec, err := fetchRecord(cmd.Context(), c, &reconciliationsResource, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		rec, err := fetchRecord(cmd.Context(), c, b, &reconciliationsResource, args[0])
 		if err != nil {
 			return err
 		}
@@ -80,7 +84,7 @@ func newReconcileLinesCmd(c *client.Client, name, short, long string, clear bool
 		// A line that is in the asked state already gets no write, so a run
 		// sent again after a lost answer sends only what is left.
 		ops := func() ([]batchOp, error) {
-			cleared, err := clearedRowIDs(cmd, c, args[0])
+			cleared, err := clearedRowIDs(cmd, c, b, args[0])
 			if err != nil {
 				return nil, err
 			}
@@ -105,7 +109,7 @@ func newReconcileLinesCmd(c *client.Client, name, short, long string, clear bool
 			return err
 		}
 		if len(first) > 0 {
-			send := func() error { return sendBatch(cmd.Context(), c, first) }
+			send := func() error { return sendBatch(cmd.Context(), c, b, first) }
 			stored := func() (bool, error) {
 				left, err := ops()
 				return len(left) == 0, err
@@ -128,7 +132,7 @@ func newReconcileLinesCmd(c *client.Client, name, short, long string, clear bool
 		default:
 			o.Info(cmd.ErrOrStderr(), "%sed %d lines in reconciliation %s", name, len(first), args[0])
 		}
-		return writeReconciliation(cmd, c, o, args[0])
+		return writeReconciliation(cmd, c, b, o, args[0])
 	})
 	bindInput(cmd, &input)
 	return cmd

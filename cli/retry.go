@@ -114,15 +114,15 @@ func resendWithID(id string) string {
 
 // sendCreate sends the batch that creates document id, and its resends. A
 // refused resend is the answer to an earlier send when the document is stored.
-func sendCreate(ctx context.Context, c *client.Client, doc *document, id string, ops []batchOp) error {
+func sendCreate(ctx context.Context, c *client.Client, b book, doc *document, id string, ops []batchOp) error {
 	return sendResent(ctx,
-		func() error { return sendBatch(ctx, c, ops) },
-		func() (bool, error) { return recordExists(ctx, c, doc.Collection, id) })
+		func() error { return sendBatch(ctx, c, b, ops) },
+		func() (bool, error) { return recordExists(ctx, c, b, doc.Collection, id) })
 }
 
-// recordExists reports whether the server holds the record.
-func recordExists(ctx context.Context, c *client.Client, collection, id string) (bool, error) {
-	_, err := client.GetRecord[rawRecord](ctx, c, collection, id)
+// recordExists reports whether book b holds the record.
+func recordExists(ctx context.Context, c *client.Client, b book, collection, id string) (bool, error) {
+	_, err := getIn(ctx, c, b, collection, id)
 	if err == nil {
 		return true, nil
 	}
@@ -166,11 +166,11 @@ func chosenID(cmd *cobra.Command, id string) string {
 
 // refuseStoredID refuses an --id that names a stored record: the run that
 // stored it was the first one. With no --id there is nothing to read.
-func refuseStoredID(cmd *cobra.Command, c *client.Client, collection, id, what, show string) error {
+func refuseStoredID(cmd *cobra.Command, c *client.Client, b book, collection, id, what, show string) error {
 	if !cmd.Flags().Changed("id") {
 		return nil
 	}
-	exists, err := recordExists(cmd.Context(), c, collection, id)
+	exists, err := recordExists(cmd.Context(), c, b, collection, id)
 	if err != nil {
 		return err
 	}

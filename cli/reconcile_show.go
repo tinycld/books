@@ -22,8 +22,8 @@ const (
 var reconcileLineKeys = []string{"line", "date", "debit", "credit", "payee", "number", "doc_type", "document", "memo", "entry", "bank_matched"}
 
 // reconcileLines reads the rows of the view for one filter, by date.
-func reconcileLines(ctx context.Context, c *client.Client, filter string) ([]record, error) {
-	rows, err := client.ListAll[rawRecord](ctx, c, reconcileLinesCollection, filter, "date,id")
+func reconcileLines(ctx context.Context, c *client.Client, b book, filter string) ([]record, error) {
+	rows, err := listAllIn[rawRecord](ctx, c, b, reconcileLinesCollection, filter, "date,id")
 	if err != nil {
 		return nil, err
 	}
@@ -36,19 +36,19 @@ func reconcileLines(ctx context.Context, c *client.Client, filter string) ([]rec
 
 // reconciliationRecord reads a reconciliation with what `show` adds: the lines
 // that are cleared in it, and the lines that can be.
-func reconciliationRecord(ctx context.Context, c *client.Client, id string) (record, error) {
-	rec, err := fetchRecord(ctx, c, &reconciliationsResource, id)
+func reconciliationRecord(ctx context.Context, c *client.Client, b book, id string) (record, error) {
+	rec, err := fetchRecord(ctx, c, b, &reconciliationsResource, id)
 	if err != nil {
 		return record{}, err
 	}
-	cleared, err := reconcileLines(ctx, c, client.Filter("reconciliation = {:id}", map[string]any{"id": id}))
+	cleared, err := reconcileLines(ctx, c, b, client.Filter("reconciliation = {:id}", map[string]any{"id": id}))
 	if err != nil {
 		return record{}, err
 	}
 	// Nothing can be cleared in a finished reconciliation.
 	open := []record{}
 	if rec.cell("status") == reconcileInProgress {
-		open, err = reconcileLines(ctx, c, client.Filter(`account = {:account} && reconciliation = "" && date <= {:date}`,
+		open, err = reconcileLines(ctx, c, b, client.Filter(`account = {:account} && reconciliation = "" && date <= {:date}`,
 			map[string]any{"account": rec.cell("account"), "date": rec.cell("statement_date")}))
 		if err != nil {
 			return record{}, err
@@ -102,8 +102,8 @@ func reconciliationSchema() map[string]any {
 // call. The cost is one read of the record and two reads of the view (one for
 // a finished reconciliation): `open` is every line of the account that is in
 // no reconciliation, up to the statement date.
-func writeReconciliation(cmd *cobra.Command, c *client.Client, o output.Options, id string) error {
-	rec, err := reconciliationRecord(cmd.Context(), c, id)
+func writeReconciliation(cmd *cobra.Command, c *client.Client, b book, o output.Options, id string) error {
+	rec, err := reconciliationRecord(cmd.Context(), c, b, id)
 	if err != nil {
 		return err
 	}
@@ -123,6 +123,10 @@ func newReconcileShowCmd(c *client.Client) *cobra.Command {
 		Args:   reconciliationArg(),
 		Output: reconciliationSchema(),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		return writeReconciliation(cmd, c, o, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		return writeReconciliation(cmd, c, b, o, args[0])
 	})
 }

@@ -52,25 +52,25 @@ func newDocumentCmd(c *client.Client, doc *document) *cobra.Command {
 	return group
 }
 
-// fetchDocument reads one document with its lines.
-func fetchDocument(ctx context.Context, c *client.Client, doc *document, id string) (record, error) {
-	raw, err := client.GetRecord[rawRecord](ctx, c, doc.Collection, id)
+// fetchDocument reads one document of book b with its lines.
+func fetchDocument(ctx context.Context, c *client.Client, b book, doc *document, id string) (record, error) {
+	raw, err := getIn(ctx, c, b, doc.Collection, id)
 	if err != nil {
 		return record{}, prefixID(&doc.resource, id, err)
 	}
-	return withLines(ctx, c, doc, raw)
+	return withLines(ctx, c, b, doc, raw)
 }
 
 // withLines turns a header the server sent into the document the commands
 // print: the header's keys, then each line table as an array of records in
 // their order. The totals in it are the ones the server stored, so a command
 // reads the document after its last write.
-func withLines(ctx context.Context, c *client.Client, doc *document, raw rawRecord) (record, error) {
+func withLines(ctx context.Context, c *client.Client, b book, doc *document, raw rawRecord) (record, error) {
 	rec := project(&doc.resource, raw)
 	for i := range doc.Lines {
 		table := &doc.Lines[i]
 		filter := client.Filter(table.Parent+" = {:id}", map[string]any{"id": rec.id()})
-		rows, err := client.ListAll[rawRecord](ctx, c, table.Collection, filter, table.Sort)
+		rows, err := listAllIn[rawRecord](ctx, c, b, table.Collection, filter, table.Sort)
 		if err != nil {
 			return record{}, fmt.Errorf("the %s of %s %s: %w", table.Key, doc.Singular, rec.id(), err)
 		}
@@ -150,7 +150,11 @@ func newDocumentShowCmd(c *client.Client, doc *document) *cobra.Command {
 		Args:    idArg(&doc.resource),
 		Output:  documentSchema(doc),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		rec, err := fetchDocument(cmd.Context(), c, doc, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		rec, err := fetchDocument(cmd.Context(), c, b, doc, args[0])
 		if err != nil {
 			return err
 		}

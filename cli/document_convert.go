@@ -355,10 +355,14 @@ func newDocumentConvertCmd(c *client.Client, doc *document) *cobra.Command {
 		// stored id is the answer it needs.
 		id := chosenID(cmd, chosen)
 		show := toGroup + " show " + id
-		if err := refuseStoredID(cmd, c, to.Collection, id, to.Singular, show); err != nil {
+		b, err := bookFor(cmd, c)
+		if err != nil {
 			return err
 		}
-		source, err := fetchDocument(cmd.Context(), c, doc, args[0])
+		if err := refuseStoredID(cmd, c, b, to.Collection, id, to.Singular, show); err != nil {
+			return err
+		}
+		source, err := fetchDocument(cmd.Context(), c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
@@ -368,7 +372,7 @@ func newDocumentConvertCmd(c *client.Client, doc *document) *cobra.Command {
 			return closedSourceRefusal(cmd, doc, to, source)
 		}
 		if noInput {
-			header, err := noInputHeader(cmd.Context(), c, source, time.Now().Format(time.DateOnly))
+			header, err := noInputHeader(cmd.Context(), c, b, source, time.Now().Format(time.DateOnly))
 			if err != nil {
 				return err
 			}
@@ -388,10 +392,10 @@ func newDocumentConvertCmd(c *client.Client, doc *document) *cobra.Command {
 			ops = append(ops, postOp(to, id, 1))
 			done = "added and posted"
 		}
-		if err := sendCreate(cmd.Context(), c, to, id, ops); err != nil {
+		if err := sendCreate(cmd.Context(), c, b, to, id, ops); err != nil {
 			return prefixID(&doc.resource, source.id(), explain(err, to.Singular+" "+id, checkThenResend(show, id)))
 		}
-		rec, err := readBack(cmd, c, to, id, done)
+		rec, err := readBack(cmd, c, b, to, id, done)
 		if err != nil {
 			return err
 		}
@@ -436,8 +440,8 @@ func dueDateFor(date, terms string) string {
 // the app's Copy to bill starts it (lib/bill-values.ts billValuesFromOrder):
 // dated today, with the vendor's terms and the due date they give. A vendor
 // with no terms gives a bill due on its date.
-func noInputHeader(ctx context.Context, c *client.Client, source record, today string) (map[string]any, error) {
-	vendor, err := fetchRecord(ctx, c, findResource("vendors"), source.cell("vendor"))
+func noInputHeader(ctx context.Context, c *client.Client, b book, source record, today string) (map[string]any, error) {
+	vendor, err := fetchRecord(ctx, c, b, findResource("vendors"), source.cell("vendor"))
 	if err != nil {
 		return nil, err
 	}

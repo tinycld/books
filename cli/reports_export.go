@@ -180,6 +180,10 @@ func newReportExportCmd(c *client.Client) *cobra.Command {
 		if hour12 && format == exportJSON {
 			return usagef("--hour12 is for csv, xlsx and pdf: a json export holds no formatted time")
 		}
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
 		raw, err := findReport(cmd.Context(), c, args[0])
 		if err != nil {
 			return err
@@ -190,7 +194,7 @@ func newReportExportCmd(c *client.Client) *cobra.Command {
 		}
 		size, err := writeFileWhole(file, func(w io.Writer) error {
 			if format == exportJSON {
-				res, err := runWholeReport(cmd.Context(), c, req, "")
+				res, err := runWholeReport(cmd.Context(), c, b, req, "")
 				if err != nil {
 					return err
 				}
@@ -203,7 +207,7 @@ func newReportExportCmd(c *client.Client) *cobra.Command {
 			if hour12 {
 				body["hour12"] = true
 			}
-			stream, _, err := c.PostStream(cmd.Context(), reportExportPath, body)
+			stream, _, err := postStreamIn(cmd.Context(), c, b, reportExportPath, body)
 			if err != nil {
 				return err
 			}

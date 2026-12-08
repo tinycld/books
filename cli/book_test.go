@@ -8,7 +8,8 @@ import (
 )
 
 var (
-	mainBook   = book{ID: "bookmain0000001", Slug: "main", Name: "Main"}
+	// mainBook is the fake's own book (newFakeBooks).
+	mainBook   = book{ID: fakeBookID, Slug: "main", Name: "Main"}
 	secondBook = book{ID: "booksecond00001", Slug: "second", Name: "Second"}
 )
 
@@ -27,8 +28,8 @@ func TestChooseBook(t *testing.T) {
 		{"the only book", []book{mainBook}, "", "", "main", 0, ""},
 		{"two books and no choice", two, "", "", "", exitcode.Usage, "--book"},
 		{"an unknown flag", two, "nope", "", "", exitcode.NotFound, "tinycld books list"},
-		{"a stale default", two, "", "gone", "", exitcode.NotFound, "tinycld books use"},
-		{"a stale default with one book", []book{mainBook}, "", "gone", "", exitcode.NotFound, "tinycld books use"},
+		{"a stale default", two, "", "gone", "", exitcode.NotFound, "tinycld books list"},
+		{"a stale default with one book", []book{mainBook}, "", "gone", "", exitcode.NotFound, "tinycld books list"},
 		{"no book at all", nil, "", "", "", exitcode.NotFound, "cannot open any book"},
 	}
 	for _, tc := range cases {

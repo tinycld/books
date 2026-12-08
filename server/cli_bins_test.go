@@ -72,7 +72,7 @@ func cliBinStockOf(t testing.TB, env *cliBankEnv, product string) map[string]flo
 	if c.Resource != "inventory" || c.View != "bin-stock" || !strings.Contains(c.Filter, "prodwidget00001") {
 		t.Fatalf("the case %q is not `inventory bin-stock --product prodwidget00001`: %+v", c.Name, c)
 	}
-	filter := strings.ReplaceAll(c.Filter, "prodwidget00001", product)
+	filter := strings.ReplaceAll(c.filterIn(defaultBookID(t, env.app)), "prodwidget00001", product)
 	got := map[string]float64{}
 	for _, row := range env.list(t, binStockCollection, filter, c.Sort).items(t) {
 		if row["product"] != product {
