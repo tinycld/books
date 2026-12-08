@@ -10,6 +10,10 @@ interface BookState {
     // False until the persisted last books are read from storage. A choice made before then
     // sees no last book, picks the oldest, and switches book once storage arrives.
     hasHydrated: boolean
+    // Set by a search hit that opens in a book other than the one on screen, so the book it
+    // enters says which book it is (useEnterBook). Entering a book clears it.
+    openedFromSearch: boolean
+    markOpenedFromSearch: () => void
     enter: (userId: string, book: { id: string; slug: string }) => void
 }
 
@@ -19,9 +23,12 @@ export const useBookStore = create<BookState>()(
             lastSlugByUser: {},
             current: null,
             hasHydrated: false,
+            openedFromSearch: false,
+            markOpenedFromSearch: () => set({ openedFromSearch: true }),
             enter: (userId, book) =>
                 set(state => ({
                     current: { id: book.id, slug: book.slug },
+                    openedFromSearch: false,
                     lastSlugByUser: { ...state.lastSlugByUser, [userId]: book.slug },
                 })),
         }),

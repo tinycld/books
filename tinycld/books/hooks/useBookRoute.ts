@@ -1,8 +1,10 @@
 import { useAuth } from '@tinycld/core/lib/auth'
+import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import { useUrl } from '@tinycld/core/lib/use-url'
 import { useIsFocused } from 'expo-router'
 import { useEffect } from 'react'
 import { type BookRouteState, landingState, resolveBookRoute } from '../lib/book-route-state'
+import { crossBookNotice } from '../lib/search-target'
 import { useBookStore } from '../stores/book-store'
 import { resetBookScopedStores } from '../stores/reset-book-stores'
 import type { CurrentBook } from './useBook'
@@ -45,13 +47,25 @@ export function useEnterBook(book: CurrentBook | null) {
     const currentId = useBookStore(s => s.current?.id)
     const bookId = book?.id
     const bookSlug = book?.slug
+    const bookName = book?.name
     useEffect(() => {
-        if (!isFocused || !bookId || !bookSlug) return
-        const previousId = useBookStore.getState().current?.id
-        if (previousId === bookId) return
+        if (!isFocused || !bookId || !bookSlug || bookName === undefined) return
+        const { current, openedFromSearch } = useBookStore.getState()
+        const previousId = current?.id ?? null
+        // A hit opened from outside Books may land in the book already entered; entering it
+        // again clears the search flag, so a later switch does not show a stale notice.
+        if (previousId === bookId && !openedFromSearch) return
+        const notice = crossBookNotice({
+            openedFromSearch,
+            previousId,
+            book: { id: bookId, name: bookName },
+        })
+        if (notice) {
+            useToastStore.getState().addToast({ title: notice, variant: 'info', duration: 3000 })
+        }
         // A switch, not the first entry: the stores still hold the left book's record ids.
-        if (previousId) resetBookScopedStores()
+        if (previousId && previousId !== bookId) resetBookScopedStores()
         useBookStore.getState().enter(user.id, { id: bookId, slug: bookSlug })
-    }, [isFocused, bookId, bookSlug, user.id])
+    }, [isFocused, bookId, bookSlug, bookName, user.id])
     return bookId !== undefined && currentId === bookId
 }

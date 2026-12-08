@@ -1,5 +1,6 @@
 import { recordIdForKey } from '../stores/route-key-store'
-import { bookRelativePath } from './book-routes'
+import { bookRelativePath, bookSlugFromPathname } from './book-routes'
+
 // Where a federated search hit opens. The server (server/search.go) prefixes
 // each row id with its kind; the screens below are the account register, the
 // journal entry screen, the transfer screen, the customer screen, the vendor
@@ -9,10 +10,15 @@ import { bookRelativePath } from './book-routes'
 // bill, expense and vendor credit screens (drafts included), the payment screen (drafts
 // included), the bill payment read view, the vendor refund screen (drafts included), the
 // write-off page, the deposit screen (drafts included), and the inventory adjustment
-// screen (drafts included).
-export interface SearchTarget {
+// screen (drafts included). The server also puts the hit's book slug in `fields.book`, and
+// the hit opens in that book (Q62).
+export interface RecordTarget {
     path: string
     id: string
+}
+
+export interface SearchTarget extends RecordTarget {
+    slug: string
 }
 
 // A Map, so a kind that names an inherited object member (`constructor`,
@@ -41,11 +47,42 @@ const PATHS = new Map([
     ['inventory_adjustment', 'inventory-adjustments/[id]'],
 ])
 
-export function searchTarget(rowId: string): SearchTarget | null {
+// The book-relative screen of a hit, for a hit with no book to open it in.
+export function recordTarget(rowId: string): RecordTarget | null {
     const [kind, id] = rowId.split(':')
     const path = PATHS.get(kind)
     if (!path || !id) return null
     return { path, id }
+}
+
+// `currentSlug` is the book of the screen on top, the fallback for a hit with no book field.
+export function searchTarget(
+    row: { id: string; fields?: Record<string, string | number | boolean> },
+    currentSlug: string | null
+): SearchTarget | null {
+    const record = recordTarget(row.id)
+    const book = row.fields?.book
+    const slug = typeof book === 'string' && book !== '' ? book : currentSlug
+    if (!record || !slug) return null
+    return { slug, ...record }
+}
+
+// The notice a book entered from a search hit shows, when the hit took the person out of
+// the book they were in: the palette lists hits of every book they can read.
+export function crossBookNotice(input: {
+    openedFromSearch: boolean
+    previousId: string | null
+    book: { id: string; name: string }
+}): string | null {
+    const { openedFromSearch, previousId, book } = input
+    if (!openedFromSearch || !previousId || previousId === book.id) return null
+    return `Opened in ${book.name}`
+}
+
+// Both read-view checks below compare the URL's screen, so they hold only in the book the
+// URL shows: a record of another book is never on screen here.
+function isInShownBook(target: SearchTarget, pathname: string): boolean {
+    return bookSlugFromPathname(pathname) === target.slug
 }
 
 // The routes that only show a record: a bill payment and a write-off have no draft, so
@@ -66,7 +103,7 @@ export function isReadOnlyRoute(routeName: string): boolean {
  * holds no input to lose, so the stack never holds two copies of one read view (lesson 15).
  */
 export function opensOverSameReadView(target: SearchTarget, pathname: string): boolean {
-    if (!READ_ONLY_PATHS.has(target.path)) return false
+    if (!READ_ONLY_PATHS.has(target.path) || !isInShownBook(target, pathname)) return false
     const prefix = `/${target.path.replace('[id]', '')}`
     const shown = bookRelativePath(pathname)
     if (!shown.startsWith(prefix)) return false
@@ -80,6 +117,7 @@ export function opensOverSameReadView(target: SearchTarget, pathname: string): b
  * finds the screen with the same params and opens no second copy of it; else the target's id.
  */
 export function shownKeyFor(target: SearchTarget, pathname: string): string {
+    if (!isInShownBook(target, pathname)) return target.id
     const base = target.path.replace('/[id]', '')
     const segment = new RegExp(`^/${base}/([^/]+)/?$`).exec(bookRelativePath(pathname))?.[1]
     if (!segment) return target.id
