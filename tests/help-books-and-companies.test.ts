@@ -47,6 +47,16 @@ describe('help/books-and-companies.md', () => {
     it('links the command-line help', () => {
         expect(sectionOf(body, 'From the command line')).toContain('help://books:command-line')
     })
+    it('names the copied records that block a delete', () => {
+        const text = sectionOf(body, 'Rename, archive or delete a book')
+        for (const word of ['products', 'tax rates', 'tax agencies', 'bins', 'attachments']) {
+            expect(text).toContain(word)
+        }
+    })
+    it('keeps the archive facts in one section', () => {
+        expect(sectionOf(body, 'Archived books')).toContain('Access and the member roles')
+        expect(body.match(/keeps Access/g)).toBeNull()
+    })
     it('says customers and vendors are never copied', () => {
         expect(body).toContain('Customers and vendors are never copied.')
     })

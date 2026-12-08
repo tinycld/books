@@ -9,7 +9,7 @@ Each book is a separate set of accounts, customers, vendors, products and docume
 
 ## Switch between books
 
-If you can open more than one book, the book name shows at the top of the Books sidebar. To switch, choose it and then choose another book in Switch book. Books opens the Dashboard of that book. The web address shows the short name of the book (the slug). Archived books are in the Archived group. You can read them, but you cannot change them.
+If you can open more than one book, the book name shows at the top of the Books sidebar. To switch, choose it and then choose another book in Switch book. Books opens the Dashboard of that book. The web address shows the short name of the book (the slug). Archived books are in the Archived group (see Archived books).
 
 ## Create a book
 
@@ -26,13 +26,13 @@ Only a Books admin can create a book.
 
 Open the book, then Settings, then Access. Each person shows a level and where the level comes from, for example Organization role, Books admin, Role in this book or Book default. To give a person a role in this book only, choose it in Role in this book. Book default gives them the default access of the book.
 
-An admin of a book can change the roles in that book. A Books admin can change every book. In an archived book, a book admin keeps Access and the member roles, and the organization-wide level is off.
+An admin of a book can change the roles in that book. A Books admin can change every book. See Archived books for what an archived book keeps.
 
 ## Rename, archive or delete a book
 
-In Settings, then Books, choose the action on the row of the book: Rename, Archive or Unarchive, Delete, or Members. Only a Books admin sees these actions. A book admin who is not a Books admin sets member roles in the Access section of the book. To delete a book, type its name to confirm. You can delete only a book that has no records, and never the last book. Records are transactions, documents, bank rows, customers, vendors, products and tax rates. The chart of accounts and the book's settings are not records. A book that is set up and has no records deletes with its chart and settings.
+In Settings, then Books, choose the action on the row of the book: Rename, Archive or Unarchive, Delete, or Members. Only a Books admin sees these actions. A book admin who is not a Books admin sets member roles in the Access section of the book. To delete a book, type its name to confirm. You can delete only a book that has no records, and never the last book. A record is any row in the book except the chart of accounts and the book's settings. For example, transactions, documents, customers, vendors, products, tax rates, tax agencies, bins and attachments are records. A book that is set up and has no records deletes with its chart and settings.
 
-A copied book has copied products and tax rates. These count as records. Delete them first, then delete the book.
+A copied book has copied records. Products, tax rates and their tax agencies count. Delete them first, then delete the book.
 
 ## Archived books
 
@@ -42,11 +42,11 @@ A Books admin still sees Settings, then Books, in an archived book. A book admin
 
 ## Delete the book you are in
 
-You can delete the book that is on screen. When the delete is done, Books opens another book. If the book still has records, Books refuses and the dialog says why.
+You can delete the book that is on screen. When you delete it from its own Settings, Books opens another book. If you delete it from the app Settings, you stay where you are. If the book still has records, Books refuses and the dialog says why.
 
 ## Books in Settings
 
-The Company, Accounting, Sales, Purchases, Numbering and 1099s settings belong to one book. The logo is also per book. In the Books group of the app Settings, a Book list shows when you can read two or more books. It marks archived books. Choose the book there first. This does not change the book that Books shows. See [Settings](help://books:settings).
+The Company, Accounting, Sales, Purchases, Numbering and 1099s settings belong to one book. The logo is also per book. In the Books group of the app Settings, a Book picker shows when you can read two or more books. It marks archived books. Choose the book there first. This does not change the book that Books shows. See [Settings](help://books:settings).
 
 ## Search across books
 
