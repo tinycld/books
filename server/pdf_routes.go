@@ -10,6 +10,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/dbx"
 
+	"tinycld.org/core/branding"
 	"tinycld.org/core/docfonts"
 	"tinycld.org/core/pdfrender"
 	"tinycld.org/core/reports"
@@ -181,8 +182,10 @@ func servePublicInvoicePDF(re *core.RequestEvent) error {
 	return writePDF(re, documentKinds["invoice"], record)
 }
 
-// servePublicEstimateLogo serves the logo of the estimate's book (else the
-// organization's) to the holder of its customer link.
+// servePublicEstimateLogo serves the logo of the estimate's book to the holder
+// of its customer link. Every estimate with a token has a customer page (the
+// books_estimate_public view has no filter), so publicEstimateOf finds the
+// same estimates the page shows.
 func servePublicEstimateLogo(re *core.RequestEvent) error {
 	record, err := publicEstimateOf(re)
 	if err != nil {
@@ -191,28 +194,56 @@ func servePublicEstimateLogo(re *core.RequestEvent) error {
 	return writeBookLogo(re, record.GetString(bookField))
 }
 
-// servePublicInvoiceLogo is servePublicEstimateLogo for a posted invoice.
+// servePublicInvoiceLogo is servePublicEstimateLogo for an invoice. A void or
+// replaced invoice still has its customer page, so the logo route finds the
+// invoice through the page's own view, not publicInvoiceOf (posted only, the
+// PDF's rule).
 func servePublicInvoiceLogo(re *core.RequestEvent) error {
-	record, err := publicInvoiceOf(re)
+	record, err := publicInvoicePageOf(re)
 	if err != nil {
 		return err
 	}
 	return writeBookLogo(re, record.GetString(bookField))
 }
 
-// writeBookLogo sends the logo the book's documents print, or 404 when they
-// print none. The logo may change, so a browser keeps it only for a while,
+// publicInvoicePageOf is the invoice of a customer link whose page shows: a
+// row of the books_invoice_public view (posted or void). The view has no book
+// column, so the invoice is read by the row's id, which is the invoice's.
+func publicInvoicePageOf(re *core.RequestEvent) (*core.Record, error) {
+	token := re.Request.PathValue("token")
+	if !publicTokenPattern.MatchString(token) {
+		return nil, re.NotFoundError("Document not found.", nil)
+	}
+	row, err := re.App.FindFirstRecordByFilter(invoicePublicCollection, "token = {:token}",
+		dbx.Params{"token": token})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, re.NotFoundError("Document not found.", nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if subtle.ConstantTimeCompare([]byte(row.GetString("token")), []byte(token)) != 1 {
+		return nil, re.NotFoundError("Document not found.", nil)
+	}
+	return re.App.FindRecordById("books_invoices", row.Id)
+}
+
+// writeBookLogo sends the book's own logo, or 404 when the book has none. The
+// customer page then draws the organization logo with its crop, which the
+// page reads itself; the PDF rule (bookBrand, with the org fallback) is not
+// this route's. The logo may change, so a browser keeps it only for a while,
 // and only for the one customer who holds the link.
 func writeBookLogo(re *core.RequestEvent, bookID string) error {
-	brand, err := bookBrand(re.App, bookID)
+	settings, err := settingsRecord(re.App, bookID)
 	if err != nil {
 		return err
 	}
-	if brand.Logo == nil {
+	logo, mime := branding.ReadLogo(re.App, settings, "logo")
+	if logo == nil {
 		return re.NotFoundError("No logo.", nil)
 	}
 	re.Response.Header().Set("Cache-Control", "private, max-age=300")
-	return re.Blob(http.StatusOK, brand.LogoType, brand.Logo)
+	return re.Blob(http.StatusOK, mime, logo)
 }
 
 // statementAmountDueHeader carries a statement's amount due now, in cents: the

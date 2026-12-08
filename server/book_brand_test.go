@@ -236,7 +236,10 @@ func TestBookBrand_ThePublicLogoRouteServesTheEstimatesBookLogo(t *testing.T) {
 		"/api/books/public/estimates/"+tokenOf(t, env.app, estimateA)+"/logo")
 }
 
-func TestBookBrand_ThePublicInvoiceLogoRouteServesOnlyAPostedInvoice(t *testing.T) {
+// The route serves the invoices whose customer page shows (posted and void),
+// and only the book's own logo: with none it answers 404 even when the
+// organization has a logo, which the page then draws itself.
+func TestBookBrand_ThePublicInvoiceLogoRouteServesEveryInvoiceItsPageShows(t *testing.T) {
 	env, c, invoiceA, invoiceB := twoBookDS(t, "invoice", "posted")
 	draft := env.doc(t, "invoice", "draft", nil)
 	orgLogo := brandPNG(t, color.RGBA{200, 0, 0, 255})
@@ -244,11 +247,26 @@ func TestBookBrand_ThePublicInvoiceLogoRouteServesOnlyAPostedInvoice(t *testing.
 	setOrgLogo(t, env.app, orgLogo)
 	setBookLogo(t, env.app, c.book, bLogo)
 	client := newSRClient(t, env.app)
+	logoURL := func(invoiceID string) string {
+		return "/api/books/public/invoices/" + invoiceTokenOf(t, env.app, invoiceID) + "/logo"
+	}
 
-	requireLogo(t, "B's posted invoice", client, "/api/books/public/invoices/"+invoiceTokenOf(t, env.app, invoiceB)+"/logo", bLogo)
-	requireNoLogo(t, "a draft invoice", client, "/api/books/public/invoices/"+invoiceTokenOf(t, env.app, draft.Id)+"/logo")
-	requireLogo(t, "A's posted invoice, with no book logo", client,
-		"/api/books/public/invoices/"+invoiceTokenOf(t, env.app, invoiceA)+"/logo", orgLogo)
+	requireLogo(t, "B's posted invoice", client, logoURL(invoiceB), bLogo)
+	requireNoLogo(t, "a draft invoice", client, logoURL(draft.Id))
+	requireNoLogo(t, "A's posted invoice, with no book logo but an org logo", client, logoURL(invoiceA))
+
+	if err := voidInvoiceAs(env.app, invoiceB, env.users.admin.Id); err != nil {
+		t.Fatalf("void B's invoice: %v", err)
+	}
+	requireLogo(t, "B's void invoice", client, logoURL(invoiceB), bLogo)
+}
+
+func TestBookBrand_ThePublicEstimateLogoRouteIgnoresTheOrgLogo(t *testing.T) {
+	env, _, estimateA, _ := twoBookDS(t, "estimate", statusPending)
+	setOrgLogo(t, env.app, brandPNG(t, color.RGBA{200, 0, 0, 255}))
+	client := newSRClient(t, env.app)
+	requireNoLogo(t, "a book with no logo, with an org logo", client,
+		"/api/books/public/estimates/"+tokenOf(t, env.app, estimateA)+"/logo")
 }
 
 func TestBookBrand_AStatementPreviewOfTwoBooksIsRefused(t *testing.T) {

@@ -311,8 +311,8 @@ test.describe('books-settings: Settings screens', () => {
             await expect(image).toHaveCount(0)
             await expect(fallback).toHaveText('PDFs and emails use the organization logo.')
             await removed
-            // With no book logo and no organization logo (the e2e deployment has none), the
-            // route answers 404 and the page draws no logo.
+            // With no book logo the route answers 404, and with no organization logo (the e2e
+            // deployment has none) the page draws no logo.
             await expectPublicEstimateLogo(page, browser, false)
         } finally {
             if (uploadAnswer) {

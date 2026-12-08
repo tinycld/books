@@ -5,8 +5,8 @@ const PUBLIC_LOGO_COLLECTIONS = { estimate: 'estimates', invoice: 'invoices' } a
 
 export type PublicPageKind = keyof typeof PUBLIC_LOGO_COLLECTIONS
 
-// The signed-out route of the logo the document's book prints: the book's own, else the
-// organization's; 404 when neither is set (server/pdf_routes.go writeBookLogo).
+// The signed-out route of the document's book's own logo; 404 when the book has none, and
+// the page then draws the organization logo (server/pdf_routes.go writeBookLogo).
 export function publicLogoPath(kind: PublicPageKind, token: string): string {
     return `/api/books/public/${PUBLIC_LOGO_COLLECTIONS[kind]}/${encodeURIComponent(token)}/logo`
 }
