@@ -1,3 +1,4 @@
+import { HelpIcon } from '@tinycld/core/components/help/HelpIcon'
 import { Dialog } from '@tinycld/core/ui/dialog'
 import {
     FormErrorSummary,
@@ -66,6 +67,9 @@ function NewBookForm({ onClose }: { onClose: () => void }) {
         <Dialog isOpen onClose={close} title="New book" testID="books-book-new-dialog">
             <Dialog.Body>
                 <View className="gap-2">
+                    <View className="flex-row justify-end">
+                        <HelpIcon topic="books:books-and-companies" />
+                    </View>
                     <FormErrorSummary
                         testID="books-book-new-errors"
                         errors={rootErrorOnly(errors)}

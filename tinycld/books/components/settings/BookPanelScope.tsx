@@ -1,3 +1,4 @@
+import { HelpIcon } from '@tinycld/core/components/help/HelpIcon'
 import { SelectInput } from '@tinycld/core/ui/form'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
@@ -11,14 +12,17 @@ type PanelScope = ReturnType<typeof useBookPanelScope>
 function BookPicker({ scope }: { scope: PanelScope }) {
     if (!scope.showsPicker) return null
     return (
-        <View className="bg-background px-4 pt-4">
-            <SelectInput
-                control={scope.control}
-                name="slug"
-                label="Book"
-                options={scope.options}
-                testID="books-settings-book-picker"
-            />
+        <View className="flex-row items-center gap-2 bg-background px-4 pt-4">
+            <View className="flex-1">
+                <SelectInput
+                    control={scope.control}
+                    name="slug"
+                    label="Book"
+                    options={scope.options}
+                    testID="books-settings-book-picker"
+                />
+            </View>
+            <HelpIcon topic="books:books-and-companies" />
         </View>
     )
 }

@@ -1,3 +1,4 @@
+import { HelpIcon } from '@tinycld/core/components/help/HelpIcon'
 import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { Text, View } from 'react-native'
@@ -59,11 +60,9 @@ function AdminOnlyNote({ isVisible }: { isVisible: boolean }) {
 function NewBookButton({ isVisible, onPress }: { isVisible: boolean; onPress: () => void }) {
     if (!isVisible) return null
     return (
-        <View className="flex-row justify-end">
-            <Button size="sm" testID="books-book-new" onPress={onPress}>
-                <ButtonText>New book</ButtonText>
-            </Button>
-        </View>
+        <Button size="sm" testID="books-book-new" onPress={onPress}>
+            <ButtonText>New book</ButtonText>
+        </Button>
     )
 }
 
@@ -83,7 +82,10 @@ function SectionBodyCard({
     return (
         <SectionCard>
             <View className="gap-2" testID="books-books">
-                <NewBookButton isVisible={section.canCreate} onPress={section.openNew} />
+                <View className="flex-row items-center justify-between">
+                    <HelpIcon topic="books:books-and-companies" />
+                    <NewBookButton isVisible={section.canCreate} onPress={section.openNew} />
+                </View>
                 <View>{rows}</View>
             </View>
             <NewBookDialog isVisible={section.dialog?.kind === 'new'} onClose={section.close} />

@@ -30,6 +30,8 @@ If you can open more than one book, choose the book in one of two ways:
 
 If you can open more than one book and you give no book, the command stops with exit 2 and sends nothing. If the book that you name does not exist, or you cannot open it, the command stops with exit 5 and changes nothing. A default book that you can no longer open also gives exit 5. The message tells you to run `tinycld books list`.
 
+For more about books, see [Books for more than one company](help://books:books-and-companies).
+
 A record of another book is not found (exit 5). To change it, name its book. `tinycld books reports list` and `tinycld books reports show` do not use a book. `tinycld books reports run` and `tinycld books reports export` run the report on one book.
 
 An archived book is read-only. You can list and show its records, and Books refuses each change.

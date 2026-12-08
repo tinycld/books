@@ -259,6 +259,14 @@ test('core Settings picks a book: archived label, and a pick shows that book', a
     }
 })
 
+test('the Books section links its help', async ({ page }) => {
+    await openBooks(page)
+    await openBooksSection(page)
+    // Scoped to the section: core Settings can show more than one help icon.
+    await shownTestId(page, 'books-books').getByRole('button', { name: 'Open help' }).click()
+    await expect(page.getByText('Books for more than one company', { exact: true })).toBeVisible()
+})
+
 // The seeded second book holds a customer, so the server refuses its delete.
 test('a book with records cannot be deleted; the dialog says why', async ({ page }) => {
     await openBooks(page)
