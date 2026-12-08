@@ -1,9 +1,6 @@
-import { useAuth } from '@tinycld/core/lib/auth'
 import type { ReactNode } from 'react'
 import { BookProvider, useOptionalBook } from '../../hooks/useBook'
-import { useReadableBooks } from '../../hooks/useReadableBooks'
-import { scopeBook } from '../../lib/book-routes'
-import { useBookStore } from '../../stores/book-store'
+import { useScopedBook } from '../../hooks/useScopedBook'
 
 type BookPick = 'current' | 'first'
 
@@ -37,11 +34,7 @@ function ResolvedBookScope({
     slug?: string | null
     children: ReactNode
 }) {
-    const { books } = useReadableBooks()
-    const { user } = useAuth()
-    const hasHydrated = useBookStore(s => s.hasHydrated)
-    const lastSlug = useBookStore(s => s.lastSlugByUser[user.id])
-    const book = hasHydrated ? scopeBook(books, { slug, lastSlug, pick }) : null
+    const { book } = useScopedBook({ slug, pick })
     if (!book) return null
     // Keyed by book so a switch (storage arriving, the URL's book changing) remounts the
     // children instead of leaving one book's form and query state under another book's id.

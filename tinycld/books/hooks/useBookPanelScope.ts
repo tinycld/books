@@ -1,8 +1,6 @@
-import { useAuth } from '@tinycld/core/lib/auth'
 import { useForm, useWatch } from '@tinycld/core/ui/form'
-import { scopeBook } from '../lib/book-routes'
-import { useBookStore } from '../stores/book-store'
-import { type ReadableBook, useReadableBooks } from './useReadableBooks'
+import type { ReadableBook } from './useReadableBooks'
+import { useScopedBook } from './useScopedBook'
 
 function bookLabel(book: ReadableBook) {
     return book.archived ? `${book.name} (archived)` : book.name
@@ -11,11 +9,7 @@ function bookLabel(book: ReadableBook) {
 // The book a Books panel in core Settings shows, and the picker that changes it. The pick is
 // local to the panel: it never moves the user's current book.
 export function useBookPanelScope() {
-    const { books } = useReadableBooks()
-    const { user } = useAuth()
-    const hasHydrated = useBookStore(s => s.hasHydrated)
-    const lastSlug = useBookStore(s => s.lastSlugByUser[user.id])
-    const current = hasHydrated ? scopeBook(books, { lastSlug, pick: 'current' }) : null
+    const { book: current, books } = useScopedBook({ pick: 'current' })
     // No zod schema, on purpose: nothing is submitted or validated. The select only chooses
     // which book the panel below shows. keepDirtyValues keeps a pick when the default arrives.
     const { control } = useForm<{ slug: string }>({

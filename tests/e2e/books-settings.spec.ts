@@ -23,7 +23,7 @@ import {
     setCollaboratorLevel,
     userIdOf,
 } from './books-access-helpers'
-import { pressBooksNav } from './books-nav-helpers'
+import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
 import { openNewInvoice, pickInvoiceCustomer, pickLineProduct } from './invoice-helpers'
 import { openOtherBooksPage } from './journal-entries-helpers'
 import { openOpeningBalances } from './opening-balances-helpers'
@@ -1137,12 +1137,12 @@ test.describe('books-settings: setup wizard flow', () => {
         await pressBooksNav(page, 'lists')
         await expect(page.getByTestId('books-setup-card')).toHaveCount(0)
 
-        // The wizard saved to the book of its URL: that book's Company settings hold the name.
+        // The wizard saved to the book of its URL: that book's Accounting settings hold the
+        // July start month, which only the wizard writes (the afterEach puts back January).
         await pressBooksNav(page, 'settings')
         await expect(id(page, 'books-settings')).toBeVisible()
-        await openRailSection(page, 'numbering')
-        await openRailSection(page, 'company')
-        await expect(id(page, 'books-settings-company-business-name')).toHaveValue(seededName)
+        await openRailSection(page, 'accounting')
+        await expect(id(page, 'books-settings-fiscal-month')).toContainText('July')
     })
 
     // Finishing saves fiscal start month July on the shared DB, and other specs read the fiscal
@@ -1154,17 +1154,22 @@ test.describe('books-settings: setup wizard flow', () => {
     })
 })
 
+// The Books settings screen or one of its sections, in the e2e book.
+const SETTINGS_URL = bookUrl('settings(/[a-z0-9-]+)?$')
+
 const MONTH_NAME =
     /January|February|March|April|May|June|July|August|September|October|November|December/
 
 // Puts the fiscal start month back to January through Settings, when the wizard saved another.
 async function restoreJanuaryFiscalStart(page: Page) {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await pressBooksNav(page, 'settings')
-    // The test can end on a Settings section, which the press then covers: until the
-    // pushed Settings screen is the only one shown, a rail click can land on the covered one.
-    await expect(page).toHaveURL(bookUrl('settings$'))
-    await expect(id(page, 'books-settings')).toHaveCount(1)
+    await waitForBooksLanding(page)
+    // On a Settings screen, a Settings press pushes a second one over it, and a rail click
+    // can land on the covered screen before it hides. Use the rail of the shown one instead.
+    if (!SETTINGS_URL.test(page.url())) {
+        await pressBooksNav(page, 'settings')
+        await expect(id(page, 'books-settings')).toBeVisible()
+    }
     await openRailSection(page, 'accounting')
     const month = id(page, 'books-settings-fiscal-month')
     await expect(month).toContainText(MONTH_NAME)
