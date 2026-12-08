@@ -70,7 +70,7 @@ For the full steps, see [1099 tracking](help://books:1099-tracking).
 
 ## Access levels
 
-To change who can use Books, open Settings and choose Access. Only a Books admin sees this section. Each person has one of four levels:
+To change who can use Books, open Settings and choose Access. Only an admin of the book sees this section. Each person has one of four levels:
 
 - None: Cannot open Books.
 - Read-only: Can see everything and change nothing.

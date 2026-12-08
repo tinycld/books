@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -6,6 +6,22 @@ const source = readFileSync(path.resolve(__dirname, '../help/books-and-companies
 const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(source)
 const frontmatter = match?.[1] ?? ''
 const body = match?.[2] ?? ''
+
+const helpDir = path.resolve(__dirname, '../help')
+const topics = readdirSync(helpDir).filter(name => name.endsWith('.md'))
+const topicIds = new Set(topics.map(name => name.replace(/\.md$/, '')))
+
+describe('help topics after books per company', () => {
+    it.each(topics)('%s has no stale hub text and links only to real topics', name => {
+        const text = readFileSync(path.join(helpDir, name), 'utf8')
+        expect(text).not.toContain('Show all reports')
+        expect(text).not.toContain('Showing reports from Books')
+        expect(text).not.toMatch(/(?<!not )in the Reports hub/)
+        for (const link of text.matchAll(/help:\/\/books:([a-z0-9-]+)/g)) {
+            expect(topicIds.has(link[1])).toBe(true)
+        }
+    })
+})
 
 describe('help/books-and-companies.md', () => {
     it('has a title and a summary in its frontmatter', () => {

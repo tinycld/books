@@ -32,9 +32,9 @@ An admin of a book can change the roles in that book. A Books admin can change e
 
 ## Rename, archive or delete a book
 
-In Settings, then Books, choose the action on the row of the book: Rename, Archive or Unarchive, Delete, or Members. An archived book is read-only until you unarchive it. Books admins see the Books section also inside an archived book.
+In Settings, then Books, choose the action on the row of the book: Rename, Archive or Unarchive, Delete, or Members. Only a Books admin sees these actions. A book admin who is not a Books admin sets member roles in the Access section of the book. An archived book is read-only until you unarchive it. Books admins see the Books section also inside an archived book.
 
-To delete a book, type its name to confirm. You can delete only a book that has no records.
+To delete a book, type its name to confirm. You can delete only a book that has no records, and never the last book.
 
 ## Settings that are per book
 
