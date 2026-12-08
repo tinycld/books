@@ -3,6 +3,7 @@ import {
     bookPath,
     bookRelativePath,
     bookSlugFromPathname,
+    defaultBook,
     landingSlug,
     legacyRedirect,
     legacyTargetHref,
@@ -89,8 +90,34 @@ describe('legacyRedirect', () => {
     })
 })
 
+const OLD = { slug: 'old', archived: true }
+const MAIN = { slug: 'main', archived: false }
+const SECOND = { slug: 'second', archived: false }
+const LATE = { slug: 'late', archived: true }
+
+describe('defaultBook', () => {
+    it('takes the oldest book that is not archived', () => {
+        expect(defaultBook([OLD, MAIN, SECOND])?.slug).toBe('main')
+        expect(defaultBook([OLD, LATE, SECOND])?.slug).toBe('second')
+    })
+    it('takes the oldest archived book only when every book is archived', () => {
+        expect(defaultBook([OLD, LATE])?.slug).toBe('old')
+    })
+    it('gives null with no book', () => {
+        expect(defaultBook([])).toBeNull()
+    })
+})
+
 describe('scopeBook', () => {
-    const books = [{ slug: 'main' }, { slug: 'second' }]
+    const books = [MAIN, SECOND]
+    it('passes over an archived oldest book', () => {
+        expect(scopeBook([OLD, MAIN], { pick: 'first' })?.slug).toBe('main')
+        expect(scopeBook([OLD, MAIN], { pick: 'current' })?.slug).toBe('main')
+    })
+    it('keeps an archived book that is named or was the last book', () => {
+        expect(scopeBook([OLD, MAIN], { slug: 'old', pick: 'current' })?.slug).toBe('old')
+        expect(scopeBook([OLD, MAIN], { lastSlug: 'old', pick: 'current' })?.slug).toBe('old')
+    })
     it('follows the given slug when it is readable', () => {
         expect(scopeBook(books, { slug: 'second', pick: 'current' })?.slug).toBe('second')
     })
@@ -111,7 +138,12 @@ describe('scopeBook', () => {
 })
 
 describe('landingSlug', () => {
-    const books = [{ slug: 'main' }, { slug: 'second' }]
+    const books = [MAIN, SECOND]
+    it('passes over an archived oldest book with no last book', () => {
+        expect(landingSlug([OLD, MAIN], undefined)).toBe('main')
+        expect(landingSlug([OLD, MAIN], 'gone')).toBe('main')
+        expect(landingSlug([OLD, LATE], undefined)).toBe('old')
+    })
     it('takes the last book when it is still readable', () => {
         expect(landingSlug(books, 'second')).toBe('second')
     })

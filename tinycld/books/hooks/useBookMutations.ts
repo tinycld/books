@@ -8,7 +8,7 @@ import { newRecordId } from 'pbtsdb/core'
 import type { FieldValues, UseFormSetError } from 'react-hook-form'
 import type { BookFormValues, RenameBookValues } from '../lib/book-forms'
 import { nextBookSort } from '../lib/book-forms'
-import { bookPath, bookSlugFromPathname } from '../lib/book-routes'
+import { bookPath, bookSlugFromPathname, defaultBook } from '../lib/book-routes'
 import { useBookStore } from '../stores/book-store'
 import { useSwitchBook } from './useBookSwitcher'
 import { useReadableBooks } from './useReadableBooks'
@@ -96,7 +96,7 @@ export function useDeleteBook(form: FormErrors<{ confirm: string }>) {
         },
         onSuccess: (_data, { id, slug }) => {
             if (slug !== urlSlug) return
-            const next = books.find(book => book.id !== id)
+            const next = defaultBook(books.filter(book => book.id !== id))
             if (next) switchBook(next.slug)
         },
         onError: error => {

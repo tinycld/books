@@ -68,20 +68,28 @@ export function legacyRedirect(href: string, landing: string): string | null {
     return legacyTargetHref(href, landing)
 }
 
+type PickableBook = { slug: string; archived: boolean }
+
+// The book to open when nothing names one. An archived book is read-only history, so it is
+// the choice only when every book is archived. Books arrive oldest first.
+export function defaultBook<B extends PickableBook>(books: readonly B[]): B | null {
+    return books.find(book => !book.archived) ?? books[0] ?? null
+}
+
 export function landingSlug(
-    books: readonly { slug: string }[],
+    books: readonly PickableBook[],
     lastSlug: string | undefined
 ): string | null {
     if (lastSlug && books.some(book => book.slug === lastSlug)) return lastSlug
-    return books[0]?.slug ?? null
+    return defaultBook(books)?.slug ?? null
 }
 
-// The book a screen outside the book routes works in. Books arrive oldest first.
-export function scopeBook<B extends { slug: string }>(
+// The book a screen outside the book routes works in.
+export function scopeBook<B extends PickableBook>(
     books: readonly B[],
     input: { slug?: string | null; lastSlug?: string; pick: 'current' | 'first' }
 ): B | null {
-    if (input.pick === 'first') return books[0] ?? null
+    if (input.pick === 'first') return defaultBook(books)
     const named = input.slug ? books.find(book => book.slug === input.slug) : undefined
     if (named) return named
     const landing = landingSlug(books, input.lastSlug)
