@@ -9,10 +9,9 @@ Books reports, such as the Trial Balance, open inside Books, so the Books sideba
 
 ## Open Books reports
 
-To open a Books report, choose Reports in the Books sidebar, then press the report. On a phone, swipe in from the left edge of the screen to open the Books menu, then choose Reports. The report opens inside Books. To search the reports, to make a new one or to share one, press All reports at the end of the list: Reports opens with only Books reports shown, under the line "Showing reports from Books". Press a report there to open it. To keep a report one press away, add it to your shortcuts; see [Sidebar and shortcuts](help://books:sidebar-shortcuts).
+To open a Books report, choose Reports in the Books sidebar, then press the report. On a phone, swipe in from the left edge of the screen to open the Books menu, then choose Reports. The report opens inside Books. To search the reports, to make a new one or to share one, press All reports at the end of the list: the Books reports screen opens. Press New report there to make a report, or press a report to open it. Books reports run inside the book you are in and live only in Books. The Reports hub of the app does not list them. Each book has its own saved reports; see [Books for more than one company](help://books:books-and-companies). To keep a report one press away, add it to your shortcuts; see [Sidebar and shortcuts](help://books:sidebar-shortcuts).
 
-To go back, press Reports at the top of the report: it returns to the screen that you opened the report from, for example the Dashboard. When you opened the report from a link, it shows the list of the Books reports. To see the reports of every package, press All reports in the Books sidebar, then press Show all reports beside "Showing reports from Books".
-
+To go back, press Reports at the top of the report: it returns to the screen that you opened the report from, for example the Dashboard. When you opened the report from a link, it shows the list of the Books reports.
 ## Read the Trial Balance
 
 The Trial Balance shows the balance of each account on one day. Its heading shows your business name (or your organization's name when the business name is empty), Trial Balance, and the day, for example "As of September 30, 2026". The accounts show in the order of the chart of accounts. The columns are Account, No., Debit and Credit.

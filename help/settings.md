@@ -5,6 +5,8 @@ tags: [settings, close date, override, sales, default message, purchases, purcha
 order: 20
 ---
 
+Each book has its own settings. See [Books for more than one company](help://books:books-and-companies). In the app Settings, a Book picker shows above a Books panel when you can read two or more books; choose the book there.
+
 Books settings open from two places, and both show the same sections: Settings in the Books sidebar, and, for an organization owner or admin, the Books group of the app's Settings. A Books admin who is not an organization owner or admin uses Settings in the Books sidebar.
 
 To close the books through a date, open Settings, choose Accounting, turn on Close the books and enter the date. People can no longer post entries dated on or before that date. If you move the date earlier or turn the switch off, Books asks you to confirm that closed periods will reopen.
@@ -17,7 +19,7 @@ Books also refuses the edit of a posted invoice or bill that would change cash-b
 
 ## Company details
 
-To change company details, open Settings and choose Company. Enter the legal business name, tax ID, address, phone, email and website, then press Save. Books uses one currency, US dollars. The logo and brand color are set in the organization settings. To see how documents print with these details, press Preview PDF. See [Printed documents](help://books:documents). If you only have read access, you see the details but cannot change them. To set up Books for the first time, see [Set up Books](help://books:setup-wizard).
+To change company details, open Settings and choose Company. Enter the legal business name, tax ID, address, phone, email and website, then press Save. Books uses one currency, US dollars. The brand color is set in the organization settings. The logo is set for each book: press Upload logo to add one, or Remove to go back to the organization logo. PDFs and customer pages use the logo of the book, or the organization logo when the book has none. To see how documents print with these details, press Preview PDF. See [Printed documents](help://books:documents). If you only have read access, you see the details but cannot change them. To set up Books for the first time, see [Set up Books](help://books:setup-wizard).
 
 ## Fiscal year
 
@@ -76,5 +78,11 @@ To change who can use Books, open Settings and choose Access. Only a Books admin
 - Admin: Everything a bookkeeper can do, plus settings, access, and close-date overrides.
 
 Organization owners and admins always have Admin access, and their rows are locked. You cannot change your own access. A Books admin who is not an organization owner or admin can only switch a bookkeeper to admin and back. To search, type a name or an email address.
+
+Each person's row shows where the level comes from: Organization role, Core access, Books admin, Role in this book or Book default. To set a role in this book only, choose it in Role in this book. Choose Book default to use the default access of the book. In an archived book, a book admin keeps Access and the member roles, and the organization-wide level is off there.
+
+## Books
+
+To make, rename, archive or delete a book, open Settings and choose Books. Press New book to create one. Each row has Rename, Archive or Unarchive, Delete and Members. To delete a book, it must have no records, and you type its name to confirm. An archived book is read-only. Books admins see this section also inside an archived book. See [Books for more than one company](help://books:books-and-companies).
 
 To work with accounts, see [Chart of Accounts](help://books:chart-of-accounts).

@@ -1496,7 +1496,9 @@ describe('help/navigating-books.md', () => {
         expect(navigatingSource).toContain('help://books:reports')
     })
 
-    it('says Reports opens with only Books reports shown', () => {
-        expect(navigatingSource).toContain('it opens Reports with only Books reports shown')
+    it('says All reports opens the Books reports screen with New report', () => {
+        expect(navigatingSource).toContain(
+            'it opens the Books reports screen, which has New report'
+        )
     })
 })

@@ -91,7 +91,7 @@ Making, sending and deleting statements needs Books write access (a bookkeeper o
 
 ## Reports
 
-The figures of each statement come from two Books reports, **Statement: Balance Forward** and **Statement: Open Items**, in the Reports hub. See [Reports](help://books:reports).
+The figures of each statement come from two Books reports, **Statement: Balance Forward** and **Statement: Open Items**, in the Books reports. See [Reports](help://books:reports).
 
 ## Keys
 

@@ -38,6 +38,10 @@ If you want to build your own chart, choose Start with an empty chart. Books sav
 
 When the book already has accounts and setup was not left half done, this part says that the book already has accounts and that Books will not add the starter chart. Choose Finish setup to save your business name and fiscal year. If the chart has no Retained earnings account, Books creates one when setup finishes.
 
+## One setup for each book
+
+Each book has its own setup. In the app Settings, choose the book in the Book picker, then run the setup of that book. When you make a book with Copy from and copy the chart of accounts, the new book already has accounts, so setup skips the starter chart. See [Books for more than one company](help://books:books-and-companies).
+
 ## If an account is refused
 
 If Books cannot create an account, it stops and names the account and the reason. If it could not save your business settings, it says so instead. Choose Try again. Books skips the accounts that already exist and continues. If you leave the page and come back after Books saved your business name, setup opens on the Starter chart part and picks up where it stopped. Start with an empty chart is not offered after a stop. Back is not offered once Books has created an account, so it keeps your earlier answers.
