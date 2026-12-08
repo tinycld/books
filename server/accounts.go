@@ -566,6 +566,12 @@ func checkSetDepositAccountChange(app core.App, stored, next *core.Record) error
 }
 
 func checkAccountDelete(app core.App, r *core.Record) error {
+	// A book's delete removes its whole chart, the retained-earnings account
+	// too. refuseNonEmptyBook has found no row that uses an account, in the
+	// same transaction, and the settings row that names one is gone first.
+	if isBookDrop(app, r) {
+		return nil
+	}
 	// The rule in validateAccount keeps this the only one.
 	if r.GetString("detail_type") == detailRetainedEarnings {
 		return refuse(msgNeedsRetainedEarnings)

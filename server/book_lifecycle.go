@@ -44,6 +44,10 @@ var bookStartRows = []string{
 	"books_settings", "books_doc_sequences", "books_sidebar_shortcuts", "books_close_overrides",
 }
 
+// bookChart holds the book's chart of accounts. A delete of an empty book
+// removes it after the start rows.
+const bookChart = "books_accounts"
+
 // registerBookLifecycle gives a new book its settings and number sequences
 // (and copies from another book on request), keeps a book's slug, and lets
 // only an empty book that is not the last one be deleted. Each runs in one
@@ -187,7 +191,10 @@ func startBook(tx core.App, book *core.Record) error {
 }
 
 // refuseNonEmptyBook refuses the delete of the last book, and of a book that
-// holds any row but the ones every book gets or a user keeps for themself.
+// holds any row but the ones every book gets or a user keeps for themself and
+// its chart of accounts. The chart does not count: setup always adds a
+// retained-earnings account, and each row that can use an account is in a
+// collection counted here, except the settings row, which goes with the book.
 func refuseNonEmptyBook(tx core.App, bookID string) error {
 	var books int
 	if err := tx.DB().NewQuery("SELECT count(*) FROM books_books").Row(&books); err != nil {
@@ -197,7 +204,7 @@ func refuseNonEmptyBook(tx core.App, bookID string) error {
 		return refuse(msgLastBook)
 	}
 	for _, table := range bookScopedCollections {
-		if slices.Contains(bookStartRows, table) {
+		if slices.Contains(bookStartRows, table) || table == bookChart {
 			continue
 		}
 		var hit int
@@ -214,8 +221,10 @@ func refuseNonEmptyBook(tx core.App, bookID string) error {
 	return nil
 }
 
-// dropBookRows deletes the book's start rows through the app, so the audit
-// log and realtime see them go. Its members go by the relation's cascade.
+// dropBookRows deletes the book's start rows, then its chart, through the
+// app, so the audit log and realtime see them go. The settings row goes
+// first because it names the sales deposit account. Its members go by the
+// relation's cascade.
 func dropBookRows(tx core.App, bookID string) error {
 	defer setTxMark(tx, markBookDrop, bookID)()
 	for _, table := range bookStartRows {
@@ -227,6 +236,34 @@ func dropBookRows(tx core.App, bookID string) error {
 			if err := tx.Delete(r); err != nil {
 				return fmt.Errorf("books: delete %s of the book: %w", table, err)
 			}
+		}
+	}
+	return dropBookChart(tx, bookID)
+}
+
+// dropBookChart deletes the book's accounts, each sub-account before its
+// parent, so no delete clears the parent of an account that is still there.
+func dropBookChart(tx core.App, bookID string) error {
+	rows, err := tx.FindAllRecords(bookChart, dbx.HashExp{bookField: bookID})
+	if err != nil {
+		return fmt.Errorf("books: read the accounts of the book: %w", err)
+	}
+	parents := make(map[string]string, len(rows))
+	for _, r := range rows {
+		parents[r.Id] = r.GetString("parent")
+	}
+	depth := map[string]int{}
+	for id := range parents {
+		// The guard on account saves keeps the tree free of cycles; the
+		// bound only keeps a bad row from looping here.
+		for p := parents[id]; p != "" && depth[id] < len(parents); p = parents[p] {
+			depth[id]++
+		}
+	}
+	slices.SortStableFunc(rows, func(a, b *core.Record) int { return depth[b.Id] - depth[a.Id] })
+	for _, r := range rows {
+		if err := tx.Delete(r); err != nil {
+			return fmt.Errorf("books: delete account %s of the book: %w", r.Id, err)
 		}
 	}
 	return nil

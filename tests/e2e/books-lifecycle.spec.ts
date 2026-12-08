@@ -23,59 +23,34 @@ import { switchToBook } from './two-books-helpers'
 // A book that a test creates changes what other specs see (the switcher, the core Settings
 // picker, search meta). These tests run in their own one-worker project after the `books`
 // project (playwright.config.ts). Books are named with runStamp(), so the slugs are unique,
-// and each test deletes the books it made. Delete takes only an empty book, so a test that
-// adds an account deletes it first.
+// and each test deletes the books it made. A book whose setup is done holds its chart and a
+// retained-earnings account, but no record, so it is empty and its delete takes the chart.
 
 const DESKTOP = { width: 1280, height: 800 }
 
 test.use({ viewport: DESKTOP })
 
-type MadeBook = { slug: string; name: string; account?: string }
+type MadeBook = { slug: string; name: string }
 
 async function openBooks(page: Page) {
     await login(page)
     await navigateToPackage(page, 'books')
 }
 
-function accountRow(page: Page, name: string) {
-    return page.locator('[data-testid^="account-row-"]:visible').filter({ hasText: name })
-}
-
-// In a book with no accounts: the chart's empty state carries the New account button.
-async function addFirstAccount(page: Page, name: string) {
-    await pressBooksNav(page, 'accounts')
-    await shownTestId(page, 'accounts-empty').getByRole('button', { name: 'New account' }).click()
-    const panel = page.getByTestId('account-panel')
-    await expect(panel).toBeVisible()
-    await page.getByLabel('Account name').fill(name)
-    await panel.getByTestId('account-type').click()
-    await page.getByRole('menuitem', { name: 'Expense', exact: true }).click()
-    await panel.getByTestId('account-detail-type').click()
-    await page.getByRole('menuitem', { name: 'Office and general', exact: true }).click()
-    await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(accountRow(page, name)).toBeVisible()
-}
-
-async function deleteAccount(page: Page, name: string) {
-    await pressBooksNav(page, 'accounts')
-    await accountRow(page, name).locator('[data-testid^="account-menu-"]').click()
-    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
-    await page.getByRole('button', { name: 'Delete', exact: true }).click()
-    await expect(accountRow(page, name)).toHaveCount(0)
-}
-
-// Deletes each book the test made, its account first, from the main book's settings. It
-// starts by opening Books, so it works from wherever a failed test stopped.
+// Deletes each book the test made from the main book's settings. It starts by opening
+// Books, so it works from wherever a failed test stopped.
 async function removeBooks(page: Page, books: readonly MadeBook[]) {
     await navigateToPackage(page, 'books')
     for (const book of books) {
-        if (book.account) {
-            await switchToBook(page, book.slug)
-            await deleteAccount(page, book.account)
-        }
         await switchToBook(page, BOOK_SLUG)
         await deleteBookThroughUi(page, book)
     }
+}
+
+// Finishes the setup of the book on screen from its last part.
+async function finishSetup(page: Page) {
+    await page.getByTestId('setup-continue').click()
+    await expect(page.getByTestId('books-setup-done')).toBeVisible()
 }
 
 // Walks the setup of the book on screen to its fourth part, without a save: the wizard
@@ -105,17 +80,16 @@ async function openCustomers(page: Page) {
     await expect(shownTestId(page, 'customers-title')).toHaveText('Customers')
 }
 
-test('a new book opens on its setup; a book copied from another skips the starter chart', async ({
+test('a new book opens on its setup, takes the starter chart, and deletes when set up', async ({
     page,
 }) => {
     const stamp = runStamp()
     const made: MadeBook[] = []
     await openBooks(page)
     try {
-        const account = `Lifecycle cost ${stamp}`
-        const blank: MadeBook = { name: `Lifecycle ${stamp}`, slug: '' }
-        blank.slug = await createBookThroughUi(page, { name: blank.name })
-        made.push(blank)
+        const book: MadeBook = { name: `Lifecycle ${stamp}`, slug: '' }
+        book.slug = await createBookThroughUi(page, { name: book.name })
+        made.push(book)
         // A new book starts on the first part of its setup, with no business name.
         await expect(page.getByTestId('books-setup-part-label')).toHaveText('Part 1 of 4')
         await expect(page.getByTestId('books-setup-business-name')).toHaveValue('')
@@ -123,25 +97,41 @@ test('a new book opens on its setup; a book copied from another skips the starte
         // The chart is empty, so the last part offers the starter chart.
         await expect(page.getByTestId('books-setup-chart-preview')).toBeVisible()
         await expect(page.getByTestId('books-setup-populated')).toHaveCount(0)
+        await finishSetup(page)
 
-        // One account of its own, so the copy below has a chart to bring.
-        await addFirstAccount(page, account)
-        blank.account = account
+        // The starter chart and the retained-earnings account are not records: the book is
+        // still empty, so it deletes.
+        await removeBooks(page, made.splice(0))
+    } finally {
+        await removeBooks(page, made)
+    }
+})
 
+test('a book copied from another skips the starter chart, and deletes when set up', async ({
+    page,
+}) => {
+    const stamp = runStamp()
+    const made: MadeBook[] = []
+    await openBooks(page)
+    try {
+        await openBooksSection(page)
+        const mainName = await shownTestId(page, `books-book-name-${BOOK_SLUG}`).innerText()
         const copy: MadeBook = { name: `Lifecycle copy ${stamp}`, slug: '' }
-        copy.slug = await createBookThroughUi(page, { name: copy.name, copyFrom: blank.name })
-        // The copy holds the copied account from its creation.
-        copy.account = account
+        copy.slug = await createBookThroughUi(page, { name: copy.name, copyFrom: mainName })
         made.push(copy)
         await walkSetupToLastPart(page, `Lifecycle Copy Co. ${stamp}`)
         // The copied chart replaces the starter chart part.
         await expect(page.getByTestId('books-setup-populated')).toBeVisible()
         await expect(page.getByTestId('books-setup-populated')).toContainText(
-            'This book already has 1 account.'
+            'This book already has'
         )
         await expect(page.getByTestId('books-setup-chart-preview')).toHaveCount(0)
+        await finishSetup(page)
+
+        // No record uses the copied chart, so the book is empty and deletes.
+        await removeBooks(page, made.splice(0))
     } finally {
-        await removeBooks(page, [...made].reverse())
+        await removeBooks(page, made)
     }
 })
 
