@@ -8,20 +8,15 @@ import { useBook } from './useBook'
 import { useReadableBooks } from './useReadableBooks'
 import { popToHeldBook } from './useStackScreens'
 
-export function useBookSwitcher() {
-    const { books } = useReadableBooks()
-    const current = useBook()
+// A move to another book's dashboard. It replaces the entry, so Back does not return into
+// the other book's screens (Q49). When Books' outer stack already holds that book (a
+// cross-book search hit pushed the current book over it), it pops back to it instead, so
+// the stack never holds two copies of one book. The phone drawer closes with it.
+export function useSwitchBook() {
     const orgHref = useOrgHref()
     const container = useNavigationContainerRef()
     const setDrawerOpen = useWorkspaceStore(state => state.setDrawerOpen)
-
-    // A switch opens the new book's dashboard and replaces the entry, so Back does not
-    // return into the other book's screens (Q49). When Books' outer stack already holds
-    // that book (a cross-book search hit pushed the current book over it), it pops back to
-    // it instead, so the stack never holds two copies of one book. The phone drawer
-    // closes with it.
-    const choose = (slug: string) => {
-        if (slug === current.slug) return
+    return (slug: string) => {
         setDrawerOpen(false)
         const root = container.isReady() ? container.getRootState() : undefined
         const plan = bookSwitchPlan(root, slug)
@@ -30,6 +25,17 @@ export function useBookSwitcher() {
             return
         }
         router.replace(orgHref(bookPath(slug, 'dashboard')))
+    }
+}
+
+export function useBookSwitcher() {
+    const { books } = useReadableBooks()
+    const current = useBook()
+    const switchBook = useSwitchBook()
+
+    const choose = (slug: string) => {
+        if (slug === current.slug) return
+        switchBook(slug)
     }
 
     return {

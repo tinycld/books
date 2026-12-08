@@ -333,15 +333,17 @@ export function registerCollections(
         collectionOptions: indexed,
     })
 
-    // Read only: the client files each new row under a book (useBookId). The server
-    // creates and changes books until a screen manages them.
+    // Written by the Books settings section (create, rename, archive, delete). The client
+    // files each new row of another collection under a book (useBookId). The server gives
+    // a new book its settings row and number sequences, and does the copy-from.
     const books_books = newCollection('books_books', {
         omitOnInsert: ['created', 'updated'] as const,
         ...onDemand,
         collectionOptions: indexed,
     })
 
-    // Read only, as books_books: the record history reads a membership by its audit
+    // A book's members, which the Books settings section opens per book (Members goes to
+    // that book's Access section). The record history reads a membership by its audit
     // record type.
     const books_book_members = newCollection('books_book_members', {
         omitOnInsert: ['created', 'updated'] as const,

@@ -14,6 +14,7 @@ export type SectionId =
     | 'numbering'
     | 'form-1099'
     | 'access'
+    | 'books'
 
 export type SettingsSection = { id: SectionId; label: string; adminOnly: boolean }
 
@@ -25,6 +26,9 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     { id: 'numbering', label: 'Numbering', adminOnly: false },
     { id: 'form-1099', label: '1099s', adminOnly: false },
     { id: 'access', label: 'Access', adminOnly: true },
+    // Listed for an admin of this book. The section spans books and gates itself, so a books
+    // admin in an archived book (capped at read-only there) still finds it in core Settings.
+    { id: 'books', label: 'Books', adminOnly: true },
 ]
 
 export function visibleSections(isAdmin: boolean): SettingsSection[] {
@@ -135,5 +139,6 @@ export function sectionSummary(
         return data.sequenceCount === 1 ? '1 document type' : `${data.sequenceCount} document types`
     }
     if (id === 'form-1099') return form1099Summary(data.settings, data.accounts1099)
+    if (id === 'books') return 'Your books'
     return 'Who can open Books'
 }

@@ -23,7 +23,9 @@ const isPerBook = (collection: string) => PER_BOOK.has(camel(collection))
 // Only files with a live query over a per-book collection belong here (books_books has no
 // book field, so useReadableBooks needs no entry; nor do the public token pages, whose
 // books_invoice_public and books_estimate_public views carry no book).
-const CROSS_BOOK_READS: Record<string, string> = {}
+const CROSS_BOOK_READS: Record<string, string> = {
+    'hooks/useBooksSection.ts': "the user's level in every book, to show the actions per book",
+}
 
 // Files whose useStore names its collection with an expression the scanner cannot read.
 // Each read of such a store must still filter by the book, unless `readsBook` is false.

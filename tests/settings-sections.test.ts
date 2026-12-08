@@ -51,7 +51,7 @@ describe('visibleSections', () => {
 })
 
 describe('SETTINGS_SECTIONS', () => {
-    it('puts Sales and Purchases between Accounting and Numbering, and 1099s between Numbering and Access', () => {
+    it('puts Sales and Purchases between Accounting and Numbering, 1099s between Numbering and Access, and Books last', () => {
         expect(SETTINGS_SECTIONS.map(s => s.id)).toEqual([
             'company',
             'accounting',
@@ -60,7 +60,14 @@ describe('SETTINGS_SECTIONS', () => {
             'numbering',
             'form-1099',
             'access',
+            'books',
         ])
+    })
+
+    it('summarises the Books section as your books', () => {
+        expect(sectionSummary('books', { settings: undefined, sequenceCount: 0 })).toBe(
+            'Your books'
+        )
     })
 
     it('labels the Purchases entry Purchases and does not limit it to admins', () => {

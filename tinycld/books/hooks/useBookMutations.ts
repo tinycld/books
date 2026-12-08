@@ -1,0 +1,94 @@
+import { handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
+import { useMutation } from '@tinycld/core/lib/mutations'
+import { useOrgHref } from '@tinycld/core/lib/org-routes'
+import { useStore } from '@tinycld/core/lib/pocketbase'
+import { useUrl } from '@tinycld/core/lib/use-url'
+import { router } from 'expo-router'
+import { newRecordId } from 'pbtsdb/core'
+import type { FieldValues, UseFormSetError } from 'react-hook-form'
+import type { BookFormValues, RenameBookValues } from '../lib/book-forms'
+import { nextBookSort } from '../lib/book-forms'
+import { bookPath, bookSlugFromPathname } from '../lib/book-routes'
+import { useSwitchBook } from './useBookSwitcher'
+import { useReadableBooks } from './useReadableBooks'
+
+type FormErrors<T extends FieldValues> = { setError: UseFormSetError<T>; getValues: () => T }
+
+// Each dialog draws the refusal in its own FormErrorSummary: a slug refusal lands on the
+// slug field, and a refusal with no field ("Only an empty book can be deleted.") on root.
+function formErrors<T extends FieldValues>(form: FormErrors<T>, operation: string) {
+    return handleMutationErrorsWithForm({
+        ...form,
+        operation,
+        collection: 'books_books',
+        rootMessage: true,
+    })
+}
+
+export function useCreateBook(form: FormErrors<BookFormValues>) {
+    const [booksCollection] = useStore('books_books')
+    const { books } = useReadableBooks()
+    const orgHref = useOrgHref()
+    return useMutation({
+        mutationFn: function* (values: BookFormValues) {
+            yield booksCollection.insert({
+                id: newRecordId(),
+                name: values.name,
+                slug: values.slug,
+                default_level: values.default_level,
+                archived: false,
+                sort: nextBookSort(books),
+                copy_from: values.copy_from,
+                copy_kinds: values.copy_kinds,
+            })
+        },
+        // A new book opens on its setup (Q56).
+        onSuccess: (_data, values) => router.replace(orgHref(bookPath(values.slug, 'setup'))),
+        onError: formErrors(form, 'books.create-book'),
+    })
+}
+
+export function useRenameBook(form: FormErrors<RenameBookValues>) {
+    const [booksCollection] = useStore('books_books')
+    return useMutation({
+        mutationFn: function* ({ id, name }: { id: string; name: string }) {
+            yield booksCollection.update(id, draft => {
+                draft.name = name
+            })
+        },
+        onError: formErrors(form, 'books.rename-book'),
+    })
+}
+
+export function useArchiveBook(form: FormErrors<Record<string, never>>) {
+    const [booksCollection] = useStore('books_books')
+    return useMutation({
+        mutationFn: function* ({ id, archived }: { id: string; archived: boolean }) {
+            yield booksCollection.update(id, draft => {
+                draft.archived = archived
+            })
+        },
+        onError: formErrors(form, 'books.archive-book'),
+    })
+}
+
+// Deleting the book the URL shows then moves to another book, so the person is never
+// left on a book that is gone. Off Books (core Settings) the URL names no book, and the
+// panel's book scope picks another book on its own.
+export function useDeleteBook(form: FormErrors<{ confirm: string }>) {
+    const [booksCollection] = useStore('books_books')
+    const { books } = useReadableBooks()
+    const urlSlug = bookSlugFromPathname(useUrl().pathname)
+    const switchBook = useSwitchBook()
+    return useMutation({
+        mutationFn: function* ({ id }: { id: string; slug: string }) {
+            yield booksCollection.delete(id)
+        },
+        onSuccess: (_data, { id, slug }) => {
+            if (slug !== urlSlug) return
+            const next = books.find(book => book.id !== id)
+            if (next) switchBook(next.slug)
+        },
+        onError: formErrors(form, 'books.delete-book'),
+    })
+}

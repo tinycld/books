@@ -25,6 +25,7 @@ const SECTION_SLUGS = [
     'numbering',
     'form-1099',
     'access',
+    'books',
 ]
 
 function shown(page: Page, testId: string) {

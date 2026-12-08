@@ -2,6 +2,7 @@ import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { log } from '@tinycld/core/lib/logger'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
+import type { ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useBooksSettings } from '../../hooks/useBooksSettings'
@@ -140,12 +141,21 @@ export function SectionPanel({
  */
 export function SectionPanelScreen({ section }: { section: SectionId }) {
     return (
+        <PanelScroller>
+            <SectionPanel section={section} />
+        </PanelScroller>
+    )
+}
+
+// The scroller of a Books panel of core Settings.
+export function PanelScroller({ children }: { children: ReactNode }) {
+    return (
         <ScrollView
             testID="books-settings-panel"
             className="flex-1 bg-background"
             contentContainerClassName="gap-4 p-4"
         >
-            <SectionPanel section={section} />
+            {children}
         </ScrollView>
     )
 }

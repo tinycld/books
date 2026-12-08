@@ -750,6 +750,7 @@ test.describe('books-settings: Settings screens', () => {
             'numbering',
             'form-1099',
             'access',
+            'books',
         ].map(section => `books-settings-section-${section}`)
         await expect.poll(sectionOrder).toEqual(order)
         const historyLength = () => page.evaluate(() => window.history.length)

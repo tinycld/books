@@ -3,6 +3,7 @@ import type { SectionId } from '../../lib/settings-sections'
 import type { BooksSettings } from '../../types'
 import { AccessSection } from './AccessSection'
 import { AccountingSection } from './AccountingSection'
+import { BooksSection } from './BooksSection'
 import { CompanySection } from './CompanySection'
 import { Form1099Section } from './Form1099Section'
 import { NumberingSection } from './NumberingSection'
@@ -28,6 +29,8 @@ const BODIES: Partial<Record<SectionId, ComponentType<BodyProps>>> = {
     numbering: NumberingSection,
     'form-1099': Form1099Section,
     access: AccessSection,
+    // Spans books and gates itself, so it takes neither this book's settings nor its level.
+    books: BooksSection,
 }
 
 export function SectionBody({ section, settings, isAdmin }: SectionBodyProps) {
