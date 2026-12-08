@@ -148,9 +148,16 @@ func TestCLIBanking_ATokenExcludesAndRestores(t *testing.T) {
 // connection as form fields, and the file part named "file".
 func (env *cliBankEnv) upload(t testing.TB, auth, id, connection, name, content string) apiAnswer {
 	t.Helper()
+	return postBankFile(t, env.mux, auth, [][2]string{{"connection", connection}, {"id", id}}, name, content)
+}
+
+// postBankFile sends a multipart create of a bank file: the form fields in
+// order, then the file part named "file".
+func postBankFile(t testing.TB, mux http.Handler, auth string, fields [][2]string, name, content string) apiAnswer {
+	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
-	for _, field := range [][2]string{{"connection", connection}, {"id", id}} {
+	for _, field := range fields {
 		if err := form.WriteField(field[0], field[1]); err != nil {
 			t.Fatal(err)
 		}
@@ -169,7 +176,7 @@ func (env *cliBankEnv) upload(t testing.TB, auth, id, connection, name, content 
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	req.Header.Set("Authorization", auth)
 	rec := httptest.NewRecorder()
-	env.mux.ServeHTTP(rec, req)
+	mux.ServeHTTP(rec, req)
 	return apiAnswer{status: rec.Code, body: rec.Body.String()}
 }
 

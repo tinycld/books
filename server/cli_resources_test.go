@@ -314,17 +314,11 @@ func listFilterCaseNamed(t testing.TB, name string) listFilterCase {
 	return listFilterCase{}
 }
 
-// The server accepts the filter and sort of every list in the fixture, for a
-// bookkeeper's token: each field named is one the caller may filter and sort on,
-// and the server parses the quoting of client.Filter. That a quote or a wildcard
-// stays text is proved on records, in TestCLIResources_AccountRoundTrip and
-// TestCLIResources_SearchWildcardsAreText.
-func TestCLIResources_ServerAcceptsEveryListQuery(t *testing.T) {
-	app := newGuardedApp(t)
-	users := newLevelUsers(t, app)
-	token := tokenFor(t, users.bookkeeper)
-	// A list is named by its resource or transaction type, and a view by its
-	// type and command word.
+// cliListCollections maps each list of the CLI to the collection it reads. A
+// list is named by its resource or transaction type, and a view by its type
+// and command word.
+func cliListCollections(t testing.TB) map[string]string {
+	t.Helper()
 	collectionOf := map[string]string{}
 	for _, res := range loadCLIResources(t) {
 		collectionOf[res.Name] = res.Collection
@@ -349,6 +343,19 @@ func TestCLIResources_ServerAcceptsEveryListQuery(t *testing.T) {
 	collectionOf["inventory bin-stock"] = "books_bin_stock"
 	// And `bin-transfers list` (cli/inventory.go).
 	collectionOf["bin-transfers"] = "books_bin_transfers"
+	return collectionOf
+}
+
+// The server accepts the filter and sort of every list in the fixture, for a
+// bookkeeper's token: each field named is one the caller may filter and sort on,
+// and the server parses the quoting of client.Filter. That a quote or a wildcard
+// stays text is proved on records, in TestCLIResources_AccountRoundTrip and
+// TestCLIResources_SearchWildcardsAreText.
+func TestCLIResources_ServerAcceptsEveryListQuery(t *testing.T) {
+	app := newGuardedApp(t)
+	users := newLevelUsers(t, app)
+	token := tokenFor(t, users.bookkeeper)
+	collectionOf := cliListCollections(t)
 	book := defaultBookID(t, app)
 	calls := []apiReq{}
 	for _, c := range loadListFilterCases(t) {
