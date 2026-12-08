@@ -28,7 +28,7 @@ If you can open more than one book, choose the book in one of two ways:
 
 `--book` has priority over the default. To see the books that you can open, run `tinycld books list`. It shows the slug of each book and marks the default book.
 
-If you can open more than one book and you give no book, the command stops with exit 2 and sends nothing. If the book that you name does not exist, or you cannot open it, the command stops with exit 5 and sends nothing. A default book that you can no longer open also gives exit 5. The message tells you to run `tinycld books list`.
+If you can open more than one book and you give no book, the command stops with exit 2 and sends nothing. If the book that you name does not exist, or you cannot open it, the command stops with exit 5 and changes nothing. A default book that you can no longer open also gives exit 5. The message tells you to run `tinycld books list`.
 
 A record of another book is not found (exit 5). To change it, name its book. `tinycld books reports list` and `tinycld books reports show` do not use a book. `tinycld books reports run` and `tinycld books reports export` run the report on one book.
 
