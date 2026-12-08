@@ -9,8 +9,9 @@ import {
 import { NewFab } from '../../components/NewFab'
 import { CustomizeShortcutsDialog } from '../../components/sidebar/CustomizeShortcutsDialog'
 import { BookProvider, type CurrentBook } from '../../hooks/useBook'
-import { useBookRoute, useEnterBook } from '../../hooks/useBookRoute'
-import { useLandOnHref } from '../../hooks/useStackScreens'
+import { useBookRoute, useDeletedBookTarget, useEnterBook } from '../../hooks/useBookRoute'
+import { useReleaseLeavingBook } from '../../hooks/useReleaseLeavingBook'
+import { useLandOnBook, useLandOnHref } from '../../hooks/useStackScreens'
 
 // The stack is keyed by book so a switch remounts it instead of keeping one book's
 // screens and their state under another book.
@@ -40,9 +41,14 @@ export default function BookLayout() {
     const isEntered = useEnterBook(book)
     const legacyHref = route.kind === 'legacy' ? route.href : null
     useLandOnHref(legacyHref)
+    useReleaseLeavingBook(bookSlug)
+    // A book deleted on this device goes to another book when its layout is shown.
+    const deletedTarget = useDeletedBookTarget(bookSlug, route)
+    useLandOnBook(deletedTarget)
     const stackBook = isEntered ? book : null
-    const isLoading = route.kind === 'loading' || (book !== null && !isEntered)
-    const isMissing = route.kind === 'missing'
+    const isMoving = deletedTarget !== null
+    const isLoading = route.kind === 'loading' || (book !== null && !isEntered) || isMoving
+    const isMissing = route.kind === 'missing' && !isMoving
     const isError = route.kind === 'error'
     const showsReadError = route.kind === 'ready' && route.readError === true && stackBook !== null
     return (

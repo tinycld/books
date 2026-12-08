@@ -20,9 +20,15 @@ interface BookState {
     markSearchTarget: (slug: string) => void
     // The book on screen while its delete is sent: its screens stay up through the delete
     // and the move to another book (lib/book-route-state.ts holdLeavingBook), so the person
-    // never sees the "cannot be opened" frame. Entering a book clears it.
+    // never sees the "cannot be opened" frame. Entering a book, or the leaving book's layout
+    // losing focus (hooks/useReleaseLeavingBook.ts), clears it.
     leavingSlug: string | null
     markLeaving: (slug: string | null) => void
+    // The books deleted on this device in this session. A layout of one of them, still on
+    // Books' outer stack or brought back by Back, goes to another book instead of showing
+    // the "cannot be opened" frame (lib/book-route-state.ts deletedBookTarget).
+    deletedSlugs: readonly string[]
+    markDeleted: (slug: string) => void
     enter: (userId: string, book: { id: string; slug: string }) => void
 }
 
@@ -36,6 +42,8 @@ export const useBookStore = create<BookState>()(
             markSearchTarget: slug => set({ searchTargetSlug: slug }),
             leavingSlug: null,
             markLeaving: slug => set({ leavingSlug: slug }),
+            deletedSlugs: [],
+            markDeleted: slug => set(state => ({ deletedSlugs: [...state.deletedSlugs, slug] })),
             enter: (userId, book) =>
                 set(state => ({
                     current: { id: book.id, slug: book.slug, userId },

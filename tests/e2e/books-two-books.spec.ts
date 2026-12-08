@@ -168,6 +168,12 @@ test.describe('two books', () => {
         await expect(page).toHaveURL(bookUrl('settings/access$'))
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
         await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
+
+        // Back from Access leaves Access and still holds one copy of each book.
+        await page.goBack()
+        await expect(page).not.toHaveURL(bookUrl('settings/access$'))
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
     })
 
     // Core Settings is another package tab. The Books stack stays mounted under it, so

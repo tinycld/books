@@ -3,7 +3,7 @@ import { useMutation } from '@tinycld/core/lib/mutations'
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useUrl } from '@tinycld/core/lib/use-url'
-import { router } from 'expo-router'
+import { router, useNavigation } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
 import type { FieldValues, UseFormSetError } from 'react-hook-form'
 import type { BookFormValues, RenameBookValues } from '../lib/book-forms'
@@ -75,19 +75,24 @@ export function useArchiveBook(form: FormErrors<Record<string, never>>) {
 
 // Deleting the book the URL shows then moves to another book, so the person is never
 // left on a book that is gone. Off Books (core Settings) the URL names no book, and the
-// panel's book scope picks another book on its own.
+// panel's book scope picks another book on its own. The move runs only while the dialog's
+// screen is still focused: a person who left Books while the delete was sent stays where
+// they went (N11). Either way the book is marked deleted, so a layout of it that Books'
+// stack still holds goes to another book when it is shown (deletedBookTarget).
 //
 // Not optimistic: most books hold records, so the server usually refuses, and a row that
 // left at once would take the book's screens, this dialog and its refusal with it. While
 // the delete of the URL's book is sent, the book layout keeps that book (markLeaving), so
 // the server's removal of the row does not show the "cannot be opened" frame before the
-// move; entering the next book clears the mark.
+// move; entering the next book, or the layout losing focus, clears the mark.
 export function useDeleteBook(form: FormErrors<{ confirm: string }>) {
     const [booksCollection] = useStore('books_books')
     const { books } = useReadableBooks()
     const urlSlug = bookSlugFromPathname(useUrl().pathname)
+    const navigation = useNavigation()
     const switchBook = useSwitchBook()
     const markLeaving = useBookStore(s => s.markLeaving)
+    const markDeleted = useBookStore(s => s.markDeleted)
     const onRefused = formErrors(form, 'books.delete-book')
     return useMutation({
         mutationFn: function* ({ id, slug }: { id: string; slug: string }) {
@@ -95,7 +100,8 @@ export function useDeleteBook(form: FormErrors<{ confirm: string }>) {
             yield booksCollection.delete(id, { optimistic: false })
         },
         onSuccess: (_data, { id, slug }) => {
-            if (slug !== urlSlug) return
+            markDeleted(slug)
+            if (slug !== urlSlug || !navigation.isFocused()) return
             const next = defaultBook(books.filter(book => book.id !== id))
             if (next) switchBook(next.slug)
         },

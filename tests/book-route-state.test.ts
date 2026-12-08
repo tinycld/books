@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+    deletedBookTarget,
     holdLeavingBook,
     landingState,
+    nextHeldBook,
     resolveBookRoute,
     scopedBookState,
 } from '~/tinycld/books/lib/book-route-state'
@@ -135,6 +137,50 @@ describe('holdLeavingBook', () => {
                 leavingSlug: 'main',
             })
         ).toEqual(ready)
+    })
+})
+
+describe('nextHeldBook', () => {
+    const settled = { slug: 'main', isSettled: true, leavingSlug: null }
+    it('takes the book a settled read lists', () => {
+        expect(nextHeldBook(undefined, { ...settled, found: MAIN })).toBe(MAIN)
+    })
+    it('keeps the held book while the read is not settled', () => {
+        const reload = { ...settled, isSettled: false, found: undefined }
+        expect(nextHeldBook(MAIN, reload)).toBe(MAIN)
+    })
+    it('drops the held book when a settled read no longer lists it', () => {
+        expect(nextHeldBook(MAIN, { ...settled, found: undefined })).toBeUndefined()
+        // Dropped, a later reload holds nothing: the deleted book does not come back.
+        const reload = { ...settled, isSettled: false, found: undefined }
+        expect(nextHeldBook(undefined, reload)).toBeUndefined()
+    })
+    it('keeps the held book while its delete is sent', () => {
+        const leaving = { ...settled, found: undefined, leavingSlug: 'main' }
+        expect(nextHeldBook(MAIN, leaving)).toBe(MAIN)
+        const other = { ...settled, found: undefined, leavingSlug: 'side' }
+        expect(nextHeldBook(MAIN, other)).toBeUndefined()
+    })
+})
+
+describe('deletedBookTarget', () => {
+    const missing = { kind: 'missing' } as const
+    const landing = { kind: 'ready', slug: 'side' } as const
+    it('sends a book deleted on this device to the landing book', () => {
+        expect(deletedBookTarget({ route: missing, isDeleted: true, landing })).toBe('side')
+    })
+    it('shows a missing book that was not deleted here', () => {
+        expect(deletedBookTarget({ route: missing, isDeleted: false, landing })).toBeNull()
+    })
+    it('waits for the landing book, and has none when no book is left', () => {
+        const loading = { kind: 'loading' } as const
+        expect(deletedBookTarget({ route: missing, isDeleted: true, landing: loading })).toBeNull()
+        const none = { kind: 'ready', slug: null } as const
+        expect(deletedBookTarget({ route: missing, isDeleted: true, landing: none })).toBeNull()
+    })
+    it('leaves a book that resolves alone', () => {
+        const ready = { kind: 'ready', book: MAIN } as const
+        expect(deletedBookTarget({ route: ready, isDeleted: true, landing })).toBeNull()
     })
 })
 

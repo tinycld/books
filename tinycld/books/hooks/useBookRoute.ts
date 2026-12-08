@@ -2,19 +2,20 @@ import { useAuth } from '@tinycld/core/lib/auth'
 import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import { useUrl } from '@tinycld/core/lib/use-url'
 import { useIsFocused } from 'expo-router'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import {
     type BookRouteState,
+    deletedBookTarget,
     findRouteBook,
     holdLeavingBook,
     landingState,
+    nextHeldBook,
     resolveBookRoute,
 } from '../lib/book-route-state'
 import { crossBookNotice } from '../lib/search-target'
 import { useBookStore } from '../stores/book-store'
 import { resetBookScopedStores } from '../stores/reset-book-stores'
 import type { CurrentBook } from './useBook'
-import { useLastDefined } from './useLastDefined'
 import { useReadableBooks } from './useReadableBooks'
 
 export type BookRoute = BookRouteState<CurrentBook>
@@ -34,15 +35,40 @@ export function useLandingSlug() {
     return landingState(useBooksRead())
 }
 
+// The URL's book as the reads last gave it (lib/book-route-state.ts nextHeldBook). The ref
+// is written only after a commit, so a render that React discards cannot change it.
+function useHeldBook(input: {
+    books: readonly CurrentBook[]
+    slug: string
+    isSettled: boolean
+    leavingSlug: string | null
+}) {
+    const { books, ...rest } = input
+    const held = useRef<CurrentBook | undefined>(undefined)
+    const found = rest.isSettled ? findRouteBook(books, rest.slug) : undefined
+    const book = nextHeldBook(held.current, { ...rest, found })
+    useLayoutEffect(() => {
+        held.current = book
+    })
+    return book
+}
+
 // What screens/[bookSlug] shows for the URL's first segment (lib/book-route-state.ts).
 export function useBookRoute(slug: string): BookRoute {
     const read = useBooksRead()
     const href = useUrl().href
     const leavingSlug = useBookStore(s => s.leavingSlug)
     const isSettled = read.isReady && !read.isError
-    const lastBook = useLastDefined(isSettled ? findRouteBook(read.books, slug) : undefined)
+    const lastBook = useHeldBook({ books: read.books, slug, isSettled, leavingSlug })
     const route = resolveBookRoute({ ...read, slug, href, heldBook: lastBook })
     return holdLeavingBook(route, { slug, lastBook, leavingSlug })
+}
+
+// The book a layout of a book deleted on this device moves to (deletedBookTarget), or null.
+export function useDeletedBookTarget(slug: string, route: BookRoute): string | null {
+    const isDeleted = useBookStore(s => s.deletedSlugs.includes(slug))
+    const landing = useLandingSlug()
+    return deletedBookTarget({ route, isDeleted, landing })
 }
 
 // Makes `book` the store's current book, for the code that has no React context (core's

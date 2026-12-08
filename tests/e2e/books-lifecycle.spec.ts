@@ -4,17 +4,19 @@ import { COMPANY_SETTINGS } from '../../tinycld/books/lib/books-settings-fixture
 import { SECOND_BOOK } from '../../tinycld/books/lib/second-book-fixture'
 import {
     archiveBook,
+    confirmBookDelete,
     createBookThroughUi,
     deleteBookThroughUi,
     openBooksSection,
+    startBookDelete,
     unarchiveBook,
 } from './book-dialog-helpers'
-import { BOOK_SLUG } from './book-path'
+import { BOOK_SLUG, bookUrl, SECOND_SLUG } from './book-path'
 import { accessRow, userIdOf } from './books-access-helpers'
 import { pressBooksNav } from './books-nav-helpers'
 import { shownTestId } from './shown-test-id'
 import { runStamp } from './superuser-seed'
-import { switchToBook } from './two-books-helpers'
+import { bookStacks, switchToBook } from './two-books-helpers'
 
 // A book's life as the seeded owner (a Books admin), on a desktop window: create, set up,
 // archive, unarchive, delete, and the core Settings book picker. The book screens and the
@@ -72,6 +74,24 @@ async function walkSetupToLastPart(page: Page, businessName: string) {
 
 function customersNewButton(page: Page) {
     return shownTestId(page, 'customer-new-header')
+}
+
+// Core Settings → Books: the panel that lists every book, outside Books.
+async function openCoreBooksPanel(page: Page) {
+    await page.getByTestId('nav-settings').click()
+    const index = page.getByTestId('settings-index')
+    await index.waitFor({ state: 'visible' })
+    await index.getByTestId('settings-org-books-books').click()
+    await expect(page).toHaveURL(/\/a\/settings\/books\/books$/)
+    await expect(shownTestId(page, 'books-settings-panel')).toBeVisible()
+}
+
+// Back in Books, the deleted book left no copy on Books' outer stack, and Books shows the
+// main book's dashboard (the oldest book, as the last book is gone).
+async function expectBooksLeftDeletedBook(page: Page, slug: string) {
+    await expect(page).toHaveURL(bookUrl('dashboard$'))
+    await expect(shownTestId(page, 'dashboard-screen')).toBeVisible()
+    await expect(bookStacks(page, slug)).toHaveCount(0)
 }
 
 async function openCustomers(page: Page) {
@@ -234,6 +254,137 @@ test('core Settings picks a book: archived label, and a pick shows that book', a
         await page.getByRole('menuitem', { name: `${book.name} (archived)`, exact: true }).click()
         await expect(picker).toContainText(`${book.name} (archived)`)
         await expect(businessName).toHaveCount(0)
+    } finally {
+        await removeBooks(page, made)
+    }
+})
+
+// The seeded second book holds a customer, so the server refuses its delete.
+test('a book with records cannot be deleted; the dialog says why', async ({ page }) => {
+    await openBooks(page)
+    await openBooksSection(page)
+    const dialog = await startBookDelete(page, { slug: SECOND_SLUG, name: SECOND_BOOK.name })
+    await dialog.getByTestId('books-book-delete-submit').click()
+    await expect(dialog.getByTestId('books-book-delete-errors')).toContainText(
+        'Only an empty book can be deleted.'
+    )
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(shownTestId(page, `books-book-row-${SECOND_SLUG}`)).toBeVisible()
+})
+
+test('deleting the book on screen moves to another book', async ({ page }) => {
+    const stamp = runStamp()
+    const made: MadeBook[] = []
+    await openBooks(page)
+    try {
+        const book: MadeBook = { name: `Delete ${stamp}`, slug: '' }
+        book.slug = await createBookThroughUi(page, { name: book.name })
+        made.push(book)
+
+        await deleteBookThroughUi(page, book)
+        made.splice(0)
+        await expectBooksLeftDeletedBook(page, book.slug)
+        await shownTestId(page, 'books-book-switcher').click()
+        await expect(
+            page.getByTestId(`books-book-switcher-item-${SECOND_SLUG}`).filter({ visible: true })
+        ).toBeVisible()
+        await expect(page.getByTestId(`books-book-switcher-item-${book.slug}`)).toHaveCount(0)
+        await page.keyboard.press('Escape')
+
+        // Back never shows a screen of the deleted book.
+        await page.goBack()
+        await expect(page).not.toHaveURL(new RegExp(`/a/books/${book.slug}(/|$)`))
+        await expect(bookStacks(page, book.slug)).toHaveCount(0)
+    } finally {
+        await removeBooks(page, made)
+    }
+})
+
+// D6 and N11: the person leaves Books while the delete of the book on screen is sent. The
+// delete still goes through, the person stays where they went, and Books holds no screen of
+// the deleted book when they come back. The pending dialog covers the rail, so the person
+// leaves with the browser's Back, to core Settings, which they opened before.
+test('leaving Books while a delete is in flight does not hold the deleted book', async ({
+    page,
+}) => {
+    const stamp = runStamp()
+    const made: MadeBook[] = []
+    await openBooks(page)
+    try {
+        const book: MadeBook = { name: `Leave ${stamp}`, slug: '' }
+        book.slug = await createBookThroughUi(page, { name: book.name })
+        made.push(book)
+        await openBooksSection(page)
+        await navigateToPackage(page, 'settings')
+        await expect(page).toHaveURL(/\/a\/settings$/)
+        await navigateToPackage(page, 'books')
+        await expect(page).toHaveURL(new RegExp(`/a/books/${book.slug}/settings/books$`))
+        const dialog = await startBookDelete(page, book)
+
+        // The DELETE is held until the person is on core Settings. Reads pass.
+        let release = () => {}
+        const gate = new Promise<void>(resolve => {
+            release = resolve
+        })
+        let held = () => {}
+        const isHeld = new Promise<void>(resolve => {
+            held = resolve
+        })
+        await page.route('**/api/collections/books_books/records/*', async route => {
+            if (route.request().method() !== 'DELETE') return route.fallback()
+            held()
+            await gate
+            await route.fallback()
+        })
+        const deleted = page.waitForResponse(
+            r => r.request().method() === 'DELETE' && r.url().includes('/books_books/records/')
+        )
+        await dialog.getByTestId('books-book-delete-submit').click()
+        await isHeld
+
+        await page.goBack()
+        await expect(page).toHaveURL(/\/a\/settings$/)
+
+        // The dialog is a modal above every screen: it closes when the delete is done, and
+        // the person is still on Settings.
+        release()
+        expect((await deleted).ok()).toBe(true)
+        made.splice(0)
+        await expect(dialog).toHaveCount(0)
+        await expect(page).toHaveURL(/\/a\/settings$/)
+        await openCoreBooksPanel(page)
+        await expect(page.getByTestId(`books-book-row-${book.slug}`)).toHaveCount(0)
+
+        await navigateToPackage(page, 'books')
+        await expectBooksLeftDeletedBook(page, book.slug)
+    } finally {
+        await page.unrouteAll({ behavior: 'wait' })
+        await removeBooks(page, made)
+    }
+})
+
+// Core Settings deletes a book that Books' outer stack still holds (the person was in it).
+// Back in Books, no screen of that book is left.
+test('deleting from core Settings the book that Books holds lands on another book', async ({
+    page,
+}) => {
+    const stamp = runStamp()
+    const made: MadeBook[] = []
+    await openBooks(page)
+    try {
+        const book: MadeBook = { name: `Held ${stamp}`, slug: '' }
+        book.slug = await createBookThroughUi(page, { name: book.name })
+        made.push(book)
+        await expect(bookStacks(page, book.slug)).toHaveCount(1)
+
+        await openCoreBooksPanel(page)
+        await confirmBookDelete(page, book)
+        made.splice(0)
+        await expect(page).toHaveURL(/\/a\/settings\/books\/books$/)
+
+        await navigateToPackage(page, 'books')
+        await expectBooksLeftDeletedBook(page, book.slug)
     } finally {
         await removeBooks(page, made)
     }

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { pressBooksNav } from './books-nav-helpers'
 import { shownTestId } from './shown-test-id'
 
@@ -78,17 +78,35 @@ export async function unarchiveBook(page: Page, slug: string): Promise<void> {
     await expect(shownTestId(page, `books-book-archived-${slug}`)).toHaveCount(0)
 }
 
-// Deletes an empty book through its Delete dialog. Deleting the book Books shows moves
-// Books to another book.
-export async function deleteBookThroughUi(
+// Presses Delete on the book's row in the Books section or panel shown, and types the
+// book's name. Gives the dialog; the caller presses its Delete.
+export async function startBookDelete(
     page: Page,
     { slug, name }: { slug: string; name: string }
-): Promise<void> {
-    await openBooksSection(page)
+): Promise<Locator> {
     await shownTestId(page, `books-book-delete-${slug}`).click()
     const dialog = page.getByTestId('books-book-delete-dialog')
     await dialog.getByTestId('books-book-delete-confirm').fill(name)
+    return dialog
+}
+
+// Deletes an empty book through its Delete dialog, from the Books section or panel shown.
+export async function confirmBookDelete(
+    page: Page,
+    book: { slug: string; name: string }
+): Promise<void> {
+    const dialog = await startBookDelete(page, book)
     await dialog.getByTestId('books-book-delete-submit').click()
     await expect(dialog).toHaveCount(0)
-    await expect(page.getByTestId(`books-book-row-${slug}`)).toHaveCount(0)
+    await expect(page.getByTestId(`books-book-row-${book.slug}`)).toHaveCount(0)
+}
+
+// Deletes an empty book through its Delete dialog in the Books section of the book Books
+// shows. Deleting the book Books shows moves Books to another book.
+export async function deleteBookThroughUi(
+    page: Page,
+    book: { slug: string; name: string }
+): Promise<void> {
+    await openBooksSection(page)
+    await confirmBookDelete(page, book)
 }
