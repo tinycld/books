@@ -29,6 +29,10 @@ function BookStack({ book }: { book: CurrentBook | null }) {
 
 // One book's screens, for the URL's book slug. An old slug-less link lands here with a
 // route name in the slug's place and is sent on to the landing book.
+//
+// The root's test id names the URL's slug, one root per entry of Books' outer stack, so an
+// e2e can count the copies of a book there. Not on BookStack: a held book (under a
+// cross-book search hit) drops its stack, and a copy that is not entered must count too.
 export default function BookLayout() {
     const { bookSlug } = useLocalSearchParams<{ bookSlug: string }>()
     const route = useBookRoute(bookSlug)
@@ -42,12 +46,12 @@ export default function BookLayout() {
     const isError = route.kind === 'error'
     const showsReadError = route.kind === 'ready' && route.readError === true && stackBook !== null
     return (
-        <>
+        <View className="flex-1" testID={`books-book-stack-${bookSlug}`}>
             <BookLoading isVisible={isLoading} />
             <BooksLoadError isVisible={isError} />
             <BookMissing isVisible={isMissing} />
             <BooksReadErrorBanner isVisible={showsReadError} />
             <BookStack book={stackBook} />
-        </>
+        </View>
     )
 }

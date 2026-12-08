@@ -1,0 +1,130 @@
+import { expect, type Page, test } from '@playwright/test'
+import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
+import { SECOND_BOOK, SECOND_BOOK_CUSTOMER } from '../../tinycld/books/lib/second-book-fixture'
+import { BOOK_SLUG, booksPath, bookUrl, secondBookUrl } from './book-path'
+import {
+    customerEntry,
+    DESKTOP,
+    isPhone,
+    openBooks,
+    openCustomersList,
+    PHONE,
+    searchCustomers,
+} from './customer-form-helpers'
+import { openEntriesList } from './journal-entries-helpers'
+import { shownTestId } from './shown-test-id'
+import { bookStacks, openSearchHit, switchToBook } from './two-books-helpers'
+
+// Two books stay separate, and moving between them never stacks a second copy of a book.
+// The second book is the seeded fixture (lib/second-book-fixture.ts). Phase 3 ledger,
+// "Phase 4 needs": P9 not-found; the cross-book search notice; Back from B to A; a pop
+// back to a held book lands on its dashboard; the stack never holds two copies of a book.
+// The tests create and change no record, so they share the seeded books with parallel specs.
+
+function harborviewName() {
+    const row = CUSTOMERS.find(c => c.id === CUSTOMER_IDS.harborview)
+    if (!row) throw new Error('no Harborview in the customer fixture')
+    return row.display_name
+}
+
+// The shown customer list holds `name` exactly `count` times, found by the list's search
+// (the list draws a window of rows, so a row may be out of view without a search).
+async function expectCustomerCount(page: Page, name: string, count: number) {
+    await searchCustomers(page, name)
+    await expect(customerEntry(page, name)).toHaveCount(count)
+}
+
+// The switch closes the phone's drawer (MobileLayout), so the screen is not under it. A
+// wide window has no drawer.
+async function expectDrawerClosed(page: Page) {
+    if (!isPhone(page)) return
+    const panel = page.getByTestId('mobile-drawer-panel')
+    await expect
+        .poll(async () => {
+            const box = await panel.boundingBox()
+            return (box?.x ?? 0) + (box?.width ?? 0)
+        })
+        .toBeLessThanOrEqual(0)
+}
+
+// Each book's Customers list holds only its own customers: rows on a wide window, cards
+// on a phone.
+async function expectSeparateCustomerLists(page: Page) {
+    await openCustomersList(page)
+    await expectCustomerCount(page, SECOND_BOOK_CUSTOMER.display_name, 0)
+
+    await switchToBook(page, SECOND_BOOK.slug)
+    await expect(page).toHaveURL(secondBookUrl('dashboard$'))
+    await expectDrawerClosed(page)
+    await expect(shownTestId(page, 'dashboard-screen')).toBeVisible()
+    await openCustomersList(page)
+    await expectCustomerCount(page, SECOND_BOOK_CUSTOMER.display_name, 1)
+    await expectCustomerCount(page, harborviewName(), 0)
+}
+
+// In the e2e book, on the Journal Entries list, then a search hit into the second book:
+// the first book stays held below it on Books' outer stack. The list is a screen above the
+// book's dashboard, so a later pop back can show which screen it lands on. Not a Sales
+// list: there `/` focuses the list's own search field, and the palette does not open.
+async function searchIntoSecondBook(page: Page) {
+    await login(page)
+    await navigateToPackage(page, 'books')
+    await openEntriesList(page)
+    await expect(page).toHaveURL(bookUrl('entries$'))
+    await openSearchHit(page, SECOND_BOOK_CUSTOMER.display_name)
+    await expect(page).toHaveURL(secondBookUrl(`customers/${SECOND_BOOK_CUSTOMER.id}`))
+    await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(1)
+    await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+}
+
+test.describe('two books', () => {
+    test('each book lists only its own customers', async ({ page }) => {
+        await openBooks(page, DESKTOP)
+        await expectSeparateCustomerLists(page)
+    })
+
+    test('each book lists only its own customers on a phone', async ({ page }) => {
+        await openBooks(page, PHONE)
+        await expectSeparateCustomerLists(page)
+    })
+
+    test("another book's record id is not found in this book", async ({ page }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+        // The test is about the URL: the second book's customer id in the e2e book's path.
+        await page.goto(booksPath(`customers/${SECOND_BOOK_CUSTOMER.id}`))
+        await expect(shownTestId(page, 'customer-not-found')).toBeVisible()
+        await expect(page.getByText(SECOND_BOOK_CUSTOMER.display_name)).toHaveCount(0)
+    })
+
+    test('a search hit in the other book opens there and says so; Back returns', async ({
+        page,
+    }) => {
+        await searchIntoSecondBook(page)
+        const notices = page.getByTestId('toast-card').filter({ hasText: /Opened in / })
+        await expect(notices.filter({ hasText: `Opened in ${SECOND_BOOK.name}` })).toBeVisible()
+
+        await page.goBack()
+        await expect(page).toHaveURL(bookUrl('entries$'))
+        await expect(shownTestId(page, 'entries-screen')).toBeVisible()
+        const switcher = page.getByTestId('books-book-switcher').filter({ visible: true })
+        await expect(switcher).toBeVisible()
+        await expect(switcher).not.toContainText(SECOND_BOOK.name)
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+        expect(await bookStacks(page, SECOND_BOOK.slug).count()).toBeLessThanOrEqual(1)
+        // The move back is not a search hit, so it says nothing about the book.
+        await expect(notices.filter({ hasNotText: SECOND_BOOK.name })).toHaveCount(0)
+    })
+
+    test('the switcher back to a held book pops to its dashboard', async ({ page }) => {
+        await searchIntoSecondBook(page)
+
+        await switchToBook(page, BOOK_SLUG)
+        await expect(page).toHaveURL(bookUrl('dashboard$'))
+        await expect(shownTestId(page, 'dashboard-screen')).toBeVisible()
+        await expect(shownTestId(page, 'entries-screen')).toHaveCount(0)
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
+    })
+})
