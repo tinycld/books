@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { chooseParamOption } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption, shownReport } from '@tinycld/core/e2e-helpers'
 import { EXPENSES_BY_VENDOR_TITLE } from '~/tinycld/books/lib/expenses-by-vendor-fixture'
 import {
     accountLineRows,
@@ -18,6 +18,7 @@ import {
     reportLinesUnder,
 } from './books-report-helpers'
 import { centsOf } from './customer-balance-helpers'
+import { shownTestId } from './shown-test-id'
 import { openVendorsList, searchVendors, vendorEntry } from './vendor-form-helpers'
 
 // Steps and row readers of the Expenses by Vendor e2e (expenses-by-vendor checkpoint 1).
@@ -33,11 +34,11 @@ export async function openExpensesByVendor(page: Page): Promise<void> {
     })
     await expect(row, `the Books hub lists ${EXPENSES_BY_VENDOR_TITLE}`).toBeVisible()
     await row.click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await expect(shownTestId(page, 'report-screen')).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        shownTestId(page, 'report-table').or(shownTestId(page, 'report-empty'))
     ).toBeVisible()
-    await expect(page.getByTestId('report-document-title').filter({ visible: true })).toHaveText(
+    await expect(shownTestId(page, 'report-document-title').filter({ visible: true })).toHaveText(
         EXPENSES_BY_VENDOR_TITLE
     )
 }
@@ -61,11 +62,11 @@ const METHOD_VALUES = { Accrual: 'accrual', Cash: 'cash' } as const
 export async function chooseExpenseMethod(page: Page, choice: 'Accrual' | 'Cash'): Promise<void> {
     const value = METHOD_VALUES[choice]
     const landed = runLanded(page, params => (params.method ?? 'accrual') === value)
-    await page.getByTestId('report-param-method').click()
-    await page.getByTestId(`report-filter-option-${value}`).click()
+    await shownTestId(page, 'report-param-method').click()
+    await shownTestId(page, `report-filter-option-${value}`).click()
     await landed
-    await expect(page.getByTestId('report-param-method')).toContainText(choice)
-    await expect(page.getByTestId('report-header-param-method')).toHaveText(`${choice} basis`)
+    await expect(shownTestId(page, 'report-param-method')).toContainText(choice)
+    await expect(shownTestId(page, 'report-header-param-method')).toHaveText(`${choice} basis`)
 }
 
 const ORDER_LABELS = { name: 'Name', amount: 'Largest expenses' } as const
@@ -82,7 +83,7 @@ export async function chooseExpenseOrder(
     await chooseParamOption(page, 'order', { from: 'chip', labels: [label] })
     await landed
     await expect.poll(() => new URL(page.url()).searchParams.get('p-order') ?? 'name').toBe(choice)
-    await expect(page.getByTestId('report-param-order')).toContainText(label)
+    await expect(shownTestId(page, 'report-param-order')).toContainText(label)
 }
 
 // Voids the posted bill `billId` of `vendor` from the vendor's page, the path of
@@ -96,13 +97,13 @@ export async function voidBill(
     await openVendorsList(page)
     await searchVendors(page, vendor.name)
     await vendorEntry(page, vendor.name).click()
-    await expect(page.getByTestId('vendor-title')).toHaveText(vendor.name)
-    await page.getByTestId(`vendor-transaction-${billId}`).click()
+    await expect(shownTestId(page, 'vendor-title')).toHaveText(vendor.name)
+    await shownTestId(page, `vendor-transaction-${billId}`).click()
     await expect(page).toHaveURL(BILL_URL)
-    await expect(page.getByTestId('bill-read-only').filter({ visible: true })).toBeVisible()
-    await page.getByTestId('bill-read-void').filter({ visible: true }).click()
-    await page.getByTestId('void-confirm').click()
-    await expect(page.getByTestId('bill-badge').filter({ visible: true })).toHaveText('Void')
+    await expect(shownTestId(page, 'bill-read-only').filter({ visible: true })).toBeVisible()
+    await shownTestId(page, 'bill-read-void').filter({ visible: true }).click()
+    await shownTestId(page, 'void-confirm').click()
+    await expect(shownTestId(page, 'bill-badge').filter({ visible: true })).toHaveText('Void')
 }
 
 /**
@@ -122,13 +123,13 @@ export async function postBillOnAccounts(
     await pickBillVendor(page, vendor)
     for (const [index, line] of lines.entries()) {
         if (index > 0) {
-            await page.getByTestId('form-table-account_lines-add').click()
+            await shownTestId(page, 'form-table-account_lines-add').click()
             await expect(accountLineRows(page)).toHaveCount(index + 1)
         }
         const rowId = await pickLineAccount(page, index, line.account)
-        await page.getByTestId(billCellTestId('account_lines', rowId, 'amount')).fill(line.amount)
+        await shownTestId(page, billCellTestId('account_lines', rowId, 'amount')).fill(line.amount)
     }
-    if (options.memo !== undefined) await page.getByTestId('form-input-memo').fill(options.memo)
+    if (options.memo !== undefined) await shownTestId(page, 'form-input-memo').fill(options.memo)
     const number = await postBill(page)
     return { id: await billIdFromUrl(page), number }
 }
@@ -165,14 +166,14 @@ export function expenseLines(
 // that holds the text itself (a group row's label starts with its caret icon, whose color
 // is the caret's, not the text's).
 export function rowLabelColor(page: Page, rowId: string): Promise<string> {
-    return textColorIn(page.getByTestId('report-table').getByTestId(`report-row-${rowId}`))
+    return textColorIn(shownTestId(page, 'report-table').getByTestId(`report-row-${rowId}`))
 }
 
 // The color core draws a column heading's text in: its `text-muted-foreground` token
 // (core ReportTable HeadingText), the token a muted group row's label uses (ReportRow
 // labelTone).
 export function mutedHeadingColor(page: Page, columnId: string): Promise<string> {
-    return textColorIn(page.getByTestId('report-table').getByTestId(`report-heading-${columnId}`))
+    return textColorIn(shownTestId(page, 'report-table').getByTestId(`report-heading-${columnId}`))
 }
 
 // The computed color of the first element under `scope` that holds text itself.
@@ -196,8 +197,8 @@ function readRowLabels(
     page: Page,
     rowIds: readonly string[]
 ): Promise<{ id: string; text: string; lines: number; cut: boolean }[]> {
-    return page.evaluate(ids => {
-        const table = document.querySelector('[data-testid="report-table"]')
+    return shownReport(page).evaluate((root, ids) => {
+        const table = root.querySelector('[data-testid="report-table"]')
         // Row ids hold quotes and brackets, so labels are keyed by test id, not selected.
         const labels = new Map<string, Element>()
         for (const node of table?.querySelectorAll('[data-testid^="report-row-"]') ?? []) {

@@ -4,6 +4,7 @@ import {
     login,
     navigateToPackage,
     pressToolbar,
+    shownReport,
     waitForTableFit,
 } from '@tinycld/core/e2e-helpers'
 import {
@@ -354,9 +355,9 @@ const FIGURES = ['current', 'prior', 'change', 'pct'] as const
 // row) are cut, whether each figure heading and cell ends inside the table, whether the
 // table scrolls sideways, and whether any heading or cell of a hidden key column is drawn.
 function tableGeometry(page: Page, rowId: string) {
-    return page.evaluate(
-        ({ id, figures }) => {
-            const table = document.querySelector<HTMLElement>('[data-testid="report-table"]')
+    return shownReport(page).evaluate(
+        (root, { id, figures }) => {
+            const table = root.querySelector<HTMLElement>('[data-testid="report-table"]')
             if (!table) return null
             const find = (testId: string) =>
                 table.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testId)}"]`)

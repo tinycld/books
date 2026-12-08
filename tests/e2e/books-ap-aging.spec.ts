@@ -32,6 +32,7 @@ import {
     expectTableFits,
     reportSnapshot,
     snapshotWhen,
+    windowForRows,
 } from './books-report-helpers'
 import { chooseBalanceOrder } from './customer-balance-helpers'
 import { BILL_EXPENSE_ACCOUNT, BILL_PAYMENT_URL, vendorWithBills } from './pay-bills-helpers'
@@ -260,11 +261,12 @@ test.describe('ap-aging: report', () => {
         )
         expect(groups(byBalance)).toEqual([large.vendor.name, small.vendor.name])
 
-        await page.setViewportSize({ width: 1024, height: 800 })
+        // The one line is chosen by the rows' width: 960 px rows hold it.
+        await page.setViewportSize(windowForRows(960))
         const rowId = agingRow(byBalance, large.vendor.name).id
         await expect
             .poll(() => rowTops(page, rowId), {
-                message: `${large.vendor.name}'s label and cells are on one line at 1024`,
+                message: `${large.vendor.name}'s label and cells are on one line with 960 px rows`,
             })
             .toHaveLength(1)
         await expectTableFits(page)

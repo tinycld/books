@@ -4,6 +4,7 @@ import {
     login,
     navigateToPackage,
     pressToolbar,
+    shownReport,
     waitForTableFit,
 } from '@tinycld/core/e2e-helpers'
 import { PRIOR_YEAR_SEED } from '../../tinycld/books/lib/trial-balance-fixture'
@@ -24,10 +25,12 @@ import {
     postEntryOn,
     refreshReport,
     snapshotWhen,
+    windowForRows,
 } from './books-report-helpers'
 import { createCustomer } from './customer-form-helpers'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import { uniqueName } from './record-form-helpers'
+import { shownTestId } from './shown-test-id'
 import { createPostedTransfer } from './transfer-helpers'
 
 // The shipped General Ledger in core's report view (/a/reports/<id>), read by the e2e
@@ -111,10 +114,10 @@ function rangeWords(from: string, to: string): string {
 }
 
 async function expectDocumentHeader(page: Page) {
-    await expect(page.getByTestId('report-document-title')).toHaveText('General Ledger')
+    await expect(shownTestId(page, 'report-document-title')).toHaveText('General Ledger')
     await expect
         .poll(async () => {
-            const shown = (await page.getByTestId('report-business-name').allInnerTexts())[0]
+            const shown = (await shownTestId(page, 'report-business-name').allInnerTexts())[0]
             const expected = await expectedHeading(page)
             return { matches: shown?.trim() === expected && expected !== '', shown, expected }
         })
@@ -143,8 +146,8 @@ type RowBoxes = { label: Box | null; cells: Record<string, Box> }
 
 // The label box and every drawn cell box of each row, read in ONE pass.
 function rowBoxes(page: Page, ids: readonly string[]): Promise<Record<string, RowBoxes>> {
-    return page.evaluate(rowIds => {
-        const table = document.querySelector('[data-testid="report-table"]')
+    return shownReport(page).evaluate((root, rowIds) => {
+        const table = root.querySelector('[data-testid="report-table"]')
         const box = (element: Element | null | undefined) => {
             if (!element) return null
             const rect = element.getBoundingClientRect()
@@ -242,8 +245,8 @@ function labelAndFigures(row: RowBoxes | undefined) {
 // inside the table, which parts the reader needs show an ellipsis, and whether anything
 // scrolls sideways — read in ONE pass.
 function widthGeometry(page: Page, ids: { line: string; opening: string; total: string }) {
-    return page.evaluate(({ line: id, opening, total }) => {
-        const table = document.querySelector('[data-testid="report-table"]') as HTMLElement | null
+    return shownReport(page).evaluate((root, { line: id, opening, total }) => {
+        const table = root.querySelector('[data-testid="report-table"]') as HTMLElement | null
         if (!table) return null
         const find = (testId: string) =>
             table.querySelector(`[data-testid="${CSS.escape(testId)}"]`) as HTMLElement | null
@@ -386,10 +389,10 @@ test.describe('general-ledger: report', () => {
         })
 
         await openGeneralLedger(page)
-        await expect(page.getByTestId('report-document-title')).toHaveText('General Ledger')
+        await expect(shownTestId(page, 'report-document-title')).toHaveText('General Ledger')
         await expect
             .poll(async () => {
-                const shown = (await page.getByTestId('report-business-name').allInnerTexts())[0]
+                const shown = (await shownTestId(page, 'report-business-name').allInnerTexts())[0]
                 const expected = await expectedHeading(page)
                 return { matches: shown?.trim() === expected && expected !== '', shown, expected }
             })
@@ -399,8 +402,8 @@ test.describe('general-ledger: report', () => {
             .locator('[data-testid^="report-param-"]')
             .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')))
         expect(chips.slice(0, 2)).toEqual(['report-param-period', 'report-param-rows'])
-        await expect(page.getByTestId('report-param-period')).toContainText('This month to date')
-        await expect(page.getByTestId('report-param-rows')).toContainText('With activity')
+        await expect(shownTestId(page, 'report-param-period')).toContainText('This month to date')
+        await expect(shownTestId(page, 'report-param-rows')).toContainText('With activity')
 
         await filterToAccounts(page, [account])
         await snapshotWhen(
@@ -409,8 +412,8 @@ test.describe('general-ledger: report', () => {
             s => hasTotal(s) && linesOf(s, account).length === 1,
             'the account and its one line'
         )
-        const layout = await page.evaluate(longMemo => {
-            const table = document.querySelector('[data-testid="report-table"]') as HTMLElement
+        const layout = await shownReport(page).evaluate((root, longMemo) => {
+            const table = root.querySelector('[data-testid="report-table"]') as HTMLElement
             const box = table.getBoundingClientRect()
             const visible = (element: Element) => element.getBoundingClientRect().height > 0
             const rightEdges = ['debit', 'credit', 'balance'].flatMap(column => [
@@ -579,7 +582,7 @@ test.describe('general-ledger: report', () => {
 
         // The first section's heading lies at scroll 0, so core's sticky copy of it lies
         // over the list row: that copy is what a user presses.
-        await page.getByTestId('report-sticky-group').getByText(first, { exact: true }).click()
+        await shownTestId(page, 'report-sticky-group').getByText(first, { exact: true }).click()
         const folded = await snapshotWhen(
             page,
             glSnapshot,
@@ -743,11 +746,11 @@ test.describe('general-ledger: report', () => {
 
         await chooseParamOption(page, 'rows', { from: 'chip', labels: ['With activity'] })
         await chooseParamOption(page, 'accounts', { from: 'chip', labels: [earlier] })
-        const action = page.getByTestId('report-empty-action')
-        await expect(page.getByTestId('report-empty')).toBeVisible()
+        const action = shownTestId(page, 'report-empty-action')
+        await expect(shownTestId(page, 'report-empty')).toBeVisible()
         await expect(action).toHaveText('Clear filters')
         await action.click()
-        await expect(page.getByTestId('report-param-accounts')).toHaveCount(0)
+        await expect(shownTestId(page, 'report-param-accounts')).toHaveCount(0)
         // The shared DB holds every other spec's accounts and the table mounts only the rows
         // on screen, so the proof is a section the Accounts filter had held out.
         const cleared = await snapshotWhen(
@@ -781,6 +784,8 @@ test.describe('general-ledger: report', () => {
             })
         }
 
+        // A heading is a sort button only on the one line, which needs rows of 1040 px.
+        await page.setViewportSize(windowForRows(1216))
         await openGeneralLedger(page)
         await filterToAccounts(page, [account])
         await choosePeriod(page, { from: GL_DAY_1, to: GL_DAY_2 })
@@ -800,7 +805,7 @@ test.describe('general-ledger: report', () => {
         expect(pairs(plain)).toEqual(reportOrder)
         const sortParam = () => new URL(page.url()).searchParams.get('s')
 
-        await page.getByTestId('report-sort-debit').click()
+        await shownTestId(page, 'report-sort-debit').click()
         await expect.poll(sortParam).toBe('debit:asc')
         const ascending = await snapshotWhen(
             page,
@@ -814,7 +819,7 @@ test.describe('general-ledger: report', () => {
             ['50.00', '70.00'],
         ])
 
-        await page.getByTestId('report-sort-debit').click()
+        await shownTestId(page, 'report-sort-debit').click()
         await expect.poll(sortParam).toBe('debit:desc')
         const descending = await snapshotWhen(
             page,
@@ -828,7 +833,7 @@ test.describe('general-ledger: report', () => {
             ['10.00', '80.00'],
         ])
 
-        await page.getByTestId('report-sort-debit').click()
+        await shownTestId(page, 'report-sort-debit').click()
         await expect.poll(sortParam).toBeNull()
         const unsorted = await snapshotWhen(
             page,
@@ -838,8 +843,8 @@ test.describe('general-ledger: report', () => {
         )
         expect(pairs(unsorted)).toEqual(reportOrder)
 
-        await expect(page.getByTestId('report-heading-balance')).toBeVisible()
-        await expect(page.getByTestId('report-sort-balance')).toHaveCount(0)
+        await expect(shownTestId(page, 'report-heading-balance')).toBeVisible()
+        await expect(shownTestId(page, 'report-sort-balance')).toHaveCount(0)
     })
 
     test('a post made on another page appears in the open report after Refresh, without a reload', async ({
@@ -907,8 +912,8 @@ test.describe('general-ledger: report', () => {
         await page.setViewportSize(PHONE)
         await openGeneralLedger(page)
         await expectDocumentHeader(page)
-        await expect(page.getByTestId('report-param-period')).toBeVisible()
-        await expect(page.getByTestId('report-param-rows')).toBeVisible()
+        await expect(shownTestId(page, 'report-param-period')).toBeVisible()
+        await expect(shownTestId(page, 'report-param-rows')).toBeVisible()
 
         await filterToAccounts(page, [account])
         const s = await snapshotWhen(
@@ -991,14 +996,13 @@ test.describe('general-ledger: report', () => {
             total: sectionTotal(s, account)?.id ?? '',
         }
 
-        // The report view at /a/reports has no Books sidebar, so its rows are the window
-        // less the 64 px rail: 836 at 900, 960 at 1024, 1216 at 1280. The spec tries one
-        // line only from 1040 px (display.oneLine.minWidth), so 900 and 1024 take the
-        // tablet layout (from 600 px) and 1280 takes the one line.
+        // The layout follows the rows' width, not the window's. The spec tries one line
+        // only from 1040 px rows (display.oneLine.minWidth), so rows of 836 and 960 px take
+        // the tablet layout (from 600 px) and rows of 1216 px take the one line.
         for (const { size, layout } of [
-            { size: { width: 900, height: 800 }, layout: 'tablet' },
-            { size: { width: 1024, height: 800 }, layout: 'tablet' },
-            { size: { width: 1280, height: 800 }, layout: 'one-line' },
+            { size: windowForRows(836), layout: 'tablet' },
+            { size: windowForRows(960), layout: 'tablet' },
+            { size: windowForRows(1216), layout: 'one-line' },
         ]) {
             const isTablet = layout === 'tablet'
             await page.setViewportSize(size)
@@ -1102,7 +1106,7 @@ test.describe('general-ledger: report', () => {
         await expect
             .poll(async () => {
                 await toEnd()
-                return page.getByTestId('report-loading-more').isVisible()
+                return shownTestId(page, 'report-loading-more').isVisible()
             })
             .toBe(true)
         release()

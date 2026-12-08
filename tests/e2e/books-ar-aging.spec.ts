@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { shownReport } from '@tinycld/core/e2e-helpers'
 import { AR_AGING_EMPTY_DAY, AR_AGING_TITLE } from '~/tinycld/books/lib/ar-aging-fixture'
 import { CUSTOMER_BALANCE_TITLE } from '~/tinycld/books/lib/customer-balance-fixture'
 import {
@@ -25,6 +26,7 @@ import {
     type ReportSnapshot,
     reportSnapshot,
     snapshotWhen,
+    windowForRows,
 } from './books-report-helpers'
 import { chooseBalanceOrder, filterToCustomers } from './customer-balance-helpers'
 import { openCustomersList } from './customer-form-helpers'
@@ -39,6 +41,7 @@ import {
 } from './receive-payment-helpers'
 import { openBooks } from './record-form-helpers'
 import { expectRecordUrl } from './record-key-helpers'
+import { shownTestId } from './shown-test-id'
 import { fakeReadOnlyAccess } from './tax-rates-helpers'
 
 // The A/R Aging (ar-aging checkpoint 2): the shipped report from the Books hub, and the
@@ -91,7 +94,7 @@ function dayOf(text: string | undefined): string {
 
 // The number in a payment read view's title, "Payment <n>".
 async function paymentNumber(page: Page): Promise<string> {
-    const title = page.getByTestId('payment-title')
+    const title = shownTestId(page, 'payment-title')
     await expect(title).toHaveText(/^Payment \d+$/)
     const number = /^Payment (\d+)$/.exec(await title.innerText())?.[1]
     if (!number) throw new Error('the payment read view title has no number')
@@ -100,8 +103,8 @@ async function paymentNumber(page: Page): Promise<string> {
 
 // The distinct tops (rounded) of the row with id `rowId`: its label and every cell.
 function rowTops(page: Page, rowId: string): Promise<number[]> {
-    return page.evaluate(id => {
-        const table = document.querySelector('[data-testid="report-table"]')
+    return shownReport(page).evaluate((root, id) => {
+        const table = root.querySelector('[data-testid="report-table"]')
         const parts = [...(table?.querySelectorAll('[data-testid]') ?? [])].filter(element => {
             const testId = element.getAttribute('data-testid') ?? ''
             return (
@@ -138,13 +141,13 @@ test.describe('ar-aging: report', () => {
             })
             .toBe(true)
         const today = await browserToday(page)
-        await expect(page.getByTestId('report-document-period')).toHaveText(
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(
             `As of ${dayWords(today)}`
         )
-        await expect(page.getByTestId('report-param-asOf')).toContainText('Today')
+        await expect(shownTestId(page, 'report-param-asOf')).toContainText('Today')
 
         await chooseAsOf(page, { day: AR_AGING_EMPTY_DAY })
-        await expect(page.getByTestId('report-empty')).toContainText(
+        await expect(shownTestId(page, 'report-empty')).toContainText(
             `No rows as of ${dayWords(AR_AGING_EMPTY_DAY)}`
         )
         await expect(page.locator('[data-testid^="report-row-"]')).toHaveCount(0)
@@ -179,7 +182,7 @@ test.describe('ar-aging: report', () => {
         }
 
         await chooseAsOf(page, { day: AR_DAY.beforeInvoice })
-        await expect(page.getByTestId('report-empty')).toBeVisible()
+        await expect(shownTestId(page, 'report-empty')).toBeVisible()
         await expect(page.locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
     })
 
@@ -219,11 +222,11 @@ test.describe('ar-aging: report', () => {
         await expect
             .poll(
                 () =>
-                    page.evaluate(ids => {
+                    shownReport(page).evaluate((root, ids) => {
                         // A row id holds quotes (g:["…","USD"]), so the test id is
                         // compared as a string, not put in a selector.
                         const dueCells = Array.from(
-                            document.querySelectorAll('[data-testid^="report-cell-due-"]')
+                            root.querySelectorAll('[data-testid^="report-cell-due-"]')
                         )
                         const overflows = ids.map(id => {
                             const cell = dueCells.find(
@@ -248,7 +251,7 @@ test.describe('ar-aging: report', () => {
             ['detail', `${AR_DAY.invoice} · Invoice ${older.number}`, 20000],
         ])
 
-        await page.getByTestId(`report-row-${lines[0].id}`).click()
+        await shownTestId(page, `report-row-${lines[0].id}`).click()
         await expect(page).toHaveURL(INVOICE_URL)
         await expectRecordUrl(page, 'invoices', older.id)
     })
@@ -272,10 +275,10 @@ test.describe('ar-aging: report', () => {
         await openNewPayment(page)
         await pickPaymentCustomer(page, name)
         await rowAmount(page, invoice.id).fill('350.00')
-        await expect(page.getByTestId('payment-amount')).toHaveValue('350.00')
-        await page.getByTestId('payment-post').click()
+        await expect(shownTestId(page, 'payment-amount')).toHaveValue('350.00')
+        await shownTestId(page, 'payment-post').click()
         await expect(page).toHaveURL(PAYMENT_URL)
-        await expect(page.getByTestId('payment-read-only')).toBeVisible()
+        await expect(shownTestId(page, 'payment-read-only')).toBeVisible()
         const paymentId = await paymentIdFromUrl(page)
         const number = await paymentNumber(page)
         const today = await browserToday(page)
@@ -310,12 +313,12 @@ test.describe('ar-aging: report', () => {
 
         await openNewPayment(page)
         await pickPaymentCustomer(page, name)
-        await page.getByTestId('payment-amount').fill('500.00')
+        await shownTestId(page, 'payment-amount').fill('500.00')
         await expect(rowAmount(page, invoice.id)).toHaveValue('200.00')
-        await expect(page.getByTestId('payment-to-credit')).toContainText('$300.00')
-        await page.getByTestId('payment-post').click()
+        await expect(shownTestId(page, 'payment-to-credit')).toContainText('$300.00')
+        await shownTestId(page, 'payment-post').click()
         await expect(page).toHaveURL(PAYMENT_URL)
-        await expect(page.getByTestId('payment-read-only')).toBeVisible()
+        await expect(shownTestId(page, 'payment-read-only')).toBeVisible()
         const number = await paymentNumber(page)
 
         await openArAging(page)
@@ -356,7 +359,7 @@ test.describe('ar-aging: report', () => {
         expect(filtered.rows.some(row => row.label === 'No customer')).toBe(false)
         const filteredTotal = totalRow(filtered)
         expect(filteredTotal && agedCents(filteredTotal).total).toBe(80000)
-        const header = page.getByTestId('report-header-param-customers')
+        const header = shownTestId(page, 'report-header-param-customers')
         await expect(header).toContainText('Customer: ')
         await expect(header).toContainText(small.name)
         await expect(header).toContainText(large.name)
@@ -372,11 +375,12 @@ test.describe('ar-aging: report', () => {
         const balanceTotal = totalRow(byBalance)
         expect(balanceTotal && agedCents(balanceTotal).total).toBe(80000)
 
-        await page.setViewportSize({ width: 1024, height: 800 })
+        // The one line is chosen by the rows' width: 960 px rows hold it.
+        await page.setViewportSize(windowForRows(960))
         const rowId = agingRow(byBalance, large.name).id
         await expect
             .poll(() => rowTops(page, rowId), {
-                message: `${large.name}'s label and cells are on one line at 1024`,
+                message: `${large.name}'s label and cells are on one line with 960 px rows`,
             })
             .toHaveLength(1)
         await expectTableFits(page)
@@ -428,7 +432,7 @@ async function expectPhoneArrangement(
 
     await page.setViewportSize(viewport)
     // At a phone width the report toolbar moves its actions into More (lesson 13).
-    await expect(page.getByTestId('toolbar-more-button')).toBeVisible()
+    await expect(shownTestId(page, 'toolbar-more-button')).toBeVisible()
     await expectAgingLinesFit(page, { wrappedLabel: name })
 }
 
@@ -439,8 +443,8 @@ test.describe('ar-aging: entry points and narrow layouts', () => {
         await fakeReadOnlyAccess(page)
         await openBooks(page, DESKTOP)
         await openCustomersList(page)
-        await page.getByTestId('customers-reports').click()
-        const aging = page.getByTestId('customers-reports-aging').filter({ visible: true })
+        await shownTestId(page, 'customers-reports').click()
+        const aging = shownTestId(page, 'customers-reports-aging').filter({ visible: true })
         await expect(aging).toHaveText('A/R Aging')
         const itemIds = () =>
             page
@@ -457,9 +461,9 @@ test.describe('ar-aging: entry points and narrow layouts', () => {
                 'customers-reports-sales',
             ])
         await aging.click()
-        await expect(page.getByTestId('report-screen')).toBeVisible()
+        await expect(shownTestId(page, 'report-screen')).toBeVisible()
         await expect(
-            page.getByTestId('report-document-title').filter({ visible: true })
+            shownTestId(page, 'report-document-title').filter({ visible: true })
         ).toHaveText(AR_AGING_TITLE)
 
         // Core reopens Books at its last route, and the report is now on the Books route: a

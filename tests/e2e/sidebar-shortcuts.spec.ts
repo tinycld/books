@@ -3,6 +3,7 @@ import { expect, login, navigateToPackage, test } from '@tinycld/core/e2e-helper
 import { DESKTOP, PHONE } from './account-register-helpers'
 import { bookUrl } from './book-path'
 import { setLevelOf } from './books-access-helpers'
+import { REPORT_RUN_URL as RUN_URL } from './books-report-helpers'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import {
     newActionItem,
@@ -188,11 +189,11 @@ test.describe('sidebar-shortcuts: the Shortcuts section', () => {
         const held = new Promise<void>(resolve => {
             release = resolve
         })
-        await page.route('**/api/reports/run', async route => {
+        await page.route(RUN_URL, async route => {
             await held
             await route.continue()
         })
-        const runSent = page.waitForRequest('**/api/reports/run')
+        const runSent = page.waitForRequest(RUN_URL)
         await pressShortcut(page, 'report-books-profit-and-loss')
         await runSent
         await expect(page.getByTestId('report-loading').filter({ visible: true })).toBeVisible()
@@ -200,7 +201,7 @@ test.describe('sidebar-shortcuts: the Shortcuts section', () => {
         await pressShortcut(page, 'screen-customers')
         await expect(page).toHaveURL(bookUrl('customers'))
         await expect(page.getByTestId('customers-list')).toBeVisible()
-        const runAnswered = page.waitForResponse('**/api/reports/run')
+        const runAnswered = page.waitForResponse(RUN_URL)
         release()
         await runAnswered
 

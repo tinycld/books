@@ -1,5 +1,5 @@
 import { expect, type Page, type Request, test } from '@playwright/test'
-import { navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { navigateToPackage, shownReport } from '@tinycld/core/e2e-helpers'
 import { AP_AGING_TITLE } from '~/tinycld/books/lib/ap-aging-fixture'
 import {
     EXPENSES_BY_VENDOR_SEED,
@@ -61,6 +61,7 @@ import { BILL_EXPENSE_ACCOUNT, CHECKING, localDay, vendorWithBills } from './pay
 import { escapeRegExp, openBooks, uniqueName } from './record-form-helpers'
 import { expectRecordUrl } from './record-key-helpers'
 import { expectSalesPhoneLines, expectSalesRowsFit } from './sales-reports-helpers'
+import { shownTestId } from './shown-test-id'
 import { postVendorCredit } from './vendor-credit-helpers'
 import { openVendorsList, vendorEntries } from './vendor-form-helpers'
 
@@ -144,7 +145,7 @@ test.describe('expenses-by-vendor: report', () => {
             .toBe(true)
         const today = await browserToday(page)
         expect((await reportSnapshot(page)).header.endsWith(dayWords(today))).toBe(true)
-        await expect(page.getByTestId('report-header-param-method')).toHaveText('Accrual basis')
+        await expect(shownTestId(page, 'report-header-param-method')).toHaveText('Accrual basis')
 
         const chips = await page
             .getByTestId('report-controls')
@@ -156,21 +157,23 @@ test.describe('expenses-by-vendor: report', () => {
             'report-param-rows',
             'report-param-order',
         ])
-        await expect(page.getByTestId('report-param-period')).toContainText(
+        await expect(shownTestId(page, 'report-param-period')).toContainText(
             'This fiscal year to date'
         )
-        await expect(page.getByTestId('report-param-method')).toContainText('Accrual')
-        await expect(page.getByTestId('report-param-rows')).toContainText('Non-zero')
-        await expect(page.getByTestId('report-param-order')).toContainText('Name')
+        await expect(shownTestId(page, 'report-param-method')).toContainText('Accrual')
+        await expect(shownTestId(page, 'report-param-rows')).toContainText('Non-zero')
+        await expect(shownTestId(page, 'report-param-order')).toContainText('Name')
         // Vendor has no default, so core lists it under Add filter, not as a chip.
-        await page.getByTestId('report-add-filter').click()
-        await expect(page.getByTestId('report-add-filter-vendors')).toHaveText('Vendor')
+        await shownTestId(page, 'report-add-filter').click()
+        await expect(shownTestId(page, 'report-add-filter-vendors')).toHaveText('Vendor')
         await page.keyboard.press('Escape')
 
         await choosePeriod(page, { from: '2020-01-01', to: '2020-01-31' })
-        await expect(page.getByTestId('report-empty')).toBeVisible()
+        await expect(shownTestId(page, 'report-empty')).toBeVisible()
         await expect(
-            page.locator('[data-testid^="report-row-g:"], [data-testid^="report-row-d:"]')
+            shownReport(page).locator(
+                '[data-testid^="report-row-g:"], [data-testid^="report-row-d:"]'
+            )
         ).toHaveCount(0)
     })
 
@@ -198,7 +201,7 @@ test.describe('expenses-by-vendor: report', () => {
         await pickExpenseVendor(page, vendor.name)
         await pickPaidFrom(page, CHECKING)
         const line = await pickExpenseLineAccount(page, 0, BILL_EXPENSE_ACCOUNT)
-        await page.getByTestId(expenseCellTestId('account_lines', line, 'amount')).fill('50.00')
+        await shownTestId(page, expenseCellTestId('account_lines', line, 'amount')).fill('50.00')
         await postExpense(page)
 
         // Leaving the report through the Books rail drops its params, so the report opens
@@ -246,7 +249,7 @@ test.describe('expenses-by-vendor: report', () => {
         })
 
         await openFor(page, [billed.name, creditOnly.name])
-        const header = page.getByTestId('report-header-param-vendors')
+        const header = shownTestId(page, 'report-header-param-vendors')
         await expect(header).toContainText('Vendor: ')
         await expect(header).toContainText(billed.name)
         await expect(header).toContainText(creditOnly.name)
@@ -282,14 +285,14 @@ test.describe('expenses-by-vendor: report', () => {
         await payPartOfBill(page, { vendor, billId, amount: '100.00' })
 
         await openFor(page, [vendor.name])
-        await expect(page.getByTestId('report-header-param-method')).toHaveText('Accrual basis')
+        await expect(shownTestId(page, 'report-header-param-method')).toHaveText('Accrual basis')
         expect(expenseCents(await reportSnapshot(page), vendor.name)).toBe(40000)
 
         await chooseExpenseMethod(page, 'Cash')
         const cash = await reportSnapshot(page)
         expect(expenseCents(cash, vendor.name)).toBe(10000)
         expect(expenseCents(cash, 'Total')).toBe(10000)
-        await expect(page.getByTestId('report-header-param-method')).toHaveText('Cash basis')
+        await expect(shownTestId(page, 'report-header-param-method')).toHaveText('Cash basis')
     })
 
     test('a void hides the vendor, and With activity keeps it at 0.00', async ({ page }) => {
@@ -364,10 +367,10 @@ test.describe('expenses-by-vendor: report', () => {
             expenseCents(opened, vendor.name)
         )
 
-        await page.getByTestId(`report-row-${lines[0].id}`).click()
+        await shownTestId(page, `report-row-${lines[0].id}`).click()
         await expect(page).toHaveURL(BILL_URL)
         await expectRecordUrl(page, 'bills', bill.id)
-        await expect(page.getByTestId('bill-read-only').filter({ visible: true })).toBeVisible()
+        await expect(shownTestId(page, 'bill-read-only').filter({ visible: true })).toBeVisible()
     })
 
     test("on Cash an opened vendor shows the bill line, its take-out row and the payment's share", async ({
@@ -603,8 +606,8 @@ async function expectOpenedVendorFitsPhone(
     const lineCount = method === 'Cash' ? 6 : 2
 
     await page.setViewportSize(viewport)
-    await expect(page.getByTestId('toolbar-more-button')).toBeVisible()
-    await expect(page.getByTestId('report-table')).toHaveAttribute('data-layout', 'mobile')
+    await expect(shownTestId(page, 'toolbar-more-button')).toBeVisible()
+    await expect(shownTestId(page, 'report-table')).toHaveAttribute('data-layout', 'mobile')
     const closed = await snapshotWhen(
         page,
         reportSnapshot,
@@ -656,11 +659,11 @@ test.describe('expenses-by-vendor: entry points and phone rows', () => {
         await openBooks(page, DESKTOP)
         await openVendorsList(page)
         // A reader page: the header shows the Reports menu and no New vendor button.
-        const reports = page.getByTestId('vendors-reports')
+        const reports = shownTestId(page, 'vendors-reports')
         await expect(reports).toBeVisible()
-        await expect(page.getByTestId('vendor-new-header')).toHaveCount(0)
+        await expect(shownTestId(page, 'vendor-new-header')).toHaveCount(0)
         await reports.click()
-        const expenses = page.getByTestId('vendors-reports-expenses').filter({ visible: true })
+        const expenses = shownTestId(page, 'vendors-reports-expenses').filter({ visible: true })
         await expect(expenses).toHaveText('Expenses by Vendor')
         await expect
             .poll(() => reportsMenuItems(page), {
@@ -675,10 +678,10 @@ test.describe('expenses-by-vendor: entry points and phone rows', () => {
                 'vendors-reports-purchase-orders',
             ])
         await expenses.click()
-        await expect(page.getByTestId('report-screen')).toBeVisible()
+        await expect(shownTestId(page, 'report-screen')).toBeVisible()
         await expect(page).toHaveURL(bookUrl('reports/'))
         await expect(
-            page.getByTestId('report-document-title').filter({ visible: true })
+            shownTestId(page, 'report-document-title').filter({ visible: true })
         ).toHaveText(EXPENSES_BY_VENDOR_TITLE)
 
         // Core reopens Books at its last route, and the report is now on the Books route: a

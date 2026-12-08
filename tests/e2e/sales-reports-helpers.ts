@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test'
-import { chooseParamOption } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption, shownReport } from '@tinycld/core/e2e-helpers'
 import {
     SALES_BY_CUSTOMER_TITLE,
     SALES_BY_PRODUCT_TITLE,
@@ -24,6 +24,7 @@ import {
     SALES_RECEIPT_URL,
     salesReceiptIdFromUrl,
 } from './sales-receipt-helpers'
+import { shownTestId } from './shown-test-id'
 
 // Steps of the sales reports e2e (sales-reports plan D10): they import the other helper
 // files and change none of them, so no other spec's helper moves.
@@ -89,10 +90,10 @@ export async function openSalesByCustomer(page: Page): Promise<void> {
     const row = salesByCustomerHubRow(page)
     await expect(row, `the Books hub lists ${SALES_BY_CUSTOMER_TITLE}`).toBeVisible()
     await row.click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
-    await expect(page.getByTestId('report-document-title')).toHaveText(SALES_BY_CUSTOMER_TITLE)
+    await expect(shownTestId(page, 'report-screen')).toBeVisible()
+    await expect(shownTestId(page, 'report-document-title')).toHaveText(SALES_BY_CUSTOMER_TITLE)
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        shownTestId(page, 'report-table').or(shownTestId(page, 'report-empty'))
     ).toBeVisible()
 }
 
@@ -110,10 +111,10 @@ export async function openSalesByProduct(page: Page): Promise<void> {
     const row = salesByProductHubRow(page)
     await expect(row, `the Books hub lists ${SALES_BY_PRODUCT_TITLE}`).toBeVisible()
     await row.click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
-    await expect(page.getByTestId('report-document-title')).toHaveText(SALES_BY_PRODUCT_TITLE)
+    await expect(shownTestId(page, 'report-screen')).toBeVisible()
+    await expect(shownTestId(page, 'report-document-title')).toHaveText(SALES_BY_PRODUCT_TITLE)
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        shownTestId(page, 'report-table').or(shownTestId(page, 'report-empty'))
     ).toBeVisible()
 }
 
@@ -143,13 +144,13 @@ export function filterToProducts(page: Page, names: readonly string[]): Promise<
 
 // The amount cell of an invoice or receipt line, read once its figure shows.
 async function lineAmount(page: Page, rowId: string): Promise<number> {
-    return centsIn(page.getByTestId(lineCellTestId(rowId, 'amount')))
+    return centsIn(shownTestId(page, lineCellTestId(rowId, 'amount')))
 }
 
 // From the open customer's page: New transaction → `item`, for that customer.
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
-    await page.getByTestId('customer-new-transaction').click()
-    await page.getByTestId(item).click()
+    await shownTestId(page, 'customer-new-transaction').click()
+    await shownTestId(page, item).click()
     await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
 }
 
@@ -157,11 +158,11 @@ async function startTransaction(page: Page, item: string, path: string, customer
 async function backToCustomer(page: Page, customerId: string) {
     await page.goBack()
     await expect(page).toHaveURL(await customerPath(page, customerId))
-    await expect(page.getByTestId('customer-transactions')).toBeVisible()
+    await expect(shownTestId(page, 'customer-transactions')).toBeVisible()
 }
 
 async function titleNumber(page: Page, testId: string, word: string): Promise<string> {
-    const title = page.getByTestId(testId)
+    const title = shownTestId(page, testId)
     await expect(title).toHaveText(new RegExp(`^${word} \\d+$`))
     const number = new RegExp(`^${word} (\\d+)$`).exec(await title.innerText())?.[1]
     if (!number) throw new Error(`the ${word} title has no number`)
@@ -177,7 +178,7 @@ export async function createSaleCustomer(page: Page): Promise<{ id: string; name
     // Books lands on the dashboard, so the Lists hub is reached through its sidebar entry.
     await pressBooksNav(page, 'lists')
     await expect(
-        page.getByTestId('books-list-card-customers').filter({ visible: true })
+        shownTestId(page, 'books-list-card-customers').filter({ visible: true })
     ).toBeVisible()
     await createCustomer(page, { name })
     return { id: await recordIdFromUrl(page, 'customers'), name }
@@ -200,24 +201,24 @@ export async function postSaleBook(page: Page): Promise<SaleBook> {
 
     await startTransaction(page, 'customer-new-invoice', 'invoices', customerId)
     const first = await pickLineProduct(page, 0, service)
-    await page.getByTestId(lineCellTestId(first, 'quantity')).fill('1.5')
-    await page.getByTestId(lineCellTestId(first, 'rate')).fill('100.00')
-    await expect(page.getByTestId(lineCellTestId(first, 'amount'))).toContainText('$150.00')
-    await page.getByTestId('form-table-lines-add').click()
+    await shownTestId(page, lineCellTestId(first, 'quantity')).fill('1.5')
+    await shownTestId(page, lineCellTestId(first, 'rate')).fill('100.00')
+    await expect(shownTestId(page, lineCellTestId(first, 'amount'))).toContainText('$150.00')
+    await shownTestId(page, 'form-table-lines-add').click()
     const second = await pickLineProduct(page, 1, goods)
-    await page.getByTestId(lineCellTestId(second, 'quantity')).fill('2')
-    await page.getByTestId(lineCellTestId(second, 'rate')).fill('40.00')
-    await expect(page.getByTestId(lineCellTestId(second, 'amount'))).toContainText('$80.00')
+    await shownTestId(page, lineCellTestId(second, 'quantity')).fill('2')
+    await shownTestId(page, lineCellTestId(second, 'rate')).fill('40.00')
+    await expect(shownTestId(page, lineCellTestId(second, 'amount'))).toContainText('$80.00')
     // Add… → Percent line from the last line's menu (invoice-form-draft.spec.ts).
-    await page.getByTestId(`form-table-lines-menu-${second}`).focus()
-    await page.getByTestId('form-table-lines-add-more').click()
-    await page.getByTestId('form-table-lines-add-percent').click()
+    await shownTestId(page, `form-table-lines-menu-${second}`).focus()
+    await shownTestId(page, 'form-table-lines-add-more').click()
+    await shownTestId(page, 'form-table-lines-add-percent').click()
     const percent = await pickLineProduct(page, 2, DISCOUNT_PRODUCT)
-    await page.getByTestId(lineCellTestId(percent, 'percent')).fill('-10')
-    await page.getByTestId(lineCellTestId(percent, 'description')).focus()
+    await shownTestId(page, lineCellTestId(percent, 'percent')).fill('-10')
+    await shownTestId(page, lineCellTestId(percent, 'description')).focus()
     await expect
         .poll(async () => {
-            const text = await page.getByTestId(lineCellTestId(percent, 'amount')).innerText()
+            const text = await shownTestId(page, lineCellTestId(percent, 'amount')).innerText()
             return /\$\d/.test(text) && amountCents(text) < 0
         })
         .toBe(true)
@@ -226,31 +227,31 @@ export async function postSaleBook(page: Page): Promise<SaleBook> {
         { product: goods, amountCents: await lineAmount(page, second) },
         { product: DISCOUNT_PRODUCT, amountCents: await lineAmount(page, percent) },
     ]
-    await page.getByTestId('invoice-post').click()
+    await shownTestId(page, 'invoice-post').click()
     await expect(page).toHaveURL(INVOICE_URL)
-    await expect(page.getByTestId('invoice-read-only')).toBeVisible()
+    await expect(shownTestId(page, 'invoice-read-only')).toBeVisible()
     const invoice: SaleDocument = {
         id: await invoiceIdFromUrl(page),
         number: await titleNumber(page, 'invoice-title', 'Invoice'),
-        subtotalCents: await centsIn(page.getByTestId('invoice-total-subtotal')),
+        subtotalCents: await centsIn(shownTestId(page, 'invoice-total-subtotal')),
         lines: invoiceLines,
     }
     await backToCustomer(page, customerId)
 
     await startTransaction(page, 'customer-new-sales-receipt', 'sales-receipts', customerId)
     const line = await pickReceiptLineProduct(page, 0, service)
-    await page.getByTestId(lineCellTestId(line, 'quantity')).fill('1')
-    await page.getByTestId(lineCellTestId(line, 'rate')).fill('100.00')
-    await expect(page.getByTestId(lineCellTestId(line, 'amount'))).toContainText('$100.00')
+    await shownTestId(page, lineCellTestId(line, 'quantity')).fill('1')
+    await shownTestId(page, lineCellTestId(line, 'rate')).fill('100.00')
+    await expect(shownTestId(page, lineCellTestId(line, 'amount'))).toContainText('$100.00')
     const receiptLines = [{ product: service, amountCents: await lineAmount(page, line) }]
     await chooseReceiptSelect(page, 'payment_method', 'Cash')
-    await page.getByTestId('sales-receipt-post').click()
+    await shownTestId(page, 'sales-receipt-post').click()
     await expect(page).toHaveURL(SALES_RECEIPT_URL)
-    await expect(page.getByTestId('sales-receipt-read-only')).toBeVisible()
+    await expect(shownTestId(page, 'sales-receipt-read-only')).toBeVisible()
     const receipt: SaleDocument = {
         id: await salesReceiptIdFromUrl(page),
         number: await titleNumber(page, 'sales-receipt-title', 'Sales receipt'),
-        subtotalCents: await centsIn(page.getByTestId('sales-receipt-total-subtotal')),
+        subtotalCents: await centsIn(shownTestId(page, 'sales-receipt-total-subtotal')),
         lines: receiptLines,
     }
     await backToCustomer(page, customerId)
@@ -364,7 +365,7 @@ export async function chooseSalesOrder(page: Page, choice: 'name' | 'sales'): Pr
     await chooseParamOption(page, 'order', { from: 'chip', labels: [label] })
     await expect.poll(() => new URL(page.url()).searchParams.get('p-order') ?? 'name').toBe(choice)
     await landed
-    await expect(page.getByTestId('report-param-order')).toContainText(label)
+    await expect(shownTestId(page, 'report-param-order')).toContainText(label)
 }
 
 // Presses the mounted row `rowId` as a user does: core's sticky copy of a group header
@@ -372,7 +373,7 @@ export async function chooseSalesOrder(page: Page, choice: 'name' | 'sales'): Pr
 // reaches. The copy is pressed only when it is what lies over the row's middle (as
 // journal-report.spec.ts presses a block heading).
 export async function pressReportRow(page: Page, rowId: string): Promise<void> {
-    const row = page.getByTestId(`report-row-${rowId}`)
+    const row = shownTestId(page, `report-row-${rowId}`)
     const stickyId = `report-sticky-row-${rowId}`
     const isCovered = await row.evaluate(async (element, sticky) => {
         element.scrollIntoView({ block: 'center' })
@@ -382,7 +383,7 @@ export async function pressReportRow(page: Page, rowId: string): Promise<void> {
         const copy = onTop?.closest('[data-testid^="report-sticky-row-"]')
         return copy?.getAttribute('data-testid') === sticky
     }, stickyId)
-    if (isCovered) return page.getByTestId(stickyId).click()
+    if (isCovered) return shownTestId(page, stickyId).click()
     await row.click()
 }
 
@@ -411,7 +412,7 @@ interface DrawnSalesRows {
 // (lesson 11). A label's lines are its text box's height over its line height: core clamps
 // a wrapped label with line-clamp, whose hidden lines still have boxes.
 function readSalesRows(page: Page, columns: readonly string[]): Promise<DrawnSalesRows> {
-    return page.evaluate(cols => {
+    return shownReport(page).evaluate((root, cols) => {
         const boxOf = (element: Element) => {
             const rect = element.getBoundingClientRect()
             return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
@@ -459,7 +460,7 @@ function readSalesRows(page: Page, columns: readonly string[]): Promise<DrawnSal
             const lineHeight = Math.max(...rects.map(rect => rect.height))
             return bottom - top <= lineHeight + 1
         }
-        const table = document.querySelector('[data-testid="report-table"]')
+        const table = root.querySelector('[data-testid="report-table"]')
         // Row ids hold quotes and brackets, so cells are keyed by test id, not selected.
         const byTestId = new Map<string, Element>()
         for (const node of table?.querySelectorAll('[data-testid^="report-"]') ?? []) {
@@ -620,16 +621,16 @@ export async function expectSalesPhoneLines(
  * In ONE page.evaluate (lesson 11). Throws when the list ends with no such row.
  */
 export async function scrollToSalesRow(page: Page, label: string): Promise<string> {
-    const id = await page.evaluate(async wanted => {
+    const id = await shownReport(page).evaluate(async (root, wanted) => {
         const frames = () =>
             new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const find = () =>
             [
-                ...document.querySelectorAll(
+                ...root.querySelectorAll(
                     '[data-testid="report-table"] [data-testid^="report-row-"]'
                 ),
             ].find(row => (row.textContent ?? '').replace(/\s+/g, ' ').trim() === wanted)
-        const first = document.querySelector(
+        const first = root.querySelector(
             '[data-testid="report-table"] [data-testid^="report-row-"]'
         )
         let list = first?.parentElement ?? null
@@ -662,9 +663,9 @@ export function rowColors(
     rowId: string,
     column: string
 ): Promise<{ label: string; figure: string }> {
-    return page.evaluate(
-        ({ id, col }) => {
-            const table = document.querySelector('[data-testid="report-table"]')
+    return shownReport(page).evaluate(
+        (root, { id, col }) => {
+            const table = root.querySelector('[data-testid="report-table"]')
             const find = (testId: string) =>
                 [...(table?.querySelectorAll('[data-testid]') ?? [])].find(
                     element => element.getAttribute('data-testid') === testId

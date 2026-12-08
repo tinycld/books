@@ -9,13 +9,14 @@ import { type ReportSnapshot, reportSnapshot } from './books-report-helpers'
 import { runLanded } from './expenses-by-vendor-helpers'
 import { itemPage, itemTab, shown } from './inventory-adjust-helpers'
 import { openProductsList } from './products-services-helpers'
+import { shownTestId } from './shown-test-id'
 
 // The inventory reports (inventory-reports spec §3.2, §3.3, §3.4, §3.7): the Summary and
 // Stock Status from the Products and services list's Reports menu, the Detail from an item
 // page's Stock tab. Each runs in core's report view, so the reads go through core's test ids.
 
 function shownReportTitle(page: Page): Locator {
-    return page.getByTestId('report-document-title').filter({ visible: true })
+    return shownTestId(page, 'report-document-title').filter({ visible: true })
 }
 
 /**
@@ -24,13 +25,13 @@ function shownReportTitle(page: Page): Locator {
  * scoped to this, never to the first report table of the page.
  */
 export function shownReport(page: Page): Locator {
-    return page.getByTestId('report-screen').filter({ visible: true })
+    return shownTestId(page, 'report-screen').filter({ visible: true })
 }
 
 // Waits for the shown report's table and its title.
 async function expectReport(page: Page, title: string) {
     await expect(shownReport(page)).toBeVisible()
-    await expect(page.getByTestId('report-table').filter({ visible: true })).toBeVisible()
+    await expect(shownTestId(page, 'report-table').filter({ visible: true })).toBeVisible()
     await expect(shownReportTitle(page)).toHaveText(title)
 }
 
@@ -112,9 +113,9 @@ export async function pickItem(
     if (pick.from === 'chip') await report.getByTestId('report-param-items').click()
     else {
         await report.getByTestId('report-add-filter').click()
-        await page.getByTestId('report-add-filter-items').click()
+        await shownTestId(page, 'report-add-filter-items').click()
     }
-    const picker = page.getByTestId('report-filter-picker')
+    const picker = shownTestId(page, 'report-filter-picker')
     await expect(picker).toBeVisible()
     await picker.getByTestId('report-filter-search').fill(pick.search)
     const option = picker.getByRole('checkbox', { name: pick.label, exact: true })

@@ -1,5 +1,11 @@
 import { expect, type Page, test } from '@playwright/test'
-import { login, navigateToPackage, pressToolbar, waitForTableFit } from '@tinycld/core/e2e-helpers'
+import {
+    login,
+    navigateToPackage,
+    pressToolbar,
+    shownReport,
+    waitForTableFit,
+} from '@tinycld/core/e2e-helpers'
 import { textWidth } from '@tinycld/core/reports/lib/text-width'
 import { GENERAL_LEDGER_LONG_SECTION } from '../../tinycld/books/lib/general-ledger-fixture'
 import { createAccount, DESKTOP, openChart, PHONE } from './account-register-helpers'
@@ -20,6 +26,7 @@ import {
     postEntryOn,
     refreshReport,
     voidPostedEntry,
+    windowForRows,
 } from './books-report-helpers'
 import { createCustomer } from './customer-form-helpers'
 import {
@@ -29,6 +36,7 @@ import {
     searchEntries,
 } from './journal-entries-helpers'
 import { uniqueName } from './record-form-helpers'
+import { shownTestId } from './shown-test-id'
 import { createPostedTransfer } from './transfer-helpers'
 
 // The shipped Journal in core's report view (/a/reports/<id>), read by the e2e user, who
@@ -60,7 +68,7 @@ async function startBooks(page: Page) {
 // The posted entry open in its read view: its number, from the title the server's
 // answer writes ("Journal entry JE-41").
 async function openEntryNumber(page: Page): Promise<string> {
-    const title = page.getByTestId('entry-title')
+    const title = shownTestId(page, 'entry-title')
     await expect(title).toHaveText(/^Journal entry JE-\d+$/)
     return (await title.innerText()).trim().replace(/^Journal entry /, '')
 }
@@ -74,7 +82,7 @@ async function openEntryByMemo(page: Page, memo: string) {
         .filter({ has: page.getByText(memo, { exact: true }) })
         .first()
         .click()
-    await expect(page.getByTestId('entry-read-only')).toBeVisible()
+    await expect(shownTestId(page, 'entry-read-only')).toBeVisible()
 }
 
 // A cell's figure without the currency sign the Total rows carry.
@@ -148,10 +156,8 @@ function totals(snapshot: GlSnapshot) {
 // Scrolls the report's list to its top, or one screen down; false when it could not move
 // (already at its end, or no rows).
 function scrollList(page: Page, where: 'top' | 'down'): Promise<boolean> {
-    return page.evaluate(async to => {
-        const row = document.querySelector(
-            '[data-testid="report-table"] [data-testid^="report-row-"]'
-        )
+    return shownReport(page).evaluate(async (root, to) => {
+        const row = root.querySelector('[data-testid="report-table"] [data-testid^="report-row-"]')
         let list = row?.parentElement ?? null
         while (list && getComputedStyle(list).overflowY !== 'auto') list = list.parentElement
         if (!list) return false
@@ -174,7 +180,7 @@ function scrollList(page: Page, where: 'top' | 'down'): Promise<boolean> {
 // the rows returned are one run's. Stops at the Total row, which ends the last page; `rows`
 // holds no total when the end was not reached (the caller polls again).
 function journalRows(page: Page): Promise<GlSnapshot> {
-    return page.evaluate(async () => {
+    return shownReport(page).evaluate(async root => {
         type Kind = GlSnapshot['rows'][number]['kind']
         type Read = {
             id: string
@@ -195,12 +201,10 @@ function journalRows(page: Page): Promise<GlSnapshot> {
         }
         const periodText = () =>
             (
-                document.querySelector(
-                    '[data-testid="report-document-period"]'
-                ) as HTMLElement | null
+                root.querySelector('[data-testid="report-document-period"]') as HTMLElement | null
             )?.innerText.trim() ?? ''
         const screen = (list: HTMLElement): Read[] => {
-            const table = document.querySelector('[data-testid="report-table"]')
+            const table = root.querySelector('[data-testid="report-table"]')
             const origin = list.getBoundingClientRect().top - list.scrollTop
             const cells = new Map<string, Record<string, string>>()
             for (const cell of table?.querySelectorAll('[data-testid^="report-cell-"]') ?? []) {
@@ -231,7 +235,7 @@ function journalRows(page: Page): Promise<GlSnapshot> {
             return out
         }
         const listOf = (): HTMLElement | null => {
-            const row = document.querySelector(
+            const row = root.querySelector(
                 '[data-testid="report-table"] [data-testid^="report-row-"]'
             )
             let list = row?.parentElement ?? null
@@ -330,7 +334,7 @@ async function pressBlockHeading(page: Page, heading: string) {
     )
     const id = blockHead(snapshot, heading)?.id ?? ''
     await scrollList(page, 'top')
-    const row = page.getByTestId(`report-row-${id}`)
+    const row = shownTestId(page, `report-row-${id}`)
     for (let step = 0; step < 80 && !(await row.count()); step++) await scrollList(page, 'down')
     // The sticky copy is pressed only when it is what lies over the row's middle. That a
     // copy is drawn does not say so: the next heading pushes the copy of the block above
@@ -343,7 +347,7 @@ async function pressBlockHeading(page: Page, heading: string) {
         const copy = onTop?.closest('[data-testid^="report-sticky-row-"]')
         return copy?.getAttribute('data-testid') === stickyId
     }, `report-sticky-row-${id}`)
-    if (isCovered) return page.getByTestId(`report-sticky-row-${id}`).click()
+    if (isCovered) return shownTestId(page, `report-sticky-row-${id}`).click()
     await row.click()
 }
 
@@ -391,10 +395,10 @@ type RowGeometry = {
 // page.evaluate: the list is a FlashList that mounts only the rows near its view, so the
 // row is found by scrolling from the top. Null when the row is not in the list.
 function rowGeometry(page: Page, id: string): Promise<RowGeometry | null> {
-    return page.evaluate(async rowId => {
+    return shownReport(page).evaluate(async (root, rowId) => {
         const frames = () =>
             new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const table = document.querySelector('[data-testid="report-table"]') as HTMLElement | null
+        const table = root.querySelector('[data-testid="report-table"]') as HTMLElement | null
         if (!table) return null
         const listOf = (): HTMLElement | null => {
             const any = table.querySelector('[data-testid^="report-row-"]')
@@ -691,15 +695,15 @@ test.describe('journal-report: report', () => {
     }) => {
         await startBooks(page)
         await openJournal(page)
-        await expect(page.getByTestId('report-document-title')).toHaveText('Journal')
+        await expect(shownTestId(page, 'report-document-title')).toHaveText('Journal')
         await expect
             .poll(async () => {
-                const shown = (await page.getByTestId('report-business-name').allInnerTexts())[0]
+                const shown = (await shownTestId(page, 'report-business-name').allInnerTexts())[0]
                 const expected = await expectedHeading(page)
                 return { matches: shown?.trim() === expected && expected !== '', shown, expected }
             })
             .toMatchObject({ matches: true })
-        await expect(page.getByTestId('report-param-period')).toContainText('This month to date')
+        await expect(shownTestId(page, 'report-param-period')).toContainText('This month to date')
         const chips = await page
             .getByTestId('report-screen')
             .locator('[data-testid^="report-param-"]')
@@ -831,7 +835,7 @@ test.describe('journal-report: report', () => {
         // read through the windowed list in a bounded time, so its rows are read from the
         // report's CSV, which holds every row of the run, every block open.
         await choosePeriod(page, { preset: 'allDates' })
-        await expect(page.getByTestId('report-document-period')).toHaveText('All dates')
+        await expect(shownTestId(page, 'report-document-period')).toHaveText('All dates')
         const records = csvRecords((await exportReport(page, 'csv')).bytes)
         const allLabels = records.slice(1).map(record => record[0] ?? '')
         expect(
@@ -971,7 +975,7 @@ test.describe('journal-report: report', () => {
         expect(blocksInOrder(plain)).toBe(true)
         const sortParam = () => new URL(page.url()).searchParams.get('s')
 
-        await page.getByTestId('report-sort-debit').click()
+        await shownTestId(page, 'report-sort-debit').click()
         await expect.poll(sortParam).toBe('debit:asc')
         const ascending = await journalWhen(
             page,
@@ -982,7 +986,7 @@ test.describe('journal-report: report', () => {
         expect(linesOf(ascending, sorted).length).toBe(4)
         expect(blocksInOrder(ascending)).toBe(true)
 
-        await page.getByTestId('report-sort-debit').click()
+        await shownTestId(page, 'report-sort-debit').click()
         await expect.poll(sortParam).toBe('debit:desc')
         const descending = await journalWhen(
             page,
@@ -992,7 +996,7 @@ test.describe('journal-report: report', () => {
         expect(debitsOf(descending)).toEqual(['30.00', '20.00', '10.00'])
         expect(blocksInOrder(descending)).toBe(true)
 
-        await page.getByTestId('report-sort-debit').click()
+        await shownTestId(page, 'report-sort-debit').click()
         await expect.poll(sortParam).toBeNull()
         const unsorted = await journalWhen(
             page,
@@ -1019,15 +1023,15 @@ test.describe('journal-report: report', () => {
         // The phone path: Reports from the Books menu drawer (openBooksReports).
         await page.setViewportSize(PHONE)
         await openJournal(page)
-        await expect(page.getByTestId('report-document-title')).toHaveText('Journal')
+        await expect(shownTestId(page, 'report-document-title')).toHaveText('Journal')
         await expect
             .poll(async () => {
-                const shown = (await page.getByTestId('report-business-name').allInnerTexts())[0]
+                const shown = (await shownTestId(page, 'report-business-name').allInnerTexts())[0]
                 const expected = await expectedHeading(page)
                 return { matches: shown?.trim() === expected && expected !== '', shown, expected }
             })
             .toMatchObject({ matches: true })
-        await expect(page.getByTestId('report-param-period')).toContainText('This month to date')
+        await expect(shownTestId(page, 'report-param-period')).toContainText('This month to date')
 
         await choosePeriod(page, { from: GL_DAY_1, to: GL_DAY_1 })
         const s = await journalWhen(
@@ -1133,14 +1137,12 @@ test.describe('journal-report: report', () => {
         expect(linesOf(s, heading)[0]?.cells.account).toBe(accountLabel)
         expect(linesOf(s, heading)[0]?.cells.name).toBe(customer)
 
-        // The report view has no Books sidebar: its rows are the window less the 64 px rail.
-        // Spec §5 gates the one line at 880 px rows (display.oneLine.minWidth): a 900 window
-        // gives 836 px rows (< 880), so it draws the tablet layout; 1024 and 1280 give rows
-        // of 960 and 1216 px, so they draw the one line.
+        // Spec §5 gates the one line at 880 px rows (display.oneLine.minWidth): rows of
+        // 836 px (< 880) draw the tablet layout; rows of 960 and 1216 px draw the one line.
         for (const { size, layout } of [
-            { size: { width: 900, height: 800 }, layout: 'tablet' },
-            { size: { width: 1024, height: 800 }, layout: 'one-line' },
-            { size: { width: 1280, height: 800 }, layout: 'one-line' },
+            { size: windowForRows(836), layout: 'tablet' },
+            { size: windowForRows(960), layout: 'one-line' },
+            { size: windowForRows(1216), layout: 'one-line' },
         ]) {
             const isTablet = layout === 'tablet'
             await page.setViewportSize(size)
@@ -1211,7 +1213,7 @@ test.describe('journal-report: report', () => {
             .poll(async () => {
                 await scrollToEnd(page)
                 if (heldCursor === '') return false
-                return page.getByTestId('report-loading-more').isVisible()
+                return shownTestId(page, 'report-loading-more').isVisible()
             })
             .toBe(true)
 
@@ -1323,8 +1325,8 @@ test.describe('journal-report: report', () => {
         // The day may hold other specs' entries, or none (core's empty state).
         await expect
             .poll(async () => {
-                const header = page.getByTestId('report-document-period')
-                const empty = page.getByTestId('report-empty').getByTestId('report-empty-message')
+                const header = shownTestId(page, 'report-document-period')
+                const empty = shownTestId(page, 'report-empty').getByTestId('report-empty-message')
                 if (await empty.isVisible()) return await empty.innerText()
                 return (await header.isVisible()) ? await header.innerText() : ''
             })
@@ -1377,14 +1379,14 @@ test.describe('journal-report: report', () => {
         const year = today.slice(0, 4)
         const day = today === `${year}-07-02` ? `${year}-07-03` : `${year}-07-02`
         await choosePeriod(page, { from: day, to: day })
-        const empty = page.getByTestId('report-empty')
+        const empty = shownTestId(page, 'report-empty')
         await expect(empty).toBeVisible()
         await expect(empty.getByTestId('report-empty-message')).toHaveText(
             `No rows for ${dayWords(day)}`
         )
         await expect(empty.getByTestId('report-empty-action')).toHaveText('Show this fiscal year')
         await expect(
-            page.getByTestId('report-table').locator('[data-testid^="report-row-"]')
+            shownTestId(page, 'report-table').locator('[data-testid^="report-row-"]')
         ).toHaveCount(0)
     })
 })

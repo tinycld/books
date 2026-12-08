@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { shownReport } from '@tinycld/core/e2e-helpers'
 import { AUDIT_LOG_TITLE } from '~/tinycld/books/lib/audit-log-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '~/tinycld/books/lib/products-services-fixture'
 import { bookUrl } from './book-path'
@@ -12,6 +13,7 @@ import {
 } from './invoice-helpers'
 import { openEntriesList, searchEntries } from './journal-entries-helpers'
 import { expectRecordUrl, isRecordKeyRoute, recordIdFromUrl } from './record-key-helpers'
+import { shownTestId } from './shown-test-id'
 
 // A seeded active product an invoice line can take (invoice-form-post.spec.ts uses it too).
 function invoiceProduct(): string {
@@ -44,8 +46,8 @@ export type AuditRowText = {
 export async function openAuditLog(page: Page): Promise<void> {
     await openBooksReports(page)
     await booksReportRow(page, AUDIT_LOG_TITLE).click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
-    await expect(page.getByTestId('report-table')).toBeVisible()
+    await expect(shownTestId(page, 'report-screen')).toBeVisible()
+    await expect(shownTestId(page, 'report-table')).toBeVisible()
 }
 
 // Every mounted detail row of the report table, top to bottom, read in ONE pass so no
@@ -53,8 +55,8 @@ export async function openAuditLog(page: Page): Promise<void> {
 // each colon (core reports/lib/text-width.ts) so a long label can break there; the text
 // returned here has those removed, so callers compare plain labels.
 export function auditRows(page: Page): Promise<AuditRowText[]> {
-    return page.evaluate(() => {
-        const table = document.querySelector('[data-testid="report-table"]')
+    return shownReport(page).evaluate(root => {
+        const table = root.querySelector('[data-testid="report-table"]')
         if (!table) return []
         // Written by its code point: a literal zero-width space is invisible in review.
         const zeroWidthSpace = new RegExp(String.fromCharCode(0x200b), 'g')
@@ -110,15 +112,15 @@ export async function openHistoryFromRow(
     match: { record: string; event: string }
 ): Promise<void> {
     const row = await waitForAuditRow(page, match)
-    await page.getByTestId(`report-row-${row.id}`).click()
-    await expect(page.getByTestId('history-screen').filter({ visible: true })).toBeVisible()
+    await shownTestId(page, `report-row-${row.id}`).click()
+    await expect(shownTestId(page, 'history-screen').filter({ visible: true })).toBeVisible()
     await expect(page).toHaveURL(bookUrl('history/books_[a-z_]+/[a-z0-9]{15}$'))
 }
 
 // Opens the shown More trigger of a record screen (a covered screen stays mounted, hidden)
 // and returns the open menu's rows, top to bottom.
 export async function openMoreMenu(page: Page, moreTestId: string): Promise<Locator> {
-    const trigger = page.getByTestId(moreTestId).filter({ visible: true })
+    const trigger = shownTestId(page, moreTestId).filter({ visible: true })
     await expect(trigger, `the ${moreTestId} trigger`).toBeVisible()
     await trigger.click()
     const items = page.getByRole('menuitem')
@@ -133,11 +135,11 @@ export async function openHistoryFromMore(
     historyTestId: string,
     record: { collection: string; id: string; title?: string }
 ): Promise<void> {
-    await page.getByTestId(historyTestId).click()
+    await shownTestId(page, historyTestId).click()
     await expect(page).toHaveURL(bookUrl(`history/${record.collection}/${record.id}$`))
-    await expect(page.getByTestId('history-screen').filter({ visible: true })).toBeVisible()
+    await expect(shownTestId(page, 'history-screen').filter({ visible: true })).toBeVisible()
     if (record.title === undefined) return
-    await expect(page.getByTestId('history-title').filter({ visible: true })).toHaveText(
+    await expect(shownTestId(page, 'history-title').filter({ visible: true })).toHaveText(
         record.title
     )
 }
@@ -152,11 +154,11 @@ export async function postInvoiceFor(
     await openNewInvoice(page)
     await pickInvoiceCustomer(page, customer)
     await pickLineProduct(page, 0, invoiceProduct())
-    await page.getByTestId('form-input-memo').fill(memo)
-    await page.getByTestId('invoice-post').click()
+    await shownTestId(page, 'form-input-memo').fill(memo)
+    await shownTestId(page, 'invoice-post').click()
     await expect(page).toHaveURL(INVOICE_URL)
-    await expect(page.getByTestId('invoice-read-only')).toBeVisible()
-    const title = page.getByTestId('invoice-title')
+    await expect(shownTestId(page, 'invoice-read-only')).toBeVisible()
+    const title = shownTestId(page, 'invoice-title')
     await expect(title).toHaveText(/^Invoice \d+$/)
     const text = await title.innerText()
     const number = /^Invoice (\d+)$/.exec(text)?.[1]
@@ -187,7 +189,7 @@ export async function expectPhoneMoreHistory(
     const items = await openMoreMenu(page, more.trigger)
     await expect(items).toHaveText([...more.before, /Audit history/])
     await openHistoryFromMore(page, more.history, record)
-    await page.getByTestId('history-back').filter({ visible: true }).click()
+    await shownTestId(page, 'history-back').filter({ visible: true }).click()
     await expect(page).not.toHaveURL(bookUrl('history/'))
     await page.setViewportSize(WIDE)
 }
@@ -197,7 +199,7 @@ export async function expectPhoneMoreHistory(
 export async function openEntryFromList(page: Page, memo: string, id: string): Promise<void> {
     await openEntriesList(page)
     await searchEntries(page, memo)
-    await page.getByTestId(`entries-row-${id}`).click()
+    await shownTestId(page, `entries-row-${id}`).click()
     await expectRecordUrl(page, 'entries', id)
 }
 

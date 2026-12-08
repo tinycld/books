@@ -3,6 +3,7 @@ import {
     chooseParamOption,
     login,
     navigateToPackage,
+    shownReport,
     TEST_USER_NAME,
 } from '@tinycld/core/e2e-helpers'
 import { rangeWords } from '@tinycld/core/reports/lib/dates'
@@ -124,9 +125,9 @@ test.describe('audit-log: report', () => {
         await expect(page.getByTestId('report-document-zone')).toHaveText(AUDIT_LOG_ZONE_WORDS)
         // Only the defaulted Date changed is a chip; the unset params wait under Add filter,
         // in the spec's order.
-        const chips = await page.evaluate(
-            ids =>
-                [...document.querySelectorAll('[data-testid^="report-param-"]')]
+        const chips = await shownReport(page).evaluate(
+            (root, ids) =>
+                [...root.querySelectorAll('[data-testid^="report-param-"]')]
                     .map(element => element.getAttribute('data-testid') ?? '')
                     .filter(id => ids.includes(id)),
             PARAM_CHIPS
@@ -135,6 +136,7 @@ test.describe('audit-log: report', () => {
         await expect(page.getByTestId('report-param-period')).toContainText('This month')
         await page.getByTestId('report-add-filter').click()
         await expect(page.getByTestId('report-add-filter-users')).toBeVisible()
+        // The Add filter menu is portaled out of the report, and only one menu is open.
         const addable = await page.evaluate(
             ids =>
                 [...document.querySelectorAll('[data-testid^="report-add-filter-"]')]

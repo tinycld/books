@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { login, navigateToPackage, pressToolbar } from '@tinycld/core/e2e-helpers'
+import { login, navigateToPackage, pressToolbar, shownReport } from '@tinycld/core/e2e-helpers'
 import { AUDIT_LOG_TITLE } from '~/tinycld/books/lib/audit-log-fixture'
 import { openAuditLog, waitForAuditRow } from './audit-log-helpers'
 import { bookUrl } from './book-path'
@@ -66,9 +66,9 @@ async function panelPlacement(page: Page) {
 // table does not scroll sideways and its first detail row takes the tablet layout (P4):
 // Date changed, User, Event and Record type on line 1, Record on line 2.
 function tabletRowProblems(page: Page): Promise<string[]> {
-    return page.evaluate(() => {
+    return shownReport(page).evaluate(root => {
         const problems: string[] = []
-        const table = document.querySelector<HTMLElement>('[data-testid="report-table"]')
+        const table = root.querySelector<HTMLElement>('[data-testid="report-table"]')
         if (!table) return ['no report-table']
         if (table.scrollWidth > table.clientWidth) {
             problems.push(

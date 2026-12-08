@@ -65,6 +65,7 @@ import {
     salesRows,
     scrollToSalesRow,
 } from './sales-reports-helpers'
+import { shownTestId } from './shown-test-id'
 import { fakeReadOnlyAccess } from './tax-rates-helpers'
 
 // Sales by Customer (sales-reports checkpoint 1): the shipped report from the Books hub,
@@ -131,7 +132,7 @@ async function filterToOwnCustomer(page: Page, name: string): Promise<SalesRow[]
 async function openSalesRow(page: Page, name: string): Promise<SalesRow[]> {
     const row = (await salesRows(page)).find(r => r.kind === 'group' && r.label === name)
     if (!row) throw new Error(`no mounted row "${name}"`)
-    await page.getByTestId(`report-row-${row.id}`).click()
+    await shownTestId(page, `report-row-${row.id}`).click()
     const last: { rows: SalesRow[] } = { rows: [] }
     await expect
         .poll(
@@ -196,7 +197,7 @@ test.describe('sales-reports: Sales by Customer', () => {
         await openSalesByCustomer(page)
 
         const rows = await filterToOwnCustomer(page, name)
-        await expect(page.getByTestId('report-header-param-customers')).toHaveText(
+        await expect(shownTestId(page, 'report-header-param-customers')).toHaveText(
             `Customer: ${name}`
         )
         const own = customerRow(rows, name)
@@ -226,10 +227,12 @@ test.describe('sales-reports: Sales by Customer', () => {
 
         const serviceLine = lines.find(line => line.label === `${invoiceWords} · ${book.service}`)
         if (!serviceLine) throw new Error('no invoice line of the service')
-        await page.getByTestId(`report-row-${serviceLine.id}`).click()
+        await shownTestId(page, `report-row-${serviceLine.id}`).click()
         await expect(page).toHaveURL(INVOICE_URL)
         await expectRecordUrl(page, 'invoices', book.invoice.id)
-        await expect(page.getByTestId('invoice-title')).toHaveText(`Invoice ${book.invoice.number}`)
+        await expect(shownTestId(page, 'invoice-title')).toHaveText(
+            `Invoice ${book.invoice.number}`
+        )
     })
 
     test('a posted credit memo lowers the customer and opens as a credit memo', async ({
@@ -250,7 +253,7 @@ test.describe('sales-reports: Sales by Customer', () => {
             rate: '60.00',
             memo: uniqueName('Sales memo'),
         })
-        const memoSubtotal = page.getByTestId('credit-memo-total-subtotal')
+        const memoSubtotal = shownTestId(page, 'credit-memo-total-subtotal')
         await expect(memoSubtotal).toContainText('$')
         const memoCents = amountCents(await memoSubtotal.innerText())
         expect(memoCents).toBeGreaterThan(0)
@@ -266,7 +269,7 @@ test.describe('sales-reports: Sales by Customer', () => {
         expect(memoLines.map(line => line.label)).toHaveLength(1)
         const [memoLine] = memoLines
         expect(salesOf(memoLine)).toBe(-memoCents)
-        await page.getByTestId(`report-row-${memoLine.id}`).click()
+        await shownTestId(page, `report-row-${memoLine.id}`).click()
         await expect(page).toHaveURL(CREDIT_MEMO_URL)
         await expectRecordUrl(page, 'credit-memos', memo.id)
     })
@@ -283,7 +286,7 @@ test.describe('sales-reports: Sales by Customer', () => {
         await postSubInvoice(page, service, '50.00', '$500.00')
         await page.goBack()
         await expect(page).toHaveURL(await customerPath(page, customer.id))
-        await expect(page.getByTestId('customer-title')).toHaveText(parent)
+        await expect(shownTestId(page, 'customer-title')).toHaveText(parent)
 
         // Two sub-customers whose name order (A, B) is the reverse of their sales order: B
         // sells more than the parent's own row, A less. The fold and the Largest sales order
@@ -294,8 +297,8 @@ test.describe('sales-reports: Sales by Customer', () => {
         await postSubInvoice(page, service, '10.00', '$100.00')
         // Back to the sub-customer's page, then through its parent link to the parent's.
         await page.goBack()
-        await expect(page.getByTestId('customer-title')).toHaveText(small)
-        await page.getByTestId('customer-parent-link').click()
+        await expect(shownTestId(page, 'customer-title')).toHaveText(small)
+        await shownTestId(page, 'customer-parent-link').click()
         await expect(page).toHaveURL(await customerPath(page, customer.id))
         await addSubCustomer(page, big)
         await postSubInvoice(page, service, '100.00', '$1,000.00')
@@ -350,7 +353,7 @@ test.describe('sales-reports: Sales by Customer', () => {
         const day = `${year}-${SEEDED_FAMILY.day}`
         await choosePeriod(page, { from: day, to: day })
         const rows = await filterToFamily(page, names)
-        await expect(page.getByTestId('report-document-period')).toHaveText(dayWords(day))
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(dayWords(day))
         const family = rows.slice(0, 5)
         expect(family.map(row => [row.kind, row.label, row.depth])).toEqual([
             ['group', parent, 0],
@@ -408,7 +411,7 @@ test.describe('sales-reports: Sales by Customer', () => {
         // the No customer receipt of 2026-10-14), so the test does not hang on the day it
         // runs. The document period is the run result's, so it shows only once that run lands.
         await choosePeriod(page, { from: SEEDED_PERIOD.from, to: SEEDED_PERIOD.to })
-        await expect(page.getByTestId('report-document-period')).toHaveText(SEEDED_PERIOD.words)
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(SEEDED_PERIOD.words)
 
         const { bytes } = await exportReport(page, 'csv')
         const labels = csvRecords(bytes)
@@ -448,7 +451,7 @@ test.describe('sales-reports: Sales by Customer', () => {
         const rows = await filterSalesTo(page, 'customers', [{ label: oldMill.display_name }], r =>
             onlyTopRow(r, inactiveLabel)
         )
-        await expect(page.getByTestId('report-document-period')).toHaveText(SEEDED_PERIOD.words)
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(SEEDED_PERIOD.words)
         const inactive = customerRow(rows, inactiveLabel)
         if (!inactive) throw new Error(`no mounted row "${inactiveLabel}"`)
         const colors = await rowColors(page, inactive.id, 'sales')
@@ -457,7 +460,7 @@ test.describe('sales-reports: Sales by Customer', () => {
         expect(colors.label).not.toBe(activeColors.label)
 
         await choosePeriod(page, { from: '2020-01-01', to: '2020-12-31' })
-        await expect(page.getByTestId('report-empty')).toContainText(
+        await expect(shownTestId(page, 'report-empty')).toContainText(
             'No rows for January 1 – December 31, 2020'
         )
         await expect(page.locator('[data-testid^="report-row-"]')).toHaveCount(0)
@@ -467,28 +470,28 @@ test.describe('sales-reports: Sales by Customer', () => {
 // From the open customer's page: More → Add sub-customer, saved as `name`; leaves the page on
 // the new sub-customer.
 async function addSubCustomer(page: Page, name: string) {
-    await page.getByTestId('customer-more').click()
-    await page.getByTestId('customer-more-add-sub').click()
+    await shownTestId(page, 'customer-more').click()
+    await shownTestId(page, 'customer-more-add-sub').click()
     await field(page, 'display_name').fill(name)
-    await page.getByTestId('customer-save').click()
+    await shownTestId(page, 'customer-save').click()
     await expect(page).toHaveURL(customerPageUrl)
-    await expect(page.getByTestId('customer-title')).toHaveText(name)
+    await expect(shownTestId(page, 'customer-title')).toHaveText(name)
 }
 
 // From the open customer's page: posts an invoice, dated today, of `product` at quantity 10
 // and `rate`, once the form shows the line's `amount`.
 async function postSubInvoice(page: Page, product: string, rate: string, amount: string) {
     const customerId = await recordIdFromUrl(page, 'customers')
-    await page.getByTestId('customer-new-transaction').click()
-    await page.getByTestId('customer-new-invoice').click()
+    await shownTestId(page, 'customer-new-transaction').click()
+    await shownTestId(page, 'customer-new-invoice').click()
     await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
     const line = await pickLineProduct(page, 0, product)
-    await page.getByTestId(lineCellTestId(line, 'quantity')).fill('10')
-    await page.getByTestId(lineCellTestId(line, 'rate')).fill(rate)
-    await expect(page.getByTestId(lineCellTestId(line, 'amount'))).toContainText(amount)
-    await page.getByTestId('invoice-post').click()
+    await shownTestId(page, lineCellTestId(line, 'quantity')).fill('10')
+    await shownTestId(page, lineCellTestId(line, 'rate')).fill(rate)
+    await expect(shownTestId(page, lineCellTestId(line, 'amount'))).toContainText(amount)
+    await shownTestId(page, 'invoice-post').click()
     await expect(page).toHaveURL(INVOICE_URL)
-    await expect(page.getByTestId('invoice-read-only')).toBeVisible()
+    await expect(shownTestId(page, 'invoice-read-only')).toBeVisible()
 }
 
 // From a document opened over the customer's page: back to that page, then posts a cash
@@ -497,22 +500,22 @@ async function postSubInvoice(page: Page, product: string, rate: string, amount:
 async function postServiceReceipt(page: Page, customerId: string, product: string) {
     await page.goBack()
     await expect(page).toHaveURL(await customerPath(page, customerId))
-    await page.getByTestId('customer-new-transaction').click()
-    await page.getByTestId('customer-new-sales-receipt').click()
+    await shownTestId(page, 'customer-new-transaction').click()
+    await shownTestId(page, 'customer-new-sales-receipt').click()
     await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?customer=${customerId}$`))
     const line = await pickReceiptLineProduct(page, 0, product)
-    await page.getByTestId(lineCellTestId(line, 'quantity')).fill('1')
-    await page.getByTestId(lineCellTestId(line, 'rate')).fill('100.00')
-    await expect(page.getByTestId(lineCellTestId(line, 'amount'))).toContainText('$100.00')
+    await shownTestId(page, lineCellTestId(line, 'quantity')).fill('1')
+    await shownTestId(page, lineCellTestId(line, 'rate')).fill('100.00')
+    await expect(shownTestId(page, lineCellTestId(line, 'amount'))).toContainText('$100.00')
     await chooseReceiptSelect(page, 'payment_method', 'Cash')
-    await page.getByTestId('sales-receipt-post').click()
+    await shownTestId(page, 'sales-receipt-post').click()
     await expect(page).toHaveURL(SALES_RECEIPT_URL)
-    await expect(page.getByTestId('sales-receipt-read-only')).toBeVisible()
-    const title = page.getByTestId('sales-receipt-title')
+    await expect(shownTestId(page, 'sales-receipt-read-only')).toBeVisible()
+    const title = shownTestId(page, 'sales-receipt-title')
     await expect(title).toHaveText(/^Sales receipt \d+$/)
     const number = /^Sales receipt (\d+)$/.exec(await title.innerText())?.[1]
     if (!number) throw new Error('the sales receipt title has no number')
-    const subtotal = page.getByTestId('sales-receipt-total-subtotal')
+    const subtotal = shownTestId(page, 'sales-receipt-total-subtotal')
     await expect(subtotal).toContainText('$100.00')
     return {
         id: await salesReceiptIdFromUrl(page),
@@ -595,7 +598,7 @@ test.describe('sales-reports: Sales by Product/Service', () => {
             book.goods,
             DISCOUNT_PRODUCT,
         ])
-        await expect(page.getByTestId('report-header-param-customers')).toHaveText(
+        await expect(shownTestId(page, 'report-header-param-customers')).toHaveText(
             `Customer: ${name}`
         )
         const serviceAmount = lineCents(book.invoice, 0) + lineCents(book.receipt, 0)
@@ -667,7 +670,7 @@ test.describe('sales-reports: Sales by Product/Service', () => {
         await pressReportRow(page, receiptLine.id)
         await expect(page).toHaveURL(SALES_RECEIPT_URL)
         await expectRecordUrl(page, 'sales-receipts', book.receipt.id)
-        await expect(page.getByTestId('sales-receipt-title')).toHaveText(
+        await expect(shownTestId(page, 'sales-receipt-title')).toHaveText(
             `Sales receipt ${book.receipt.number}`
         )
     })
@@ -700,9 +703,9 @@ test.describe('sales-reports: Sales by Product/Service', () => {
         if (!receiptLine) throw new Error('no sale line of the sales receipt')
         await pressReportRow(page, receiptLine.id)
         await expectRecordUrl(page, 'sales-receipts', receipt.id)
-        await page.getByTestId('sales-receipt-read-void').click()
-        await page.getByTestId('void-confirm').click()
-        await expect(page.getByTestId('sales-receipt-badge')).toHaveText('Void')
+        await shownTestId(page, 'sales-receipt-read-void').click()
+        await shownTestId(page, 'void-confirm').click()
+        await expect(shownTestId(page, 'sales-receipt-badge')).toHaveText('Void')
 
         await openSalesByProduct(page)
         const after = await filterProductsToCustomer(
@@ -733,12 +736,12 @@ test.describe('sales-reports: Sales by Product/Service', () => {
         const one = await filterToProducts(page, [book.service])
         expect(topLabels(one)).toEqual([book.service])
         expect(centsIn(one.at(-1), AMOUNT)).toBe(amounts.get(book.service))
-        await expect(page.getByTestId('report-header-param-products')).toHaveText(
+        await expect(shownTestId(page, 'report-header-param-products')).toHaveText(
             `Product: ${book.service}`
         )
 
-        await page.getByTestId('report-param-products').click()
-        const picker = page.getByTestId('report-filter-picker')
+        await shownTestId(page, 'report-param-products').click()
+        const picker = shownTestId(page, 'report-filter-picker')
         await expect(picker).toBeVisible()
         await expect(picker.getByTestId('report-filter-group-service')).toContainText(
             'All Service items'
@@ -755,8 +758,8 @@ test.describe('sales-reports: Sales by Product/Service', () => {
         await page.keyboard.press('Escape')
         await expect(picker).toBeHidden()
 
-        await page.getByTestId('report-filter-remove-products').click()
-        await expect(page.getByTestId('report-param-products')).toHaveCount(0)
+        await shownTestId(page, 'report-filter-remove-products').click()
+        await expect(shownTestId(page, 'report-param-products')).toHaveCount(0)
         await filterSettled(
             page,
             rows => sameSet(topLabels(rows), products),
@@ -783,11 +786,11 @@ test.describe('sales-reports: Sales by Product/Service', () => {
     test("the seeded inactive product's sale, and a period with no sale line", async ({ page }) => {
         await openBooks(page, DESKTOP)
         await openSalesByProduct(page)
-        await expect(page.getByTestId('report-param-customers')).toHaveCount(0)
+        await expect(shownTestId(page, 'report-param-customers')).toHaveCount(0)
 
         // The seeded sale of an inactive product (plan D4), in a period that holds it.
         await choosePeriod(page, { from: SEEDED_PERIOD.from, to: SEEDED_PERIOD.to })
-        await expect(page.getByTestId('report-document-period')).toHaveText(SEEDED_PERIOD.words)
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(SEEDED_PERIOD.words)
         expect(FAX_SETUP, 'Fax line setup in the product fixture').not.toBe('')
         const inactiveLabel = `${FAX_SETUP} (inactive)`
         const fax = await filterSalesTo(page, 'products', [{ label: FAX_SETUP }], rows =>
@@ -804,7 +807,7 @@ test.describe('sales-reports: Sales by Product/Service', () => {
 
         // Empty: a period with no posted sale line shows core's empty text and no row.
         await choosePeriod(page, { from: '2020-01-01', to: '2020-12-31' })
-        await expect(page.getByTestId('report-empty')).toContainText(
+        await expect(shownTestId(page, 'report-empty')).toContainText(
             'No rows for January 1 – December 31, 2020'
         )
         await expect(page.locator('[data-testid^="report-row-"]')).toHaveCount(0)
@@ -891,7 +894,7 @@ function titleRowChildren(page: Page, titleTestId: string): Promise<number> {
 
 // The visible report's document title.
 function shownReportTitle(page: Page) {
-    return page.getByTestId('report-document-title').filter({ visible: true })
+    return shownTestId(page, 'report-document-title').filter({ visible: true })
 }
 
 test.describe('sales-reports: entry points and phone', () => {
@@ -901,23 +904,23 @@ test.describe('sales-reports: entry points and phone', () => {
         await fakeReadOnlyAccess(page)
         await openBooks(page, DESKTOP)
         await openCustomersList(page)
-        const button = page.getByTestId('customers-reports')
+        const button = shownTestId(page, 'customers-reports')
         await expect(button).toHaveText('Reports')
-        await expect(page.getByTestId('customer-new-header')).toHaveCount(0)
+        await expect(shownTestId(page, 'customer-new-header')).toHaveCount(0)
         const items = page.locator('[data-testid^="customers-reports-"]').filter({ visible: true })
 
         await button.click()
         await expect(items).toHaveText(['Customer Balance', 'A/R Aging', 'Sales by Customer'])
-        await page.getByTestId('customers-reports-sales').click()
-        await expect(page.getByTestId('report-screen')).toBeVisible()
+        await shownTestId(page, 'customers-reports-sales').click()
+        await expect(shownTestId(page, 'report-screen')).toBeVisible()
         await expect(shownReportTitle(page)).toHaveText(SALES_BY_CUSTOMER_TITLE)
 
         await page.goBack()
-        await expect(page.getByTestId('customers-title').filter({ visible: true })).toBeVisible()
+        await expect(shownTestId(page, 'customers-title').filter({ visible: true })).toBeVisible()
         await button.click()
         await expect(items).toHaveText(['Customer Balance', 'A/R Aging', 'Sales by Customer'])
-        await page.getByTestId('customers-reports-balance').click()
-        await expect(page.getByTestId('report-screen')).toBeVisible()
+        await shownTestId(page, 'customers-reports-balance').click()
+        await expect(shownTestId(page, 'report-screen')).toBeVisible()
         await expect(shownReportTitle(page)).toHaveText(CUSTOMER_BALANCE_TITLE)
 
         // Core reopens Books at its last route, and the report is now on the Books route: a
@@ -986,14 +989,14 @@ test.describe('sales-reports: entry points and phone', () => {
         await fakeReadOnlyAccess(page)
         await openBooks(page, DESKTOP)
         await openProductsList(page)
-        const button = page.getByTestId('products-reports-menu')
+        const button = shownTestId(page, 'products-reports-menu')
         await expect(button).toHaveText('Reports')
-        await expect(page.getByTestId('product-new-header')).toHaveCount(0)
+        await expect(shownTestId(page, 'product-new-header')).toHaveCount(0)
         await button.click()
-        const sales = page.getByTestId('products-report-sales').filter({ visible: true })
+        const sales = shownTestId(page, 'products-report-sales').filter({ visible: true })
         await expect(sales).toHaveText('Sales by Product/Service')
         await sales.click()
-        await expect(page.getByTestId('report-screen')).toBeVisible()
+        await expect(shownTestId(page, 'report-screen')).toBeVisible()
         await expect(shownReportTitle(page)).toHaveText(SALES_BY_PRODUCT_TITLE)
 
         // Going back leaves the list as Books' last route (the report is on the Books route),
@@ -1033,7 +1036,7 @@ test.describe('sales-reports: entry points and phone', () => {
         const own = customerRow(filtered, name)
         if (!own) throw new Error(`no mounted row "${name}"`)
         await page.setViewportSize(PHONE)
-        await expect(page.getByTestId('toolbar-more-button')).toBeVisible()
+        await expect(shownTestId(page, 'toolbar-more-button')).toBeVisible()
         await expectSalesPhoneLines(page, own.id, CUSTOMER_PHONE_LINES)
         expect(shareOf(customerRow(await salesRows(page), name))).toBe('100.00%')
         await pressReportRow(page, own.id)
@@ -1056,7 +1059,7 @@ test.describe('sales-reports: entry points and phone', () => {
         const service = productRow(products, book.service)
         if (!service) throw new Error(`no mounted row "${book.service}"`)
         await page.setViewportSize(PHONE)
-        await expect(page.getByTestId('toolbar-more-button')).toBeVisible()
+        await expect(shownTestId(page, 'toolbar-more-button')).toBeVisible()
         await expectSalesPhoneLines(page, service.id, PRODUCT_PHONE_LINES)
         await pressReportRow(page, service.id)
         const serviceLines = linesUnder(
@@ -1082,9 +1085,9 @@ test.describe('sales-reports: entry points and phone', () => {
         // A fixed period that holds the seeded sales, so the test does not hang on the day
         // it runs.
         await choosePeriod(page, { from: SEEDED_PERIOD.from, to: SEEDED_PERIOD.to })
-        await expect(page.getByTestId('report-document-period')).toHaveText(SEEDED_PERIOD.words)
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(SEEDED_PERIOD.words)
         await page.setViewportSize(PHONE_375)
-        await expect(page.getByTestId('toolbar-more-button')).toBeVisible()
+        await expect(shownTestId(page, 'toolbar-more-button')).toBeVisible()
         await scrollToSalesRow(page, ST_JUDE.display_name)
         const gala = customerRow(await salesRows(page), ST_JUDE_GALA.display_name)
         if (!gala) throw new Error(`no mounted row "${ST_JUDE_GALA.display_name}"`)
@@ -1094,9 +1097,9 @@ test.describe('sales-reports: entry points and phone', () => {
         await page.setViewportSize(DESKTOP)
         await openSalesByProduct(page)
         await choosePeriod(page, { from: SEEDED_PERIOD.from, to: SEEDED_PERIOD.to })
-        await expect(page.getByTestId('report-document-period')).toHaveText(SEEDED_PERIOD.words)
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(SEEDED_PERIOD.words)
         await page.setViewportSize(PHONE_375)
-        await expect(page.getByTestId('toolbar-more-button')).toBeVisible()
+        await expect(shownTestId(page, 'toolbar-more-button')).toBeVisible()
         const visitId = await scrollToSalesRow(page, NETWORK_VISIT.name)
         await expectSalesPhoneLines(page, visitId, PRODUCT_PHONE_LINES)
         await expectSalesRowsFit(page, PRODUCT_COLUMNS)

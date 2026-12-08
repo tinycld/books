@@ -21,6 +21,7 @@ import {
 import { runLanded } from './expenses-by-vendor-helpers'
 import { CHECKING } from './pay-bills-helpers'
 import { expectSalesRowsFit } from './sales-reports-helpers'
+import { shownTestId } from './shown-test-id'
 import {
     accountRecordPath,
     chooseBox,
@@ -63,11 +64,11 @@ export async function openForm1099Report(page: Page): Promise<void> {
     })
     await expect(row, `the Books hub lists ${REPORT_1099_TITLE}`).toBeVisible()
     await row.click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await expect(shownTestId(page, 'report-screen')).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        shownTestId(page, 'report-table').or(shownTestId(page, 'report-empty'))
     ).toBeVisible()
-    await expect(page.getByTestId('report-document-title').filter({ visible: true })).toHaveText(
+    await expect(shownTestId(page, 'report-document-title').filter({ visible: true })).toHaveText(
         REPORT_1099_TITLE
     )
 }
@@ -98,7 +99,7 @@ async function chooseSingle(
     await expect
         .poll(() => new URL(page.url()).searchParams.get(`p-${paramId}`) ?? defaultValue)
         .toBe(value)
-    await expect(page.getByTestId(`report-param-${paramId}`)).toContainText(label)
+    await expect(shownTestId(page, `report-param-${paramId}`)).toContainText(label)
 }
 
 export function chooseShow(page: Page, value: keyof typeof SHOW_LABELS): Promise<void> {
@@ -172,7 +173,7 @@ export async function expenseFor(
             .getByTestId(expenseCellTestId('account_lines', line, 'description'))
             .fill(values.description)
     }
-    await page.getByTestId(expenseCellTestId('account_lines', line, 'amount')).fill(values.amount)
+    await shownTestId(page, expenseCellTestId('account_lines', line, 'amount')).fill(values.amount)
     return postExpense(page)
 }
 
@@ -198,7 +199,7 @@ const THRESHOLD_LINE = /^1099 threshold: (.+)$/
 
 // The threshold the open report's heading prints ("1099 threshold: $2,000.00"), in cents.
 export async function thresholdOf(page: Page): Promise<number> {
-    const line = page.getByTestId('report-header-param-header-0')
+    const line = shownTestId(page, 'report-header-param-header-0')
     await expect(line).toHaveText(THRESHOLD_LINE)
     const match = THRESHOLD_LINE.exec((await line.textContent()) ?? '')
     return centsOf(match?.[1] ?? '')
@@ -210,7 +211,7 @@ export async function thresholdOf(page: Page): Promise<number> {
 // a vendor under another Show choice has no row.
 export async function filterTo1099Vendors(page: Page, names: readonly string[]): Promise<void> {
     for (const name of names) {
-        const hasChip = await page.getByTestId('report-param-vendors').isVisible()
+        const hasChip = await shownTestId(page, 'report-param-vendors').isVisible()
         await chooseParamOption(page, 'vendors', {
             from: hasChip ? 'chip' : 'add-filter',
             search: name,
@@ -218,7 +219,7 @@ export async function filterTo1099Vendors(page: Page, names: readonly string[]):
         })
     }
     await expect.poll(() => new URL(page.url()).searchParams.get('p-vendors')).not.toBeNull()
-    const header = page.getByTestId('report-header-param-vendors')
+    const header = shownTestId(page, 'report-header-param-vendors')
     await expect(header).toContainText('Vendor: ')
     for (const name of names) await expect(header).toContainText(name)
 }
@@ -229,11 +230,11 @@ export async function createUntrackedVendor(page: Page, name: string): Promise<s
     await openNewVendor(page)
     await field(page, 'display_name').fill(name)
     const inserted = insertAnswered(page)
-    await page.getByTestId('vendor-save').click()
+    await shownTestId(page, 'vendor-save').click()
     expect((await inserted).status()).toBe(200)
-    await expect(page.getByTestId('vendor-title')).toHaveText(name)
+    await expect(shownTestId(page, 'vendor-title')).toHaveText(name)
     await openVendorsList(page)
-    await expect(page.getByTestId('vendors-list')).toBeVisible()
+    await expect(shownTestId(page, 'vendors-list')).toBeVisible()
     await expect(vendorSurface(page)).toBeHidden()
     await searchVendors(page, name)
     return vendorIdOf(page, name)
@@ -302,7 +303,7 @@ export async function openBox(page: Page, vendor: string, boxLabel: string): Pro
     )
     const box = boxRows(shown, vendor).find(r => r.label === boxLabel)
     if (!box) throw new Error(`${vendor} has no box ${boxLabel}`)
-    const label = page.getByTestId('report-table').getByTestId(`report-row-${box.id}`)
+    const label = shownTestId(page, 'report-table').getByTestId(`report-row-${box.id}`)
     await expect(label).toHaveAttribute('aria-expanded', 'false')
     await label.click()
     await expect(label).toHaveAttribute('aria-expanded', 'true')

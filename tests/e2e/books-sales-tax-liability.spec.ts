@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { chooseParamOption, login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption, login, navigateToPackage, shownReport } from '@tinycld/core/e2e-helpers'
 import * as stlFixture from '~/tinycld/books/lib/sales-tax-liability-fixture'
 import { TAX_AGENCIES, TAX_IDS, TAX_RATE_ROWS } from '~/tinycld/books/lib/tax-rates-fixture'
 import { DESKTOP } from './account-register-helpers'
@@ -402,7 +402,7 @@ test.describe('sales-tax-liability: report', () => {
         await expect(page.getByTestId('report-empty')).toContainText(
             'No rows for September 1 – September 30, 2026'
         )
-        await expect(page.locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
+        await expect(shownReport(page).locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
     })
 
     test('a rate opens into its documents, by date, with their figures', async ({ page }) => {

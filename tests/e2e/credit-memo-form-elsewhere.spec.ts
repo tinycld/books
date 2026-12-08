@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { shownReport } from '@tinycld/core/e2e-helpers'
 import { rangeWords } from '@tinycld/core/reports/lib/dates'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { TAX_IDS, TAX_RATE_ROWS } from '../../tinycld/books/lib/tax-rates-fixture'
@@ -28,6 +29,7 @@ import {
 import { lineCellTestId, localToday, pickLineProduct, uniqueMemo } from './invoice-helpers'
 import { nonTaxableService, postInvoice } from './receive-payment-helpers'
 import { expectRecordUrl, recordIdFromUrl } from './record-key-helpers'
+import { shownTestId } from './shown-test-id'
 
 // Credit memos elsewhere in Books (credit memo spec §3.10): the customer page's
 // Transactions tab (its Credit memos chip, rows, cards, statuses and empty text), the Open
@@ -76,7 +78,7 @@ function openCustomerId(page: Page): Promise<string> {
 }
 
 function transaction(page: Page, id: string) {
-    return page.getByTestId(`customer-transaction-${id}`)
+    return shownTestId(page, `customer-transaction-${id}`)
 }
 
 // The ids of the tab's rows (table) or cards (phone), in screen order, in one snapshot.
@@ -97,7 +99,7 @@ function transactionIds(page: Page) {
 // A table row's cells keyed by their column heading (Date, Type, No., Due date, Total,
 // Status), in one snapshot. The header's cells and the row's cells are in the same order.
 function rowCells(page: Page, id: string): Promise<Record<string, string>> {
-    return page.getByTestId('customer-transactions').evaluate((root, rowId) => {
+    return shownTestId(page, 'customer-transactions').evaluate((root, rowId) => {
         const header = root.querySelector('[data-testid="customer-transactions-header"]')
         const row = root.querySelector(`[data-testid="customer-transaction-${rowId}"]`)
         const out: Record<string, string> = {}
@@ -112,7 +114,7 @@ function rowCells(page: Page, id: string): Promise<Record<string, string>> {
 
 // The open read view's number, from its title "Credit memo <n>".
 async function memoNumberOf(page: Page) {
-    const title = page.getByTestId('credit-memo-title')
+    const title = shownTestId(page, 'credit-memo-title')
     await expect(title).toHaveText(/^Credit memo \d+$/)
     const number = /^Credit memo (\d+)$/.exec(await title.innerText())?.[1]
     if (!number) throw new Error('the read view title has no number')
@@ -121,14 +123,14 @@ async function memoNumberOf(page: Page) {
 
 // From the open customer page, the header's New transaction menu → one item.
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
-    await page.getByTestId('customer-new-transaction').click()
-    await page.getByTestId(item).click()
+    await shownTestId(page, 'customer-new-transaction').click()
+    await shownTestId(page, item).click()
     await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
 }
 
 // `openCustomer` ends on the Details tab: open the Transactions tab and wait for it.
 async function openTransactionsTab(page: Page) {
-    const tab = page.getByTestId('customer-tab-transactions')
+    const tab = shownTestId(page, 'customer-tab-transactions')
     await tab.click()
     await expect(tab).toHaveAttribute('aria-selected', 'true')
 }
@@ -137,7 +139,7 @@ async function openTransactionsTab(page: Page) {
 async function backToCustomer(page: Page, customerId: string) {
     await page.goBack()
     await expect(page).toHaveURL(await customerPath(page, customerId))
-    await expect(page.getByTestId('customer-transactions')).toBeVisible()
+    await expect(shownTestId(page, 'customer-transactions')).toBeVisible()
 }
 
 // From the open customer page, a new memo of one line of the seeded non-taxable service at
@@ -149,28 +151,28 @@ async function memoFromCustomer(
 ): Promise<{ id: string; number: string }> {
     await startTransaction(page, 'customer-new-credit-memo', 'credit-memos', customerId)
     const rowId = await pickCreditMemoLineProduct(page, 0, nonTaxableService())
-    await page.getByTestId(lineCellTestId(rowId, 'rate')).fill(input.rate)
-    await page.getByTestId('form-input-memo').fill(input.memo)
+    await shownTestId(page, lineCellTestId(rowId, 'rate')).fill(input.rate)
+    await shownTestId(page, 'form-input-memo').fill(input.memo)
     if (input.action === 'draft') {
-        await page.getByTestId('credit-memo-save-draft').click()
+        await shownTestId(page, 'credit-memo-save-draft').click()
         await expect(page).toHaveURL(CREDIT_MEMO_URL)
-        await expect(page.getByTestId('credit-memo-title')).toHaveText('Draft credit memo')
+        await expect(shownTestId(page, 'credit-memo-title')).toHaveText('Draft credit memo')
         return { id: await creditMemoIdFromUrl(page), number: '' }
     }
-    await page.getByTestId('credit-memo-post').click()
+    await shownTestId(page, 'credit-memo-post').click()
     await expect(page).toHaveURL(CREDIT_MEMO_URL)
-    await expect(page.getByTestId('credit-memo-read-only')).toBeVisible()
+    await expect(shownTestId(page, 'credit-memo-read-only')).toBeVisible()
     const number = await memoNumberOf(page)
     return { id: await creditMemoIdFromUrl(page), number }
 }
 
 // The open form's Tax → the seeded state rate.
 async function chooseStateRate(page: Page) {
-    await page.getByTestId('form-input-tax_rate').click()
+    await shownTestId(page, 'form-input-tax_rate').click()
     const option = page.getByRole('menuitem', { name: STATE_RATE_OPTION })
     await option.click()
     await expect(option).toHaveCount(0)
-    await expect(page.getByTestId('form-input-tax_rate')).toContainText(STATE_RATE)
+    await expect(shownTestId(page, 'form-input-tax_rate')).toContainText(STATE_RATE)
 }
 
 // A figure in cents: "1,000.00" → 100000; "-250.00", "−250.00" and "(250.00)" negative;
@@ -230,11 +232,13 @@ function sumOf(rows: TaxRow[], key: 'gross' | 'taxable' | 'tax') {
 // Scrolls the report table, screen by screen, until a row holding `text` is mounted (the
 // table is a FlashList), and returns it.
 async function scrollToReportRow(page: Page, text: string) {
-    const row = page.locator('[data-testid^="report-row-d:"]').filter({ hasText: text })
+    const row = shownReport(page)
+        .locator('[data-testid^="report-row-d:"]')
+        .filter({ hasText: text })
     for (let step = 0; step < 200; step++) {
         if ((await row.count()) > 0) return row.first()
         // Scrolls one screen, then waits two frames so the list mounts the rows in view.
-        const moved = await page.getByTestId('report-table').evaluate(async table => {
+        const moved = await shownTestId(page, 'report-table').evaluate(async table => {
             let list = table.querySelector('[data-testid^="report-row-"]')?.parentElement ?? null
             while (list && getComputedStyle(list).overflowY !== 'auto') list = list.parentElement
             if (!list) return false
@@ -258,7 +262,7 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         const name = `${prefix} A`
         const emptyName = `${prefix} B`
         const service = nonTaxableService()
-        const chip = page.getByTestId('customer-transactions-filter-credit-memo')
+        const chip = shownTestId(page, 'customer-transactions-filter-credit-memo')
 
         await createCustomer(page, { name: emptyName })
         await createCustomer(page, { name })
@@ -284,20 +288,20 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
             action: 'post',
         })
         await page.keyboard.press('v')
-        await page.getByTestId('void-confirm').click()
-        await expect(page.getByTestId('credit-memo-badge')).toHaveText('Void')
+        await shownTestId(page, 'void-confirm').click()
+        await expect(shownTestId(page, 'credit-memo-badge')).toHaveText('Void')
         await backToCustomer(page, customerId)
 
         // The posted memo's credit names the customer: Open reads as a credit of 250.00;
         // Overdue sums invoice balances only.
-        await expect(page.getByTestId('customer-balance-open-label')).toHaveText('Credit')
-        await expect(page.getByTestId('customer-balance-open')).toHaveText(CREDIT_250)
-        await expect(page.getByTestId('customer-balance-overdue')).toHaveText('$0.00')
+        await expect(shownTestId(page, 'customer-balance-open-label')).toHaveText('Credit')
+        await expect(shownTestId(page, 'customer-balance-open')).toHaveText(CREDIT_250)
+        await expect(shownTestId(page, 'customer-balance-overdue')).toHaveText('$0.00')
 
         // The Credit memos chip: the three memos, newest first.
         await chip.click()
         await expect(chip).toHaveAttribute('aria-pressed', 'true')
-        await expect(page.getByTestId('customer-transactions-table')).toBeVisible()
+        await expect(shownTestId(page, 'customer-transactions-table')).toBeVisible()
         await expect.poll(() => transactionIds(page)).toEqual([voided.id, draftId, posted.id])
         await expect
             .poll(() => rowCells(page, posted.id))
@@ -318,23 +322,23 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         // The posted memo's row opens the memo.
         await transaction(page, posted.id).click()
         await expectRecordUrl(page, 'credit-memos', posted.id)
-        await expect(page.getByTestId('credit-memo-read-only')).toBeVisible()
+        await expect(shownTestId(page, 'credit-memo-read-only')).toBeVisible()
         await backToCustomer(page, customerId)
 
         // New transaction → Credit memo starts with the customer; Post & new keeps it.
         await startTransaction(page, 'customer-new-credit-memo', 'credit-memos', customerId)
-        await expect(page.getByTestId('form-input-customer')).toContainText(name)
+        await expect(shownTestId(page, 'form-input-customer')).toContainText(name)
         const rowId = await pickCreditMemoLineProduct(page, 0, service)
-        await page.getByTestId(lineCellTestId(rowId, 'rate')).fill('40.00')
-        await page.getByTestId('form-input-memo').fill(uniqueMemo('Credit memo tab post new'))
-        await page.getByTestId('credit-memo-post-new').click()
+        await shownTestId(page, lineCellTestId(rowId, 'rate')).fill('40.00')
+        await shownTestId(page, 'form-input-memo').fill(uniqueMemo('Credit memo tab post new'))
+        await shownTestId(page, 'credit-memo-post-new').click()
         // The memo field empties only on the new form, after the post landed.
-        await expect(page.getByTestId('form-input-memo')).toHaveValue('')
-        await expect(page.getByTestId('credit-memo-title')).toHaveText('New credit memo')
+        await expect(shownTestId(page, 'form-input-memo')).toHaveValue('')
+        await expect(shownTestId(page, 'credit-memo-title')).toHaveText('New credit memo')
         await expect(page).toHaveURL(
             bookUrl(`credit-memos/new\\?(?:[^#]*&)?customer=${customerId}(?:&|$)`)
         )
-        await expect(page.getByTestId('form-input-customer')).toContainText(name)
+        await expect(shownTestId(page, 'form-input-customer')).toContainText(name)
 
         // A customer with no documents: the chip's empty text. Back to the customer page
         // first, so the customers list opens from its back button.
@@ -344,10 +348,10 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         }
         await expect(page).toHaveURL(await customerPath(page, customerId))
         await openCustomer(page, emptyName)
-        await expect(page.getByTestId('customer-title')).toHaveText(emptyName)
+        await expect(shownTestId(page, 'customer-title')).toHaveText(emptyName)
         await openTransactionsTab(page)
         await chip.click()
-        await expect(page.getByTestId('customer-transactions-no-match')).toContainText(
+        await expect(shownTestId(page, 'customer-transactions-no-match')).toContainText(
             'No credit memos for this customer'
         )
         await expect.poll(() => transactionIds(page)).toEqual([])
@@ -375,8 +379,8 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         await openBooks(page, DESKTOP)
         await openCustomer(page, name)
         await openTransactionsTab(page)
-        const banner = page.getByTestId('customer-transactions-banner')
-        const retry = page.getByTestId('customer-transactions-retry')
+        const banner = shownTestId(page, 'customer-transactions-banner')
+        const retry = shownTestId(page, 'customer-transactions-retry')
         await expect(banner).toBeVisible()
         await expect(retry).toBeVisible()
         await expect(transaction(page, posted.id)).toHaveCount(0)
@@ -390,7 +394,7 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
 
         // At 390 the memo is a card.
         await page.setViewportSize(PHONE)
-        await expect(page.getByTestId('customer-transactions-cards')).toBeVisible()
+        await expect(shownTestId(page, 'customer-transactions-cards')).toBeVisible()
         const card = transaction(page, posted.id)
         await expect(card).toContainText('Credit memo')
         await expect(card).toContainText(posted.number)
@@ -398,7 +402,7 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         await expect(card).toContainText('Unapplied')
         await card.click()
         await expectRecordUrl(page, 'credit-memos', posted.id)
-        await expect(page.getByTestId('credit-memo-read-only')).toBeVisible()
+        await expect(shownTestId(page, 'credit-memo-read-only')).toBeVisible()
     })
 
     test('a credit memo lowers the Sales Tax Liability and opens from its row', async ({
@@ -413,28 +417,28 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         // An invoice of 1,000.00 of a taxable product under the state rate.
         await startTransaction(page, 'customer-new-invoice', 'invoices', customerId)
         const invoiceLine = await pickLineProduct(page, 0, ACCESS_POINT)
-        await page.getByTestId(lineCellTestId(invoiceLine, 'quantity')).fill('1')
-        await page.getByTestId(lineCellTestId(invoiceLine, 'rate')).fill('1000.00')
-        await expect(page.getByTestId(lineCellTestId(invoiceLine, 'amount'))).toContainText(
+        await shownTestId(page, lineCellTestId(invoiceLine, 'quantity')).fill('1')
+        await shownTestId(page, lineCellTestId(invoiceLine, 'rate')).fill('1000.00')
+        await expect(shownTestId(page, lineCellTestId(invoiceLine, 'amount'))).toContainText(
             '$1,000.00'
         )
         await chooseStateRate(page)
-        await page.getByTestId('form-input-due_date').fill(today)
-        await page.getByTestId('form-input-memo').fill(uniqueMemo('Credit memo tax invoice'))
-        await expect(page.getByTestId('invoice-total-tax')).toBeVisible()
+        await shownTestId(page, 'form-input-due_date').fill(today)
+        await shownTestId(page, 'form-input-memo').fill(uniqueMemo('Credit memo tax invoice'))
+        await expect(shownTestId(page, 'invoice-total-tax')).toBeVisible()
         const invoice = await postInvoice(page)
         await backToCustomer(page, customerId)
 
         // A credit memo of 250.00 of the same product under the same rate.
         await startTransaction(page, 'customer-new-credit-memo', 'credit-memos', customerId)
         const memoLine = await pickCreditMemoLineProduct(page, 0, ACCESS_POINT)
-        await page.getByTestId(lineCellTestId(memoLine, 'quantity')).fill('1')
-        await page.getByTestId(lineCellTestId(memoLine, 'rate')).fill('250.00')
+        await shownTestId(page, lineCellTestId(memoLine, 'quantity')).fill('1')
+        await shownTestId(page, lineCellTestId(memoLine, 'rate')).fill('250.00')
         await chooseStateRate(page)
-        await page.getByTestId('form-input-memo').fill(uniqueMemo('Credit memo tax memo'))
-        await expect(page.getByTestId('credit-memo-total-tax')).toBeVisible()
-        await page.getByTestId('credit-memo-post').click()
-        await expect(page.getByTestId('credit-memo-read-only')).toBeVisible()
+        await shownTestId(page, 'form-input-memo').fill(uniqueMemo('Credit memo tax memo'))
+        await expect(shownTestId(page, 'credit-memo-total-tax')).toBeVisible()
+        await shownTestId(page, 'credit-memo-post').click()
+        await expect(shownTestId(page, 'credit-memo-read-only')).toBeVisible()
         const memoNumber = await memoNumberOf(page)
         const memoId = await creditMemoIdFromUrl(page)
 
@@ -443,10 +447,10 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         await openSalesTaxLiability(page)
         await choosePeriod(page, { preset: 'thisMonthToDate' })
         const reportToday = await browserToday(page)
-        await expect(page.getByTestId('report-document-period')).toHaveText(
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(
             rangeWords(`${reportToday.slice(0, 8)}01`, reportToday)
         )
-        await expect(page.getByTestId('report-header-param-method')).toHaveText('Accrual basis')
+        await expect(shownTestId(page, 'report-header-param-method')).toHaveText('Accrual basis')
 
         const customer = escapeRegExp(name)
         const invoiceLabel = new RegExp(`· Invoice ${invoice.number} · ${customer}$`)
@@ -471,14 +475,14 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         const row = await scrollToReportRow(page, `Credit memo ${memoNumber} · ${name}`)
         await row.click()
         await expectRecordUrl(page, 'credit-memos', memoId)
-        await expect(page.getByTestId('credit-memo-title')).toHaveText(`Credit memo ${memoNumber}`)
+        await expect(shownTestId(page, 'credit-memo-title')).toHaveText(`Credit memo ${memoNumber}`)
 
         // Cash: neither document is paid or applied, so the customer's figures are zero.
         await page.goBack()
-        await expect(page.getByTestId('report-screen')).toBeVisible()
-        await page.getByTestId('report-param-method').click()
-        await page.getByTestId('report-filter-option-cash').click()
-        await expect(page.getByTestId('report-header-param-method')).toHaveText('Cash basis')
+        await expect(shownTestId(page, 'report-screen')).toBeVisible()
+        await shownTestId(page, 'report-param-method').click()
+        await shownTestId(page, 'report-filter-option-cash').click()
+        await expect(shownTestId(page, 'report-header-param-method')).toHaveText('Cash basis')
         const cash = await customerTaxRows(page, name)
         expect(
             {

@@ -4,6 +4,7 @@ import {
     login,
     navigateToPackage,
     pressToolbar,
+    shownReport,
     waitForTableFit,
 } from '@tinycld/core/e2e-helpers'
 import { createAccount, DESKTOP, openChart, PHONE } from './account-register-helpers'
@@ -170,10 +171,10 @@ function scanGroupLabels(
     page: Page,
     until?: string
 ): Promise<{ labels: string[]; whole: boolean }> {
-    return page.evaluate(async stopAt => {
+    return shownReport(page).evaluate(async (root, stopAt) => {
         const frames = () =>
             new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const table = document.querySelector('[data-testid="report-table"]')
+        const table = root.querySelector('[data-testid="report-table"]')
         const labels = new Set<string>()
         let whole = false
         const read = () => {
@@ -689,8 +690,8 @@ test.describe("trial-balance: the report in core's view", () => {
             expect(await waitForTableFit(page)).toBe('auto')
             await expect
                 .poll(() =>
-                    page.evaluate(() => {
-                        const table = document.querySelector('[data-testid="report-table"]')
+                    shownReport(page).evaluate(root => {
+                        const table = root.querySelector('[data-testid="report-table"]')
                         const tableBox = table?.getBoundingClientRect()
                         const cellOf = (column: string, id: string) =>
                             table?.querySelector(

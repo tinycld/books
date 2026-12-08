@@ -10,6 +10,7 @@ import {
 } from './account-register-helpers'
 import { BOOK_SLUG, bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
+import { shownTestId } from './shown-test-id'
 
 // Shared by the journal-entries e2e specs. Entries are made by driving the form,
 // never by raw PocketBase writes. `createPostedEntry` and `createDraftEntry`
@@ -105,8 +106,10 @@ export async function searchEntries(page: Page, text: string) {
 // entry in the list; on a phone the list's button is the same `entries-new`.
 export async function openNewEntry(page: Page) {
     await openEntriesList(page)
-    await page.getByTestId('entries-new').click()
-    await expect(page.getByTestId('entry-title')).toHaveText('New journal entry')
+    await shownTestId(page, 'entries-new').filter({ visible: true }).click()
+    await expect(shownTestId(page, 'entry-title').filter({ visible: true })).toHaveText(
+        'New journal entry'
+    )
 }
 
 // The account picker is core SelectInput: a dropdown whose trigger is the element
@@ -114,7 +117,7 @@ export async function openNewEntry(page: Page) {
 // label, or 'Choose account'. Menu items are portaled and sub-accounts are indented,
 // so items match by trimmed text.
 export async function chooseAccount(page: Page, index: number, label: string) {
-    await page.getByTestId(`entry-line-account-${index}`).click()
+    await shownTestId(page, `entry-line-account-${index}`).click()
     await page.getByRole('menuitem', { name: label, exact: true }).click()
 }
 
@@ -122,7 +125,7 @@ export async function chooseAccount(page: Page, index: number, label: string) {
 // field takes the focus when it opens, and its options are `entry-line-name-option-<kind>:<id>`.
 // The option is matched by its exact text: a substring would also match a longer name.
 export async function chooseName(page: Page, index: number, name: string) {
-    await page.getByTestId(`entry-line-name-${index}`).click()
+    await shownTestId(page, `entry-line-name-${index}`).click()
     const search = page.locator('input:focus')
     await expect(search).toBeVisible()
     await search.fill(name)
@@ -132,7 +135,7 @@ export async function chooseName(page: Page, index: number, name: string) {
         )
         .filter({ has: page.getByText(name, { exact: true }) })
         .click()
-    await expect(page.getByTestId(`entry-line-name-${index}`)).toContainText(name)
+    await expect(shownTestId(page, `entry-line-name-${index}`)).toContainText(name)
 }
 
 async function typeAmount(field: Locator, value: string) {
@@ -143,13 +146,13 @@ async function typeAmount(field: Locator, value: string) {
 export async function fillLine(page: Page, index: number, line: LineInput) {
     if (line.account) await chooseAccount(page, index, line.account)
     if (line.name) await chooseName(page, index, line.name)
-    if (line.debit) await typeAmount(page.getByTestId(`entry-line-debit-${index}`), line.debit)
-    if (line.credit) await typeAmount(page.getByTestId(`entry-line-credit-${index}`), line.credit)
-    if (line.memo) await page.getByTestId(`entry-line-memo-${index}`).fill(line.memo)
+    if (line.debit) await typeAmount(shownTestId(page, `entry-line-debit-${index}`), line.debit)
+    if (line.credit) await typeAmount(shownTestId(page, `entry-line-credit-${index}`), line.credit)
+    if (line.memo) await shownTestId(page, `entry-line-memo-${index}`).fill(line.memo)
 }
 
 async function fillEntry(page: Page, entry: EntryInput) {
-    await page.getByTestId('entry-memo').fill(entry.memo)
+    await shownTestId(page, 'entry-memo').fill(entry.memo)
     await fillLine(page, 0, { account: entry.debitAccount, debit: entry.amount })
     await fillLine(page, 1, { account: entry.creditAccount, credit: entry.amount })
 }
@@ -164,14 +167,14 @@ export async function createPostedEntry(page: Page, entry: EntryInput): Promise<
 // Posts the entry open on the page and waits for the server to commit it. The read-only view
 // shows the optimistic state first; the number comes only from the server's answer.
 export async function postOpenEntry(page: Page) {
-    await page.getByTestId('entry-post').click()
-    await expect(page.getByTestId('entry-read-only')).toBeVisible()
-    await expect(page.getByTestId('entry-title')).toHaveText(/^Journal entry JE-\d+$/)
+    await shownTestId(page, 'entry-post').click()
+    await expect(shownTestId(page, 'entry-read-only')).toBeVisible()
+    await expect(shownTestId(page, 'entry-title')).toHaveText(/^Journal entry JE-\d+$/)
 }
 
 // The open entry's number, from its title ("Journal entry JE-12" or "Edit JE-12").
 export async function postedEntryNumber(page: Page): Promise<string> {
-    const title = (await page.getByTestId('entry-title').innerText()).trim()
+    const title = (await shownTestId(page, 'entry-title').innerText()).trim()
     return title.replace(/^(Journal entry|Edit) /, '')
 }
 
@@ -179,11 +182,11 @@ export async function postedEntryNumber(page: Page): Promise<string> {
 export async function createDraftEntry(page: Page, entry: EntryInput): Promise<void> {
     await openNewEntry(page)
     await fillEntry(page, entry)
-    await page.getByTestId('entry-save-draft').click()
+    await shownTestId(page, 'entry-save-draft').click()
     // The new-entry form shows the same Draft badge, so only the saved draft's own title (the
     // new screen is replaced by `entries/<id>`) says the save finished and the form remounted.
-    await expect(page.getByTestId('entry-title')).toHaveText('Journal entry')
-    await expect(page.getByTestId('entry-badge')).toHaveText('Draft')
+    await expect(shownTestId(page, 'entry-title')).toHaveText('Journal entry')
+    await expect(shownTestId(page, 'entry-badge')).toHaveText('Draft')
 }
 
 // A second page of this session (another tab), in Books at the first page's viewport size.
@@ -216,8 +219,8 @@ async function leaveForListsHub(page: Page, segments: readonly string[]) {
     const path = new URL(page.url()).pathname
     const onLanding = new RegExp(`/a/books(/${BOOK_SLUG})?(/dashboard)?/?$`).test(path)
     if (onLanding) {
-        const dashboard = page.getByTestId('dashboard-screen').filter({ visible: true })
-        const hubCard = page.getByTestId('books-list-card-accounts').filter({ visible: true })
+        const dashboard = shownTestId(page, 'dashboard-screen').filter({ visible: true })
+        const hubCard = shownTestId(page, 'books-list-card-accounts').filter({ visible: true })
         await expect(dashboard.or(hubCard).first()).toBeVisible()
         await showListsHub(page)
         return
@@ -225,7 +228,7 @@ async function leaveForListsHub(page: Page, segments: readonly string[]) {
     if (startsHere.test(path)) return
     await pressBooksNav(page, 'lists')
     await expect(
-        page.getByTestId('books-list-card-accounts').filter({ visible: true })
+        shownTestId(page, 'books-list-card-accounts').filter({ visible: true })
     ).toBeVisible()
 }
 

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { login, navigateToPackage, shownReport } from '@tinycld/core/e2e-helpers'
 import { rangeWords } from '@tinycld/core/reports/lib/dates'
 import { DESKTOP } from './account-register-helpers'
 import {
@@ -76,7 +76,7 @@ function rateRows(snapshot: ReportSnapshot): Row[] {
 // again from the top, so the rows returned are one run's. Ends with the list at its top, so
 // the rate rows can be pressed.
 function readRows(page: Page): Promise<Row[]> {
-    return page.evaluate(async () => {
+    return shownReport(page).evaluate(async root => {
         type Read = {
             id: string
             kind: Row['kind']
@@ -95,7 +95,7 @@ function readRows(page: Page): Promise<Row[]> {
             if (id.startsWith('total')) return 'total'
             return null
         }
-        const table = () => document.querySelector('[data-testid="report-table"]')
+        const table = () => root.querySelector('[data-testid="report-table"]')
         const listOf = (): HTMLElement | null => {
             let list = table()?.querySelector('[data-testid^="report-row-"]')?.parentElement ?? null
             while (list && getComputedStyle(list).overflowY !== 'auto') list = list.parentElement

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { chooseParamOption } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption, shownReport } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_BALANCE_TITLE } from '~/tinycld/books/lib/customer-balance-fixture'
 import {
     booksReportRow,
@@ -11,6 +11,7 @@ import {
     reportSnapshot,
     snapshotWhen,
 } from './books-report-helpers'
+import { shownTestId } from './shown-test-id'
 
 // Steps of the Customer Balance e2e (customer-balance plan D8): they import
 // books-report-helpers.ts and leave it unchanged, so no other spec's helper moves.
@@ -23,9 +24,9 @@ export async function openCustomerBalance(page: Page): Promise<void> {
     await booksReportRow(page, CUSTOMER_BALANCE_TITLE)
         .filter({ has: page.getByText(CUSTOMER_BALANCE_TITLE, { exact: true }) })
         .click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await expect(shownTestId(page, 'report-screen')).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        shownTestId(page, 'report-table').or(shownTestId(page, 'report-empty'))
     ).toBeVisible()
 }
 
@@ -49,7 +50,7 @@ export async function chooseBalanceRows(
     await expect
         .poll(() => new URL(page.url()).searchParams.get('p-rows') ?? 'nonzero')
         .toBe(choice)
-    await expect(page.getByTestId('report-param-rows')).toContainText(label)
+    await expect(shownTestId(page, 'report-param-rows')).toContainText(label)
 }
 
 /**
@@ -97,7 +98,7 @@ export async function chooseBalanceOrder(
     const label = BALANCE_ORDER_LABELS[choice]
     await chooseParamOption(page, 'order', { from: 'chip', labels: [label] })
     await expect.poll(() => new URL(page.url()).searchParams.get('p-order') ?? 'name').toBe(choice)
-    await expect(page.getByTestId('report-param-order')).toContainText(label)
+    await expect(shownTestId(page, 'report-param-order')).toContainText(label)
 }
 
 // Presses the customer row labelled `label` and waits until a line row (core `d:` row)
@@ -143,7 +144,7 @@ interface DrawnBalanceRows {
 // line-clamp, whose hidden lines still have boxes, so the text's own rects would count
 // them. A box is cut when its content is wider (or, for a clamped label, taller) than it.
 function readBalanceRows(page: Page): Promise<DrawnBalanceRows> {
-    return page.evaluate(() => {
+    return shownReport(page).evaluate(root => {
         const boxOf = (element: Element) => {
             const rect = element.getBoundingClientRect()
             return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
@@ -177,7 +178,7 @@ function readBalanceRows(page: Page): Promise<DrawnBalanceRows> {
                 : parsed
             return Math.round(element.getBoundingClientRect().height / lineHeight)
         }
-        const table = document.querySelector('[data-testid="report-table"]')
+        const table = root.querySelector('[data-testid="report-table"]')
         // Row ids hold quotes and brackets, so the cells are keyed by id, not selected by it.
         const BALANCE_CELL = 'report-cell-balance-'
         const cells = new Map<string, Element>()

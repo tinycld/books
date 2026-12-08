@@ -3,6 +3,7 @@ import {
     chooseParamOption,
     login,
     navigateToPackage,
+    shownReport,
     waitForTableFit,
 } from '@tinycld/core/e2e-helpers'
 import { openAuditLog, openHistoryFromRow, waitForAuditRow } from './audit-log-helpers'
@@ -62,9 +63,9 @@ function fieldCardProblems(page: Page, texts: [string, string, string]): Promise
 // What is wrong with the row's two lines and the table's width, read in ONE pass; empty
 // when the row wraps as the spec draws it.
 function phoneRowProblems(page: Page, id: string): Promise<string[]> {
-    return page.evaluate(rowId => {
+    return shownReport(page).evaluate((root, rowId) => {
         const problems: string[] = []
-        const table = document.querySelector<HTMLElement>('[data-testid="report-table"]')
+        const table = root.querySelector<HTMLElement>('[data-testid="report-table"]')
         if (!table) return ['no report-table']
         if (table.scrollWidth !== table.clientWidth) {
             problems.push(

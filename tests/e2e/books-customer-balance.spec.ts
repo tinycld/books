@@ -1,5 +1,10 @@
 import { expect, type Page, test } from '@playwright/test'
-import { chooseParamOption, inStatement, waitForTableFit } from '@tinycld/core/e2e-helpers'
+import {
+    chooseParamOption,
+    inStatement,
+    shownReport,
+    waitForTableFit,
+} from '@tinycld/core/e2e-helpers'
 import {
     CUSTOMER_BALANCE_SEED,
     CUSTOMER_BALANCE_TITLE,
@@ -216,7 +221,7 @@ test.describe('customer-balance: report', () => {
         await expect(page.getByTestId('report-empty')).toContainText(
             `No rows as of ${dayWords('2020-01-01')}`
         )
-        await expect(page.locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
+        await expect(shownReport(page).locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
     })
 
     test("a new customer's balance is its page's Open figure, on one row", async ({ page }) => {

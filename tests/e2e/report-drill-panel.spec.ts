@@ -40,7 +40,9 @@ import { expectRecordUrl, recordIdFromUrl } from './record-key-helpers'
 // Close, Escape, crossing the width) are core's view code, pinned by core's
 // reports-drill.spec.ts; these tests pin Books' own report in the panel.
 
-const PANEL_WINDOW = { width: 1440, height: 900 }
+// The report sits beside the rail (64), the Books sidebar (260) and the panel (480), so a
+// statement 860 px wide needs a window of 1664 px or more.
+const PANEL_WINDOW = { width: 1680, height: 900 }
 // core DETAIL_PANEL_WIDTH.
 const PANEL_WIDTH = 480
 const EXPENSE = { type: 'Expense', detailType: 'Advertising and marketing' }
