@@ -18,6 +18,7 @@ import { usePaymentSaveStore } from './payment-save-store'
 import { useProductFormStore } from './product-form-store'
 import { useReconcileStore } from './reconcile-store'
 import { useRegisterStore } from './register-store'
+import { useShortcutsDialogStore } from './shortcuts-dialog-store'
 import { useStatementDeleteStore } from './statement-delete-store'
 import { useStatementsStore } from './statements-store'
 import { useTaxAgencyFormStore, useTaxesStore, useTaxRateFormStore } from './taxes-store'
@@ -67,6 +68,9 @@ const BOOK_SCOPED_RESETS = [
     resetOf(useCustomerFormStore),
     resetOf(useProductFormStore),
     resetOf(useVendorFormStore),
+    // Its draft holds account and saved report ids; a save after the switch would write
+    // them into the next book's shortcuts.
+    resetOf(useShortcutsDialogStore),
 ]
 
 export function resetBookScopedStores(): void {
