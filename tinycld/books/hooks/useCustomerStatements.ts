@@ -1,7 +1,9 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -12,6 +14,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * for the tab's Retry (`recoverLiveQueries`).
  */
 export function useCustomerStatements(customerId: string) {
+    const bookId = useBookId()
     const [statementsCollection] = useStore('books_statements')
     const query = useLiveQuery({
         // A blank id would match the rows whose customer is empty: no query runs for it.
@@ -20,13 +23,15 @@ export function useCustomerStatements(customerId: string) {
                 ? null
                 : q
                       .from({ statement: statementsCollection })
-                      .where(({ statement }) => eq(statement.customer, customerId))
+                      .where(({ statement }) =>
+                          and(eq(statement.customer, customerId), inBook(statement.book, bookId))
+                      )
                       .orderBy(({ statement }) => statement.statement_date, 'desc')
                       .orderBy(({ statement }) => statement.created, 'desc')
                       // `created` ties to the millisecond when two statements are stored in one batch;
                       // the server-given `sequence` is unique and follows store order.
                       .orderBy(({ statement }) => statement.sequence, 'desc'),
-        queryKey: ['books.customer.statements', customerId],
+        queryKey: bookKey(bookId, 'books.customer.statements', customerId),
     })
     const rows = query.data ?? []
     const isError = query.isError

@@ -1,8 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
+import { useBookId } from './useBook'
 
 /**
  * The active bin locations by name (inventory-adjust spec §3.3: a picker offers active bins
@@ -11,15 +13,16 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
  * recovers a failed read.
  */
 export function useActiveBins() {
+    const bookId = useBookId()
     const [binsCollection] = useStore('books_bins')
     const query = useLiveQuery({
         query: q =>
             q
                 .from({ bin: binsCollection })
-                .where(({ bin }) => eq(bin.inactive, false))
+                .where(({ bin }) => and(eq(bin.inactive, false), inBook(bin.book, bookId)))
                 .orderBy(({ bin }) => bin.name)
                 .select(({ bin }) => ({ id: bin.id, name: bin.name })),
-        queryKey: ['books.bins.active'],
+        queryKey: bookKey(bookId, 'books.bins.active'),
     })
     const retry = () => {
         void recoverLiveQueries({

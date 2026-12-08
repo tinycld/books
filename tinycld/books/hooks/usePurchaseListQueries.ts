@@ -1,7 +1,8 @@
-import { eq, type InitialQueryBuilder } from '@tanstack/db'
+import { and, eq, type InitialQueryBuilder } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     allOf,
     chipClauses,
@@ -18,6 +19,7 @@ import {
 } from '../lib/document-list'
 import { searchPieces } from '../lib/list-search'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -39,6 +41,7 @@ const CATEGORY_LINES = 2
  * tab) or whose chip lists none of the kind returns `undefined` and sends no request.
  */
 export function usePurchaseListQueries(input: ListQueryInput) {
+    const bookId = useBookId()
     const { tab, chip, party: vendor, search, range, sort, today, n, queryKey } = input
     const [
         billsCollection,
@@ -82,7 +85,6 @@ export function usePurchaseListQueries(input: ListQueryInput) {
     const runsExpensesPlain = runsExpenses && !readsCategory
     const runsVendorCreditsLined = runsVendorCredits && readsCategory
     const runsVendorCreditsPlain = runsVendorCredits && !readsCategory
-    const linesKey = (key: unknown[], hasLines: boolean) => [...key, hasLines]
 
     const billRows = (q: InitialQueryBuilder) => {
         const field = sortField('bill', sort.key)
@@ -90,6 +92,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             .from({ b: billsCollection })
             .where(({ b }) =>
                 allOf([
+                    inBook(b.book, bookId),
                     listedClause(b),
                     ...chipClauses(tab, chip, 'bill', b, today),
                     ...rangeClauses(b, range),
@@ -114,7 +117,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('bill', runsBillsPlain), false),
+        queryKey: bookKey(bookId, ...queryKey('bill', runsBillsPlain), false),
     })
     const billsLinedQuery = useLiveQuery({
         query: q => {
@@ -136,7 +139,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('bill', runsBillsLined), true),
+        queryKey: bookKey(bookId, ...queryKey('bill', runsBillsLined), true),
     })
 
     // A purchase order with its vendor, its lines' receipts (the Partly received badge,
@@ -151,7 +154,9 @@ export function usePurchaseListQueries(input: ListQueryInput) {
         query: q => {
             if (!runsPurchaseOrders) return undefined
             const field = sortField('purchase_order', sort.key)
-            const from = q.from({ o: purchaseOrdersCollection })
+            const from = q
+                .from({ o: purchaseOrdersCollection })
+                .where(({ o }) => inBook(o.book, bookId))
             const filtered = hasOrderWhere
                 ? from.where(({ o }) =>
                       allOf(
@@ -197,7 +202,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     ),
                 }))
         },
-        queryKey: queryKey('purchase_order', runsPurchaseOrders),
+        queryKey: bookKey(bookId, ...queryKey('purchase_order', runsPurchaseOrders)),
     })
 
     const expenseRows = (q: InitialQueryBuilder) => {
@@ -206,6 +211,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             .from({ e: expensesCollection })
             .where(({ e }) =>
                 allOf([
+                    inBook(e.book, bookId),
                     listedClause(e),
                     ...chipClauses(tab, chip, 'expense', e, today),
                     ...rangeClauses(e, range),
@@ -230,7 +236,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('expense', runsExpensesPlain), false),
+        queryKey: bookKey(bookId, ...queryKey('expense', runsExpensesPlain), false),
     })
     const expensesLinedQuery = useLiveQuery({
         query: q => {
@@ -252,7 +258,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('expense', runsExpensesLined), true),
+        queryKey: bookKey(bookId, ...queryKey('expense', runsExpensesLined), true),
     })
 
     const billPaymentsQuery = useLiveQuery({
@@ -262,14 +268,17 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             return q
                 .from({ p: billPaymentsCollection })
                 .where(({ p }) =>
-                    allOf([
-                        listedClause(p),
-                        ...chipClauses(tab, chip, 'bill_payment', p, today),
-                        ...rangeClauses(p, range),
-                        ...(hasVendor ? [eq(p.vendor, vendor)] : []),
-                        // A bill payment has no memo.
-                        ...searchFieldClauses([p.number, p.reference_no], search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(p),
+                            ...chipClauses(tab, chip, 'bill_payment', p, today),
+                            ...rangeClauses(p, range),
+                            ...(hasVendor ? [eq(p.vendor, vendor)] : []),
+                            // A bill payment has no memo.
+                            ...searchFieldClauses([p.number, p.reference_no], search),
+                        ]),
+                        inBook(p.book, bookId)
+                    )
                 )
                 .orderBy(({ p }) => p[field], kindDirection(tab, 'bill_payment', sort))
                 .orderBy(({ p }) => p.created, 'desc')
@@ -284,7 +293,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     ),
                 }))
         },
-        queryKey: queryKey('bill_payment', runsBillPayments),
+        queryKey: bookKey(bookId, ...queryKey('bill_payment', runsBillPayments)),
     })
 
     const vendorCreditRows = (q: InitialQueryBuilder) => {
@@ -293,6 +302,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             .from({ c: vendorCreditsCollection })
             .where(({ c }) =>
                 allOf([
+                    inBook(c.book, bookId),
                     listedClause(c),
                     ...chipClauses(tab, chip, 'vendor_credit', c, today),
                     ...rangeClauses(c, range),
@@ -317,7 +327,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('vendor_credit', runsVendorCreditsPlain), false),
+        queryKey: bookKey(bookId, ...queryKey('vendor_credit', runsVendorCreditsPlain), false),
     })
     const vendorCreditsLinedQuery = useLiveQuery({
         query: q => {
@@ -339,7 +349,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('vendor_credit', runsVendorCreditsLined), true),
+        queryKey: bookKey(bookId, ...queryKey('vendor_credit', runsVendorCreditsLined), true),
     })
 
     const vendorRefundsQuery = useLiveQuery({
@@ -349,13 +359,16 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             return q
                 .from({ r: vendorRefundsCollection })
                 .where(({ r }) =>
-                    allOf([
-                        listedClause(r),
-                        ...chipClauses(tab, chip, 'vendor_refund', r, today),
-                        ...rangeClauses(r, range),
-                        ...(hasVendor ? [eq(r.vendor, vendor)] : []),
-                        ...searchFieldClauses([r.number, r.reference_no, r.memo], search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(r),
+                            ...chipClauses(tab, chip, 'vendor_refund', r, today),
+                            ...rangeClauses(r, range),
+                            ...(hasVendor ? [eq(r.vendor, vendor)] : []),
+                            ...searchFieldClauses([r.number, r.reference_no, r.memo], search),
+                        ]),
+                        inBook(r.book, bookId)
+                    )
                 )
                 .orderBy(({ r }) => r[field], kindDirection(tab, 'vendor_refund', sort))
                 .orderBy(({ r }) => r.created, 'desc')
@@ -370,7 +383,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     ),
                 }))
         },
-        queryKey: queryKey('vendor_refund', runsVendorRefunds),
+        queryKey: bookKey(bookId, ...queryKey('vendor_refund', runsVendorRefunds)),
     })
 
     // Every query reads the vendors through `materialize`, and a query with lines its line

@@ -1,9 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -17,6 +19,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * ready with no rows. A failed read hands its `recovery` to the section's one Retry.
  */
 export function useCreditRefunds(creditId: string) {
+    const bookId = useBookId()
     const [linesCollection, refundsCollection] = useStore(
         'books_vendor_refund_lines',
         'books_vendor_refunds'
@@ -27,7 +30,9 @@ export function useCreditRefunds(creditId: string) {
             if (!isEnabled) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.vendor_credit, creditId))
+                .where(({ line }) =>
+                    and(eq(line.vendor_credit, creditId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.created)
                 .select(({ line }) => ({
                     id: line.id,
@@ -46,7 +51,7 @@ export function useCreditRefunds(creditId: string) {
                     ),
                 }))
         },
-        queryKey: ['books.creditRefunds', creditId],
+        queryKey: bookKey(bookId, 'books.creditRefunds', creditId),
     })
     const data = isEnabled ? query.data : undefined
     const refunds = useMemo(

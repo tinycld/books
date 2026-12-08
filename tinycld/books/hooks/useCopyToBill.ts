@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -6,6 +6,7 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { type FieldErrors, useForm, useWatch, zodResolver } from '@tinycld/core/ui/form'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     type CopyToBillFormValues,
     type CopyToBillRow,
@@ -22,6 +23,7 @@ import { moneyInputCents } from '../lib/money-input'
 import { isOrderLineOpen } from '../lib/purchase-order-status'
 import { BILL_KIND } from '../lib/sales-document-kinds'
 import { useCopyToBillStore } from '../stores/copy-to-bill-store'
+import { useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 import { useOpenNewDocument } from './useOpenDocument'
 import { usePurchaseOrderBills } from './usePurchaseOrderBills'
@@ -36,6 +38,7 @@ export type CopyToBillBody = 'loading' | 'load-error' | 'gone' | 'nothing-open' 
 // The order and its lines, which the dialog reads. The lines' query key is the order's
 // read view's (purchase-order-data.ts), so over the read view it sends no request.
 function useCopyToBillReads(orderId: string) {
+    const bookId = useBookId()
     const [ordersCollection, linesCollection, vendorsCollection] = useStore(
         'books_purchase_orders',
         'books_purchase_order_lines',
@@ -47,7 +50,7 @@ function useCopyToBillReads(orderId: string) {
             if (!orderId) return undefined
             return q
                 .from({ order: ordersCollection })
-                .where(({ order }) => eq(order.id, orderId))
+                .where(({ order }) => and(eq(order.id, orderId), inBook(order.book, bookId)))
                 .select(({ order }) => ({
                     id: order.id,
                     number: order.number,
@@ -62,14 +65,16 @@ function useCopyToBillReads(orderId: string) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.purchase-order.copy-to-bill', orderId],
+        queryKey: bookKey(bookId, 'books.purchase-order.copy-to-bill', orderId),
     })
     const linesQuery = useLiveQuery({
         query: q => {
             if (!orderId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.purchase_order, orderId))
+                .where(({ line }) =>
+                    and(eq(line.purchase_order, orderId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
@@ -87,7 +92,7 @@ function useCopyToBillReads(orderId: string) {
                     ),
                 }))
         },
-        queryKey: ['books.purchase-order.lines', orderId],
+        queryKey: bookKey(bookId, 'books.purchase-order.lines', orderId),
     })
     const retry = () => {
         void recoverLiveQueries({

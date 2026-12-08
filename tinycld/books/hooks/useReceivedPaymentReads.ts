@@ -1,9 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRecord } from '@tinycld/core/lib/use-record'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { StartDocument } from '../lib/payment-start'
+import { useBookId } from './useBook'
 import { useDepositAccounts } from './useDepositAccounts'
 import { usePaymentRecord } from './usePaymentRecord'
 import type { PaymentScreenReads } from './usePaymentScreen'
@@ -13,16 +15,19 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 // The invoice `?invoice` names, which a new form ticks for its open balance, as the
 // shared start helpers read it.
 function useStartInvoice(invoiceId: string) {
+    const bookId = useBookId()
     const [invoicesCollection] = useStore('books_invoices')
     const query = useLiveQuery({
         query: q => {
             if (!invoiceId) return undefined
             return q
                 .from({ invoice: invoicesCollection })
-                .where(({ invoice }) => eq(invoice.id, invoiceId))
+                .where(({ invoice }) =>
+                    and(eq(invoice.id, invoiceId), inBook(invoice.book, bookId))
+                )
                 .findOne()
         },
-        queryKey: ['books.payment.startInvoice', invoiceId],
+        queryKey: bookKey(bookId, 'books.payment.startInvoice', invoiceId),
     })
     const isError = !!invoiceId && query.isError
     const invoice = invoiceId ? (query.data ?? null) : null

@@ -7,16 +7,19 @@ import {
     type UtilsRecord,
 } from '@tanstack/db'
 import type { BooksAccountBalances, BooksAccounts } from '../types'
+import { inBook } from './book-query'
 
-// The balance rows summed to one row per account: a left join from the accounts on
-// `total.account` cannot duplicate an account. Read the sums with `coalesce(…, 0)`, because an
-// account with no balance rows has no total row.
+// The balance rows of one book summed to one row per account: a left join from the accounts
+// on `total.account` cannot duplicate an account. Read the sums with `coalesce(…, 0)`,
+// because an account with no balance rows has no total row.
 export function accountBalanceTotals<B extends string | number, BI extends object>(
     query: InitialQueryBuilder,
-    balances: Collection<BooksAccountBalances, B, UtilsRecord, never, BI>
+    balances: Collection<BooksAccountBalances, B, UtilsRecord, never, BI>,
+    bookId: string
 ) {
     return query
         .from({ balance: balances })
+        .where(({ balance }) => inBook(balance.book, bookId))
         .groupBy(({ balance }) => balance.account)
         .select(({ balance }) => ({
             account: balance.account,
@@ -25,7 +28,7 @@ export function accountBalanceTotals<B extends string | number, BI extends objec
         }))
 }
 
-// An account with no balance rows gets 0 and 0.
+// The accounts of one book; an account with no balance rows gets 0 and 0.
 // The insert-input parameters are generic because a pbtsdb collection omits server-stamped
 // fields on insert while a plain collection does not; the query reads rows only.
 export function accountsWithBalances<
@@ -35,12 +38,14 @@ export function accountsWithBalances<
     BI extends object,
 >(
     accounts: Collection<BooksAccounts, A, UtilsRecord, never, AI>,
-    balances: Collection<BooksAccountBalances, B, UtilsRecord, never, BI>
+    balances: Collection<BooksAccountBalances, B, UtilsRecord, never, BI>,
+    bookId: string
 ) {
     return (query: InitialQueryBuilder) => {
-        const totals = accountBalanceTotals(query, balances)
+        const totals = accountBalanceTotals(query, balances, bookId)
         return query
             .from({ account: accounts })
+            .where(({ account }) => inBook(account.book, bookId))
             .leftJoin({ total: totals }, ({ account, total }) => eq(account.id, total.account))
             .select(({ account, total }) => ({
                 id: account.id,

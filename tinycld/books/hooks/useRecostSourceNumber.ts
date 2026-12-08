@@ -1,12 +1,14 @@
-import { type Collection, eq, type UtilsRecord } from '@tanstack/db'
+import { and, type Collection, eq, type UtilsRecord } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
 type SourceCollection<
-    TRow extends { id: string; number: string },
+    TRow extends { id: string; number: string; book: string },
     TUtils extends UtilsRecord,
     TInsert extends object,
 > = Collection<TRow, string | number, TUtils, never, TInsert>
@@ -14,20 +16,26 @@ type SourceCollection<
 // One source collection's read of the re-cost's document: no query unless `source` names
 // this collection, so a manual adjustment and the other seven collections read nothing.
 function useSourceRead<
-    TRow extends { id: string; number: string },
+    TRow extends { id: string; number: string; book: string },
     TUtils extends UtilsRecord,
     TInsert extends object,
 >(collection: SourceCollection<TRow, TUtils, TInsert>, documentId: string | null) {
+    const bookId = useBookId()
     const query = useLiveQuery({
         query: q => {
             if (!documentId) return undefined
             return q
                 .from({ d: collection })
-                .where(({ d }) => eq(d.id, documentId))
+                .where(({ d }) => and(eq(d.id, documentId), inBook(d.book, bookId)))
                 .select(({ d }) => ({ number: d.number }))
                 .findOne()
         },
-        queryKey: ['books.inventory-adjustment.recost-source', collection.id, documentId],
+        queryKey: bookKey(
+            bookId,
+            'books.inventory-adjustment.recost-source',
+            collection.id,
+            documentId
+        ),
     })
     const isEnabled = documentId !== null
     const isError = isEnabled && query.isError

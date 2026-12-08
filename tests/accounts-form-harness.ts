@@ -612,10 +612,15 @@ function erroredCollection<T extends { id: string }>() {
         id: `errored-${counter}`,
         getKey: (row: T) => row.id,
         ...indexed,
+        // On demand, as every pbtsdb collection is. TanStack DB pools a query of an eager
+        // source whose filter is only equalities (one book's rows), and that pooled path
+        // gives the query no source error report, which no app query ever takes.
+        syncMode: 'on-demand',
         sync: {
             // Fails after the subscription is set up, as a failed fetch would.
             sync: ({ collection }) => {
                 queueMicrotask(() => collection._lifecycle.markError(new Error('load failed')))
+                return { loadSubset: () => Promise.resolve() }
             },
         },
     })

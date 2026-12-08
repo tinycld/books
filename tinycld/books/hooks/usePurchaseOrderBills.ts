@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -6,8 +6,10 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { materialize } from 'pbtsdb'
 import { useCallback, useMemo } from 'react'
 import { NO_ORDER_LINKS, type OrderFormLinks } from '../components/documents/document-form-context'
+import { bookKey, inBook } from '../lib/book-query'
 import { linkedLineTexts, type OrderBill, orderBillsSummary } from '../lib/purchase-order-bills'
 import { type DocumentReadLine, isOrderReadLine } from './document-data'
+import { useBookId } from './useBook'
 
 /**
  * The bills that name a purchase order (purchase order spec §3.6, §3.8), each with its
@@ -19,13 +21,16 @@ import { type DocumentReadLine, isOrderReadLine } from './document-data'
  * and the order lines a bill names. Retry recovers the query and its two collections.
  */
 export function usePurchaseOrderBills(orderId: string) {
+    const bookId = useBookId()
     const [billsCollection, billLinesCollection] = useStore('books_bills', 'books_bill_lines')
     const query = useLiveQuery({
         query: q => {
             if (!orderId) return undefined
             return q
                 .from({ bill: billsCollection })
-                .where(({ bill }) => eq(bill.purchase_order, orderId))
+                .where(({ bill }) =>
+                    and(eq(bill.purchase_order, orderId), inBook(bill.book, bookId))
+                )
                 .select(({ bill }) => ({
                     id: bill.id,
                     number: bill.number,
@@ -41,7 +46,7 @@ export function usePurchaseOrderBills(orderId: string) {
                     ),
                 }))
         },
-        queryKey: ['books.purchase-order.bills', orderId],
+        queryKey: bookKey(bookId, 'books.purchase-order.bills', orderId),
     })
     const data = query.data
     const summary = useMemo(() => {

@@ -1,8 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -17,6 +19,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * its query and its sources to the one merged recovery.
  */
 export function useDepositRecord(id: string) {
+    const bookId = useBookId()
     const [
         depositsCollection,
         itemsCollection,
@@ -41,7 +44,7 @@ export function useDepositRecord(id: string) {
             if (!id) return undefined
             return q
                 .from({ deposit: depositsCollection })
-                .where(({ deposit }) => eq(deposit.id, id))
+                .where(({ deposit }) => and(eq(deposit.id, id), inBook(deposit.book, bookId)))
                 .select(({ deposit }) => ({
                     id: deposit.id,
                     status: deposit.status,
@@ -87,14 +90,14 @@ export function useDepositRecord(id: string) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.deposit.record', id],
+        queryKey: bookKey(bookId, 'books.deposit.record', id),
     })
     const itemsQuery = useLiveQuery({
         query: q => {
             if (!id) return undefined
             return q
                 .from({ item: itemsCollection })
-                .where(({ item }) => eq(item.deposit, id))
+                .where(({ item }) => and(eq(item.deposit, id), inBook(item.book, bookId)))
                 .orderBy(({ item }) => item.position)
                 .select(({ item }) => ({
                     id: item.id,
@@ -143,14 +146,14 @@ export function useDepositRecord(id: string) {
                     ),
                 }))
         },
-        queryKey: ['books.deposit.items', id],
+        queryKey: bookKey(bookId, 'books.deposit.items', id),
     })
     const linesQuery = useLiveQuery({
         query: q => {
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.deposit, id))
+                .where(({ line }) => and(eq(line.deposit, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     id: line.id,
@@ -183,7 +186,7 @@ export function useDepositRecord(id: string) {
                     ),
                 }))
         },
-        queryKey: ['books.deposit.lines', id],
+        queryKey: bookKey(bookId, 'books.deposit.lines', id),
     })
     const deposit = id ? (depositQuery.data ?? null) : null
     const items = itemsQuery.data ?? []

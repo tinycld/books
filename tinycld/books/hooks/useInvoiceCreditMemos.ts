@@ -3,6 +3,8 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
+import { useBookId } from './useBook'
 
 /**
  * The credit memos that name an invoice (spec §3.10, §4.5), oldest first: one live query
@@ -11,6 +13,7 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
  * shows once, as its correction. Retry recovers the query and its collection.
  */
 export function useInvoiceCreditMemos(invoiceId: string) {
+    const bookId = useBookId()
     const [memosCollection] = useStore('books_credit_memos')
     const query = useLiveQuery({
         query: q => {
@@ -20,7 +23,8 @@ export function useInvoiceCreditMemos(invoiceId: string) {
                 .where(({ m }) =>
                     and(
                         eq(m.invoice, invoiceId),
-                        or(not(eq(m.status, 'void')), eq(m.replaced_by, ''))
+                        or(not(eq(m.status, 'void')), eq(m.replaced_by, '')),
+                        inBook(m.book, bookId)
                     )
                 )
                 .orderBy(({ m }) => m.date)
@@ -35,7 +39,7 @@ export function useInvoiceCreditMemos(invoiceId: string) {
                     currency: m.currency,
                 }))
         },
-        queryKey: ['books.invoice.creditMemos', invoiceId],
+        queryKey: bookKey(bookId, 'books.invoice.creditMemos', invoiceId),
     })
     const retry = () => {
         void recoverLiveQueries({

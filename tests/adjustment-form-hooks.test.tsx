@@ -18,6 +18,7 @@ import {
 import { useAdjustmentShortcuts } from '../tinycld/books/hooks/useAdjustmentShortcuts'
 import { ADJUSTMENT_FORM_KEYS } from '../tinycld/books/lib/adjustment-shortcuts'
 import { emptyAdjustmentLine } from '../tinycld/books/lib/adjustment-values'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { heldOnDemandStore, onDemandStore, seedBooks } from './accounts-form-harness'
 import { InTestBook } from './book-fixture'
 
@@ -40,6 +41,7 @@ const BIN_Y = 'binadjhooky0001'
 function item(id: string, quantity: number) {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         name: id,
         type: 'inventory',
         inactive: false,
@@ -67,6 +69,7 @@ describe('useAdjustmentLineStock: a new item on a line', () => {
         const rows = [item(ITEM_A, 10)]
         const products = seedStock(rows)
         const hook = renderHook(({ ids }: { ids: string[] }) => useAdjustmentLineStock(ids, true), {
+            wrapper: InTestBook,
             initialProps: { ids: [ITEM_A] },
         })
         await waitFor(() => expect(hook.result.current.isKnown(ITEM_A)).toBe(true))
@@ -94,17 +97,19 @@ describe('useAdjustmentForm: a Change typed before the stock arrives', () => {
     it('gives New quantity = On hand + Change once the item’s stock arrives', async () => {
         const products = seedStock()
         products.hold()
-        const hook = renderHook(() =>
-            useAdjustmentForm({
-                initial: {
-                    date: '2026-11-27',
-                    account: '',
-                    memo: '',
-                    lines: [emptyAdjustmentLine()],
-                },
-                hasBins: false,
-                isActiveBin: () => true,
-            })
+        const hook = renderHook(
+            () =>
+                useAdjustmentForm({
+                    initial: {
+                        date: '2026-11-27',
+                        account: '',
+                        memo: '',
+                        lines: [emptyAdjustmentLine()],
+                    },
+                    hasBins: false,
+                    isActiveBin: () => true,
+                }),
+            { wrapper: InTestBook }
         )
         act(() => hook.result.current.line.setItem(0, ITEM_B))
         act(() => hook.result.current.line.setChange(0, '2'))
@@ -246,7 +251,7 @@ function renderShortcuts(over: Partial<ShortcutInput>) {
         run: { saveDraft: vi.fn(), postAndNew: vi.fn(), removeLine: vi.fn() },
         ...over,
     }
-    return renderHook(() => useAdjustmentShortcuts(input))
+    return renderHook(() => useAdjustmentShortcuts(input), { wrapper: InTestBook })
 }
 
 describe('useAdjustmentShortcuts: ⌘S in the ⇧? list', () => {

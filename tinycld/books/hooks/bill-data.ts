@@ -1,10 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useEffect, useMemo, useState } from 'react'
 import { billColumnsFrom, type EMPTY_BILL_COLUMNS } from '../lib/bill-columns'
+import { bookKey, inBook } from '../lib/book-query'
 import type { CopyToBillChoice } from '../lib/copy-to-bill'
 import type { LinkSource } from '../lib/document-source-links'
 import { documentKey } from '../lib/record-key'
@@ -89,6 +90,7 @@ function useBillOrderSource({
     orderId: string
     isFromRoute: boolean
 }): Pick<DocumentScreenReads, 'linkSource' | 'linkSourceLines'> {
+    const bookId = useBookId()
     const [ordersCollection, orderLinesCollection] = useStore(
         'books_purchase_orders',
         'books_purchase_order_lines'
@@ -98,7 +100,7 @@ function useBillOrderSource({
             if (!orderId) return undefined
             return q
                 .from({ order: ordersCollection })
-                .where(({ order }) => eq(order.id, orderId))
+                .where(({ order }) => and(eq(order.id, orderId), inBook(order.book, bookId)))
                 .select(({ order }) => ({
                     ...order,
                     lines: materialize(
@@ -109,7 +111,7 @@ function useBillOrderSource({
                 }))
                 .findOne()
         },
-        queryKey: ['books.bill.purchase-order', orderId],
+        queryKey: bookKey(bookId, 'books.bill.purchase-order', orderId),
     })
     const choice = useTakenCopyChoice(isFromRoute ? orderId : '')
     const read = orderQuery.data
@@ -128,16 +130,17 @@ function useBillOrderSource({
 
 // The bill a correction replaces or a copy starts from, as its own row.
 function useBillSourceQuery(sourceId: string) {
+    const bookId = useBookId()
     const [billsCollection] = useStore('books_bills')
     return useLiveQuery({
         query: q => {
             if (!sourceId) return undefined
             return q
                 .from({ source: billsCollection })
-                .where(({ source }) => eq(source.id, sourceId))
+                .where(({ source }) => and(eq(source.id, sourceId), inBook(source.book, bookId)))
                 .findOne()
         },
-        queryKey: ['books.bill.source', sourceId],
+        queryKey: bookKey(bookId, 'books.bill.source', sourceId),
     })
 }
 
@@ -161,6 +164,7 @@ function useBillFormStart(input: DocumentScreenInput): DocumentScreenReads['form
  * estimate: those reads are ready and empty.
  */
 function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): DocumentScreenReads {
+    const bookId = useBookId()
     const [billsCollection, linesCollection, usersCollection, productsCollection] = useStore(
         'books_bills',
         'books_bill_lines',
@@ -182,7 +186,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
             if (!id) return undefined
             return q
                 .from({ bill: billsCollection })
-                .where(({ bill }) => eq(bill.id, id))
+                .where(({ bill }) => and(eq(bill.id, id), inBook(bill.book, bookId)))
                 .select(({ bill }) => ({
                     ...bill,
                     vendorRow: materialize(
@@ -213,7 +217,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
                 }))
                 .findOne()
         },
-        queryKey: ['books.bill', id],
+        queryKey: bookKey(bookId, 'books.bill', id),
     })
     // Each line with its product or account, which the read view names.
     const linesQuery = useLiveQuery({
@@ -221,7 +225,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.bill, id))
+                .where(({ line }) => and(eq(line.bill, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
@@ -239,7 +243,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
                     ),
                 }))
         },
-        queryKey: ['books.bill.lines', id],
+        queryKey: bookKey(bookId, 'books.bill.lines', id),
     })
     const read = billQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -263,10 +267,12 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.bill, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.bill, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.bill.source-lines', ids.sourceLinesId],
+        queryKey: bookKey(bookId, 'books.bill.source-lines', ids.sourceLinesId),
     })
     // The bill payments that pay a posted or void bill (pay-bills spec §4.4), read as the
     // invoice's payments are (and not while the form holds a post): its bill payment lines
@@ -278,7 +284,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
             if (!paymentsId) return undefined
             return q
                 .from({ line: paymentLinesCollection })
-                .where(({ line }) => eq(line.bill, paymentsId))
+                .where(({ line }) => and(eq(line.bill, paymentsId), inBook(line.book, bookId)))
                 .select(({ line }) => ({
                     ...line,
                     paymentRow: materialize(
@@ -289,7 +295,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
                     ),
                 }))
         },
-        queryKey: ['books.bill.payments', paymentsId],
+        queryKey: bookKey(bookId, 'books.bill.payments', paymentsId),
     })
     const paymentLines = paymentsQuery.data
     const documentPayments = useMemo(() => postedPaymentsOf(paymentLines ?? []), [paymentLines])

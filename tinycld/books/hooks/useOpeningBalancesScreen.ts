@@ -1,4 +1,4 @@
-import { eq, not } from '@tanstack/db'
+import { and, eq, not } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -6,6 +6,7 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { router } from 'expo-router'
 import { materialize } from 'pbtsdb'
 import { useMemo, useState } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     findOpeningEquityAccount,
     type OpeningAccount,
@@ -18,6 +19,7 @@ import {
 import { fiscalStartMonth } from '../lib/register-range'
 import { SIDEBAR_ENTRIES } from '../lib/shell-nav'
 import { useOpeningPostStore } from '../stores/opening-post-store'
+import { useBookId } from './useBook'
 import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 
@@ -43,6 +45,7 @@ function isSameShown(a: OpeningScreenState | null, b: OpeningScreenState | null)
 }
 
 export function useOpeningBalancesScreen(isEditing = false) {
+    const bookId = useBookId()
     const [accountsCollection, entriesCollection, linesCollection, settingsCollection] = useStore(
         'books_accounts',
         'books_journal_entries',
@@ -54,14 +57,19 @@ export function useOpeningBalancesScreen(isEditing = false) {
     const bookHref = useBookHref()
 
     const accountsQuery = useLiveQuery({
-        query: query => query.from({ account: accountsCollection }),
-        queryKey: ['books.opening.accounts'],
+        query: query =>
+            query
+                .from({ account: accountsCollection })
+                .where(({ account }) => inBook(account.book, bookId)),
+        queryKey: bookKey(bookId, 'books.opening.accounts'),
     })
     const entriesQuery = useLiveQuery({
         query: query =>
             query
                 .from({ entry: entriesCollection })
-                .where(({ entry }) => eq(entry.origin, 'opening_balance'))
+                .where(({ entry }) =>
+                    and(eq(entry.origin, 'opening_balance'), inBook(entry.book, bookId))
+                )
                 .where(({ entry }) => not(eq(entry.status, 'void')))
                 .orderBy(({ entry }) => entry.created, 'desc')
                 .limit(ENTRY_LIMIT)
@@ -81,7 +89,7 @@ export function useOpeningBalancesScreen(isEditing = false) {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.opening.entries'],
+        queryKey: bookKey(bookId, 'books.opening.entries'),
     })
     const entries = entriesQuery.data ?? []
     // Newest first: while a replacement and its original are both posted (the server
@@ -94,7 +102,7 @@ export function useOpeningBalancesScreen(isEditing = false) {
             if (entryId === null) return undefined
             return query
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.entry, entryId))
+                .where(({ line }) => and(eq(line.entry, entryId), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     id: line.id,
@@ -104,11 +112,14 @@ export function useOpeningBalancesScreen(isEditing = false) {
                     position: line.position,
                 }))
         },
-        queryKey: ['books.opening.lines', entryId],
+        queryKey: bookKey(bookId, 'books.opening.lines', entryId),
     })
     const settingsQuery = useLiveQuery({
-        query: query => query.from({ settings: settingsCollection }),
-        queryKey: ['books.opening.settings'],
+        query: query =>
+            query
+                .from({ settings: settingsCollection })
+                .where(({ settings }) => inBook(settings.book, bookId)),
+        queryKey: bookKey(bookId, 'books.opening.settings'),
     })
 
     const accounts: OpeningAccount[] = accountsQuery.data ?? []

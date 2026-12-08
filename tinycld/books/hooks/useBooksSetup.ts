@@ -7,6 +7,7 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { newRecordId } from 'pbtsdb/core'
 import { useRef, useState } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { planChart } from '../lib/setup-plan'
 import type { SetupValues } from '../lib/setup-schema'
 import { starterChart } from '../lib/starter-chart'
@@ -53,17 +54,23 @@ export function useBooksSetup() {
     const access = useBooksAccess()
     // Explicit keys, so the queries' identity is not rebuilt from their IR on every render.
     const settingsQuery = useLiveQuery({
-        queryKey: ['books.setup.settings'],
-        query: query => query.from({ settings: settingsCollection }),
+        queryKey: bookKey(bookId, 'books.setup.settings'),
+        query: query =>
+            query
+                .from({ settings: settingsCollection })
+                .where(({ settings }) => inBook(settings.book, bookId)),
     })
     const accountsQuery = useLiveQuery({
-        queryKey: ['books.setup.account-numbers'],
+        queryKey: bookKey(bookId, 'books.setup.account-numbers'),
         query: query =>
-            query.from({ account: accountsCollection }).select(({ account }) => ({
-                id: account.id,
-                number: account.number,
-                detail_type: account.detail_type,
-            })),
+            query
+                .from({ account: accountsCollection })
+                .where(({ account }) => inBook(account.book, bookId))
+                .select(({ account }) => ({
+                    id: account.id,
+                    number: account.number,
+                    detail_type: account.detail_type,
+                })),
     })
     const [progress, setProgress] = useState<Progress | null>(null)
     // A ref, because two presses in one tick both see the same stale state.

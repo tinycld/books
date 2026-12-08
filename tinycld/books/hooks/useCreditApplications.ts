@@ -3,8 +3,10 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { CreditApplicationKind } from '../lib/credit-application-kinds'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -29,6 +31,7 @@ export function useCreditApplications(
     kind: CreditApplicationKind,
     { credit, document }: CreditApplicationsInput
 ) {
+    const bookId = useBookId()
     const [
         vendorApplications,
         memoApplications,
@@ -56,6 +59,7 @@ export function useCreditApplications(
             if (!isVendorEnabled) return undefined
             return q
                 .from({ a: vendorApplications })
+                .where(({ a }) => inBook(a.book, bookId))
                 .where(({ a }) => {
                     if (creditId !== '' && documentId !== '') {
                         return and(eq(a.vendor_credit, creditId), eq(a.bill, documentId))
@@ -87,13 +91,14 @@ export function useCreditApplications(
                     ),
                 }))
         },
-        queryKey: [
+        queryKey: bookKey(
+            bookId,
             'books.creditApplications',
             'vendor_credit',
             creditId,
             documentId,
-            isVendorEnabled,
-        ],
+            isVendorEnabled
+        ),
     })
 
     const memoQuery = useLiveQuery({
@@ -101,6 +106,7 @@ export function useCreditApplications(
             if (!isMemoEnabled) return undefined
             return q
                 .from({ a: memoApplications })
+                .where(({ a }) => inBook(a.book, bookId))
                 .where(({ a }) => {
                     if (creditId !== '' && documentId !== '') {
                         return and(eq(a.credit_memo, creditId), eq(a.invoice, documentId))
@@ -132,7 +138,14 @@ export function useCreditApplications(
                     ),
                 }))
         },
-        queryKey: ['books.creditApplications', 'credit_memo', creditId, documentId, isMemoEnabled],
+        queryKey: bookKey(
+            bookId,
+            'books.creditApplications',
+            'credit_memo',
+            creditId,
+            documentId,
+            isMemoEnabled
+        ),
     })
 
     const query = isVendor ? vendorQuery : memoQuery

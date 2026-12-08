@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -10,6 +10,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { materialize } from 'pbtsdb'
 import { type RefObject, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { accountLabel } from '../lib/account-options'
+import { bookKey, inBook } from '../lib/book-query'
 import { releaseDomFocus } from '../lib/dom-focus'
 import { movedFocus } from '../lib/list-shortcuts'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
@@ -27,6 +28,7 @@ import {
 } from '../lib/reconcile-history'
 import { RECONCILIATION_REPORT_SHIPPED_KEY } from '../lib/shipped-reports'
 import { useReconcileStore } from '../stores/reconcile-store'
+import { useBookId } from './useBook'
 import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { noMenuLayerOpen } from './useReconcileAccounts'
@@ -66,6 +68,7 @@ function relayTo(
  * writes, `undoHint` is core's reason, which the row menus show under the disabled item.
  */
 export function useReconcileHistory() {
+    const bookId = useBookId()
     const [reconciliationsCollection, accountsCollection, accessCollection] = useStore(
         'books_reconciliations',
         'books_accounts',
@@ -85,7 +88,7 @@ export function useReconcileHistory() {
         query: q =>
             q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => eq(r.status, 'finished'))
+                .where(({ r }) => and(eq(r.status, 'finished'), inBook(r.book, bookId)))
                 .orderBy(({ r }) => r.statement_date, 'desc')
                 .select(({ r }) => ({
                     ...r,
@@ -104,19 +107,19 @@ export function useReconcileHistory() {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.reconcile.history'],
+        queryKey: bookKey(bookId, 'books.reconcile.history'),
     })
     const openQuery = useLiveQuery({
         query: q =>
             q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => eq(r.status, 'in_progress'))
+                .where(({ r }) => and(eq(r.status, 'in_progress'), inBook(r.book, bookId)))
                 .select(({ r }) => ({
                     id: r.id,
                     account: r.account,
                     statement_date: r.statement_date,
                 })),
-        queryKey: ['books.reconcile.history.open'],
+        queryKey: bookKey(bookId, 'books.reconcile.history.open'),
     })
 
     const isHistoryReady = historyQuery.isReady && !historyQuery.isError
@@ -189,11 +192,16 @@ export function useReconcileHistory() {
             if (!needsAccountRead) return undefined
             return q
                 .from({ a: accountsCollection })
-                .where(({ a }) => eq(a.id, historyAccount))
+                .where(({ a }) => and(eq(a.id, historyAccount), inBook(a.book, bookId)))
                 .select(({ a }) => ({ id: a.id, name: a.name, number: a.number }))
                 .findOne()
         },
-        queryKey: ['books.reconcile.history.account', historyAccount, needsAccountRead],
+        queryKey: bookKey(
+            bookId,
+            'books.reconcile.history.account',
+            historyAccount,
+            needsAccountRead
+        ),
     })
     const isAccountError = needsAccountRead && accountQuery.isError
     const readAccount = needsAccountRead && !isAccountError ? accountQuery.data : undefined

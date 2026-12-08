@@ -10,6 +10,7 @@ import type { AccountRow } from '../tinycld/books/hooks/useAccountsQuery'
 import { holdWrites, messageRefusal, seedBooks, storedAccounts } from './accounts-form-harness'
 import { byTestId, fixtureRows } from './accounts-test-rows'
 import { stubActions } from './accounts-view-props'
+import { InTestBook } from './book-fixture'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
     const { useStoreStub } = await import('./accounts-form-harness')
@@ -33,9 +34,11 @@ function shell(children: React.ReactNode) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
     return (
         <QueryClientProvider client={client}>
-            <OverlayProvider>
-                <PortalHost>{children}</PortalHost>
-            </OverlayProvider>
+            <InTestBook>
+                <OverlayProvider>
+                    <PortalHost>{children}</PortalHost>
+                </OverlayProvider>
+            </InTestBook>
         </QueryClientProvider>
     )
 }

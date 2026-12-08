@@ -1,11 +1,13 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { transferFromLines, transferViewState } from '../lib/transfer'
+import { useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 import { useBooksSettings } from './useBooksSettings'
 import { useTransferAccounts } from './useTransferAccounts'
@@ -15,6 +17,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 // One transfer by id: the entry with the people who posted and voided it, its two lines,
 // the accounts they name, and the screen state they add up to.
 export function useTransferDetail(entryId: string) {
+    const bookId = useBookId()
     const [entriesCollection, linesCollection, usersCollection, accessCollection] = useStore(
         'books_journal_entries',
         'books_journal_lines',
@@ -28,7 +31,7 @@ export function useTransferDetail(entryId: string) {
         query: q =>
             q
                 .from({ entry: entriesCollection })
-                .where(({ entry }) => eq(entry.id, entryId))
+                .where(({ entry }) => and(eq(entry.id, entryId), inBook(entry.book, bookId)))
                 .select(({ entry }) => ({
                     ...entry,
                     postedBy: materialize(
@@ -44,15 +47,15 @@ export function useTransferDetail(entryId: string) {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.transfer.entry', entryId],
+        queryKey: bookKey(bookId, 'books.transfer.entry', entryId),
     })
     const linesQuery = useLiveQuery({
         query: q =>
             q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.entry, entryId))
+                .where(({ line }) => and(eq(line.entry, entryId), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position),
-        queryKey: ['books.transfer.lines', entryId],
+        queryKey: bookKey(bookId, 'books.transfer.lines', entryId),
     })
     const entry = entryQuery.data?.[0]
     const lines = linesQuery.data ?? []
@@ -65,9 +68,11 @@ export function useTransferDetail(entryId: string) {
             if (!replacesId) return undefined
             return q
                 .from({ original: entriesCollection })
-                .where(({ original }) => eq(original.id, replacesId))
+                .where(({ original }) =>
+                    and(eq(original.id, replacesId), inBook(original.book, bookId))
+                )
         },
-        queryKey: ['books.transfer.replaces', replacesId],
+        queryKey: bookKey(bookId, 'books.transfer.replaces', replacesId),
     })
     // A disabled query reports ready, so the id is checked as well as `isEnabled`.
     const isReplacesReady = !replacesId || (replacesQuery.isEnabled && replacesQuery.isReady)

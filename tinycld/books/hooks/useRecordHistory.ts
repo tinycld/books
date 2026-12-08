@@ -8,9 +8,11 @@ import { useRef, useState } from 'react'
 import { isAuditedCollection } from '../lib/audit-fields'
 import { type AuditEvent, type AuditLogRow, recordTypeLabel } from '../lib/audit-log'
 import { auditRecordHref, auditRecordOpenLabel } from '../lib/audit-record-route'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { historyKey, useHistoryReadFailures } from '../stores/history-reads-store'
 import type { BooksAuditLog } from '../types'
+import { useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 
 export type RecordHistoryHeader = {
@@ -59,6 +61,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * row and its live row.
  */
 export function useRecordHistory(collection: string, id: string) {
+    const bookId = useBookId()
     const [page, setPage] = useState(1)
     const audited = isAuditedCollection(collection)
     const [auditLog, records] = useStore('books_audit_log', audited ? collection : NO_RECORD_STORE)
@@ -70,15 +73,18 @@ export function useRecordHistory(collection: string, id: string) {
             query
                 .from({ row: auditLog })
                 .where(({ row }) =>
-                    or(
-                        and(eq(row.record_type, collection), eq(row.record_id, id)),
-                        and(eq(row.parent_type, collection), eq(row.parent_id, id))
+                    and(
+                        or(
+                            and(eq(row.record_type, collection), eq(row.record_id, id)),
+                            and(eq(row.parent_type, collection), eq(row.parent_id, id))
+                        ),
+                        inBook(row.book, bookId)
                     )
                 )
                 .orderBy(({ row }) => row.created, 'desc')
                 .orderBy(({ row }) => row.id, 'desc')
                 .limit(auditWindowSize(page)),
-        queryKey: ['books.history', collection, id, page],
+        queryKey: bookKey(bookId, 'books.history', collection, id, page),
     })
 
     // The record's own newest row names it, and is its Deleted row once it is gone (a
@@ -87,22 +93,29 @@ export function useRecordHistory(collection: string, id: string) {
         query: query =>
             query
                 .from({ row: auditLog })
-                .where(({ row }) => and(eq(row.record_type, collection), eq(row.record_id, id)))
+                .where(({ row }) =>
+                    and(
+                        eq(row.record_type, collection),
+                        eq(row.record_id, id),
+                        inBook(row.book, bookId)
+                    )
+                )
                 .orderBy(({ row }) => row.created, 'desc')
                 .orderBy(({ row }) => row.id, 'desc')
                 .findOne(),
-        queryKey: ['books.history.own', collection, id],
+        queryKey: bookKey(bookId, 'books.history.own', collection, id),
     })
 
     const recordQuery = useLiveQuery({
         query: query => {
             if (!audited) return undefined
+            // By id only: the audited collections include books_books, which has no book.
             return query
                 .from({ record: records })
                 .where(({ record }) => eq(record.id, id))
                 .findOne()
         },
-        queryKey: ['books.history.record', collection, id],
+        queryKey: bookKey(bookId, 'books.history.record', collection, id),
     })
 
     // A larger window is a new query, empty until its read lands: until then the events

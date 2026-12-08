@@ -10,6 +10,7 @@ import { materialize } from 'pbtsdb'
 import { type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { compareNumbers, compareText } from '../lib/account-tree'
 import { accountBalanceTotals } from '../lib/accounts-query'
+import { bookKey, inBook } from '../lib/book-query'
 import { releaseDomFocus } from '../lib/dom-focus'
 import { movedFocus } from '../lib/list-shortcuts'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
@@ -22,6 +23,7 @@ import {
     type ReconcileAccountKeyAction,
 } from '../lib/reconcile'
 import { useReconcileStore } from '../stores/reconcile-store'
+import { useBookId } from './useBook'
 import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 
@@ -83,6 +85,7 @@ function screenState(input: {
  * registered in the screen's `list` scope while the list shows and no dialog is open.
  */
 export function useReconcileAccounts() {
+    const bookId = useBookId()
     const [
         accountsCollection,
         balancesCollection,
@@ -106,11 +109,15 @@ export function useReconcileAccounts() {
 
     const accountsQuery = useLiveQuery({
         query: q => {
-            const totals = accountBalanceTotals(q, balancesCollection)
+            const totals = accountBalanceTotals(q, balancesCollection, bookId)
             return q
                 .from({ account: accountsCollection })
                 .where(({ account }) =>
-                    and(inArray(account.type, RECONCILE_TYPES), eq(account.inactive, false))
+                    and(
+                        inArray(account.type, RECONCILE_TYPES),
+                        eq(account.inactive, false),
+                        inBook(account.book, bookId)
+                    )
                 )
                 .leftJoin({ total: totals }, ({ account, total }) => eq(account.id, total.account))
                 .orderBy(({ account }) => eq(account.number, ''))
@@ -164,7 +171,7 @@ export function useReconcileAccounts() {
                     ),
                 }))
         },
-        queryKey: ['books.reconcile.accounts'],
+        queryKey: bookKey(bookId, 'books.reconcile.accounts'),
     })
     const isAccountsReady = accountsQuery.isReady && !accountsQuery.isError
     const rows = useMemo(
@@ -184,11 +191,13 @@ export function useReconcileAccounts() {
             if (!needsParamRead) return undefined
             return q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => and(eq(r.account, paramId), eq(r.status, 'in_progress')))
+                .where(({ r }) =>
+                    and(eq(r.account, paramId), eq(r.status, 'in_progress'), inBook(r.book, bookId))
+                )
                 .select(({ r }) => ({ id: r.id, account: r.account }))
                 .findOne()
         },
-        queryKey: ['books.reconcile.param', paramId, needsParamRead],
+        queryKey: bookKey(bookId, 'books.reconcile.param', paramId, needsParamRead),
     })
     // A failed read of the inactive account's reconciliation is the screen's error (with
     // Retry), not "none in progress".

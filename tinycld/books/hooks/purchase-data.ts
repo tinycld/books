@@ -1,9 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { TableRowWrite } from '@tinycld/core/lib/forms/table-rows'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import type { DocumentLineMapper } from '../components/documents/document-kinds'
+import { bookKey, inBook } from '../lib/book-query'
 import type { PurchaseLineValues } from '../lib/purchase-line-columns'
 import type { PurchaseLines } from '../lib/purchase-lines'
 import { isPurchaseAccountListed } from '../lib/purchase-pickers'
@@ -18,6 +19,7 @@ import {
     NO_RECOVERY,
     purchaseLineMapperOf,
 } from './document-data'
+import { useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 
 // The reads and writes every purchase kind's data source (hooks/bill-data.ts,
@@ -51,13 +53,14 @@ export const NO_PURCHASE_TAX_LINES: DocumentScreenReads['taxLines'] = {
 // On a new form opened with `?vendor`: that vendor's default expense account, as one
 // query (the vendor with its account), which says whether the Account picker lists it.
 function useVendorAccountQuery(keyBase: string, vendorId: string) {
+    const bookId = useBookId()
     const [vendorsCollection, accountsCollection] = useStore('books_vendors', 'books_accounts')
     const query = useLiveQuery({
         query: q => {
             if (!vendorId) return undefined
             return q
                 .from({ v: vendorsCollection })
-                .where(({ v }) => eq(v.id, vendorId))
+                .where(({ v }) => and(eq(v.id, vendorId), inBook(v.book, bookId)))
                 .select(({ v }) => ({
                     id: v.id,
                     account: materialize(
@@ -69,7 +72,7 @@ function useVendorAccountQuery(keyBase: string, vendorId: string) {
                 }))
                 .findOne()
         },
-        queryKey: [`${keyBase}.vendor-account`, vendorId],
+        queryKey: bookKey(bookId, `${keyBase}.vendor-account`, vendorId),
     })
     return { query, sources: [vendorsCollection, accountsCollection] }
 }

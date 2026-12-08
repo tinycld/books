@@ -2,6 +2,7 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import {
     anyActivityQuery,
@@ -12,6 +13,7 @@ import {
 } from '../lib/register-query'
 import { fiscalStartMonth, type RegisterRange } from '../lib/register-range'
 import type { BooksAccounts } from '../types'
+import { useBookId } from './useBook'
 
 export type RegisterAccount = BooksAccounts
 
@@ -27,6 +29,7 @@ function resolveRange(input: RegisterRangeInput, month: number, isSettingsReady:
 }
 
 export function useRegisterQuery(accountId: string, rangeInput: RegisterRangeInput) {
+    const bookId = useBookId()
     const [accountsCollection, linesCollection, entriesCollection, balancesCollection] = useStore(
         'books_accounts',
         'books_journal_lines',
@@ -48,8 +51,11 @@ export function useRegisterQuery(accountId: string, rangeInput: RegisterRangeInp
     )
     const parties = { customers: customersCollection, vendors: vendorsCollection }
     const settingsQuery = useLiveQuery({
-        query: query => query.from({ settings: settingsCollection }),
-        queryKey: ['books.register.settings'],
+        query: query =>
+            query
+                .from({ settings: settingsCollection })
+                .where(({ settings }) => inBook(settings.book, bookId)),
+        queryKey: bookKey(bookId, 'books.register.settings'),
     })
     const fiscalMonth = fiscalStartMonth(settingsQuery.data?.[0])
     const range = resolveRange(rangeInput, fiscalMonth, settingsQuery.isReady)
@@ -67,24 +73,28 @@ export function useRegisterQuery(accountId: string, rangeInput: RegisterRangeInp
                       range,
                       parties,
                       reconcileLinesCollection,
-                      reconciliationsCollection
+                      reconciliationsCollection,
+                      bookId
                   )(query)
                 : undefined,
-        queryKey: ['books.register.lines', accountId, range?.start, range?.end],
+        queryKey: bookKey(bookId, 'books.register.lines', accountId, range?.start, range?.end),
     })
     const openingQuery = useLiveQuery({
         query: query =>
-            range ? openingTotalsQuery(balancesCollection, accountId, range)(query) : undefined,
-        queryKey: ['books.register.opening', accountId, range?.start],
+            range
+                ? openingTotalsQuery(balancesCollection, accountId, range, bookId)(query)
+                : undefined,
+        queryKey: bookKey(bookId, 'books.register.opening', accountId, range?.start),
     })
     const subAccountResult = useLiveQuery({
-        query: query => (range ? subAccountQuery(accountsCollection, accountId)(query) : undefined),
-        queryKey: ['books.register.sub-account', accountId, range === null],
+        query: query =>
+            range ? subAccountQuery(accountsCollection, accountId, bookId)(query) : undefined,
+        queryKey: bookKey(bookId, 'books.register.sub-account', accountId, range === null),
     })
     const activityQuery = useLiveQuery({
         query: query =>
-            range ? anyActivityQuery(balancesCollection, accountId)(query) : undefined,
-        queryKey: ['books.register.activity', accountId, range === null],
+            range ? anyActivityQuery(balancesCollection, accountId, bookId)(query) : undefined,
+        queryKey: bookKey(bookId, 'books.register.activity', accountId, range === null),
     })
 
     const originIds = [
@@ -95,9 +105,9 @@ export function useRegisterQuery(accountId: string, rangeInput: RegisterRangeInp
     const originsQuery = useLiveQuery({
         query: query =>
             originIds.length > 0
-                ? reversalOriginsQuery(entriesCollection, originIds)(query)
+                ? reversalOriginsQuery(entriesCollection, originIds, bookId)(query)
                 : undefined,
-        queryKey: ['books.register.origins', ...originIds],
+        queryKey: bookKey(bookId, 'books.register.origins', ...originIds),
     })
 
     const originRows = originsQuery.data

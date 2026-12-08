@@ -5,17 +5,20 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { filteredAccountOptions } from '../lib/account-options'
 import { accountsWithBalances } from '../lib/accounts-query'
 import { connectEmptyReason, isConnectable } from '../lib/bank-connections'
+import { bookKey } from '../lib/book-query'
+import { useBookId } from './useBook'
 
 // The Connect dialog's account choices: active bank and credit card accounts with no
 // connection, in chart order and depth, and why there are none when the list is empty.
 export function useConnectableAccounts(connectedAccountIds: ReadonlySet<string>) {
+    const bookId = useBookId()
     const [accountsCollection, balancesCollection] = useStore(
         'books_accounts',
         'books_account_balances'
     )
     const query = useLiveQuery({
-        query: accountsWithBalances(accountsCollection, balancesCollection),
-        queryKey: ['books.banking.accounts'],
+        query: accountsWithBalances(accountsCollection, balancesCollection, bookId),
+        queryKey: bookKey(bookId, 'books.banking.accounts'),
     })
     // A chart that is still loading or failed to load is not an empty chart, so no
     // empty reason is given until the rows are in.

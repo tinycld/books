@@ -4,9 +4,11 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { OutstandingRow } from '../lib/payment-allocation'
 import type { BooksInvoices } from '../types'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -69,6 +71,7 @@ export function useOutstandingInvoices(
     storedInvoices: readonly OutstandingInvoice[],
     extraOpen: Readonly<Record<string, number>> = NO_EXTRA
 ) {
+    const bookId = useBookId()
     const [invoicesCollection] = useStore('books_invoices')
     const query = useLiveQuery({
         query: q => {
@@ -79,7 +82,8 @@ export function useOutstandingInvoices(
                     and(
                         eq(invoice.customer, customerId),
                         eq(invoice.status, 'posted'),
-                        gt(invoice.balance, 0)
+                        gt(invoice.balance, 0),
+                        inBook(invoice.book, bookId)
                     )
                 )
                 .orderBy(({ invoice }) => invoice.due_date)
@@ -94,7 +98,7 @@ export function useOutstandingInvoices(
                     party: invoice.customer,
                 }))
         },
-        queryKey: ['books.payment.outstanding', customerId],
+        queryKey: bookKey(bookId, 'books.payment.outstanding', customerId),
     })
     const data = query.data
     const rows = useMemo(
@@ -125,6 +129,7 @@ export function useOutstandingLoader(
     storedInvoices: readonly OutstandingInvoice[],
     extraOpen: Readonly<Record<string, number>> = NO_EXTRA
 ) {
+    const bookId = useBookId()
     const [invoicesCollection] = useStore('books_invoices')
     return async (customerId: string): Promise<OutstandingRow[]> => {
         const open = await queryOnce({
@@ -135,7 +140,8 @@ export function useOutstandingLoader(
                         and(
                             eq(invoice.customer, customerId),
                             eq(invoice.status, 'posted'),
-                            gt(invoice.balance, 0)
+                            gt(invoice.balance, 0),
+                            inBook(invoice.book, bookId)
                         )
                     )
                     .select(({ invoice }) => ({

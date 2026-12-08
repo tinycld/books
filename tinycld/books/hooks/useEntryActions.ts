@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { errorToString } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
@@ -6,6 +6,7 @@ import { atomic, performMutations, useMutation } from '@tinycld/core/lib/mutatio
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { router } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
+import { bookKey, inBook } from '../lib/book-query'
 import type { ReverseValues } from '../lib/entry-schema'
 import { requireBookId, useBookId } from './useBook'
 import { useBookHref } from './useBookHref'
@@ -19,8 +20,10 @@ export function useEntryActions(entryId: string) {
     const bookHref = useBookHref()
     const { data: lines = [] } = useLiveQuery({
         query: query =>
-            query.from({ line: linesCollection }).where(({ line }) => eq(line.entry, entryId)),
-        queryKey: ['books.entry.actions.lines', entryId],
+            query
+                .from({ line: linesCollection })
+                .where(({ line }) => and(eq(line.entry, entryId), inBook(line.book, bookId))),
+        queryKey: bookKey(bookId, 'books.entry.actions.lines', entryId),
     })
 
     // One batch: a refused delete leaves the draft and all its lines.

@@ -1,10 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { TableRowWrite } from '@tinycld/core/lib/forms/table-rows'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { type EMPTY_INVOICE_COLUMNS, invoiceColumnsFrom } from '../lib/invoice-columns'
 import { documentKey } from '../lib/record-key'
 import { columnsOrThrow } from '../lib/record-save'
@@ -58,6 +59,7 @@ function invoiceSourceOf<R extends BooksInvoices>(
 function useInvoiceScreenReads(
     input: DocumentScreenInput & { isHeld: boolean }
 ): DocumentScreenReads {
+    const bookId = useBookId()
     const [invoicesCollection, linesCollection, usersCollection, productsCollection] = useStore(
         'books_invoices',
         'books_invoice_lines',
@@ -79,7 +81,7 @@ function useInvoiceScreenReads(
             if (!id) return undefined
             return q
                 .from({ invoice: invoicesCollection })
-                .where(({ invoice }) => eq(invoice.id, id))
+                .where(({ invoice }) => and(eq(invoice.id, id), inBook(invoice.book, bookId)))
                 .select(({ invoice }) => ({
                     ...invoice,
                     postedBy: materialize(
@@ -111,7 +113,7 @@ function useInvoiceScreenReads(
                 }))
                 .findOne()
         },
-        queryKey: ['books.invoice', id],
+        queryKey: bookKey(bookId, 'books.invoice', id),
     })
     // Each line with its product, which the read view names.
     const linesQuery = useLiveQuery({
@@ -119,7 +121,7 @@ function useInvoiceScreenReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.invoice, id))
+                .where(({ line }) => and(eq(line.invoice, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
@@ -131,7 +133,7 @@ function useInvoiceScreenReads(
                     ),
                 }))
         },
-        queryKey: ['books.invoice.lines', id],
+        queryKey: bookKey(bookId, 'books.invoice.lines', id),
     })
     const read = invoiceQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -156,10 +158,12 @@ function useInvoiceScreenReads(
             if (!ids.sourceId) return undefined
             return q
                 .from({ source: invoicesCollection })
-                .where(({ source }) => eq(source.id, ids.sourceId))
+                .where(({ source }) =>
+                    and(eq(source.id, ids.sourceId), inBook(source.book, bookId))
+                )
                 .findOne()
         },
-        queryKey: ['books.invoice.source', ids.sourceId],
+        queryKey: bookKey(bookId, 'books.invoice.source', ids.sourceId),
     })
     const sourceRow = sourceQuery.data
     const source = useMemo(() => (sourceRow ? invoiceSourceOf(sourceRow) : undefined), [sourceRow])
@@ -176,10 +180,12 @@ function useInvoiceScreenReads(
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.invoice, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.invoice, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.invoice.source-lines', ids.sourceLinesId],
+        queryKey: bookKey(bookId, 'books.invoice.source-lines', ids.sourceLinesId),
     })
     // The tax lines the server wrote when the invoice was posted (the tax-rates snapshot),
     // in position order: a rate changed after posting does not change a posted invoice.
@@ -188,10 +194,12 @@ function useInvoiceScreenReads(
             if (!ids.postedReadsId) return undefined
             return q
                 .from({ line: taxLinesCollection })
-                .where(({ line }) => eq(line.invoice, ids.postedReadsId))
+                .where(({ line }) =>
+                    and(eq(line.invoice, ids.postedReadsId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.invoice.tax-lines', ids.postedReadsId],
+        queryKey: bookKey(bookId, 'books.invoice.tax-lines', ids.postedReadsId),
     })
     // The payments applied to a posted or void invoice (read as the tax lines are, and not
     // while the form holds a post): its applications with their payments. A draft
@@ -202,7 +210,12 @@ function useInvoiceScreenReads(
             if (!ids.postedReadsId) return undefined
             return q
                 .from({ application: applicationsCollection })
-                .where(({ application }) => eq(application.invoice, ids.postedReadsId))
+                .where(({ application }) =>
+                    and(
+                        eq(application.invoice, ids.postedReadsId),
+                        inBook(application.book, bookId)
+                    )
+                )
                 .select(({ application }) => ({
                     ...application,
                     paymentRow: materialize(
@@ -213,7 +226,7 @@ function useInvoiceScreenReads(
                     ),
                 }))
         },
-        queryKey: ['books.invoice.payments', ids.postedReadsId],
+        queryKey: bookKey(bookId, 'books.invoice.payments', ids.postedReadsId),
     })
     const applications = paymentsQuery.data
     const documentPayments = useMemo(() => postedPaymentsOf(applications ?? []), [applications])

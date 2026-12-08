@@ -3,8 +3,10 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { mergeItems, staleItemText } from '../lib/deposit'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 import type { DepositItemRow } from './useDepositRecord'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -46,6 +48,7 @@ function storedAsListed(item: DepositItemRow) {
  * one recovery over both.
  */
 export function useUndepositedItems(stored: readonly DepositItemRow[], originalId = '') {
+    const bookId = useBookId()
     const [
         undepositedCollection,
         accountsCollection,
@@ -69,6 +72,7 @@ export function useUndepositedItems(stored: readonly DepositItemRow[], originalI
         query: q =>
             q
                 .from({ u: undepositedCollection })
+                .where(({ u }) => inBook(u.book, bookId))
                 .orderBy(({ u }) => u.date)
                 .orderBy(({ u }) => u.number)
                 .select(({ u }) => ({
@@ -107,7 +111,7 @@ export function useUndepositedItems(stored: readonly DepositItemRow[], originalI
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.deposit.undeposited'],
+        queryKey: bookKey(bookId, 'books.deposit.undeposited'),
     })
     const listed = listedQuery.data
     const merged = useMemo(
@@ -124,7 +128,7 @@ export function useUndepositedItems(stored: readonly DepositItemRow[], originalI
             if (staleLines.length === 0) return undefined
             return q
                 .from({ jl: journalLinesCollection })
-                .where(({ jl }) => inArray(jl.id, [...staleLines]))
+                .where(({ jl }) => and(inArray(jl.id, [...staleLines]), inBook(jl.book, bookId)))
                 .select(({ jl }) => ({
                     id: jl.id,
                     entryStatus: materialize(
@@ -152,7 +156,7 @@ export function useUndepositedItems(stored: readonly DepositItemRow[], originalI
                     ),
                 }))
         },
-        queryKey: ['books.deposit.stale', staleKey],
+        queryKey: bookKey(bookId, 'books.deposit.stale', staleKey),
     })
     const staleRows = staleQuery.data
     const items = useMemo(() => {

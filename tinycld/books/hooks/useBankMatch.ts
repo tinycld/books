@@ -1,4 +1,4 @@
-import { eq, type InitialQueryBuilder } from '@tanstack/db'
+import { and, eq, type InitialQueryBuilder } from '@tanstack/db'
 import { useLiveInfiniteQuery, useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -34,6 +34,7 @@ import {
     unmatchResultText,
 } from '../lib/bank-match'
 import { type BatchFailure, type BatchOutcome, writeControlState } from '../lib/bank-review'
+import { bookKey, inBook } from '../lib/book-query'
 import { entryHref } from '../lib/entry-route'
 import { linePartyName } from '../lib/line-party-options'
 import { ID_ORDER, LIST_PAGE_SIZE, SEARCH_DELAY_MS, searchPieces } from '../lib/list-search'
@@ -41,6 +42,7 @@ import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { formatDay } from '../lib/register-range'
 import { useBankingUIStore } from '../stores/banking-ui-store'
 import type { BooksJournalEntries } from '../types'
+import { useBookId } from './useBook'
 import type { ReviewBatch } from './useReviewBatch'
 import type { ReviewDrawerModel } from './useReviewDrawer'
 
@@ -48,6 +50,7 @@ import type { ReviewDrawerModel } from './useReviewDrawer'
 // and the customer or vendor names of the entry's lines, in one query over the view
 // books_bank_match_suggestions. Disabled while no For review transaction is open.
 function useMatchOptionsQuery(txnId: string | null) {
+    const bookId = useBookId()
     const [suggestions, lines, entries, customers, vendors] = useStore(
         'books_bank_match_suggestions',
         'books_journal_lines',
@@ -60,7 +63,7 @@ function useMatchOptionsQuery(txnId: string | null) {
             if (!txnId) return null
             return q
                 .from({ s: suggestions })
-                .where(({ s }) => eq(s.bank_transaction, txnId))
+                .where(({ s }) => and(eq(s.bank_transaction, txnId), inBook(s.book, bookId)))
                 .select(({ s }) => ({
                     id: s.id,
                     lineId: s.line,
@@ -114,7 +117,7 @@ function useMatchOptionsQuery(txnId: string | null) {
                     ),
                 }))
         },
-        queryKey: ['books.match.options', txnId],
+        queryKey: bookKey(bookId, 'books.match.options', txnId),
     })
     return { query, sources: [suggestions, lines, entries, customers, vendors] }
 }
@@ -224,9 +227,10 @@ type LineWhere = (
 // the entry's status and origin and the match line of canMatchLine) and a `where` cannot
 // read a materialize() value. The name shown is the entry's party (any line of the entry,
 // as a suggestion shows it), so the entry's lines are materialized.
-function lineRows(q: InitialQueryBuilder, c: LineCollections, whereOf: LineWhere) {
+function lineRows(q: InitialQueryBuilder, c: LineCollections, whereOf: LineWhere, bookId: string) {
     return q
         .from({ line: c.lines })
+        .where(({ line }) => inBook(line.book, bookId))
         .leftJoin({ entry: c.entries }, ({ line, entry }) => eq(line.entry, entry.id))
         .leftJoin({ customer: c.customers }, ({ line, customer }) => eq(line.customer, customer.id))
         .leftJoin({ vendor: c.vendors }, ({ line, vendor }) => eq(line.vendor, vendor.id))
@@ -348,6 +352,7 @@ const undoRefusal: RefusalOf = failure => unmatchResultText({ done: [], failed: 
 // with its journal line, its entry and the customer or vendor names of the entry's lines,
 // in one query. Disabled while no Reviewed transaction is open.
 function useMatchedQuery(txnId: string | null) {
+    const bookId = useBookId()
     const [matches, matchLines, users] = useStore(
         'books_bank_matches',
         'books_bank_match_lines',
@@ -359,7 +364,7 @@ function useMatchedQuery(txnId: string | null) {
             if (!txnId) return null
             return q
                 .from({ m: matches })
-                .where(({ m }) => eq(m.bank_transaction, txnId))
+                .where(({ m }) => and(eq(m.bank_transaction, txnId), inBook(m.book, bookId)))
                 .select(({ m }) => ({
                     id: m.id,
                     created: m.created,
@@ -435,7 +440,7 @@ function useMatchedQuery(txnId: string | null) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.match.matched', txnId],
+        queryKey: bookKey(bookId, 'books.match.matched', txnId),
     })
     return {
         query,
@@ -551,16 +556,20 @@ function useMatchedModel(input: {
 // voided, moved or matched elsewhere leaves the result and so the choice. Disabled while
 // there is none.
 function useChosenLinesQuery(input: { account: string; side: MatchSide; ids: readonly string[] }) {
+    const bookId = useBookId()
     const c = useLineCollections()
     const { account, side, ids } = input
     const query = useLiveQuery({
         query: q => {
             if (ids.length === 0) return null
-            return lineRows(q, c, (columns, lineId) =>
-                chosenWhere(columns, lineId, { account, side, ids })
+            return lineRows(
+                q,
+                c,
+                (columns, lineId) => chosenWhere(columns, lineId, { account, side, ids }),
+                bookId
             )
         },
-        queryKey: ['books.match.chosen', account, side, ...ids],
+        queryKey: bookKey(bookId, 'books.match.chosen', account, side, ...ids),
     })
     return { query, sources: lineSources(c) }
 }
@@ -860,20 +869,24 @@ export function useFindSearch(model: BankMatchModel) {
 // Every matchable line of the account on the bank amount's side inside the range, under
 // the search, newest first, a page at a time (findWhere).
 function useFindQuery(input: FindWhereInput) {
+    const bookId = useBookId()
     const c = useLineCollections()
-    const queryKey = [
-        'books.match.find',
-        input.account,
-        input.side,
-        input.from,
-        input.to,
-        input.search,
-        input.currency,
-    ]
-    const query = useLiveInfiniteQuery(q => lineRows(q, c, columns => findWhere(columns, input)), {
-        queryKey,
-        pageSize: LIST_PAGE_SIZE,
-    })
+    const query = useLiveInfiniteQuery(
+        q => lineRows(q, c, columns => findWhere(columns, input), bookId),
+        {
+            queryKey: bookKey(
+                bookId,
+                'books.match.find',
+                input.account,
+                input.side,
+                input.from,
+                input.to,
+                input.search,
+                input.currency
+            ),
+            pageSize: LIST_PAGE_SIZE,
+        }
+    )
     return { query, sources: lineSources(c) }
 }
 

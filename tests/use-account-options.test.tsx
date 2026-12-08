@@ -5,6 +5,7 @@ import { useAccountOptions } from '../tinycld/books/hooks/useAccountOptions'
 import { accountOptionList } from '../tinycld/books/lib/account-options'
 import { ACCOUNTS } from '../tinycld/books/lib/chart-of-accounts-fixture'
 import { accountsStore, cleanups, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -21,7 +22,7 @@ const ACTIVE_COUNT = ACCOUNTS.filter(account => !account.inactive).length
 describe('useAccountOptions', () => {
     it('keeps the options and names of a healthy load, with no error', async () => {
         seedBooks()
-        const hook = renderHook(() => useAccountOptions())
+        const hook = renderHook(() => useAccountOptions(), { wrapper: InTestBook })
         await waitFor(() => expect(hook.result.current.options).toHaveLength(ACTIVE_COUNT))
 
         expect(hook.result.current.isError).toBe(false)
@@ -37,7 +38,7 @@ describe('useAccountOptions', () => {
     it('reports a failed accounts load as an error, with no options', async () => {
         seedBooks({ accountsErrored: true })
         expectLiveQueryError(accountsStore().id)
-        const hook = renderHook(() => useAccountOptions())
+        const hook = renderHook(() => useAccountOptions(), { wrapper: InTestBook })
 
         await waitFor(() => expect(hook.result.current.isError).toBe(true))
         expect(hook.result.current.options).toEqual([])
@@ -47,7 +48,7 @@ describe('useAccountOptions', () => {
     it('retry cleans the failed accounts source and no other collection', async () => {
         seedBooks({ accountsErrored: true })
         expectLiveQueryError(accountsStore().id)
-        const hook = renderHook(() => useAccountOptions())
+        const hook = renderHook(() => useAccountOptions(), { wrapper: InTestBook })
         await waitFor(() => expect(hook.result.current.isError).toBe(true))
         expect(cleanups()).toEqual([])
 
@@ -63,7 +64,7 @@ describe('useAccountOptions', () => {
     it('reports a refused accounts load as an error, and retry loads the accounts', async () => {
         seedBooks({ accountsFailsOnce: true })
         expectLiveQueryError(accountsStore().id)
-        const hook = renderHook(() => useAccountOptions())
+        const hook = renderHook(() => useAccountOptions(), { wrapper: InTestBook })
         await waitFor(() => expect(hook.result.current.isError).toBe(true))
         expect(hook.result.current.options).toEqual([])
 

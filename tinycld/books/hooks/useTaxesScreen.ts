@@ -1,20 +1,23 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useWritesAvailable } from '@tinycld/core/lib/use-writes-available'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { TAXES_LOAD_ERROR } from '../lib/tax-messages'
 import { taxOptionRows, taxRateOptions } from '../lib/tax-rate-options'
 import { buildTaxesView, taxesControls } from '../lib/taxes-view'
 import { type TaxDialog, useTaxesStore } from '../stores/taxes-store'
+import { useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 import { type TaxActions, useTaxActions } from './useTaxActions'
 
 // Each agency with its rates and its liability account. Tens of rows: the whole
 // collections load.
 function useAgenciesQuery() {
+    const bookId = useBookId()
     const [agenciesCollection, ratesCollection, accountsCollection] = useStore(
         'books_tax_agencies',
         'books_tax_rates',
@@ -22,22 +25,25 @@ function useAgenciesQuery() {
     )
     return useLiveQuery({
         query: q =>
-            q.from({ agency: agenciesCollection }).select(({ agency }) => ({
-                ...agency,
-                rates: materialize(
-                    q
-                        .from({ rate: ratesCollection })
-                        .where(({ rate }) => eq(rate.agency, agency.id))
-                        .orderBy(({ rate }) => rate.sort_key)
-                ),
-                liability: materialize(
-                    q
-                        .from({ account: accountsCollection })
-                        .where(({ account }) => eq(account.id, agency.account))
-                        .findOne()
-                ),
-            })),
-        queryKey: ['books.taxes.agencies'],
+            q
+                .from({ agency: agenciesCollection })
+                .where(({ agency }) => inBook(agency.book, bookId))
+                .select(({ agency }) => ({
+                    ...agency,
+                    rates: materialize(
+                        q
+                            .from({ rate: ratesCollection })
+                            .where(({ rate }) => eq(rate.agency, agency.id))
+                            .orderBy(({ rate }) => rate.sort_key)
+                    ),
+                    liability: materialize(
+                        q
+                            .from({ account: accountsCollection })
+                            .where(({ account }) => eq(account.id, agency.account))
+                            .findOne()
+                    ),
+                })),
+        queryKey: bookKey(bookId, 'books.taxes.agencies'),
     })
 }
 
@@ -45,14 +51,15 @@ function useAgenciesQuery() {
 // through an eq() of a parent and a child field, never a multi relation's id list. The
 // view finds them among the rates the agencies query holds.
 function useGroupsQuery() {
+    const bookId = useBookId()
     const [ratesCollection] = useStore('books_tax_rates')
     return useLiveQuery({
         query: q =>
             q
                 .from({ rate: ratesCollection })
-                .where(({ rate }) => eq(rate.type, 'group'))
+                .where(({ rate }) => and(eq(rate.type, 'group'), inBook(rate.book, bookId)))
                 .orderBy(({ rate }) => rate.sort_key),
-        queryKey: ['books.taxes.groups'],
+        queryKey: bookKey(bookId, 'books.taxes.groups'),
     })
 }
 

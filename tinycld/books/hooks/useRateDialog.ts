@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
@@ -7,6 +7,7 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useForm, useWatch, zodResolver } from '@tinycld/core/ui/form'
 import { newRecordId } from 'pbtsdb/core'
+import { bookKey, inBook } from '../lib/book-query'
 import { recordRefusalHandler } from '../lib/record-refusals'
 import { parseRatePercent } from '../lib/sales-tax'
 import { rateAgencyOptions } from '../lib/tax-rate-options'
@@ -39,15 +40,18 @@ export function useRateDialog(id: string | null, agencyId: string) {
             id
                 ? q
                       .from({ rate: ratesCollection })
-                      .where(({ rate }) => eq(rate.id, id))
+                      .where(({ rate }) => and(eq(rate.id, id), inBook(rate.book, bookId)))
                       .findOne()
                 : null,
-        queryKey: ['books.taxes.dialog.rate', id ?? ''],
+        queryKey: bookKey(bookId, 'books.taxes.dialog.rate', id ?? ''),
     })
     const stored = storedQuery.data
     const agenciesQuery = useLiveQuery({
-        query: q => q.from({ agency: agenciesCollection }),
-        queryKey: ['books.taxes.dialog.agencies'],
+        query: q =>
+            q
+                .from({ agency: agenciesCollection })
+                .where(({ agency }) => inBook(agency.book, bookId)),
+        queryKey: bookKey(bookId, 'books.taxes.dialog.agencies'),
     })
     const { settings } = useBooksSettings()
     const closeDialog = useTaxesStore(s => s.closeDialog)

@@ -1,8 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 // One empty list for every render with no lines, so the memos over `lines` keep.
@@ -16,6 +18,7 @@ const NO_LINES: readonly never[] = []
  * the read view nor a correction starts from a line with no bill.
  */
 export function useBillPaymentRecord(id: string) {
+    const bookId = useBookId()
     const [paymentsCollection, linesCollection, usersCollection, vendorsCollection] = useStore(
         'books_bill_payments',
         'books_bill_payment_lines',
@@ -28,7 +31,7 @@ export function useBillPaymentRecord(id: string) {
             if (!id) return undefined
             return q
                 .from({ payment: paymentsCollection })
-                .where(({ payment }) => eq(payment.id, id))
+                .where(({ payment }) => and(eq(payment.id, id), inBook(payment.book, bookId)))
                 .select(({ payment }) => ({
                     ...payment,
                     postedBy: materialize(
@@ -64,14 +67,14 @@ export function useBillPaymentRecord(id: string) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.billPayment', id],
+        queryKey: bookKey(bookId, 'books.billPayment', id),
     })
     const linesQuery = useLiveQuery({
         query: q => {
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.payment, id))
+                .where(({ line }) => and(eq(line.payment, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
@@ -83,7 +86,7 @@ export function useBillPaymentRecord(id: string) {
                     ),
                 }))
         },
-        queryKey: ['books.billPayment.lines', id],
+        queryKey: bookKey(bookId, 'books.billPayment.lines', id),
     })
     const lines = id ? (linesQuery.data ?? NO_LINES) : NO_LINES
     const isError = id !== '' && (paymentQuery.isError || linesQuery.isError)

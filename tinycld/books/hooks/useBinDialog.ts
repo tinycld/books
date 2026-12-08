@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
@@ -9,6 +9,7 @@ import { useForm, zodResolver } from '@tinycld/core/ui/form'
 import { newRecordId } from 'pbtsdb/core'
 import { type BinDialogTarget, binDialogState } from '../lib/bin-list'
 import { type BinValues, binSchema } from '../lib/bin-schema'
+import { bookKey, inBook } from '../lib/book-query'
 import { useBinDialogStore } from '../stores/bin-dialog-store'
 import { requireBookId, useBookId } from './useBook'
 
@@ -28,6 +29,7 @@ function valuesOf(stored: StoredBin | undefined): BinValues {
  * during render, and hands it to the dialog it draws.
  */
 export function useEditedBin(target: BinDialogTarget | null) {
+    const bookId = useBookId()
     const [binsCollection] = useStore('books_bins')
     const editId = target?.mode === 'edit' ? target.id : ''
     const storedQuery = useLiveQuery({
@@ -35,7 +37,7 @@ export function useEditedBin(target: BinDialogTarget | null) {
             editId
                 ? q
                       .from({ bin: binsCollection })
-                      .where(({ bin }) => eq(bin.id, editId))
+                      .where(({ bin }) => and(eq(bin.id, editId), inBook(bin.book, bookId)))
                       .select(({ bin }) => ({
                           id: bin.id,
                           name: bin.name,
@@ -44,7 +46,7 @@ export function useEditedBin(target: BinDialogTarget | null) {
                       }))
                       .findOne()
                 : null,
-        queryKey: ['books.bins.dialog', editId],
+        queryKey: bookKey(bookId, 'books.bins.dialog', editId),
     })
     const stored = storedQuery.data
     const state = binDialogState({

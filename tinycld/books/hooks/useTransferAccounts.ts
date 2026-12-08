@@ -1,19 +1,22 @@
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { accountsWithBalances } from '../lib/accounts-query'
+import { bookKey } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import { transferAccountBalance, transferAccountOptions } from '../lib/transfer'
+import { useBookId } from './useBook'
 
 // The chart with each account's posted totals: the names the read view shows, the
 // choices of the From and To pickers, and the balance under each picked account.
 export function useTransferAccounts() {
+    const bookId = useBookId()
     const [accountsCollection, balancesCollection] = useStore(
         'books_accounts',
         'books_account_balances'
     )
     const query = useLiveQuery({
-        query: accountsWithBalances(accountsCollection, balancesCollection),
-        queryKey: ['books.transfer.accounts'],
+        query: accountsWithBalances(accountsCollection, balancesCollection, bookId),
+        queryKey: bookKey(bookId, 'books.transfer.accounts'),
     })
     const accounts = query.data ?? []
     const byId = new Map(accounts.map(account => [account.id, account]))

@@ -1,7 +1,9 @@
 import { and, eq, gt } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -16,6 +18,7 @@ const NAMED_PAYMENTS = 3
  * the query is off and ready with no rows. A failed read hands its `recovery` on.
  */
 export function useUnappliedPayments(customerId: string) {
+    const bookId = useBookId()
     const [paymentsCollection] = useStore('books_payments')
     const isEnabled = customerId !== ''
     const query = useLiveQuery({
@@ -24,7 +27,12 @@ export function useUnappliedPayments(customerId: string) {
             return q
                 .from({ p: paymentsCollection })
                 .where(({ p }) =>
-                    and(eq(p.customer, customerId), eq(p.status, 'posted'), gt(p.credited, 0))
+                    and(
+                        eq(p.customer, customerId),
+                        eq(p.status, 'posted'),
+                        gt(p.credited, 0),
+                        inBook(p.book, bookId)
+                    )
                 )
                 .orderBy(({ p }) => p.date)
                 .orderBy(({ p }) => p.sequence)
@@ -35,7 +43,7 @@ export function useUnappliedPayments(customerId: string) {
                     currency: p.currency,
                 }))
         },
-        queryKey: ['books.unappliedPayments', customerId],
+        queryKey: bookKey(bookId, 'books.unappliedPayments', customerId),
     })
     const rows = (isEnabled ? query.data : undefined) ?? []
     const isError = isEnabled && query.isError

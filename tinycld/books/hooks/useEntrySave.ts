@@ -1,10 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { atomic, performMutations, useMutation } from '@tinycld/core/lib/mutations'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import { newRecordId } from 'pbtsdb/core'
 import { useRef, useState } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     dropBlankLines,
     type EntryFormLine,
@@ -94,10 +95,12 @@ export function useEntrySave({
     const [heldId, setHeldId] = useState(entryId)
     useRecord(entriesCollection, heldId)
     useLiveQuery({
-        queryKey: ['books', 'entry-save-lines', heldId ?? ''],
+        queryKey: bookKey(bookId, 'books', 'entry-save-lines', heldId ?? ''),
         query: query =>
             heldId
-                ? query.from({ line: linesCollection }).where(({ line }) => eq(line.entry, heldId))
+                ? query
+                      .from({ line: linesCollection })
+                      .where(({ line }) => and(eq(line.entry, heldId), inBook(line.book, bookId)))
                 : null,
     })
 

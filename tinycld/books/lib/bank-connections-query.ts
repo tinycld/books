@@ -19,6 +19,7 @@ import type {
     BooksReconciliations,
 } from '../types'
 import { compareNumbers, compareText } from './account-tree'
+import { inBook } from './book-query'
 
 // One row per connection. The balance side and the waiting-files side are each
 // aggregated to one row per account / connection, so neither left join can duplicate a
@@ -57,11 +58,13 @@ export function bankConnectionsQuery<
     balances: Collection<BooksAccountBalances, BK, UtilsRecord, never, BI>,
     files: Collection<BooksBankFiles, FK, UtilsRecord, never, FI>,
     transactions: Collection<BooksBankTransactions, TK, UtilsRecord, never, TI>,
-    reconciliations: Collection<BooksReconciliations, RK, UtilsRecord, never, RI>
+    reconciliations: Collection<BooksReconciliations, RK, UtilsRecord, never, RI>,
+    bookId: string
 ) {
     return (query: InitialQueryBuilder) => {
         const totals = query
             .from({ balance: balances })
+            .where(({ balance }) => inBook(balance.book, bookId))
             .groupBy(({ balance }) => balance.account)
             .select(({ balance }) => ({
                 account: balance.account,
@@ -70,7 +73,7 @@ export function bankConnectionsQuery<
             }))
         const waiting = query
             .from({ file: files })
-            .where(({ file }) => eq(file.status, 'uploaded'))
+            .where(({ file }) => and(eq(file.status, 'uploaded'), inBook(file.book, bookId)))
             .groupBy(({ file }) => file.connection)
             .select(({ file }) => ({
                 connection: file.connection,
@@ -79,11 +82,12 @@ export function bankConnectionsQuery<
             }))
         const review = query
             .from({ txn: transactions })
-            .where(({ txn }) => eq(txn.status, 'for_review'))
+            .where(({ txn }) => and(eq(txn.status, 'for_review'), inBook(txn.book, bookId)))
             .groupBy(({ txn }) => txn.connection)
             .select(({ txn }) => ({ connection: txn.connection, count: count(txn.id) }))
         return query
             .from({ connection: connections })
+            .where(({ connection }) => inBook(connection.book, bookId))
             .innerJoin({ account: accounts }, ({ connection, account }) =>
                 eq(connection.account, account.id)
             )

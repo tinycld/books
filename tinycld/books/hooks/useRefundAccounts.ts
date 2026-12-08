@@ -1,10 +1,12 @@
-import { coalesce, eq, or, sum } from '@tanstack/db'
+import { and, coalesce, eq, or, sum } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { RefundAccountRow } from '../lib/refund-accounts'
 import { transferAccountBalance } from '../lib/transfer'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -25,6 +27,7 @@ export function useRefundAccounts(): {
     isError: boolean
     recovery: LiveRecovery
 } {
+    const bookId = useBookId()
     const [accountsCollection, balancesCollection] = useStore(
         'books_accounts',
         'books_account_balances'
@@ -34,6 +37,7 @@ export function useRefundAccounts(): {
             // One row per account, so the left join cannot duplicate an account.
             const totals = q
                 .from({ balance: balancesCollection })
+                .where(({ balance }) => inBook(balance.book, bookId))
                 .groupBy(({ balance }) => balance.account)
                 .select(({ balance }) => ({
                     account: balance.account,
@@ -43,10 +47,13 @@ export function useRefundAccounts(): {
             return q
                 .from({ account: accountsCollection })
                 .where(({ account }) =>
-                    or(
-                        eq(account.type, 'bank'),
-                        eq(account.type, 'credit_card'),
-                        eq(account.detail_type, 'undeposited_funds')
+                    and(
+                        or(
+                            eq(account.type, 'bank'),
+                            eq(account.type, 'credit_card'),
+                            eq(account.detail_type, 'undeposited_funds')
+                        ),
+                        inBook(account.book, bookId)
                     )
                 )
                 .leftJoin({ total: totals }, ({ account, total }) => eq(account.id, total.account))
@@ -62,7 +69,7 @@ export function useRefundAccounts(): {
                     credit_total: coalesce(total?.credit_total, 0),
                 }))
         },
-        queryKey: ['books.form.refundAccounts'],
+        queryKey: bookKey(bookId, 'books.form.refundAccounts'),
     })
     const data = query.data
     const byId = useMemo(() => new Map((data ?? []).map(row => [row.id, row])), [data])

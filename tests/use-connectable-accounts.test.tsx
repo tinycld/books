@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useConnectableAccounts } from '../tinycld/books/hooks/useConnectableAccounts'
 import { ACCOUNTS } from '../tinycld/books/lib/chart-of-accounts-fixture'
 import { accountsStore, releaseAccountsRead, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -27,7 +28,7 @@ const NO_BANK_CHART = ACCOUNTS.filter(
 )
 
 function renderConnectable(connected: ReadonlySet<string>) {
-    return renderHook(() => useConnectableAccounts(connected))
+    return renderHook(() => useConnectableAccounts(connected), { wrapper: InTestBook })
 }
 
 describe('useConnectableAccounts', () => {

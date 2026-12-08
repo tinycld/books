@@ -1,12 +1,14 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveInfiniteQuery, useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { NO_BIN } from '../lib/inventory-texts'
 import { ID_ORDER } from '../lib/list-search'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 import { useHasBinsQuery } from './useHasBins'
 
 // Recent moves: the newest 20, and 20 more for each Show more.
@@ -32,12 +34,13 @@ export type ItemBinsStatus = 'loading' | 'error' | 'no-bins' | 'ready'
  * query key, so both read one set of rows.
  */
 export function useItemBinStock(productId: string) {
+    const bookId = useBookId()
     const [stockCollection, binsCollection] = useStore('books_bin_stock', 'books_bins')
     const query = useLiveQuery({
         query: q =>
             q
                 .from({ stock: stockCollection })
-                .where(({ stock }) => eq(stock.product, productId))
+                .where(({ stock }) => and(eq(stock.product, productId), inBook(stock.book, bookId)))
                 .select(({ stock }) => ({
                     id: stock.id,
                     bin: stock.bin,
@@ -50,7 +53,7 @@ export function useItemBinStock(productId: string) {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.item.bin-stock', productId],
+        queryKey: bookKey(bookId, 'books.item.bin-stock', productId),
     })
     const rows = (query.data ?? [])
         .filter(row => row.quantity !== 0 && (row.bin === NO_BIN || row.binRow !== undefined))
@@ -75,6 +78,7 @@ export type ItemBinStockRow = ItemBinStock['rows'][number]
  * `retry` recovers every failed read at once.
  */
 export function useItemBins(productId: string) {
+    const bookId = useBookId()
     const [transfersCollection, binsCollection, usersCollection] = useStore(
         'books_bin_transfers',
         'books_bins',
@@ -86,7 +90,7 @@ export function useItemBins(productId: string) {
         q =>
             q
                 .from({ move: transfersCollection })
-                .where(({ move }) => eq(move.product, productId))
+                .where(({ move }) => and(eq(move.product, productId), inBook(move.book, bookId)))
                 .orderBy(({ move }) => move.created, NEWEST_FIRST)
                 .orderBy(({ move }) => move.id, ID_ORDER)
                 .select(({ move }) => ({
@@ -116,7 +120,7 @@ export function useItemBins(productId: string) {
                     ),
                 })),
         {
-            queryKey: ['books.item.bin-transfers', productId],
+            queryKey: bookKey(bookId, 'books.item.bin-transfers', productId),
             pageSize: TRANSFER_PAGE_SIZE,
         }
     )

@@ -7,10 +7,12 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { router, useLocalSearchParams } from 'expo-router'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { RECONCILE_TEXTS } from '../lib/reconcile'
 import { undoDialogTexts, undoResultText } from '../lib/reconcile-history'
 import { errorStatus, writeRefusalText } from '../lib/refusal'
 import { useReconcileStore } from '../stores/reconcile-store'
+import { useBookId } from './useBook'
 import { useBookHref } from './useBookHref'
 
 const LOG_CONTEXT = 'books.reconcile'
@@ -43,6 +45,7 @@ function undoFailureText(err: unknown): string {
  * id is the target). While the server takes no writes, Undo is disabled (`writes`).
  */
 export function useReconcileUndo() {
+    const bookId = useBookId()
     const [reconciliationsCollection, accountsCollection] = useStore(
         'books_reconciliations',
         'books_accounts'
@@ -61,7 +64,7 @@ export function useReconcileUndo() {
             if (targetId === '') return undefined
             return q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => eq(r.id, targetId))
+                .where(({ r }) => and(eq(r.id, targetId), inBook(r.book, bookId)))
                 .select(({ r }) => ({
                     id: r.id,
                     account: r.account,
@@ -87,7 +90,7 @@ export function useReconcileUndo() {
                 }))
                 .findOne()
         },
-        queryKey: ['books.reconcile.undo', targetId],
+        queryKey: bookKey(bookId, 'books.reconcile.undo', targetId),
     })
 
     const isError = targetId !== '' && query.isError

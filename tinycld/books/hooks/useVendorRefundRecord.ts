@@ -1,9 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 import type { PaymentRecordView } from './usePaymentRecord'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -22,6 +24,7 @@ const NO_ROWS: readonly never[] = []
  * is ready. The lines are ready only once every credit they name is in the store.
  */
 export function useVendorRefundRecord(id: string): PaymentRecordView {
+    const bookId = useBookId()
     const [refundsCollection, linesCollection, usersCollection, creditsCollection] = useStore(
         'books_vendor_refunds',
         'books_vendor_refund_lines',
@@ -33,7 +36,7 @@ export function useVendorRefundRecord(id: string): PaymentRecordView {
             if (!id) return undefined
             return q
                 .from({ refund: refundsCollection })
-                .where(({ refund }) => eq(refund.id, id))
+                .where(({ refund }) => and(eq(refund.id, id), inBook(refund.book, bookId)))
                 .select(({ refund }) => ({
                     id: refund.id,
                     number: refund.number,
@@ -75,14 +78,14 @@ export function useVendorRefundRecord(id: string): PaymentRecordView {
                 }))
                 .findOne()
         },
-        queryKey: ['books.vendorRefund', id],
+        queryKey: bookKey(bookId, 'books.vendorRefund', id),
     })
     const linesQuery = useLiveQuery({
         query: q => {
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.refund, id))
+                .where(({ line }) => and(eq(line.refund, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     id: line.id,
@@ -104,7 +107,7 @@ export function useVendorRefundRecord(id: string): PaymentRecordView {
                     ),
                 }))
         },
-        queryKey: ['books.vendorRefund.lines', id],
+        queryKey: bookKey(bookId, 'books.vendorRefund.lines', id),
     })
     // One row type, not `Row[] | readonly never[]`: `.map()` on that union gives its
     // callback no contextual type under `noImplicitAny: false` (the app's tsconfig), so the

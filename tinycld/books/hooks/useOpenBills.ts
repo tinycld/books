@@ -3,6 +3,7 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import {
     type PayBillsRow,
@@ -10,6 +11,7 @@ import {
     payBillsVendorOptions,
 } from '../lib/pay-bills-rows'
 import type { BooksBills, BooksVendors } from '../types'
+import { useBookId } from './useBook'
 import { mergeOutstanding, type OutstandingInvoice } from './useOutstandingInvoices'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -133,6 +135,7 @@ export function openBillRowsOf(
  * The read reports its own state and recovery, which the screen merges into one Retry.
  */
 export function useOpenBills({ vendor, replaces = null, isEnabled = true }: OpenBillsInput) {
+    const bookId = useBookId()
     const [billsCollection, vendorsCollection] = useStore('books_bills', 'books_vendors')
     // A given vendor lists its own bills only; a new Pay Bills screen lists every vendor's
     // and filters on the client (the Vendor filter is screen state). A correction whose
@@ -146,13 +149,16 @@ export function useOpenBills({ vendor, replaces = null, isEnabled = true }: Open
             return q
                 .from({ bill: billsCollection })
                 .where(({ bill }) =>
-                    vendorId
-                        ? and(
-                              eq(bill.status, 'posted'),
-                              gt(bill.balance, 0),
-                              eq(bill.vendor, vendorId)
-                          )
-                        : and(eq(bill.status, 'posted'), gt(bill.balance, 0))
+                    and(
+                        vendorId
+                            ? and(
+                                  eq(bill.status, 'posted'),
+                                  gt(bill.balance, 0),
+                                  eq(bill.vendor, vendorId)
+                              )
+                            : and(eq(bill.status, 'posted'), gt(bill.balance, 0)),
+                        inBook(bill.book, bookId)
+                    )
                 )
                 .select(({ bill }) => ({
                     id: bill.id,
@@ -171,7 +177,7 @@ export function useOpenBills({ vendor, replaces = null, isEnabled = true }: Open
                     ),
                 }))
         },
-        queryKey: ['books.payBills.openBills', vendorId ?? 'all', isWaiting],
+        queryKey: bookKey(bookId, 'books.payBills.openBills', vendorId ?? 'all', isWaiting),
     })
 
     // The memo reads the correction's parts, not its object, which the caller builds anew
@@ -207,10 +213,11 @@ export type OpenBills = ReturnType<typeof useOpenBills>
  * `rows`), with the read's state and recovery for the screen's one Retry.
  */
 export function usePayBillsVendors(rows: readonly PayBillsRow[]) {
+    const bookId = useBookId()
     const [vendorsCollection] = useStore('books_vendors')
     const vendorsQuery = useLiveQuery({
-        query: q => q.from({ v: vendorsCollection }),
-        queryKey: ['books.payBills.vendors'],
+        query: q => q.from({ v: vendorsCollection }).where(({ v }) => inBook(v.book, bookId)),
+        queryKey: bookKey(bookId, 'books.payBills.vendors'),
     })
     const vendorData = vendorsQuery.data
     const vendorOptions = useMemo<PayBillsVendorOption[]>(

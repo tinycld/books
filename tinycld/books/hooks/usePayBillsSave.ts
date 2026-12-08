@@ -1,4 +1,4 @@
-import { inArray, queryOnce } from '@tanstack/db'
+import { and, inArray, queryOnce } from '@tanstack/db'
 import { log } from '@tinycld/core/lib/logger'
 import { atomic, useMutation } from '@tinycld/core/lib/mutations'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -6,6 +6,7 @@ import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { type UseFormReturn, useWatch } from 'react-hook-form'
+import { inBook } from '../lib/book-query'
 import {
     nextStartCheckNo,
     type PayBillsWritePlan,
@@ -174,7 +175,9 @@ export function usePayBillsSave({
                 query: q =>
                     q
                         .from({ payment: paymentsCollection })
-                        .where(({ payment }) => inArray(payment.id, ids))
+                        .where(({ payment }) =>
+                            and(inArray(payment.id, ids), inBook(payment.book, bookId))
+                        )
                         .select(({ payment }) => ({ id: payment.id, number: payment.number })),
             })
             const byId = new Map(found.map(row => [row.id, row.number]))

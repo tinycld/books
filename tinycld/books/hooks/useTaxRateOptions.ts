@@ -4,8 +4,10 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import type { TaxOptionAgency, TaxOptionRate } from '../lib/tax-rate-options'
 import type { BooksTaxRates } from '../types'
+import { useBookId } from './useBook'
 
 // The rows a record form's sales tax picker offers: every rate and group, inactive ones
 // too, so a stored inactive choice can still be shown, each rate with its agency for the
@@ -18,19 +20,23 @@ export function useTaxRateOptions(): {
     isError: boolean
     retry: () => void
 } {
+    const bookId = useBookId()
     const [ratesCollection, agenciesCollection] = useStore('books_tax_rates', 'books_tax_agencies')
     const query = useLiveQuery({
         query: q =>
-            q.from({ rate: ratesCollection }).select(({ rate }) => ({
-                ...rate,
-                agencyRow: materialize(
-                    q
-                        .from({ agency: agenciesCollection })
-                        .where(({ agency }) => eq(agency.id, rate.agency))
-                        .findOne()
-                ),
-            })),
-        queryKey: ['books.form.taxRates'],
+            q
+                .from({ rate: ratesCollection })
+                .where(({ rate }) => inBook(rate.book, bookId))
+                .select(({ rate }) => ({
+                    ...rate,
+                    agencyRow: materialize(
+                        q
+                            .from({ agency: agenciesCollection })
+                            .where(({ agency }) => eq(agency.id, rate.agency))
+                            .findOne()
+                    ),
+                })),
+        queryKey: bookKey(bookId, 'books.form.taxRates'),
     })
     // A failed live query does not recover on a reload of its collection. A source is
     // cleaned only when it failed itself, so a ready collection keeps its rows for every

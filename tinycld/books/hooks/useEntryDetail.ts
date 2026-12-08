@@ -1,4 +1,4 @@
-import { eq, or } from '@tanstack/db'
+import { and, eq, or } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -6,14 +6,17 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useEffect } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { entryInitialValues } from '../lib/entry-initial'
 import { linePartyName } from '../lib/line-party-options'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
 export function useEntryDetail(entryId: string) {
+    const bookId = useBookId()
     const [entriesCollection, linesCollection, accountsCollection, usersCollection] = useStore(
         'books_journal_entries',
         'books_journal_lines',
@@ -33,7 +36,7 @@ export function useEntryDetail(entryId: string) {
         query: query =>
             query
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.entry, entryId))
+                .where(({ line }) => and(eq(line.entry, entryId), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
@@ -52,7 +55,7 @@ export function useEntryDetail(entryId: string) {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.entry.lines', entryId],
+        queryKey: bookKey(bookId, 'books.entry.lines', entryId),
     })
     const linesReady = linesQuery.isReady
     const lines = (linesQuery.data ?? []).map(line => ({
@@ -60,8 +63,11 @@ export function useEntryDetail(entryId: string) {
         partyName: linePartyName(line),
     }))
     const accountsQuery = useLiveQuery({
-        query: query => query.from({ account: accountsCollection }),
-        queryKey: ['books.entry.accounts'],
+        query: query =>
+            query
+                .from({ account: accountsCollection })
+                .where(({ account }) => inBook(account.book, bookId)),
+        queryKey: bookKey(bookId, 'books.entry.accounts'),
     })
     const accounts = accountsQuery.data ?? []
     const accountsReady = accountsQuery.isReady
@@ -69,8 +75,13 @@ export function useEntryDetail(entryId: string) {
         query: query =>
             query
                 .from({ e: entriesCollection })
-                .where(({ e }) => or(eq(e.reverses, entryId), eq(e.replaces, entryId))),
-        queryKey: ['books.entry.linked', entryId],
+                .where(({ e }) =>
+                    and(
+                        or(eq(e.reverses, entryId), eq(e.replaces, entryId)),
+                        inBook(e.book, bookId)
+                    )
+                ),
+        queryKey: bookKey(bookId, 'books.entry.linked', entryId),
     })
     const linked = linkedQuery.data ?? []
     const linkedReady = linkedQuery.isReady

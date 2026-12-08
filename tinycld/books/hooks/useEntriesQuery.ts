@@ -3,6 +3,7 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo, useState } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     type EntriesRange,
     type EntriesStatusFilter,
@@ -14,6 +15,7 @@ import {
     searchTerm,
 } from '../lib/entries-query'
 import { fiscalStartMonth, rangeForPreset, todayIso } from '../lib/register-range'
+import { useBookId } from './useBook'
 
 interface EntriesFilters {
     status: EntriesStatusFilter
@@ -22,13 +24,17 @@ interface EntriesFilters {
 }
 
 export function useEntriesQuery(filters: EntriesFilters, limit: number) {
+    const bookId = useBookId()
     const [entriesCollection, settingsCollection] = useStore(
         'books_journal_entries',
         'books_settings'
     )
     const settingsQuery = useLiveQuery({
-        query: query => query.from({ settings: settingsCollection }),
-        queryKey: ['books.entries.settings'],
+        query: query =>
+            query
+                .from({ settings: settingsCollection })
+                .where(({ settings }) => inBook(settings.book, bookId)),
+        queryKey: bookKey(bookId, 'books.entries.settings'),
     })
     const settings = settingsQuery.data?.[0]
     const isSettingsReady = settingsQuery.isReady
@@ -45,7 +51,9 @@ export function useEntriesQuery(filters: EntriesFilters, limit: number) {
             if (!isSettingsReady) return undefined
             const base = entriesWhere({ status, search: '' }, range).reduce(
                 (q, clause) => q.where(clause),
-                query.from({ entry: entriesCollection })
+                query
+                    .from({ entry: entriesCollection })
+                    .where(({ entry }) => inBook(entry.book, bookId))
             )
             // Any fn.where forces a full-source scan, so only the search path pays for it.
             // Its rows are cut client-side, because a server-side limit would drop rows before the search runs.
@@ -60,15 +68,16 @@ export function useEntriesQuery(filters: EntriesFilters, limit: number) {
                 .orderBy(({ entry }) => entry.created, 'desc')
                 .limit(limit)
         },
-        queryKey: [
+        queryKey: bookKey(
+            bookId,
             'books.entries.list',
             isSettingsReady,
             status,
             search,
             range?.start,
             range?.end,
-            isSearching ? null : limit,
-        ],
+            isSearching ? null : limit
+        ),
     })
 
     const data = entriesQuery.data

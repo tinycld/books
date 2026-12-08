@@ -9,6 +9,7 @@ import { CUSTOMER_IDS, CUSTOMERS } from '../tinycld/books/lib/customer-form-fixt
 import { SALES_RECEIPT_IDS, SALES_RECEIPTS } from '../tinycld/books/lib/sales-receipt-form-fixture'
 import type { BooksCustomers, BooksSalesReceipts } from '../tinycld/books/types'
 import { guardedStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -59,7 +60,7 @@ function wrapper({ children }: { children: ReactNode }) {
         managedSettings: [],
         mailHost: '',
     })
-    return createElement(QueryClientProvider, { client }, children)
+    return createElement(QueryClientProvider, { client }, createElement(InTestBook, null, children))
 }
 
 beforeEach(() => {

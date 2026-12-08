@@ -60,6 +60,7 @@ import {
     seedBooks,
     settingsStore,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -622,7 +623,7 @@ describe('useDocumentScreen(BILL_DOCUMENT)', () => {
     }
 
     function renderScreen(input: DocumentScreenInput) {
-        return renderHook(() => useDocumentScreen(BILL_DOCUMENT, input))
+        return renderHook(() => useDocumentScreen(BILL_DOCUMENT, input), { wrapper: InTestBook })
     }
 
     const draftId = BILL_IDS.draft
@@ -997,7 +998,7 @@ describe('useDocumentScreen(EXPENSE_DOCUMENT)', () => {
     }
 
     function renderScreen(input: DocumentScreenInput) {
-        return renderHook(() => useDocumentScreen(EXPENSE_DOCUMENT, input))
+        return renderHook(() => useDocumentScreen(EXPENSE_DOCUMENT, input), { wrapper: InTestBook })
     }
 
     const draftId = EXPENSE_IDS.draft
@@ -1246,7 +1247,9 @@ describe('useDocumentScreen(VENDOR_CREDIT_DOCUMENT)', () => {
     }
 
     function renderScreen(input: DocumentScreenInput) {
-        return renderHook(() => useDocumentScreen(VENDOR_CREDIT_DOCUMENT, input))
+        return renderHook(() => useDocumentScreen(VENDOR_CREDIT_DOCUMENT, input), {
+            wrapper: InTestBook,
+        })
     }
 
     const draftId = VENDOR_CREDIT_IDS.draft

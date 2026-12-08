@@ -3,7 +3,9 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -31,12 +33,19 @@ export function creditsOfVendors<T extends { vendor: string; vendorName: string;
  * which the screen merges into its one Retry.
  */
 export function useUnappliedVendorCredits(vendorIds: ReadonlySet<string>) {
+    const bookId = useBookId()
     const [creditsCollection, vendorsCollection] = useStore('books_vendor_credits', 'books_vendors')
     const query = useLiveQuery({
         query: q =>
             q
                 .from({ credit: creditsCollection })
-                .where(({ credit }) => and(eq(credit.status, 'posted'), gt(credit.balance, 0)))
+                .where(({ credit }) =>
+                    and(
+                        eq(credit.status, 'posted'),
+                        gt(credit.balance, 0),
+                        inBook(credit.book, bookId)
+                    )
+                )
                 .select(({ credit }) => ({
                     id: credit.id,
                     number: credit.number,
@@ -51,7 +60,7 @@ export function useUnappliedVendorCredits(vendorIds: ReadonlySet<string>) {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.payBills.unappliedVendorCredits'],
+        queryKey: bookKey(bookId, 'books.payBills.unappliedVendorCredits'),
     })
     const data = query.data
     const credits = useMemo(() => {

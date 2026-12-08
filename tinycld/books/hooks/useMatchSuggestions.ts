@@ -1,9 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { suggestionsByTxn } from '../lib/bank-match'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -12,13 +14,14 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 // query over the view books_bank_match_suggestions, which the server keeps live. A null
 // connection disables the query (the Reviewed and Excluded tabs show no mark).
 function useSuggestionsQuery(connectionId: string | null) {
+    const bookId = useBookId()
     const [suggestions, entries] = useStore('books_bank_match_suggestions', 'books_journal_entries')
     const query = useLiveQuery({
         query: q => {
             if (!connectionId) return null
             return q
                 .from({ s: suggestions })
-                .where(({ s }) => eq(s.connection, connectionId))
+                .where(({ s }) => and(eq(s.connection, connectionId), inBook(s.book, bookId)))
                 .orderBy(({ s }) => s.days_apart, 'asc')
                 .orderBy(({ s }) => s.id, 'asc')
                 .select(({ s }) => ({
@@ -43,7 +46,7 @@ function useSuggestionsQuery(connectionId: string | null) {
                     ),
                 }))
         },
-        queryKey: ['books.match.suggestions', connectionId],
+        queryKey: bookKey(bookId, 'books.match.suggestions', connectionId),
     })
     return { query, sources: [suggestions, entries] }
 }

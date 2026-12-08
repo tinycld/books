@@ -1,7 +1,9 @@
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import { ID_ORDER } from '../lib/list-search'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -12,14 +14,16 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * screen shows its load error with Retry.
  */
 export function useHasBinsQuery() {
+    const bookId = useBookId()
     const [binsCollection] = useStore('books_bins')
     const query = useLiveQuery({
         query: q =>
             q
                 .from({ bin: binsCollection })
+                .where(({ bin }) => inBook(bin.book, bookId))
                 .orderBy(({ bin }) => bin.id, ID_ORDER)
                 .limit(1),
-        queryKey: ['books.bins.any'],
+        queryKey: bookKey(bookId, 'books.bins.any'),
     })
     const isError = query.isError
     const hasBins = !query.isReady || isError ? undefined : (query.data?.length ?? 0) > 0

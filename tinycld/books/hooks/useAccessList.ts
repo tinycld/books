@@ -8,6 +8,7 @@ import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
 import type { BooksLevel } from '../lib/access'
 import type { OrgRole } from '../lib/access-levels'
+import { bookKey, inBook } from '../lib/book-query'
 import { useBookId } from './useBook'
 
 export type AccessPerson = NonNullable<ReturnType<typeof useAccessList>['people']>[number]
@@ -22,23 +23,21 @@ export function useAccessList() {
     // is the row of this book and is keyed by the user.
     const accessQuery = useLiveQuery({
         query: query =>
-            bookId
-                ? query
-                      .from({ access: accessCollection })
-                      .where(({ access }) => eq(access.book, bookId))
-                      .select(({ access }) => ({
-                          id: access.user,
-                          accessId: access.id,
-                          level: access.level,
-                          person: materialize(
-                              query
-                                  .from({ u: usersCollection })
-                                  .where(({ u }) => eq(u.id, access.user))
-                                  .findOne()
-                          ),
-                      }))
-                : null,
-        queryKey: ['books', 'access-list', bookId ?? ''],
+            query
+                .from({ access: accessCollection })
+                .where(({ access }) => inBook(access.book, bookId))
+                .select(({ access }) => ({
+                    id: access.user,
+                    accessId: access.id,
+                    level: access.level,
+                    person: materialize(
+                        query
+                            .from({ u: usersCollection })
+                            .where(({ u }) => eq(u.id, access.user))
+                            .findOne()
+                    ),
+                })),
+        queryKey: bookKey(bookId, 'books', 'access-list'),
     })
 
     // A separate query from useCurrentRole's, so retryLoad can restart it; a failed users load shows as an error.

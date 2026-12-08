@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRegisterQuery } from '../tinycld/books/hooks/useRegisterQuery'
 import { REGISTER_ACCOUNT_ID, SETTINGS } from '../tinycld/books/lib/account-register-fixture'
 import { balanceStore, entryStore, lineStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { BALANCES, RANGE, registerLine, SEED_ENTRIES, SEED_LINES } from './register-test-data'
 import { expectLiveQueryError } from './silence-log'
 
@@ -20,7 +21,9 @@ beforeEach(() => {
 })
 
 async function mounted() {
-    const hook = renderHook(() => useRegisterQuery(REGISTER_ACCOUNT_ID, RANGE))
+    const hook = renderHook(() => useRegisterQuery(REGISTER_ACCOUNT_ID, RANGE), {
+        wrapper: InTestBook,
+    })
     await waitFor(() => expect(hook.result.current.isReady).toBe(true))
     return hook
 }
@@ -154,11 +157,13 @@ describe('useRegisterQuery fiscal year start month', () => {
             ledger: { lines: SEED_LINES, entries: SEED_ENTRIES, balances: [...BALANCES], settings },
         })
         const months: number[] = []
-        const hook = renderHook(() =>
-            useRegisterQuery(REGISTER_ACCOUNT_ID, month => {
-                months.push(month)
-                return RANGE
-            })
+        const hook = renderHook(
+            () =>
+                useRegisterQuery(REGISTER_ACCOUNT_ID, month => {
+                    months.push(month)
+                    return RANGE
+                }),
+            { wrapper: InTestBook }
         )
         await waitFor(() => expect(hook.result.current.isReady).toBe(true))
         return months

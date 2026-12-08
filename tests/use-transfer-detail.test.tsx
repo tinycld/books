@@ -11,6 +11,7 @@ import {
 } from '../tinycld/books/lib/transfer-fixture'
 import type { BooksJournalEntries } from '../tinycld/books/types'
 import { cleanups, entryStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -69,11 +70,14 @@ type Seen = { viewState: string; replacesNumber: string | undefined }
 // Every render's state and replaced number, so a test can prove a pair never showed.
 function renderDetail(entryId: string) {
     const seen: Seen[] = []
-    const hook = renderHook(() => {
-        const detail = useTransferDetail(entryId)
-        seen.push({ viewState: detail.viewState, replacesNumber: detail.replacesNumber })
-        return detail
-    })
+    const hook = renderHook(
+        () => {
+            const detail = useTransferDetail(entryId)
+            seen.push({ viewState: detail.viewState, replacesNumber: detail.replacesNumber })
+            return detail
+        },
+        { wrapper: InTestBook }
+    )
     return { hook, seen }
 }
 

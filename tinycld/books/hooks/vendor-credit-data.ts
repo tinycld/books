@@ -1,9 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { withNoOrderLine } from '../lib/purchase-line-columns'
 import { documentKey } from '../lib/record-key'
 import { columnsOrThrow } from '../lib/record-save'
@@ -63,16 +64,17 @@ function vendorCreditSourceOf<R extends BooksVendorCredits>(
 
 // The vendor credit a correction replaces or a copy starts from, as its own row.
 function useVendorCreditSourceQuery(sourceId: string) {
+    const bookId = useBookId()
     const [creditsCollection] = useStore('books_vendor_credits')
     return useLiveQuery({
         query: q => {
             if (!sourceId) return undefined
             return q
                 .from({ source: creditsCollection })
-                .where(({ source }) => eq(source.id, sourceId))
+                .where(({ source }) => and(eq(source.id, sourceId), inBook(source.book, bookId)))
                 .findOne()
         },
-        queryKey: [`${LOG_CONTEXT}.source`, sourceId],
+        queryKey: bookKey(bookId, `${LOG_CONTEXT}.source`, sourceId),
     })
 }
 
@@ -102,6 +104,7 @@ function useVendorCreditFormStart(input: DocumentScreenInput): DocumentScreenRea
 function useVendorCreditScreenReads(
     input: DocumentScreenInput & { isHeld: boolean }
 ): DocumentScreenReads {
+    const bookId = useBookId()
     const [creditsCollection, linesCollection, usersCollection, productsCollection] = useStore(
         'books_vendor_credits',
         'books_vendor_credit_lines',
@@ -115,7 +118,7 @@ function useVendorCreditScreenReads(
             if (!id) return undefined
             return q
                 .from({ credit: creditsCollection })
-                .where(({ credit }) => eq(credit.id, id))
+                .where(({ credit }) => and(eq(credit.id, id), inBook(credit.book, bookId)))
                 .select(({ credit }) => ({
                     ...credit,
                     vendorRow: materialize(
@@ -139,7 +142,7 @@ function useVendorCreditScreenReads(
                 }))
                 .findOne()
         },
-        queryKey: [LOG_CONTEXT, id],
+        queryKey: bookKey(bookId, LOG_CONTEXT, id),
     })
     // Each line with its product or account, which the read view names.
     const linesQuery = useLiveQuery({
@@ -147,7 +150,7 @@ function useVendorCreditScreenReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.vendor_credit, id))
+                .where(({ line }) => and(eq(line.vendor_credit, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
@@ -165,7 +168,7 @@ function useVendorCreditScreenReads(
                     ),
                 }))
         },
-        queryKey: [`${LOG_CONTEXT}.lines`, id],
+        queryKey: bookKey(bookId, `${LOG_CONTEXT}.lines`, id),
     })
     const read = creditQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -191,10 +194,12 @@ function useVendorCreditScreenReads(
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.vendor_credit, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.vendor_credit, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: [`${LOG_CONTEXT}.source-lines`, ids.sourceLinesId],
+        queryKey: bookKey(bookId, `${LOG_CONTEXT}.source-lines`, ids.sourceLinesId),
     })
     const formStart = useVendorCreditFormStart(input)
     const lineRows = linesQuery.data

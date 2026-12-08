@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -15,10 +15,12 @@ import {
 } from '../lib/bank-categorize'
 import { entryLabel } from '../lib/bank-match'
 import { type BatchOutcome, batchResultText, writeControlState } from '../lib/bank-review'
+import { bookKey, inBook } from '../lib/book-query'
 import { entryHref } from '../lib/entry-route'
 import { mergeRecoveries } from '../lib/live-recovery'
 import { formatDay } from '../lib/register-range'
 import { useBankingUIStore } from '../stores/banking-ui-store'
+import { useBookId } from './useBook'
 import type { ReviewBatch } from './useReviewBatch'
 import type { ReviewDrawerModel } from './useReviewDrawer'
 
@@ -26,6 +28,7 @@ import type { ReviewDrawerModel } from './useReviewDrawer'
 // the entry's lines with their accounts, and its customer or vendor, in one query.
 // Disabled while no Reviewed transaction is open.
 function useAddedQuery(txnId: string | null) {
+    const bookId = useBookId()
     const [categorizations, entries, lines, accounts, customers, vendors, users] = useStore(
         'books_bank_categorizations',
         'books_journal_entries',
@@ -40,7 +43,7 @@ function useAddedQuery(txnId: string | null) {
             if (!txnId) return null
             return q
                 .from({ c: categorizations })
-                .where(({ c }) => eq(c.bank_transaction, txnId))
+                .where(({ c }) => and(eq(c.bank_transaction, txnId), inBook(c.book, bookId)))
                 .select(({ c }) => ({
                     id: c.id,
                     kind: c.kind,
@@ -105,7 +108,7 @@ function useAddedQuery(txnId: string | null) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.categorize.added', txnId],
+        queryKey: bookKey(bookId, 'books.categorize.added', txnId),
     })
     return {
         query,

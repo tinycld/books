@@ -1,9 +1,11 @@
-import { inArray } from '@tanstack/db'
+import { and, inArray } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import type { ShortcutRowsInput } from '../lib/shortcut-rows'
 import type { Shortcut } from '../lib/sidebar-shortcuts'
+import { useBookId } from './useBook'
 import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useBooksReports } from './useBooksReports'
@@ -12,20 +14,23 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
 // The accounts that the register shortcuts name; no read when there is none.
 function useShortcutAccounts(accountIds: string[]) {
+    const bookId = useBookId()
     const [accountsCollection] = useStore('books_accounts')
     const query = useLiveQuery({
         query: q => {
             if (accountIds.length === 0) return undefined
             return q
                 .from({ account: accountsCollection })
-                .where(({ account }) => inArray(account.id, accountIds))
+                .where(({ account }) =>
+                    and(inArray(account.id, accountIds), inBook(account.book, bookId))
+                )
                 .select(({ account }) => ({
                     id: account.id,
                     number: account.number,
                     name: account.name,
                 }))
         },
-        queryKey: ['books', 'shortcut-accounts', accountIds.join(',')],
+        queryKey: bookKey(bookId, 'books', 'shortcut-accounts', accountIds.join(',')),
     })
     return { accountsCollection, query }
 }

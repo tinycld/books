@@ -4,7 +4,9 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useEffect } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { DepositRead } from '../lib/deposit'
+import { useBookId } from './useBook'
 
 /**
  * The posted deposit that holds a document's entry (bank deposit spec §3.10): one live query
@@ -17,6 +19,7 @@ import type { DepositRead } from '../lib/deposit'
  * deposited-item guard refuses them.
  */
 export function useDepositOf(entryId: string): DepositRead {
+    const bookId = useBookId()
     const [itemsCollection, depositsCollection] = useStore('books_deposit_items', 'books_deposits')
     const isEnabled = entryId !== ''
     const query = useLiveQuery({
@@ -24,7 +27,9 @@ export function useDepositOf(entryId: string): DepositRead {
             if (!isEnabled) return undefined
             return q
                 .from({ item: itemsCollection })
-                .where(({ item }) => and(eq(item.entry, entryId), eq(item.posted, true)))
+                .where(({ item }) =>
+                    and(eq(item.entry, entryId), eq(item.posted, true), inBook(item.book, bookId))
+                )
                 .select(({ item }) => ({
                     id: item.deposit,
                     number: materialize(
@@ -37,7 +42,7 @@ export function useDepositOf(entryId: string): DepositRead {
                 }))
                 .findOne()
         },
-        queryKey: ['books.deposit.of', entryId],
+        queryKey: bookKey(bookId, 'books.deposit.of', entryId),
     })
     const isError = isEnabled && query.isError
     useEffect(() => {

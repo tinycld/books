@@ -8,6 +8,7 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useForm, useWatch, zodResolver } from '@tinycld/core/ui/form'
 import { materialize } from 'pbtsdb'
 import { newRecordId } from 'pbtsdb/core'
+import { bookKey, inBook } from '../lib/book-query'
 import { recordRefusalHandler } from '../lib/record-refusals'
 import { groupComponentOptions } from '../lib/tax-rate-options'
 import { type GroupValues, groupSchema } from '../lib/tax-schemas'
@@ -32,25 +33,30 @@ export function useGroupDialog(id: string | null) {
             id
                 ? q
                       .from({ group: ratesCollection })
-                      .where(({ group }) => eq(group.id, id))
+                      .where(({ group }) => and(eq(group.id, id), inBook(group.book, bookId)))
                       .findOne()
                 : null,
-        queryKey: ['books.taxes.dialog.group', id ?? ''],
+        queryKey: bookKey(bookId, 'books.taxes.dialog.group', id ?? ''),
     })
     const stored = storedQuery.data
     // Every agency with its rates (inactive ones too: an edit's combined line counts a
     // stored inactive rate), so each rate's label has its agency in one query.
     const agencyRatesQuery = useLiveQuery({
         query: q =>
-            q.from({ agency: agenciesCollection }).select(({ agency }) => ({
-                ...agency,
-                rates: materialize(
-                    q
-                        .from({ rate: ratesCollection })
-                        .where(({ rate }) => and(eq(rate.agency, agency.id), eq(rate.type, 'rate')))
-                ),
-            })),
-        queryKey: ['books.taxes.dialog.agency-rates'],
+            q
+                .from({ agency: agenciesCollection })
+                .where(({ agency }) => inBook(agency.book, bookId))
+                .select(({ agency }) => ({
+                    ...agency,
+                    rates: materialize(
+                        q
+                            .from({ rate: ratesCollection })
+                            .where(({ rate }) =>
+                                and(eq(rate.agency, agency.id), eq(rate.type, 'rate'))
+                            )
+                    ),
+                })),
+        queryKey: bookKey(bookId, 'books.taxes.dialog.agency-rates'),
     })
     const { settings } = useBooksSettings()
     const closeDialog = useTaxesStore(s => s.closeDialog)

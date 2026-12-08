@@ -2,6 +2,7 @@ import { eq } from '@tanstack/db'
 import { useLiveInfiniteQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     hasListFilter,
     ID_ORDER,
@@ -10,16 +11,20 @@ import {
     listFilter,
     SORT_KEY_ORDER,
 } from '../lib/list-search'
+import { useBookId } from './useBook'
 import { usePagedListSource } from './useRecordList'
 
 // One page of vendors at a time, filtered and ordered by the server: the search, the
 // inactive filter and the order are the query's, so only the pages scrolled into reach
 // the store.
 export function useVendorsQuery(filters: ListFilters) {
+    const bookId = useBookId()
     const [vendorsCollection] = useStore('books_vendors')
     const query = useLiveInfiniteQuery(
         q => {
-            const all = q.from({ vendor: vendorsCollection })
+            const all = q
+                .from({ vendor: vendorsCollection })
+                .where(({ vendor }) => inBook(vendor.book, bookId))
             const shown = hasListFilter(filters)
                 ? all.where(({ vendor }) =>
                       listFilter(
@@ -42,7 +47,7 @@ export function useVendorsQuery(filters: ListFilters) {
                 .orderBy(({ vendor }) => vendor.id, ID_ORDER)
         },
         {
-            queryKey: ['books.vendors.list', filters.search, filters.showInactive],
+            queryKey: bookKey(bookId, 'books.vendors.list', filters.search, filters.showInactive),
             pageSize: LIST_PAGE_SIZE,
         }
     )
@@ -53,6 +58,7 @@ export function useVendorsQuery(filters: ListFilters) {
         oneRow: q =>
             q
                 .from({ vendor: vendorsCollection })
+                .where(({ vendor }) => inBook(vendor.book, bookId))
                 .orderBy(({ vendor }) => vendor.id, ID_ORDER)
                 .limit(1),
     })

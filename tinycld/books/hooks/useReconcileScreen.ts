@@ -12,6 +12,7 @@ import { useCallback, useMemo, useRef } from 'react'
 import type { TextInputInstance } from 'react-native'
 import type { ListScrollHandle } from '../components/ListTable'
 import { accountLabel } from '../lib/account-options'
+import { bookKey, inBook } from '../lib/book-query'
 import { postedLineHref } from '../lib/entry-route'
 import { SEARCH_DELAY_MS } from '../lib/list-search'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
@@ -34,6 +35,7 @@ import {
     resultFor,
     useReconcileStore,
 } from '../stores/reconcile-store'
+import { useBookId } from './useBook'
 import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useReconcileActions } from './useReconcileActions'
@@ -108,6 +110,7 @@ function totalsOf(
  * same route draws the work screen.
  */
 export function useReconcileScreen(id: string) {
+    const bookId = useBookId()
     const [
         reconciliationsCollection,
         accountsCollection,
@@ -134,7 +137,7 @@ export function useReconcileScreen(id: string) {
         query: q =>
             q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => eq(r.id, id))
+                .where(({ r }) => and(eq(r.id, id), inBook(r.book, bookId)))
                 .select(({ r }) => ({
                     ...r,
                     accountRow: materialize(
@@ -164,7 +167,7 @@ export function useReconcileScreen(id: string) {
                     ),
                 }))
                 .findOne(),
-        queryKey: ['books.reconcile.record', id],
+        queryKey: bookKey(bookId, 'books.reconcile.record', id),
     })
     const reconciliation = recordQuery.isError ? undefined : recordQuery.data
     const isFinishing = useReconcileStore(s => isFinishingFor(s, id))
@@ -207,7 +210,7 @@ export function useReconcileScreen(id: string) {
             if (!isReviewEnabled) return undefined
             return q
                 .from({ c: connectionsCollection })
-                .where(({ c }) => eq(c.account, statementAccount))
+                .where(({ c }) => and(eq(c.account, statementAccount), inBook(c.book, bookId)))
                 .select(({ c }) => ({
                     id: c.id,
                     review: materialize(
@@ -225,7 +228,13 @@ export function useReconcileScreen(id: string) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.reconcile.review', statementAccount, statementDate, isReviewEnabled],
+        queryKey: bookKey(
+            bookId,
+            'books.reconcile.review',
+            statementAccount,
+            statementDate,
+            isReviewEnabled
+        ),
     })
     const isReviewError = isReviewEnabled && reviewQuery.isError
     const connection = isReviewError ? undefined : reviewQuery.data

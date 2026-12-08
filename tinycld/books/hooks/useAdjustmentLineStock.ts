@@ -1,10 +1,12 @@
-import { eq, inArray } from '@tanstack/db'
+import { and, eq, inArray } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo, useState } from 'react'
 import { newFromChange, type OnHandOf } from '../lib/adjustment-values'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -45,6 +47,7 @@ export function useAdjustmentLineStock(
     hasBins: boolean,
     excluded: readonly ExcludedChange[] = NO_EXCLUDED
 ) {
+    const bookId = useBookId()
     const [productsCollection, stockCollection] = useStore('books_products', 'books_bin_stock')
     const ids = idsOf(productIds)
     const key = ids.join(',')
@@ -53,7 +56,7 @@ export function useAdjustmentLineStock(
             if (ids.length === 0) return undefined
             return q
                 .from({ p: productsCollection })
-                .where(({ p }) => inArray(p.id, ids))
+                .where(({ p }) => and(inArray(p.id, ids), inBook(p.book, bookId)))
                 .select(({ p }) => ({
                     id: p.id,
                     type: p.type,
@@ -69,7 +72,7 @@ export function useAdjustmentLineStock(
                     ),
                 }))
         },
-        queryKey: ['books.inventory-adjustment.items', key],
+        queryKey: bookKey(bookId, 'books.inventory-adjustment.items', key),
     })
     const rows = query.data
     type StockRow = NonNullable<typeof rows>[number]

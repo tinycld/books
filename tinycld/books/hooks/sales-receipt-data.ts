@@ -1,10 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { TableRowWrite } from '@tinycld/core/lib/forms/table-rows'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { defaultDepositAccount, isDepositAccountRow } from '../lib/deposit-accounts'
 import { SALES_RECEIPT_MESSAGES } from '../lib/document-texts'
 import { documentKey } from '../lib/record-key'
@@ -64,6 +65,7 @@ function salesReceiptSourceOf<R extends BooksSalesReceipts>(
 function useSalesReceiptScreenReads(
     input: DocumentScreenInput & { isHeld: boolean }
 ): DocumentScreenReads {
+    const bookId = useBookId()
     const [receiptsCollection, linesCollection, usersCollection, productsCollection] = useStore(
         'books_sales_receipts',
         'books_sales_receipt_lines',
@@ -81,7 +83,7 @@ function useSalesReceiptScreenReads(
             if (!id) return undefined
             return q
                 .from({ receipt: receiptsCollection })
-                .where(({ receipt }) => eq(receipt.id, id))
+                .where(({ receipt }) => and(eq(receipt.id, id), inBook(receipt.book, bookId)))
                 .select(({ receipt }) => ({
                     ...receipt,
                     postedBy: materialize(
@@ -113,7 +115,7 @@ function useSalesReceiptScreenReads(
                 }))
                 .findOne()
         },
-        queryKey: ['books.salesReceipt', id],
+        queryKey: bookKey(bookId, 'books.salesReceipt', id),
     })
     // Each line with its product, which the read view names.
     const linesQuery = useLiveQuery({
@@ -121,7 +123,7 @@ function useSalesReceiptScreenReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.sales_receipt, id))
+                .where(({ line }) => and(eq(line.sales_receipt, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
@@ -133,7 +135,7 @@ function useSalesReceiptScreenReads(
                     ),
                 }))
         },
-        queryKey: ['books.salesReceipt.lines', id],
+        queryKey: bookKey(bookId, 'books.salesReceipt.lines', id),
     })
     const read = receiptQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -149,10 +151,12 @@ function useSalesReceiptScreenReads(
             if (!ids.sourceId) return undefined
             return q
                 .from({ source: receiptsCollection })
-                .where(({ source }) => eq(source.id, ids.sourceId))
+                .where(({ source }) =>
+                    and(eq(source.id, ids.sourceId), inBook(source.book, bookId))
+                )
                 .findOne()
         },
-        queryKey: ['books.salesReceipt.source', ids.sourceId],
+        queryKey: bookKey(bookId, 'books.salesReceipt.source', ids.sourceId),
     })
     const sourceRow = sourceQuery.data
     const source = useMemo(
@@ -164,10 +168,12 @@ function useSalesReceiptScreenReads(
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.sales_receipt, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.sales_receipt, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.salesReceipt.source-lines', ids.sourceLinesId],
+        queryKey: bookKey(bookId, 'books.salesReceipt.source-lines', ids.sourceLinesId),
     })
     // The tax lines the server wrote when the receipt was posted (the tax-rates
     // snapshot), in position order: a rate changed after posting does not change it.
@@ -176,10 +182,12 @@ function useSalesReceiptScreenReads(
             if (!ids.postedReadsId) return undefined
             return q
                 .from({ line: taxLinesCollection })
-                .where(({ line }) => eq(line.sales_receipt, ids.postedReadsId))
+                .where(({ line }) =>
+                    and(eq(line.sales_receipt, ids.postedReadsId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.salesReceipt.taxLines', ids.postedReadsId],
+        queryKey: bookKey(bookId, 'books.salesReceipt.taxLines', ids.postedReadsId),
     })
     const formStart = useSalesReceiptFormStart()
     return {

@@ -3,7 +3,9 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useEffect } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { SendKind } from '../lib/document-send'
+import { useBookId } from './useBook'
 
 /**
  * The sends of one document (spec §3.6, §4.1 "Sent line"): one live query over
@@ -13,16 +15,23 @@ import type { SendKind } from '../lib/document-send'
  * the read view's own load error covers the document.
  */
 export function useDocumentSends(kind: SendKind, documentId: string) {
+    const bookId = useBookId()
     const [sendsCollection] = useStore('books_document_sends')
     const sendsQuery = useLiveQuery({
         query: q => {
             if (documentId === '') return undefined
             return q
                 .from({ send: sendsCollection })
-                .where(({ send }) => and(eq(send.doc_type, kind), eq(send.document, documentId)))
+                .where(({ send }) =>
+                    and(
+                        eq(send.doc_type, kind),
+                        eq(send.document, documentId),
+                        inBook(send.book, bookId)
+                    )
+                )
                 .orderBy(({ send }) => send.created, 'desc')
         },
-        queryKey: ['books.document.sends', kind, documentId],
+        queryKey: bookKey(bookId, 'books.document.sends', kind, documentId),
     })
     const { isError } = sendsQuery
     useEffect(() => {

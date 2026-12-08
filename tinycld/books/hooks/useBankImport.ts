@@ -10,9 +10,11 @@ import { bankDetailsText, connectionLabel } from '../lib/bank-connections'
 import { type BankMapping, type BankRow, bankContentRows } from '../lib/bank-import'
 import { mappingFromImport } from '../lib/bank-import-guess'
 import { type BankImportPageState, bankImportPageState } from '../lib/bank-import-view'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import type { BooksBankFiles } from '../types'
 import { useBackToBanking } from './useBackToBanking'
+import { useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 import { useBooksSettings } from './useBooksSettings'
 
@@ -44,6 +46,7 @@ export type BankImportHeader = Pick<
 // The reads of the import page and its state. The account is its own live query (not a
 // nested materialize() or useRecord) so its load error shows the page's Retry.
 export function useBankImport(fileId: string) {
+    const bookId = useBookId()
     const [
         accessCollection,
         filesCollection,
@@ -68,7 +71,7 @@ export function useBankImport(fileId: string) {
             if (!fileId) return undefined
             return q
                 .from({ file: filesCollection })
-                .where(({ file }) => eq(file.id, fileId))
+                .where(({ file }) => and(eq(file.id, fileId), inBook(file.book, bookId)))
                 .select(({ file }) => ({
                     ...file,
                     connectionRow: materialize(
@@ -80,7 +83,7 @@ export function useBankImport(fileId: string) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.bankImport.file', fileId],
+        queryKey: bookKey(bookId, 'books.bankImport.file', fileId),
     })
     const file = fileId ? fileQuery.data : undefined
     const connection = file?.connectionRow
@@ -91,7 +94,9 @@ export function useBankImport(fileId: string) {
             if (!accountId) return undefined
             return q
                 .from({ account: accountsCollection })
-                .where(({ account }) => eq(account.id, accountId))
+                .where(({ account }) =>
+                    and(eq(account.id, accountId), inBook(account.book, bookId))
+                )
                 .select(({ account }) => ({
                     id: account.id,
                     number: account.number,
@@ -100,7 +105,7 @@ export function useBankImport(fileId: string) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.bankImport.account', accountId],
+        queryKey: bookKey(bookId, 'books.bankImport.account', accountId),
     })
     const account = accountId ? accountQuery.data : undefined
 
@@ -109,10 +114,12 @@ export function useBankImport(fileId: string) {
             if (!fileId) return undefined
             return q
                 .from({ contents: contentsCollection })
-                .where(({ contents }) => eq(contents.file, fileId))
+                .where(({ contents }) =>
+                    and(eq(contents.file, fileId), inBook(contents.book, bookId))
+                )
                 .findOne()
         },
-        queryKey: ['books.bankImport.contents', fileId],
+        queryKey: bookKey(bookId, 'books.bankImport.contents', fileId),
     })
     const contents = fileId ? contentsQuery.data : undefined
 
@@ -124,6 +131,7 @@ export function useBankImport(fileId: string) {
             if (!prefillConnection) return undefined
             return q
                 .from({ imp: importsCollection })
+                .where(({ imp }) => inBook(imp.book, bookId))
                 .innerJoin({ f: filesCollection }, ({ imp, f }) => eq(imp.file, f.id))
                 .where(({ f }) => and(eq(f.connection, prefillConnection), eq(f.format, 'csv')))
                 .orderBy(({ imp }) => imp.created, 'desc')
@@ -140,7 +148,7 @@ export function useBankImport(fileId: string) {
                     amount_sign: imp.amount_sign,
                 }))
         },
-        queryKey: ['books.bankImport.lastMapping', prefillConnection],
+        queryKey: bookKey(bookId, 'books.bankImport.lastMapping', prefillConnection),
     })
 
     const earlierQuery = useLiveQuery({
@@ -148,10 +156,10 @@ export function useBankImport(fileId: string) {
             if (!fileId) return undefined
             return q
                 .from({ imp: importsCollection })
-                .where(({ imp }) => eq(imp.file, fileId))
+                .where(({ imp }) => and(eq(imp.file, fileId), inBook(imp.book, bookId)))
                 .select(({ imp }) => ({ id: imp.id, lines: imp.lines }))
         },
-        queryKey: ['books.bankImport.earlier', fileId],
+        queryKey: bookKey(bookId, 'books.bankImport.earlier', fileId),
     })
 
     // A disabled query reports ready, so each one is checked by what enables it. The file
