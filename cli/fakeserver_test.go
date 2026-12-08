@@ -83,6 +83,10 @@ type fakeBooks struct {
 	// reports is the stand-in for core's report routes (fakereports_test.go).
 	reports fakeReports
 
+	// booksFailure, when set, answers every list of the books (bookFor's
+	// read): with status and body, or with a closed connection for status 0.
+	booksFailure *fakeRefusal
+
 	// fail reports a request the fake cannot answer like the real server. It
 	// is t.Errorf; a test of the fake itself swaps it to see what was reported.
 	fail func(format string, args ...any)
@@ -100,6 +104,12 @@ type fakeRefusal struct {
 type fakeSilence struct {
 	stored bool
 	status int
+}
+
+// failBooks makes every read of the books fail: with status and body, or
+// with a closed connection for status 0.
+func (f *fakeBooks) failBooks(status int, body string) {
+	f.booksFailure = &fakeRefusal{method: http.MethodGet, status: status, body: body}
 }
 
 // loseAnswers loses the answers of the next writes, one silence for each.
@@ -209,7 +219,16 @@ func (f *fakeBooks) handler() http.Handler {
 		// requests: a refusal and the request log are for those.
 		if r.Method == http.MethodGet && r.URL.Path == "/api/collections/"+booksCollection+"/records" {
 			f.bookReads++
-			mux.ServeHTTP(w, r)
+			switch failure := f.booksFailure; {
+			case failure == nil:
+				mux.ServeHTTP(w, r)
+			case failure.status == 0:
+				f.silent(w, 0)
+			default:
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(failure.status)
+				w.Write([]byte(failure.body))
+			}
 			return
 		}
 		f.requests = append(f.requests, r.Method+" "+r.URL.Path)

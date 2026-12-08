@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"tinycld.org/cli/client"
-	"tinycld.org/cli/exitcode"
 	"tinycld.org/cli/output"
 )
 
@@ -46,12 +45,12 @@ func refuseStoredOf(cmd *cobra.Command, c *client.Client, b book, collection, id
 	if !cmd.Flags().Changed("id") {
 		return nil
 	}
-	raw, err := getIn(cmd.Context(), c, b, collection, id)
-	if err != nil {
-		if exitcode.Of(exitcode.Classify(err)) == exitcode.NotFound {
-			return nil
-		}
+	raw, taken, err := idTaken(cmd.Context(), c, b, collection, id)
+	if err != nil || !taken {
 		return err
+	}
+	if raw == nil {
+		return takenInOtherBook(what, id, b)
 	}
 	if name, ok := raw[ownerField].(string); ok && name != "" {
 		return refusedf("%s %s already exists, for %s %s; nothing was written", what, id, owner, name)

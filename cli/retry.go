@@ -170,14 +170,23 @@ func refuseStoredID(cmd *cobra.Command, c *client.Client, b book, collection, id
 	if !cmd.Flags().Changed("id") {
 		return nil
 	}
-	exists, err := recordExists(cmd.Context(), c, b, collection, id)
+	raw, taken, err := idTaken(cmd.Context(), c, b, collection, id)
 	if err != nil {
 		return err
 	}
-	if exists {
-		return refusedf("%s %s already exists: show it with `%s`; nothing was written", what, id, show)
+	if !taken {
+		return nil
 	}
-	return nil
+	if raw == nil {
+		return takenInOtherBook(what, id, b)
+	}
+	return refusedf("%s %s already exists: show it with `%s`; nothing was written", what, id, show)
+}
+
+// takenInOtherBook refuses an --id that a record of another book has. It
+// names no detail of that record: the caller may not read that book.
+func takenInOtherBook(what, id string, b book) error {
+	return refusedf("%s id %s is taken by a record that is not in book %s; nothing was written", what, id, b.Slug)
 }
 
 // holdsEdit reports whether a draft holds what an edit asked for: each header

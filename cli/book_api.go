@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -95,9 +96,44 @@ func getIn(ctx context.Context, c *client.Client, b book, collection, id string)
 		return nil, err
 	}
 	if raw["book"] != b.ID {
-		return nil, exitcode.New(exitcode.NotFound, fmt.Errorf("%s %s is not in book %s", collection, id, b.Slug))
+		return nil, exitcode.New(exitcode.NotFound, &notInBookError{collection: collection, id: id, book: b.Slug})
 	}
 	return raw, nil
+}
+
+// notInBookError is a record that exists in another book. To a read it is not
+// found; to a check of an --id it is an id that is taken (idTaken).
+type notInBookError struct{ collection, id, book string }
+
+func (e *notInBookError) Error() string {
+	return fmt.Sprintf("%s %s is not in book %s", e.collection, e.id, e.book)
+}
+
+// idTaken reports whether a record of the collection has the id: in book b
+// (raw is that record) or in another book (raw is nil). The server refuses a
+// create of an id that any book holds.
+func idTaken(ctx context.Context, c *client.Client, b book, collection, id string) (rawRecord, bool, error) {
+	raw, err := getIn(ctx, c, b, collection, id)
+	var other *notInBookError
+	switch {
+	case err == nil:
+		return raw, true, nil
+	case errors.As(err, &other):
+		return nil, true, nil
+	case exitcode.Of(exitcode.Classify(err)) == exitcode.NotFound:
+		return nil, false, nil
+	}
+	return nil, false, err
+}
+
+// refuseBookKey refuses a change that names another book: a write never moves
+// a row out of its book. The input schemas never allow `book`, so only a bug
+// of the CLI sends one.
+func refuseBookKey(b book, collection string, body map[string]any) error {
+	if have, ok := body["book"]; ok && have != b.ID {
+		return usagef("a change of %s names book %v, and the command acts in book %s", collection, have, b.Slug)
+	}
+	return nil
 }
 
 // withBook is a copy of body with the book. The input schemas never allow
@@ -137,6 +173,9 @@ func createMultipartIn(ctx context.Context, c *client.Client, b book, collection
 }
 
 func updateIn(ctx context.Context, c *client.Client, b book, collection, id string, body map[string]any) (rawRecord, error) {
+	if err := refuseBookKey(b, collection, body); err != nil {
+		return nil, err
+	}
 	if _, err := getIn(ctx, c, b, collection, id); err != nil {
 		return nil, err
 	}
@@ -176,6 +215,9 @@ func batchIn(ctx context.Context, c *client.Client, b book, ops []batchOp, out a
 				created[collection+"/"+given] = true
 			}
 			continue
+		}
+		if err := refuseBookKey(b, collection, op.Body); err != nil {
+			return err
 		}
 		// A row the same batch creates is not stored yet; its create puts it in the book.
 		if id == "" || created[collection+"/"+id] {
