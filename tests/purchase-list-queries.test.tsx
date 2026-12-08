@@ -51,8 +51,8 @@ const FUTURE = '2099-12-31'
 const VENDOR_A = 'vendlistaaaaa01'
 const VENDOR_B = 'vendlistbbbbb01'
 const VENDORS = [
-    { id: VENDOR_A, display_name: 'Acme Paper Supply', inactive: false },
-    { id: VENDOR_B, display_name: 'Bolt Hardware', inactive: false },
+    { id: VENDOR_A, book: FIXTURE_BOOK_ID, display_name: 'Acme Paper Supply', inactive: false },
+    { id: VENDOR_B, book: FIXTURE_BOOK_ID, display_name: 'Bolt Hardware', inactive: false },
 ]
 
 const ACCOUNT = ACCOUNTS[0]

@@ -172,7 +172,7 @@ export function useOpenBills({ vendor, replaces = null, isEnabled = true }: Open
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, bill.vendor))
+                            .where(({ v }) => and(eq(v.id, bill.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                 }))

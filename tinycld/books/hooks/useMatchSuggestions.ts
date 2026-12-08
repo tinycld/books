@@ -31,7 +31,7 @@ function useSuggestionsQuery(connectionId: string | null) {
                     entry: materialize(
                         q
                             .from({ e: entries })
-                            .where(({ e }) => eq(e.id, s.entry))
+                            .where(({ e }) => and(eq(e.id, s.entry), inBook(e.book, bookId)))
                             .select(({ e }) => ({
                                 id: e.id,
                                 number: e.number,

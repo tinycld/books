@@ -210,27 +210,35 @@ function useRefundReceiptScreenReads(
                     taxRateRow: materialize(
                         q
                             .from({ t: taxRatesCollection })
-                            .where(({ t }) => eq(t.id, refund.tax_rate))
+                            .where(({ t }) =>
+                                and(eq(t.id, refund.tax_rate), inBook(t.book, bookId))
+                            )
                             .findOne()
                     ),
                     // The read view's payment line names it, inactive or not.
                     refundFromRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, refund.refund_from))
+                            .where(({ a }) =>
+                                and(eq(a.id, refund.refund_from), inBook(a.book, bookId))
+                            )
                             .findOne()
                     ),
                     // The link row names the source it refunds, with its status.
                     salesReceiptRow: materialize(
                         q
                             .from({ s: receiptsCollection })
-                            .where(({ s }) => eq(s.id, refund.sales_receipt))
+                            .where(({ s }) =>
+                                and(eq(s.id, refund.sales_receipt), inBook(s.book, bookId))
+                            )
                             .findOne()
                     ),
                     creditMemoRow: materialize(
                         q
                             .from({ m: memosCollection })
-                            .where(({ m }) => eq(m.id, refund.credit_memo))
+                            .where(({ m }) =>
+                                and(eq(m.id, refund.credit_memo), inBook(m.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
@@ -251,7 +259,7 @@ function useRefundReceiptScreenReads(
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))

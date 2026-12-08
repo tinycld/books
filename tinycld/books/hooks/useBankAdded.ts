@@ -58,7 +58,7 @@ function useAddedQuery(txnId: string | null) {
                     entry: materialize(
                         q
                             .from({ e: entries })
-                            .where(({ e }) => eq(e.id, c.entry))
+                            .where(({ e }) => and(eq(e.id, c.entry), inBook(e.book, bookId)))
                             .select(({ e }) => ({
                                 id: e.id,
                                 number: e.number,
@@ -74,7 +74,7 @@ function useAddedQuery(txnId: string | null) {
                     lines: materialize(
                         q
                             .from({ l: lines })
-                            .where(({ l }) => eq(l.entry, c.entry))
+                            .where(({ l }) => and(eq(l.entry, c.entry), inBook(l.book, bookId)))
                             .select(({ l }) => ({
                                 id: l.id,
                                 position: l.position,
@@ -85,7 +85,9 @@ function useAddedQuery(txnId: string | null) {
                                 accountRow: materialize(
                                     q
                                         .from({ a: accounts })
-                                        .where(({ a }) => eq(a.id, l.account))
+                                        .where(({ a }) =>
+                                            and(eq(a.id, l.account), inBook(a.book, bookId))
+                                        )
                                         .select(({ a }) => ({ number: a.number, name: a.name }))
                                         .findOne()
                                 ),
@@ -94,14 +96,14 @@ function useAddedQuery(txnId: string | null) {
                     customerRow: materialize(
                         q
                             .from({ cu: customers })
-                            .where(({ cu }) => eq(cu.id, c.customer))
+                            .where(({ cu }) => and(eq(cu.id, c.customer), inBook(cu.book, bookId)))
                             .select(({ cu }) => ({ display_name: cu.display_name }))
                             .findOne()
                     ),
                     vendorRow: materialize(
                         q
                             .from({ v: vendors })
-                            .where(({ v }) => eq(v.id, c.vendor))
+                            .where(({ v }) => and(eq(v.id, c.vendor), inBook(v.book, bookId)))
                             .select(({ v }) => ({ display_name: v.display_name }))
                             .findOne()
                     ),

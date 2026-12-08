@@ -35,7 +35,7 @@ export function useDepositOf(entryId: string): DepositRead {
                     number: materialize(
                         q
                             .from({ d: depositsCollection })
-                            .where(({ d }) => eq(d.id, item.deposit))
+                            .where(({ d }) => and(eq(d.id, item.deposit), inBook(d.book, bookId)))
                             .select(({ d }) => d.number)
                             .findOne()
                     ),

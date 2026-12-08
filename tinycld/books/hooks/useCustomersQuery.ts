@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveInfiniteQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
@@ -54,7 +54,9 @@ export function useCustomersQuery(filters: ListFilters) {
                     parentRow: materialize(
                         q
                             .from({ parent: customersCollection })
-                            .where(({ parent }) => eq(parent.id, customer.parent))
+                            .where(({ parent }) =>
+                                and(eq(parent.id, customer.parent), inBook(parent.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))

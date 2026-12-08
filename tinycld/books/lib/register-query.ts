@@ -80,26 +80,30 @@ export function registerLinesQuery<
                 entryRecord: materialize(
                     query
                         .from({ e: entries })
-                        .where(({ e }) => eq(e.id, line.entry))
+                        .where(({ e }) => and(eq(e.id, line.entry), inBook(e.book, bookId)))
                         .findOne()
                 ),
                 entryLines: materialize(
                     query
                         .from({ l: lines })
-                        .where(({ l }) => eq(l.entry, line.entry))
+                        .where(({ l }) => and(eq(l.entry, line.entry), inBook(l.book, bookId)))
                         .select(({ l }) => ({
                             ...l,
                             customerRow: materialize(
                                 query
                                     .from({ c: parties.customers })
-                                    .where(({ c }) => eq(c.id, l.customer))
+                                    .where(({ c }) =>
+                                        and(eq(c.id, l.customer), inBook(c.book, bookId))
+                                    )
                                     .select(({ c }) => ({ display_name: c.display_name }))
                                     .findOne()
                             ),
                             vendorRow: materialize(
                                 query
                                     .from({ v: parties.vendors })
-                                    .where(({ v }) => eq(v.id, l.vendor))
+                                    .where(({ v }) =>
+                                        and(eq(v.id, l.vendor), inBook(v.book, bookId))
+                                    )
                                     .select(({ v }) => ({ display_name: v.display_name }))
                                     .findOne()
                             ),
@@ -108,7 +112,7 @@ export function registerLinesQuery<
                 reconcileRow: materialize(
                     query
                         .from({ r: reconcileLines })
-                        .where(({ r }) => eq(r.id, line.id))
+                        .where(({ r }) => and(eq(r.id, line.id), inBook(r.book, bookId)))
                         .select(({ r }) => ({
                             id: r.id,
                             reconciliation: r.reconciliation,
@@ -117,7 +121,9 @@ export function registerLinesQuery<
                             statement: materialize(
                                 query
                                     .from({ s: reconciliations })
-                                    .where(({ s }) => eq(s.id, r.reconciliation))
+                                    .where(({ s }) =>
+                                        and(eq(s.id, r.reconciliation), inBook(s.book, bookId))
+                                    )
                                     .select(({ s }) => ({ statement_date: s.statement_date }))
                                     .findOne()
                             ),

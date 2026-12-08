@@ -102,14 +102,18 @@ function useSalesReceiptScreenReads(
                     taxRateRow: materialize(
                         q
                             .from({ t: taxRatesCollection })
-                            .where(({ t }) => eq(t.id, receipt.tax_rate))
+                            .where(({ t }) =>
+                                and(eq(t.id, receipt.tax_rate), inBook(t.book, bookId))
+                            )
                             .findOne()
                     ),
                     // The read view's payment line names it, inactive or not.
                     depositRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, receipt.deposit_to))
+                            .where(({ a }) =>
+                                and(eq(a.id, receipt.deposit_to), inBook(a.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
@@ -130,7 +134,7 @@ function useSalesReceiptScreenReads(
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))

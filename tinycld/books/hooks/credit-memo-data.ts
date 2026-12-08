@@ -135,14 +135,14 @@ function useCreditMemoScreenReads(
                     taxRateRow: materialize(
                         q
                             .from({ t: taxRatesCollection })
-                            .where(({ t }) => eq(t.id, memo.tax_rate))
+                            .where(({ t }) => and(eq(t.id, memo.tax_rate), inBook(t.book, bookId)))
                             .findOne()
                     ),
                     // "For invoice <n>" names it, with "(void)" when it is void.
                     invoiceRow: materialize(
                         q
                             .from({ i: invoicesCollection })
-                            .where(({ i }) => eq(i.id, memo.invoice))
+                            .where(({ i }) => and(eq(i.id, memo.invoice), inBook(i.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -163,7 +163,7 @@ function useCreditMemoScreenReads(
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))

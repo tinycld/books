@@ -51,7 +51,7 @@ export function useStockMoves(productId: string, chip: MoveChip) {
                     binRow: materialize(
                         q
                             .from({ b: binsCollection })
-                            .where(({ b }) => eq(b.id, move.bin))
+                            .where(({ b }) => and(eq(b.id, move.bin), inBook(b.book, bookId)))
                             .select(({ b }) => ({ name: b.name, inactive: b.inactive }))
                             .findOne()
                     ),

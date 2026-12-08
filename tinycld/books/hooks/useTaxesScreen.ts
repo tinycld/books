@@ -33,13 +33,17 @@ function useAgenciesQuery() {
                     rates: materialize(
                         q
                             .from({ rate: ratesCollection })
-                            .where(({ rate }) => eq(rate.agency, agency.id))
+                            .where(({ rate }) =>
+                                and(eq(rate.agency, agency.id), inBook(rate.book, bookId))
+                            )
                             .orderBy(({ rate }) => rate.sort_key)
                     ),
                     liability: materialize(
                         q
                             .from({ account: accountsCollection })
-                            .where(({ account }) => eq(account.id, agency.account))
+                            .where(({ account }) =>
+                                and(eq(account.id, agency.account), inBook(account.book, bookId))
+                            )
                             .findOne()
                     ),
                 })),

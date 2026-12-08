@@ -64,21 +64,21 @@ export function useWriteOffRecord(id: string) {
                     invoice: materialize(
                         q
                             .from({ i: invoicesCollection })
-                            .where(({ i }) => eq(i.id, w.invoice))
+                            .where(({ i }) => and(eq(i.id, w.invoice), inBook(i.book, bookId)))
                             .select(({ i }) => ({ number: i.number }))
                             .findOne()
                     ),
                     customer: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, w.customer))
+                            .where(({ c }) => and(eq(c.id, w.customer), inBook(c.book, bookId)))
                             .select(({ c }) => ({ name: c.display_name }))
                             .findOne()
                     ),
                     account: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, w.account))
+                            .where(({ a }) => and(eq(a.id, w.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),

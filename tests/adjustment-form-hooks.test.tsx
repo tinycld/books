@@ -58,8 +58,8 @@ function seedStock(rows = [item(ITEM_A, 10), item(ITEM_B, 10)]) {
     seedBooks()
     const products = heldOnDemandStore('books_products', rows)
     onDemandStore('books_bin_stock', [
-        { id: 'bstkadjhooka001', product: ITEM_A, bin: BIN_X, quantity: 4 },
-        { id: 'bstkadjhooka002', product: ITEM_A, bin: BIN_Y, quantity: 6 },
+        { id: 'bstkadjhooka001', book: FIXTURE_BOOK_ID, product: ITEM_A, bin: BIN_X, quantity: 4 },
+        { id: 'bstkadjhooka002', book: FIXTURE_BOOK_ID, product: ITEM_A, bin: BIN_Y, quantity: 6 },
     ])
     return products
 }

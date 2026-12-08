@@ -66,7 +66,9 @@ function useVendorAccountQuery(keyBase: string, vendorId: string) {
                     account: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, v.expense_account))
+                            .where(({ a }) =>
+                                and(eq(a.id, v.expense_account), inBook(a.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))

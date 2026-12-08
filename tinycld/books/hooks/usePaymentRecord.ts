@@ -1,4 +1,4 @@
-import { and, coalesce, eq, isUndefined, not } from '@tanstack/db'
+import { and, coalesce, eq, isUndefined, not, or } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
@@ -63,7 +63,9 @@ export function usePaymentRecord(id: string) {
                     replacement: materialize(
                         q
                             .from({ r: paymentsCollection })
-                            .where(({ r }) => eq(r.id, payment.replaced_by))
+                            .where(({ r }) =>
+                                and(eq(r.id, payment.replaced_by), inBook(r.book, bookId))
+                            )
                             .select(({ r }) => ({ id: r.id, number: r.number }))
                             .findOne()
                     ),
@@ -81,6 +83,7 @@ export function usePaymentRecord(id: string) {
                 .leftJoin({ invoice: invoicesCollection }, ({ application, invoice }) =>
                     eq(application.invoice, invoice.id)
                 )
+                .where(({ invoice }) => or(isUndefined(invoice.id), inBook(invoice.book, bookId)))
                 .where(({ application }) => eq(application.payment, id))
                 .orderBy(({ application }) => application.position)
                 .select(({ application, invoice }) => ({

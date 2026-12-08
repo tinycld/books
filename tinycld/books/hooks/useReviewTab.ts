@@ -214,13 +214,17 @@ function useReviewedQuery(connectionId: string, input: ReviewQueryInput) {
                 matchLines: materialize(
                     q
                         .from({ ml: matchLines })
-                        .where(({ ml }) => eq(ml.bank_transaction, txn.id))
+                        .where(({ ml }) =>
+                            and(eq(ml.bank_transaction, txn.id), inBook(ml.book, bookId))
+                        )
                         .select(({ ml }) => ({
                             id: ml.id,
                             entry: materialize(
                                 q
                                     .from({ e: entries })
-                                    .where(({ e }) => eq(e.id, ml.entry))
+                                    .where(({ e }) =>
+                                        and(eq(e.id, ml.entry), inBook(e.book, bookId))
+                                    )
                                     .select(({ e }) => ({
                                         id: e.id,
                                         number: e.number,
@@ -238,14 +242,18 @@ function useReviewedQuery(connectionId: string, input: ReviewQueryInput) {
                 categorization: materialize(
                     q
                         .from({ c: categorizations })
-                        .where(({ c }) => eq(c.bank_transaction, txn.id))
+                        .where(({ c }) =>
+                            and(eq(c.bank_transaction, txn.id), inBook(c.book, bookId))
+                        )
                         .select(({ c }) => ({
                             id: c.id,
                             kind: c.kind,
                             entry: materialize(
                                 q
                                     .from({ e: entries })
-                                    .where(({ e }) => eq(e.id, c.entry))
+                                    .where(({ e }) =>
+                                        and(eq(e.id, c.entry), inBook(e.book, bookId))
+                                    )
                                     .select(({ e }) => ({
                                         id: e.id,
                                         number: e.number,

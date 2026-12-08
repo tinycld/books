@@ -67,7 +67,7 @@ export function useAdjustmentLineStock(
                     inBins: materialize(
                         q
                             .from({ s: stockCollection })
-                            .where(({ s }) => eq(s.product, p.id))
+                            .where(({ s }) => and(eq(s.product, p.id), inBook(s.book, bookId)))
                             .select(({ s }) => ({ bin: s.bin, quantity: s.quantity }))
                     ),
                 }))

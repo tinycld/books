@@ -78,14 +78,16 @@ export function useCreditApplications(
                     documentRow: materialize(
                         q
                             .from({ b: billsCollection })
-                            .where(({ b }) => eq(b.id, a.bill))
+                            .where(({ b }) => and(eq(b.id, a.bill), inBook(b.book, bookId)))
                             .select(({ b }) => ({ number: b.number }))
                             .findOne()
                     ),
                     creditRow: materialize(
                         q
                             .from({ c: vendorCreditsCollection })
-                            .where(({ c }) => eq(c.id, a.vendor_credit))
+                            .where(({ c }) =>
+                                and(eq(c.id, a.vendor_credit), inBook(c.book, bookId))
+                            )
                             .select(({ c }) => ({ number: c.number }))
                             .findOne()
                     ),
@@ -125,14 +127,14 @@ export function useCreditApplications(
                     documentRow: materialize(
                         q
                             .from({ i: invoicesCollection })
-                            .where(({ i }) => eq(i.id, a.invoice))
+                            .where(({ i }) => and(eq(i.id, a.invoice), inBook(i.book, bookId)))
                             .select(({ i }) => ({ number: i.number }))
                             .findOne()
                     ),
                     creditRow: materialize(
                         q
                             .from({ c: creditMemosCollection })
-                            .where(({ c }) => eq(c.id, a.credit_memo))
+                            .where(({ c }) => and(eq(c.id, a.credit_memo), inBook(c.book, bookId)))
                             .select(({ c }) => ({ number: c.number }))
                             .findOne()
                     ),

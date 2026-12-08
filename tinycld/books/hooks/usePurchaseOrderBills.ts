@@ -42,7 +42,9 @@ export function usePurchaseOrderBills(orderId: string) {
                     lines: materialize(
                         q
                             .from({ line: billLinesCollection })
-                            .where(({ line }) => eq(line.bill, bill.id))
+                            .where(({ line }) =>
+                                and(eq(line.bill, bill.id), inBook(line.book, bookId))
+                            )
                     ),
                 }))
         },

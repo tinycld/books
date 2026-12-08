@@ -52,7 +52,7 @@ function sendDocumentQuery<
                 customerRow: materialize(
                     q
                         .from({ c: customers })
-                        .where(({ c }) => eq(c.id, d.customer))
+                        .where(({ c }) => and(eq(c.id, d.customer), inBook(c.book, bookId)))
                         .findOne()
                 ),
             }))
@@ -79,7 +79,7 @@ function sendOrderQuery<OI extends object, VI extends object>(
                 customerRow: materialize(
                     q
                         .from({ v: vendors })
-                        .where(({ v }) => eq(v.id, d.vendor))
+                        .where(({ v }) => and(eq(v.id, d.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
             }))

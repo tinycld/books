@@ -77,7 +77,9 @@ export function useBankImport(fileId: string) {
                     connectionRow: materialize(
                         q
                             .from({ c: connectionsCollection })
-                            .where(({ c }) => eq(c.id, file.connection))
+                            .where(({ c }) =>
+                                and(eq(c.id, file.connection), inBook(c.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
@@ -133,6 +135,7 @@ export function useBankImport(fileId: string) {
                 .from({ imp: importsCollection })
                 .where(({ imp }) => inBook(imp.book, bookId))
                 .innerJoin({ f: filesCollection }, ({ imp, f }) => eq(imp.file, f.id))
+                .where(({ f }) => inBook(f.book, bookId))
                 .where(({ f }) => and(eq(f.connection, prefillConnection), eq(f.format, 'csv')))
                 .orderBy(({ imp }) => imp.created, 'desc')
                 .limit(1)

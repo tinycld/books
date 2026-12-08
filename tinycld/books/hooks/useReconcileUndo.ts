@@ -75,7 +75,7 @@ export function useReconcileUndo() {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, r.account))
+                            .where(({ a }) => and(eq(a.id, r.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({ id: a.id, name: a.name, number: a.number }))
                             .findOne()
                     ),
@@ -83,7 +83,11 @@ export function useReconcileUndo() {
                         q
                             .from({ o: reconciliationsCollection })
                             .where(({ o }) =>
-                                and(eq(o.account, r.account), eq(o.status, 'in_progress'))
+                                and(
+                                    eq(o.account, r.account),
+                                    eq(o.status, 'in_progress'),
+                                    inBook(o.book, bookId)
+                                )
                             )
                             .select(({ o }) => ({ id: o.id, statement_date: o.statement_date }))
                     ),

@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -32,7 +32,9 @@ export function useTaxRateOptions(): {
                     agencyRow: materialize(
                         q
                             .from({ agency: agenciesCollection })
-                            .where(({ agency }) => eq(agency.id, rate.agency))
+                            .where(({ agency }) =>
+                                and(eq(agency.id, rate.agency), inBook(agency.book, bookId))
+                            )
                             .findOne()
                     ),
                 })),

@@ -50,13 +50,17 @@ export function useStatementRecipients({ overdueDay }: RecipientsInput) {
                     balanceRow: materialize(
                         q
                             .from({ balance: balancesCollection })
-                            .where(({ balance }) => eq(balance.id, customer.id))
+                            .where(({ balance }) =>
+                                and(eq(balance.id, customer.id), inBook(balance.book, bookId))
+                            )
                             .findOne()
                     ),
                     parentRow: materialize(
                         q
                             .from({ parent: customersCollection })
-                            .where(({ parent }) => eq(parent.id, customer.parent))
+                            .where(({ parent }) =>
+                                and(eq(parent.id, customer.parent), inBook(parent.book, bookId))
+                            )
                             .findOne()
                     ),
                 })),

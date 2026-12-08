@@ -36,7 +36,9 @@ export function useDocumentCustomerOptions(term: string, isOpen: boolean) {
                     parentRow: materialize(
                         q
                             .from({ parent: customersCollection })
-                            .where(({ parent }) => eq(parent.id, c.parent))
+                            .where(({ parent }) =>
+                                and(eq(parent.id, c.parent), inBook(parent.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))

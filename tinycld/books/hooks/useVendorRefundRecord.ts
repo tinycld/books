@@ -71,7 +71,9 @@ export function useVendorRefundRecord(id: string): PaymentRecordView {
                     replacement: materialize(
                         q
                             .from({ r: refundsCollection })
-                            .where(({ r }) => eq(r.id, refund.replaced_by))
+                            .where(({ r }) =>
+                                and(eq(r.id, refund.replaced_by), inBook(r.book, bookId))
+                            )
                             .select(({ r }) => ({ id: r.id, number: r.number }))
                             .findOne()
                     ),
@@ -95,7 +97,9 @@ export function useVendorRefundRecord(id: string): PaymentRecordView {
                     credit: materialize(
                         q
                             .from({ c: creditsCollection })
-                            .where(({ c }) => eq(c.id, line.vendor_credit))
+                            .where(({ c }) =>
+                                and(eq(c.id, line.vendor_credit), inBook(c.book, bookId))
+                            )
                             .select(({ c }) => ({
                                 number: c.number,
                                 date: c.date,

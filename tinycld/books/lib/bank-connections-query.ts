@@ -91,6 +91,7 @@ export function bankConnectionsQuery<
             .innerJoin({ account: accounts }, ({ connection, account }) =>
                 eq(connection.account, account.id)
             )
+            .where(({ account }) => inBook(account.book, bookId))
             .leftJoin({ total: totals }, ({ account, total }) => eq(account.id, total.account))
             .leftJoin({ files: waiting }, ({ connection, files }) =>
                 eq(connection.id, files.connection)
@@ -114,7 +115,11 @@ export function bankConnectionsQuery<
                     query
                         .from({ r: reconciliations })
                         .where(({ r }) =>
-                            and(eq(r.account, account.id), eq(r.status, 'in_progress'))
+                            and(
+                                eq(r.account, account.id),
+                                eq(r.status, 'in_progress'),
+                                inBook(r.book, bookId)
+                            )
                         )
                         .select(({ r }) => ({ id: r.id }))
                         .findOne()

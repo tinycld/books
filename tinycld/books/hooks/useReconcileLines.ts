@@ -54,7 +54,7 @@ export function useReconcileLines(
                     cleared: materialize(
                         q
                             .from({ c: clearedCollection })
-                            .where(({ c }) => eq(c.line, line.id))
+                            .where(({ c }) => and(eq(c.line, line.id), inBook(c.book, bookId)))
                             .select(({ c }) => ({ id: c.id }))
                             .findOne()
                     ),

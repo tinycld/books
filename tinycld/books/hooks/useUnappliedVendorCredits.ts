@@ -55,7 +55,7 @@ export function useUnappliedVendorCredits(vendorIds: ReadonlySet<string>) {
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, credit.vendor))
+                            .where(({ v }) => and(eq(v.id, credit.vendor), inBook(v.book, bookId)))
                             .select(({ v }) => ({ name: v.display_name }))
                             .findOne()
                     ),

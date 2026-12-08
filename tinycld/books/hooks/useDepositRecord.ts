@@ -62,7 +62,9 @@ export function useDepositRecord(id: string) {
                     depositTo: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, deposit.deposit_to))
+                            .where(({ a }) =>
+                                and(eq(a.id, deposit.deposit_to), inBook(a.book, bookId))
+                            )
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
@@ -83,7 +85,9 @@ export function useDepositRecord(id: string) {
                     replacement: materialize(
                         q
                             .from({ r: depositsCollection })
-                            .where(({ r }) => eq(r.id, deposit.replaced_by))
+                            .where(({ r }) =>
+                                and(eq(r.id, deposit.replaced_by), inBook(r.book, bookId))
+                            )
                             .select(({ r }) => ({ id: r.id, number: r.number }))
                             .findOne()
                     ),
@@ -117,21 +121,21 @@ export function useDepositRecord(id: string) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, item.customer))
+                            .where(({ c }) => and(eq(c.id, item.customer), inBook(c.book, bookId)))
                             .select(({ c }) => ({ display_name: c.display_name }))
                             .findOne()
                     ),
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, item.vendor))
+                            .where(({ v }) => and(eq(v.id, item.vendor), inBook(v.book, bookId)))
                             .select(({ v }) => ({ display_name: v.display_name }))
                             .findOne()
                     ),
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, item.account))
+                            .where(({ a }) => and(eq(a.id, item.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
@@ -140,7 +144,7 @@ export function useDepositRecord(id: string) {
                     lineMemo: materialize(
                         q
                             .from({ jl: journalLinesCollection })
-                            .where(({ jl }) => eq(jl.id, item.line))
+                            .where(({ jl }) => and(eq(jl.id, item.line), inBook(jl.book, bookId)))
                             .select(({ jl }) => jl.memo)
                             .findOne()
                     ),
@@ -166,21 +170,21 @@ export function useDepositRecord(id: string) {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, line.account))
+                            .where(({ a }) => and(eq(a.id, line.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, line.customer))
+                            .where(({ c }) => and(eq(c.id, line.customer), inBook(c.book, bookId)))
                             .select(({ c }) => ({ display_name: c.display_name }))
                             .findOne()
                     ),
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, line.vendor))
+                            .where(({ v }) => and(eq(v.id, line.vendor), inBook(v.book, bookId)))
                             .select(({ v }) => ({ display_name: v.display_name }))
                             .findOne()
                     ),

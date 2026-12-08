@@ -112,7 +112,9 @@ export function useWriteOff(owner: string) {
                     customer: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, invoice.customer))
+                            .where(({ c }) =>
+                                and(eq(c.id, invoice.customer), inBook(c.book, bookId))
+                            )
                             .select(({ c }) => ({ display_name: c.display_name }))
                             .findOne()
                     ),

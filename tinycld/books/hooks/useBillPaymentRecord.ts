@@ -49,19 +49,23 @@ export function useBillPaymentRecord(id: string) {
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, payment.vendor))
+                            .where(({ v }) => and(eq(v.id, payment.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                     paidFromRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, payment.paid_from))
+                            .where(({ a }) =>
+                                and(eq(a.id, payment.paid_from), inBook(a.book, bookId))
+                            )
                             .findOne()
                     ),
                     replacedBy: materialize(
                         q
                             .from({ r: paymentsCollection })
-                            .where(({ r }) => eq(r.id, payment.replaced_by))
+                            .where(({ r }) =>
+                                and(eq(r.id, payment.replaced_by), inBook(r.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
@@ -81,7 +85,9 @@ export function useBillPaymentRecord(id: string) {
                     billRow: materialize(
                         q
                             .from({ bill: billsCollection })
-                            .where(({ bill }) => eq(bill.id, line.bill))
+                            .where(({ bill }) =>
+                                and(eq(bill.id, line.bill), inBook(bill.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))

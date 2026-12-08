@@ -106,7 +106,9 @@ function useBillOrderSource({
                     lines: materialize(
                         q
                             .from({ l: orderLinesCollection })
-                            .where(({ l }) => eq(l.purchase_order, order.id))
+                            .where(({ l }) =>
+                                and(eq(l.purchase_order, order.id), inBook(l.book, bookId))
+                            )
                     ),
                 }))
                 .findOne()
@@ -192,7 +194,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, bill.vendor))
+                            .where(({ v }) => and(eq(v.id, bill.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                     postedBy: materialize(
@@ -211,7 +213,9 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
                     orderRow: materialize(
                         q
                             .from({ o: ordersCollection })
-                            .where(({ o }) => eq(o.id, bill.purchase_order))
+                            .where(({ o }) =>
+                                and(eq(o.id, bill.purchase_order), inBook(o.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
@@ -232,13 +236,13 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, line.account))
+                            .where(({ a }) => and(eq(a.id, line.account), inBook(a.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -290,7 +294,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
                     paymentRow: materialize(
                         q
                             .from({ p: billPaymentsCollection })
-                            .where(({ p }) => eq(p.id, line.payment))
+                            .where(({ p }) => and(eq(p.id, line.payment), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))

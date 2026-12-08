@@ -1,4 +1,4 @@
-import { and, eq, type InitialQueryBuilder } from '@tanstack/db'
+import { and, eq, type InitialQueryBuilder, isUndefined, or } from '@tanstack/db'
 import { useLiveInfiniteQuery, useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -72,14 +72,14 @@ function useMatchOptionsQuery(txnId: string | null) {
                     line: materialize(
                         q
                             .from({ l: lines })
-                            .where(({ l }) => eq(l.id, s.line))
+                            .where(({ l }) => and(eq(l.id, s.line), inBook(l.book, bookId)))
                             .select(({ l }) => ({ debit: l.debit, credit: l.credit }))
                             .findOne()
                     ),
                     entry: materialize(
                         q
                             .from({ e: entries })
-                            .where(({ e }) => eq(e.id, s.entry))
+                            .where(({ e }) => and(eq(e.id, s.entry), inBook(e.book, bookId)))
                             .select(({ e }) => ({
                                 id: e.id,
                                 number: e.number,
@@ -95,21 +95,25 @@ function useMatchOptionsQuery(txnId: string | null) {
                     parties: materialize(
                         q
                             .from({ l: lines })
-                            .where(({ l }) => eq(l.entry, s.entry))
+                            .where(({ l }) => and(eq(l.entry, s.entry), inBook(l.book, bookId)))
                             .select(({ l }) => ({
                                 id: l.id,
                                 position: l.position,
                                 customerRow: materialize(
                                     q
                                         .from({ c: customers })
-                                        .where(({ c }) => eq(c.id, l.customer))
+                                        .where(({ c }) =>
+                                            and(eq(c.id, l.customer), inBook(c.book, bookId))
+                                        )
                                         .select(({ c }) => ({ display_name: c.display_name }))
                                         .findOne()
                                 ),
                                 vendorRow: materialize(
                                     q
                                         .from({ v: vendors })
-                                        .where(({ v }) => eq(v.id, l.vendor))
+                                        .where(({ v }) =>
+                                            and(eq(v.id, l.vendor), inBook(v.book, bookId))
+                                        )
                                         .select(({ v }) => ({ display_name: v.display_name }))
                                         .findOne()
                                 ),
@@ -232,9 +236,13 @@ function lineRows(q: InitialQueryBuilder, c: LineCollections, whereOf: LineWhere
         .from({ line: c.lines })
         .where(({ line }) => inBook(line.book, bookId))
         .leftJoin({ entry: c.entries }, ({ line, entry }) => eq(line.entry, entry.id))
+        .where(({ entry }) => or(isUndefined(entry.id), inBook(entry.book, bookId)))
         .leftJoin({ customer: c.customers }, ({ line, customer }) => eq(line.customer, customer.id))
+        .where(({ customer }) => or(isUndefined(customer.id), inBook(customer.book, bookId)))
         .leftJoin({ vendor: c.vendors }, ({ line, vendor }) => eq(line.vendor, vendor.id))
+        .where(({ vendor }) => or(isUndefined(vendor.id), inBook(vendor.book, bookId)))
         .leftJoin({ matchLine: c.matchLines }, ({ line, matchLine }) => eq(line.id, matchLine.line))
+        .where(({ matchLine }) => or(isUndefined(matchLine.id), inBook(matchLine.book, bookId)))
         .where(({ line, entry, customer, vendor, matchLine }) =>
             whereOf(
                 {
@@ -273,21 +281,23 @@ function lineRows(q: InitialQueryBuilder, c: LineCollections, whereOf: LineWhere
             parties: materialize(
                 q
                     .from({ l: c.lines })
-                    .where(({ l }) => eq(l.entry, line.entry))
+                    .where(({ l }) => and(eq(l.entry, line.entry), inBook(l.book, bookId)))
                     .select(({ l }) => ({
                         id: l.id,
                         position: l.position,
                         customerRow: materialize(
                             q
                                 .from({ cu: c.customers })
-                                .where(({ cu }) => eq(cu.id, l.customer))
+                                .where(({ cu }) =>
+                                    and(eq(cu.id, l.customer), inBook(cu.book, bookId))
+                                )
                                 .select(({ cu }) => ({ display_name: cu.display_name }))
                                 .findOne()
                         ),
                         vendorRow: materialize(
                             q
                                 .from({ v: c.vendors })
-                                .where(({ v }) => eq(v.id, l.vendor))
+                                .where(({ v }) => and(eq(v.id, l.vendor), inBook(v.book, bookId)))
                                 .select(({ v }) => ({ display_name: v.display_name }))
                                 .findOne()
                         ),
@@ -378,14 +388,16 @@ function useMatchedQuery(txnId: string | null) {
                     lines: materialize(
                         q
                             .from({ ml: matchLines })
-                            .where(({ ml }) => eq(ml.match, m.id))
+                            .where(({ ml }) => and(eq(ml.match, m.id), inBook(ml.book, bookId)))
                             .select(({ ml }) => ({
                                 id: ml.id,
                                 lineId: ml.line,
                                 line: materialize(
                                     q
                                         .from({ l: c.lines })
-                                        .where(({ l }) => eq(l.id, ml.line))
+                                        .where(({ l }) =>
+                                            and(eq(l.id, ml.line), inBook(l.book, bookId))
+                                        )
                                         .select(({ l }) => ({
                                             debit: l.debit,
                                             credit: l.credit,
@@ -396,7 +408,9 @@ function useMatchedQuery(txnId: string | null) {
                                 entry: materialize(
                                     q
                                         .from({ e: c.entries })
-                                        .where(({ e }) => eq(e.id, ml.entry))
+                                        .where(({ e }) =>
+                                            and(eq(e.id, ml.entry), inBook(e.book, bookId))
+                                        )
                                         .select(({ e }) => ({
                                             id: e.id,
                                             number: e.number,
@@ -411,14 +425,21 @@ function useMatchedQuery(txnId: string | null) {
                                 parties: materialize(
                                     q
                                         .from({ l: c.lines })
-                                        .where(({ l }) => eq(l.entry, ml.entry))
+                                        .where(({ l }) =>
+                                            and(eq(l.entry, ml.entry), inBook(l.book, bookId))
+                                        )
                                         .select(({ l }) => ({
                                             id: l.id,
                                             position: l.position,
                                             customerRow: materialize(
                                                 q
                                                     .from({ cu: c.customers })
-                                                    .where(({ cu }) => eq(cu.id, l.customer))
+                                                    .where(({ cu }) =>
+                                                        and(
+                                                            eq(cu.id, l.customer),
+                                                            inBook(cu.book, bookId)
+                                                        )
+                                                    )
                                                     .select(({ cu }) => ({
                                                         display_name: cu.display_name,
                                                     }))
@@ -427,7 +448,12 @@ function useMatchedQuery(txnId: string | null) {
                                             vendorRow: materialize(
                                                 q
                                                     .from({ v: c.vendors })
-                                                    .where(({ v }) => eq(v.id, l.vendor))
+                                                    .where(({ v }) =>
+                                                        and(
+                                                            eq(v.id, l.vendor),
+                                                            inBook(v.book, bookId)
+                                                        )
+                                                    )
                                                     .select(({ v }) => ({
                                                         display_name: v.display_name,
                                                     }))

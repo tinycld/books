@@ -41,7 +41,7 @@ export function useCreditRefunds(creditId: string) {
                     refundRow: materialize(
                         q
                             .from({ r: refundsCollection })
-                            .where(({ r }) => eq(r.id, line.refund))
+                            .where(({ r }) => and(eq(r.id, line.refund), inBook(r.book, bookId)))
                             .select(({ r }) => ({
                                 number: r.number,
                                 date: r.date,

@@ -152,7 +152,7 @@ function usePurchaseOrderScreenReads(
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, order.vendor))
+                            .where(({ v }) => and(eq(v.id, order.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                     createdBy: materialize(
@@ -170,7 +170,9 @@ function usePurchaseOrderScreenReads(
                     lineReceipts: materialize(
                         q
                             .from({ l: linesCollection })
-                            .where(({ l }) => eq(l.purchase_order, order.id))
+                            .where(({ l }) =>
+                                and(eq(l.purchase_order, order.id), inBook(l.book, bookId))
+                            )
                     ),
                 }))
                 .findOne()
@@ -190,13 +192,13 @@ function usePurchaseOrderScreenReads(
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, line.account))
+                            .where(({ a }) => and(eq(a.id, line.account), inBook(a.book, bookId)))
                             .findOne()
                     ),
                 }))

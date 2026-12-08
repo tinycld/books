@@ -143,7 +143,11 @@ export function useReconcileAccounts() {
                         q
                             .from({ r: reconciliationsCollection })
                             .where(({ r }) =>
-                                and(eq(r.account, account.id), eq(r.status, 'in_progress'))
+                                and(
+                                    eq(r.account, account.id),
+                                    eq(r.status, 'in_progress'),
+                                    inBook(r.book, bookId)
+                                )
                             )
                             .select(({ r }) => ({ id: r.id, statement_date: r.statement_date }))
                             .findOne()
@@ -152,7 +156,11 @@ export function useReconcileAccounts() {
                         q
                             .from({ r: reconciliationsCollection })
                             .where(({ r }) =>
-                                and(eq(r.account, account.id), eq(r.status, 'finished'))
+                                and(
+                                    eq(r.account, account.id),
+                                    eq(r.status, 'finished'),
+                                    inBook(r.book, bookId)
+                                )
                             )
                             .orderBy(({ r }) => r.statement_date, 'desc')
                             .select(({ r }) => ({
@@ -165,7 +173,9 @@ export function useReconcileAccounts() {
                     connection: materialize(
                         q
                             .from({ c: connectionsCollection })
-                            .where(({ c }) => eq(c.account, account.id))
+                            .where(({ c }) =>
+                                and(eq(c.account, account.id), inBook(c.book, bookId))
+                            )
                             .select(({ c }) => ({ id: c.id }))
                             .findOne()
                     ),

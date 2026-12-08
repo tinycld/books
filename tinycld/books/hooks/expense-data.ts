@@ -141,13 +141,15 @@ function useExpenseScreenReads(
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, expense.vendor))
+                            .where(({ v }) => and(eq(v.id, expense.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                     paidFromRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, expense.paid_from))
+                            .where(({ a }) =>
+                                and(eq(a.id, expense.paid_from), inBook(a.book, bookId))
+                            )
                             .findOne()
                     ),
                     postedBy: materialize(
@@ -180,13 +182,13 @@ function useExpenseScreenReads(
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, line.account))
+                            .where(({ a }) => and(eq(a.id, line.account), inBook(a.book, bookId)))
                             .findOne()
                     ),
                 }))

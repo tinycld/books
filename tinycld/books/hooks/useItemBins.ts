@@ -48,7 +48,7 @@ export function useItemBinStock(productId: string) {
                     binRow: materialize(
                         q
                             .from({ b: binsCollection })
-                            .where(({ b }) => eq(b.id, stock.bin))
+                            .where(({ b }) => and(eq(b.id, stock.bin), inBook(b.book, bookId)))
                             .select(({ b }) => ({ name: b.name, inactive: b.inactive }))
                             .findOne()
                     ),
@@ -100,14 +100,14 @@ export function useItemBins(productId: string) {
                     from: materialize(
                         q
                             .from({ b: binsCollection })
-                            .where(({ b }) => eq(b.id, move.from_bin))
+                            .where(({ b }) => and(eq(b.id, move.from_bin), inBook(b.book, bookId)))
                             .select(({ b }) => ({ name: b.name, inactive: b.inactive }))
                             .findOne()
                     ),
                     to: materialize(
                         q
                             .from({ b: binsCollection })
-                            .where(({ b }) => eq(b.id, move.to_bin))
+                            .where(({ b }) => and(eq(b.id, move.to_bin), inBook(b.book, bookId)))
                             .select(({ b }) => ({ name: b.name, inactive: b.inactive }))
                             .findOne()
                     ),

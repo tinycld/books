@@ -95,7 +95,7 @@ export function useReconcileHistory() {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, r.account))
+                            .where(({ a }) => and(eq(a.id, r.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({
                                 id: a.id,
                                 name: a.name,

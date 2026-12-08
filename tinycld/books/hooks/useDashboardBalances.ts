@@ -66,6 +66,7 @@ function useBalancesQuery(fromMonth: string, isEnabled: boolean) {
                 .innerJoin({ account: accountsCollection }, ({ balance, account }) =>
                     eq(balance.account, account.id)
                 )
+                .where(({ account }) => inBook(account.book, bookId))
                 .where(({ balance }) => gte(balance.month_start, fromMonth))
                 .select(({ balance, account }) => ({
                     account: balance.account,

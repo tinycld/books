@@ -91,21 +91,27 @@ export function useAdjustmentsQuery(filters: AdjustmentListFilters) {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, adjustment.account))
+                            .where(({ a }) =>
+                                and(eq(a.id, adjustment.account), inBook(a.book, bookId))
+                            )
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
                     lines: materialize(
                         q
                             .from({ line: linesCollection })
-                            .where(({ line }) => eq(line.adjustment, adjustment.id))
+                            .where(({ line }) =>
+                                and(eq(line.adjustment, adjustment.id), inBook(line.book, bookId))
+                            )
                             .select(({ line }) => ({
                                 id: line.id,
                                 position: line.position,
                                 itemName: materialize(
                                     q
                                         .from({ p: productsCollection })
-                                        .where(({ p }) => eq(p.id, line.product))
+                                        .where(({ p }) =>
+                                            and(eq(p.id, line.product), inBook(p.book, bookId))
+                                        )
                                         .select(({ p }) => p.name)
                                         .findOne()
                                 ),

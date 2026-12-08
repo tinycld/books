@@ -100,14 +100,18 @@ function useInvoiceScreenReads(
                     taxRateRow: materialize(
                         q
                             .from({ t: taxRatesCollection })
-                            .where(({ t }) => eq(t.id, invoice.tax_rate))
+                            .where(({ t }) =>
+                                and(eq(t.id, invoice.tax_rate), inBook(t.book, bookId))
+                            )
                             .findOne()
                     ),
                     // "From estimate <n>" names it.
                     estimateRow: materialize(
                         q
                             .from({ e: estimatesCollection })
-                            .where(({ e }) => eq(e.id, invoice.estimate))
+                            .where(({ e }) =>
+                                and(eq(e.id, invoice.estimate), inBook(e.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
@@ -128,7 +132,7 @@ function useInvoiceScreenReads(
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -221,7 +225,9 @@ function useInvoiceScreenReads(
                     paymentRow: materialize(
                         q
                             .from({ p: paymentsCollection })
-                            .where(({ p }) => eq(p.id, application.payment))
+                            .where(({ p }) =>
+                                and(eq(p.id, application.payment), inBook(p.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))

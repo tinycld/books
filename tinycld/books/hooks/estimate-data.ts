@@ -142,14 +142,18 @@ function useEstimateScreenReads(
                     taxRateRow: materialize(
                         q
                             .from({ t: taxRatesCollection })
-                            .where(({ t }) => eq(t.id, estimate.tax_rate))
+                            .where(({ t }) =>
+                                and(eq(t.id, estimate.tax_rate), inBook(t.book, bookId))
+                            )
                             .findOne()
                     ),
                     // A closed estimate's invoice: its number, or a draft's status.
                     invoiceRow: materialize(
                         q
                             .from({ i: invoicesCollection })
-                            .where(({ i }) => eq(i.id, estimate.invoice))
+                            .where(({ i }) =>
+                                and(eq(i.id, estimate.invoice), inBook(i.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
@@ -170,7 +174,7 @@ function useEstimateScreenReads(
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))

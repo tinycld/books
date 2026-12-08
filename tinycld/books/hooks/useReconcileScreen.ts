@@ -143,7 +143,7 @@ export function useReconcileScreen(id: string) {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, r.account))
+                            .where(({ a }) => and(eq(a.id, r.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({
                                 id: a.id,
                                 name: a.name,
@@ -159,7 +159,11 @@ export function useReconcileScreen(id: string) {
                         q
                             .from({ f: reconciliationsCollection })
                             .where(({ f }) =>
-                                and(eq(f.account, r.account), eq(f.status, 'finished'))
+                                and(
+                                    eq(f.account, r.account),
+                                    eq(f.status, 'finished'),
+                                    inBook(f.book, bookId)
+                                )
                             )
                             .orderBy(({ f }) => f.statement_date, 'desc')
                             .select(({ f }) => ({ id: f.id, statement_date: f.statement_date }))
@@ -220,7 +224,8 @@ export function useReconcileScreen(id: string) {
                                 and(
                                     eq(t.connection, c.id),
                                     eq(t.status, 'for_review'),
-                                    lte(t.date, statementDate)
+                                    lte(t.date, statementDate),
+                                    inBook(t.book, bookId)
                                 )
                             )
                             .select(({ t }) => ({ id: t.id }))

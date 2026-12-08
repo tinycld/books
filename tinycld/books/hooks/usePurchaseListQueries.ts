@@ -112,7 +112,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, b.vendor))
+                        .where(({ v }) => and(eq(v.id, b.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
             }))
@@ -127,13 +127,13 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, b.vendor))
+                        .where(({ v }) => and(eq(v.id, b.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
                 lines: materialize(
                     q
                         .from({ l: billLinesCollection })
-                        .where(({ l }) => eq(l.bill, b.id))
+                        .where(({ l }) => and(eq(l.bill, b.id), inBook(l.book, bookId)))
                         .orderBy(({ l }) => l.position)
                         .limit(CATEGORY_LINES)
                 ),
@@ -178,13 +178,15 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, o.vendor))
+                            .where(({ v }) => and(eq(v.id, o.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                     lineReceipts: materialize(
                         q
                             .from({ l: purchaseOrderLinesCollection })
-                            .where(({ l }) => eq(l.purchase_order, o.id))
+                            .where(({ l }) =>
+                                and(eq(l.purchase_order, o.id), inBook(l.book, bookId))
+                            )
                             .select(({ l }) => ({
                                 kind: l.kind,
                                 received: l.received,
@@ -196,7 +198,9 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     firstBill: materialize(
                         q
                             .from({ b: billsCollection })
-                            .where(({ b }) => eq(b.purchase_order, o.id))
+                            .where(({ b }) =>
+                                and(eq(b.purchase_order, o.id), inBook(b.book, bookId))
+                            )
                             .select(({ b }) => ({ id: b.id }))
                             .findOne()
                     ),
@@ -231,7 +235,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, e.vendor))
+                        .where(({ v }) => and(eq(v.id, e.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
             }))
@@ -246,13 +250,13 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, e.vendor))
+                        .where(({ v }) => and(eq(v.id, e.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
                 lines: materialize(
                     q
                         .from({ l: expenseLinesCollection })
-                        .where(({ l }) => eq(l.expense, e.id))
+                        .where(({ l }) => and(eq(l.expense, e.id), inBook(l.book, bookId)))
                         .orderBy(({ l }) => l.position)
                         .limit(CATEGORY_LINES)
                 ),
@@ -288,7 +292,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, p.vendor))
+                            .where(({ v }) => and(eq(v.id, p.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -322,7 +326,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, c.vendor))
+                        .where(({ v }) => and(eq(v.id, c.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
             }))
@@ -337,13 +341,13 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, c.vendor))
+                        .where(({ v }) => and(eq(v.id, c.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
                 lines: materialize(
                     q
                         .from({ l: vendorCreditLinesCollection })
-                        .where(({ l }) => eq(l.vendor_credit, c.id))
+                        .where(({ l }) => and(eq(l.vendor_credit, c.id), inBook(l.book, bookId)))
                         .orderBy(({ l }) => l.position)
                         .limit(CATEGORY_LINES)
                 ),
@@ -378,7 +382,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, r.vendor))
+                            .where(({ v }) => and(eq(v.id, r.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                 }))

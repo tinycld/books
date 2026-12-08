@@ -7,6 +7,7 @@ import {
     type AdjustmentListFilters,
     useAdjustmentsQuery,
 } from '../tinycld/books/hooks/useAdjustmentsQuery'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import {
     ADJUSTMENT_IDS,
     adjustmentOf,
@@ -135,7 +136,8 @@ function seedSourceDocuments(bills: { id: string; number: string }[] = []) {
     onDemandStore('books_bills', bills)
 }
 
-const LABELS = INVENTORY_ITEMS.find(item => item.id === INVENTORY_ITEM_IDS.labels)
+const LABELS_ITEM = INVENTORY_ITEMS.find(item => item.id === INVENTORY_ITEM_IDS.labels)
+const LABELS = LABELS_ITEM && { ...LABELS_ITEM, book: FIXTURE_BOOK_ID }
 
 describe('useAdjustmentRecord: the opening item', () => {
     it("reads the opening adjustment's item name with the header", async () => {
@@ -185,9 +187,13 @@ describe('useAdjustmentScreen: a failed read of a notice', () => {
         onDemandStore('books_products', [])
         onDemandStore('books_bins', [...BINS])
         for (const name of SOURCE_DOCUMENTS) onDemandStore<{ id: string }>(name, [])
-        const bills = heldOnDemandStore('books_bills', [{ id: 'billstockmov318', number: '318' }], {
-            refuseFirstLoad: true,
-        })
+        const bills = heldOnDemandStore(
+            'books_bills',
+            [{ id: 'billstockmov318', number: '318', book: FIXTURE_BOOK_ID }],
+            {
+                refuseFirstLoad: true,
+            }
+        )
         expectLiveQueryError(bills.id)
         const hook = renderHook(() => useAdjustmentScreen(ADJUSTMENT_IDS.recost), {
             wrapper: InTestBook,

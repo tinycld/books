@@ -75,7 +75,9 @@ export function useAdjustmentRecord(id: string) {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, adjustment.account))
+                            .where(({ a }) =>
+                                and(eq(a.id, adjustment.account), inBook(a.book, bookId))
+                            )
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
@@ -96,14 +98,18 @@ export function useAdjustmentRecord(id: string) {
                     replacement: materialize(
                         q
                             .from({ r: adjustmentsCollection })
-                            .where(({ r }) => eq(r.id, adjustment.replaced_by))
+                            .where(({ r }) =>
+                                and(eq(r.id, adjustment.replaced_by), inBook(r.book, bookId))
+                            )
                             .select(({ r }) => ({ id: r.id, number: r.number }))
                             .findOne()
                     ),
                     documentProductName: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, adjustment.document))
+                            .where(({ p }) =>
+                                and(eq(p.id, adjustment.document), inBook(p.book, bookId))
+                            )
                             .select(({ p }) => p.name)
                             .findOne()
                     ),
@@ -131,14 +137,14 @@ export function useAdjustmentRecord(id: string) {
                     productName: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .select(({ p }) => p.name)
                             .findOne()
                     ),
                     binRow: materialize(
                         q
                             .from({ b: binsCollection })
-                            .where(({ b }) => eq(b.id, line.bin))
+                            .where(({ b }) => and(eq(b.id, line.bin), inBook(b.book, bookId)))
                             .select(({ b }) => ({ name: b.name, inactive: b.inactive }))
                             .findOne()
                     ),

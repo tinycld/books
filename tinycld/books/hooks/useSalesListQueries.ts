@@ -95,7 +95,7 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, i.customer))
+                            .where(({ c }) => and(eq(c.id, i.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -128,7 +128,7 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, e.customer))
+                            .where(({ c }) => and(eq(c.id, e.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -161,7 +161,7 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, r.customer))
+                            .where(({ c }) => and(eq(c.id, r.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -194,7 +194,7 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, p.customer))
+                            .where(({ c }) => and(eq(c.id, p.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -227,7 +227,7 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, m.customer))
+                            .where(({ c }) => and(eq(c.id, m.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -260,7 +260,7 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, f.customer))
+                            .where(({ c }) => and(eq(c.id, f.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
@@ -292,7 +292,7 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, w.customer))
+                            .where(({ c }) => and(eq(c.id, w.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))

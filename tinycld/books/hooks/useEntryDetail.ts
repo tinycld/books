@@ -43,14 +43,14 @@ export function useEntryDetail(entryId: string) {
                     customerRow: materialize(
                         query
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, line.customer))
+                            .where(({ c }) => and(eq(c.id, line.customer), inBook(c.book, bookId)))
                             .select(({ c }) => ({ display_name: c.display_name }))
                             .findOne()
                     ),
                     vendorRow: materialize(
                         query
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, line.vendor))
+                            .where(({ v }) => and(eq(v.id, line.vendor), inBook(v.book, bookId)))
                             .select(({ v }) => ({ display_name: v.display_name }))
                             .findOne()
                     ),

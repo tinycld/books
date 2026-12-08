@@ -34,14 +34,18 @@ function useTxnDetailQuery(txnId: string | null) {
                     file: materialize(
                         q
                             .from({ file: files })
-                            .where(({ file }) => eq(file.id, txn.file))
+                            .where(({ file }) =>
+                                and(eq(file.id, txn.file), inBook(file.book, bookId))
+                            )
                             .select(({ file }) => ({ name: file.name }))
                             .findOne()
                     ),
                     imported: materialize(
                         q
                             .from({ imp: imports })
-                            .where(({ imp }) => eq(imp.id, txn.bank_import))
+                            .where(({ imp }) =>
+                                and(eq(imp.id, txn.bank_import), inBook(imp.book, bookId))
+                            )
                             .select(({ imp }) => ({
                                 created: imp.created,
                                 importer: materialize(

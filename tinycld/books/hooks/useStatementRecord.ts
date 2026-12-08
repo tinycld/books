@@ -34,7 +34,12 @@ export function useStatementRecord(id: string) {
                           customerRow: materialize(
                               q
                                   .from({ customer: customersCollection })
-                                  .where(({ customer }) => eq(customer.id, statement.customer))
+                                  .where(({ customer }) =>
+                                      and(
+                                          eq(customer.id, statement.customer),
+                                          inBook(customer.book, bookId)
+                                      )
+                                  )
                                   .findOne()
                           ),
                       }))

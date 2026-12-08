@@ -52,7 +52,11 @@ export function useGroupDialog(id: string | null) {
                         q
                             .from({ rate: ratesCollection })
                             .where(({ rate }) =>
-                                and(eq(rate.agency, agency.id), eq(rate.type, 'rate'))
+                                and(
+                                    eq(rate.agency, agency.id),
+                                    eq(rate.type, 'rate'),
+                                    inBook(rate.book, bookId)
+                                )
                             )
                     ),
                 })),
