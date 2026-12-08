@@ -1,10 +1,8 @@
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
-import { useReadCommittedUrl, useUrl } from '@tinycld/core/lib/use-url'
 import { router, useFocusEffect, useNavigation, useRoute } from 'expo-router'
 import { CommonActions, StackActions, useNavigationState } from 'expo-router/react-navigation'
 import { useCallback } from 'react'
 import { useKindStack } from '../components/lists/kind-stack-context'
-import { bookPath } from '../lib/book-routes'
 import {
     bookRoutePopCount,
     flattenStack,
@@ -200,18 +198,17 @@ export function useLandOnRoute(name: string): () => void {
 // Replaces the current screen with `path` once it is known, from a focus effect. Since
 // expo-router 58 a router call is queued and runs after the next effects, so a replace
 // asked for here could land after the person had moved to another package and pull them
-// back into Books (screens/index.tsx). It runs only while the committed URL is still the
-// one this screen opened at.
+// back into Books (screens/index.tsx). Nothing here guards against that: the target is an
+// href that only the router can resolve, and a URL read in this effect is always this
+// screen's own. The window is one queued call, and the legacy route is only for old
+// slug-less links.
 export function useLandOnHref(path: string | null) {
     const orgHref = useOrgHref()
-    const from = useUrl().pathname
-    const readCommitted = useReadCommittedUrl()
     const href = path ? orgHref(path) : null
     useFocusEffect(
         useCallback(() => {
-            const committed = readCommitted()
-            if (href && (!committed || committed.pathname === from)) router.replace(href)
-        }, [href, from, readCommitted])
+            if (href) router.replace(href)
+        }, [href])
     )
 }
 
@@ -225,17 +222,14 @@ export function useLandOnHref(path: string | null) {
 // When the outer stack already holds that book below the landing (Books' home pressed from
 // inside the book, or a second `/a/books` while the first was landing), it pops back to it
 // instead, so the outer stack never holds two copies of one book, and then shows the book's
-// dashboard, as Books' home always did, with useLandOnHref's guard on that router call.
+// dashboard in that book's own stack, as Books' home always did. Both moves are stack
+// actions pinned to their routes, for the same reason as the replace.
 export function useLandOnBook(slug: string | null) {
     const navigation = useNavigation()
     const { key } = useRoute()
-    const orgHref = useOrgHref()
-    const from = useUrl().pathname
-    const readCommitted = useReadCommittedUrl()
-    const dashboard = slug ? orgHref(bookPath(slug, 'dashboard')) : null
     useFocusEffect(
         useCallback(() => {
-            if (!slug || !dashboard) return
+            if (!slug) return
             const state = navigation.getState()
             const count = state ? bookRoutePopCount(state.routes, state.index, slug) : 0
             if (count === 0) {
@@ -250,10 +244,18 @@ export function useLandOnBook(slug: string | null) {
                 })
                 return
             }
-            const committed = readCommitted()
-            if (committed && committed.pathname !== from) return
-            navigation.dispatch(StackActions.pop(count))
-            router.dismissTo(dashboard)
-        }, [slug, dashboard, from, readCommitted, navigation, key])
+            if (!state) return
+            navigation.dispatch({ ...StackActions.pop(count), source: key, target: state.key })
+            const book = state.routes[state.index - count]?.state
+            const shown = book?.routes[book.index ?? 0]
+            if (!book?.key || !shown) return
+            // popTo pops back to the book's dashboard, or puts it in place of the shown
+            // screen when the book's stack does not hold one.
+            navigation.dispatch({
+                ...StackActions.popTo('dashboard', { bookSlug: slug }),
+                source: shown.key,
+                target: book.key,
+            })
+        }, [slug, navigation, key])
     )
 }
