@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
+import type PocketBase from 'pocketbase'
 import { PARTY_ROW_HEIGHT } from '../../tinycld/books/lib/party-list'
+import { BOOK_SLUG } from './book-path'
 import {
     customerEntry,
     expectEntriesInOrder,
@@ -61,6 +63,14 @@ function watchListRequests(page: Page, collection: string): URL[] {
 const filterOf = (url: URL | undefined) => url?.searchParams.get('filter') ?? ''
 const isCursor = (url: URL) => filterOf(url).includes('sort_key >')
 const isListPage = (url: URL) => url.searchParams.get('sort') === 'sort_key,id'
+// Every Books read is scoped to the current book, so each list filter starts with the
+// book clause. The e2e book's id is made by its migration, so the spec reads it.
+async function bookIdOf(pb: PocketBase) {
+    const book = await pb
+        .collection('books_books')
+        .getFirstListItem(pb.filter('slug = {:slug}', { slug: BOOK_SLUG }))
+    return book.id
+}
 const textFilter = (term: string) =>
     `code ~ "%${term}%" || display_name ~ "%${term}%" || company ~ "%${term}%" || email ~ "%${term}%" || phone ~ "%${term}%"`
 
@@ -91,9 +101,11 @@ test.describe('vendors list pages from the server', () => {
     const activeNames: string[] = []
     // The server gives each vendor a code (from its name), which the search also matches.
     const activeRows: Searched[] = []
+    let bookId = ''
 
     test.beforeAll(async () => {
         const pb = await superuserClient()
+        bookId = await bookIdOf(pb)
         const create = async (display_name: string, inactive = false) => {
             const row = await pb.collection('books_vendors').create({ display_name, inactive })
             seeded.push({ collection: 'books_vendors', id: row.id })
@@ -127,7 +139,9 @@ test.describe('vendors list pages from the server', () => {
         await expect(vendorEntry(page, vendor('Eagle'))).toBeVisible()
         const searched = searchRequest(seen, stamp)
         expect(searched?.searchParams.get('perPage')).toBe('51')
-        expect(filterOf(searched)).toBe(`((${textFilter(stamp)}) && inactive = false)`)
+        expect(filterOf(searched)).toBe(
+            `(book = "${bookId}" && (${textFilter(stamp)}) && inactive = false)`
+        )
 
         // (2) The server's order ignores case and accents.
         const order = [vendor('Eagle'), vendor('Écho'), lowerFable, vendor('Vendor 01')]
@@ -156,9 +170,8 @@ test.describe('vendors list pages from the server', () => {
         await expect(page.getByTestId('vendors-no-match')).toBeVisible()
         await page.getByTestId('vendors-show-inactive').click()
         await expect(vendorEntry(page, vendor('Vendor 99'))).toBeVisible()
-        expect(seen.some(url => filterOf(url) === `(${textFilter(`${stamp} Vendor 99`)})`)).toBe(
-            true
-        )
+        const withInactive = `(book = "${bookId}" && (${textFilter(`${stamp} Vendor 99`)}))`
+        expect(seen.some(url => filterOf(url) === withInactive)).toBe(true)
         await page.getByTestId('vendors-show-inactive').click()
 
         // (5) `%`, `_` and `\` are not wildcards or an escape: each cuts the text into
@@ -313,9 +326,11 @@ test.describe('products list pages from the server', () => {
     const stamp = runStamp()
     const seeded: Seeded[] = []
     const product = (n: number) => `Zz Paging ${stamp} Product ${two(n)}`
+    let bookId = ''
 
     test.beforeAll(async () => {
         const pb = await superuserClient()
+        bookId = await bookIdOf(pb)
         // 4000 Consulting Income is a seeded income account (lib/seed-accounts.ts).
         const income = await pb.collection('books_accounts').getFirstListItem('number = "4000"')
         for (let n = 60; n >= 1; n--) {
@@ -339,7 +354,7 @@ test.describe('products list pages from the server', () => {
         const searched = searchRequest(seen, stamp)
         expect(searched?.searchParams.get('perPage')).toBe('51')
         expect(filterOf(searched)).toBe(
-            `((code ~ "%${stamp}%" || name ~ "%${stamp}%" || vendor_part_no ~ "%${stamp}%" || sales_description ~ "%${stamp}%") && inactive = false)`
+            `(book = "${bookId}" && (code ~ "%${stamp}%" || name ~ "%${stamp}%" || vendor_part_no ~ "%${stamp}%" || sales_description ~ "%${stamp}%") && inactive = false)`
         )
         expect(seen.some(isCursor)).toBe(false)
         await expect
