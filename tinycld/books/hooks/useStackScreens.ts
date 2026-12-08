@@ -9,6 +9,7 @@ import {
 import { useCallback } from 'react'
 import { useKindStack } from '../components/lists/kind-stack-context'
 import {
+    type BookOpenStep,
     type BookPopPlan,
     bookLandPlan,
     flattenStack,
@@ -256,10 +257,29 @@ export function useLandOnBook(slug: string | null) {
     )
 }
 
+// The pinned stack actions of a move into a copy of a book that Books' outer stack holds
+// (lib/stack-screens.ts bookOpenSteps), sent in order. The caller runs `push-after-pop`.
+export function dispatchOpenSteps(
+    dispatch: (action: StackActionType | CommonActions.Action) => void,
+    steps: BookOpenStep[],
+    slug: string
+) {
+    for (const step of steps) {
+        if (step.kind === 'pop') dispatch({ ...StackActions.pop(step.count), ...step.pinned })
+        if (step.kind === 'dashboard') {
+            const popTo = StackActions.popTo('dashboard', { bookSlug: slug })
+            dispatch({ ...popTo, ...step.pinned })
+        }
+        if (step.kind === 'entry') {
+            dispatch({ ...CommonActions.navigate({ name: step.name }), target: step.target })
+        }
+    }
+}
+
 // The pop half of a move to a book Books' outer stack already holds (lib/stack-screens.ts
-// bookLandPlan), shared by the landing and the book switcher. `stack` pins the pop to the
-// route it starts from. popTo then pops the book's own stack back to its dashboard, or puts
-// the dashboard in place of the shown screen when that stack does not hold one.
+// bookLandPlan), for the landing. `stack` pins the pop to the route it starts from. popTo
+// then pops the book's own stack back to its dashboard, or puts the dashboard in place of
+// the shown screen when that stack does not hold one.
 export function popToHeldBook(
     dispatch: (action: StackActionType) => void,
     plan: BookPopPlan,

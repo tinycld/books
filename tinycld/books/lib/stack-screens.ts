@@ -269,28 +269,47 @@ export function bookLandPlan(
     return { kind: 'pop', count, dashboard }
 }
 
+// The route that brings Books' outer stack to the front: the highest route on its path that
+// is not focused in its own navigator (core Settings shows another package tab).
+export type BooksEntry = { name: string; target: string }
+
 // A pop back to a copy of the book `slug` that Books' outer stack holds below its focused
-// route, pinned to that route. `isShown` says if the stack is on the focused path.
-export type BookSwitchPop = BookPopPlan & { stack: PinnedTo; isShown: boolean }
+// route, pinned to that route. `entry` is null when the stack is on the focused path.
+export type BookSwitchPop = BookPopPlan & { stack: PinnedTo; entry: BooksEntry | null }
 
 export type BookSwitchPlan = { kind: 'replace' } | { kind: 'outside' } | BookSwitchPop
 
-function popToCopy(state: StackState, slug: string, isShown: boolean): BookSwitchPop | null {
-    const index = state.index ?? state.routes.length - 1
+function focusedIndex(state: StackState): number {
+    return state.index ?? state.routes.length - 1
+}
+
+function popToCopy(
+    state: StackState,
+    slug: string,
+    entry: BooksEntry | null
+): BookSwitchPop | null {
+    const index = focusedIndex(state)
     const focused = state.routes[index]
     if (!state.key || !focused?.key) return null
     const plan = bookLandPlan({ index, routes: state.routes }, slug)
     if (plan.kind === 'replace') return null
-    return { ...plan, stack: { source: focused.key, target: state.key }, isShown }
+    return { ...plan, stack: { source: focused.key, target: state.key }, entry }
 }
+
+type FoundStack = { stack: StackState; entry: BooksEntry | null }
 
 // Books' outer stack anywhere in the root state: the first stack that holds a book route.
 // The Books tab stays mounted while another package is shown, so its stack stays there.
-function booksStack(state: StackState): StackState | null {
-    if (state.routes.some(route => route.name === '[bookSlug]')) return state
-    for (const route of state.routes) {
+// The entry is overwritten on the way up, so it is the highest hidden route.
+function booksStack(state: StackState): FoundStack | null {
+    if (state.routes.some(route => route.name === '[bookSlug]')) {
+        return { stack: state, entry: null }
+    }
+    for (const [index, route] of state.routes.entries()) {
         const found = route.state ? booksStack(route.state) : null
-        if (found) return found
+        if (!found) continue
+        if (index === focusedIndex(state) || !state.key) return found
+        return { ...found, entry: { name: route.name, target: state.key } }
     }
     return null
 }
@@ -301,18 +320,93 @@ function booksStack(state: StackState): StackState | null {
  * route is a book: pop back to a copy of the book below that route, else replace. Outside
  * Books (core Settings) the Books stack is not shown but stays mounted, and a push to a
  * book path goes into it. So when that stack holds a copy of the book below its focused
- * route, the plan pops back to it; else `outside` (also when the navigation is not ready).
+ * route, the plan pops back to it and names the route that brings Books to the front;
+ * else `outside` (also when the navigation is not ready).
  */
 export function bookSwitchPlan(root: StackState | undefined, slug: string): BookSwitchPlan {
     let state = root
     while (state) {
-        const index = state.index ?? state.routes.length - 1
-        const focused = state.routes[index]
+        const focused = state.routes[focusedIndex(state)]
         if (!focused) break
-        if (focused.name === '[bookSlug]')
-            return popToCopy(state, slug, true) ?? { kind: 'replace' }
+        if (focused.name === '[bookSlug]') {
+            return popToCopy(state, slug, null) ?? { kind: 'replace' }
+        }
         state = focused.state
     }
-    const held = root ? booksStack(root) : null
-    return (held && popToCopy(held, slug, false)) ?? { kind: 'outside' }
+    const found = root ? booksStack(root) : null
+    return (found && popToCopy(found.stack, slug, found.entry)) ?? { kind: 'outside' }
+}
+
+export type BookOpenStep =
+    | { kind: 'pop'; count: number; pinned: PinnedTo }
+    | { kind: 'dashboard'; pinned: PinnedTo }
+    | { kind: 'entry'; name: string; target: string }
+    | { kind: 'push-after-pop' }
+
+/**
+ * The moves, in order, that open a screen in the copy of a book that the plan goes back
+ * to. The pop and the dashboard are stack actions pinned to their routes, sent at once. For
+ * the dashboard the entry route then brings Books to the front when another package is
+ * shown, also pinned. Any other screen is a router push that waits for the pop
+ * (`push-after-pop`): the copy's own stack is not built while another book is entered, so
+ * no stack action can reach it, and the router (expo-router's state-bearing actions) is
+ * the only way to build it at a named screen. That push also brings Books to the front.
+ */
+export function bookOpenSteps(plan: BookSwitchPop, isDashboard: boolean): BookOpenStep[] {
+    const steps: BookOpenStep[] = [{ kind: 'pop', count: plan.count, pinned: plan.stack }]
+    if (plan.dashboard) steps.push({ kind: 'dashboard', pinned: plan.dashboard })
+    if (!isDashboard) steps.push({ kind: 'push-after-pop' })
+    else if (plan.entry) steps.push({ kind: 'entry', ...plan.entry })
+    return steps
+}
+
+// The book of the focused route of Books' outer stack, and whether that stack is on the
+// focused path.
+function topBook(root: StackState): { slug: string | null; isShown: boolean } | null {
+    let state: StackState | undefined = root
+    while (state) {
+        const focused: StackRoute | undefined = state.routes[focusedIndex(state)]
+        if (!focused) break
+        if (focused.name === '[bookSlug]')
+            return { slug: bookSlugOf(focused.params), isShown: true }
+        state = focused.state
+    }
+    const found = booksStack(root)
+    const top = found?.stack.routes[focusedIndex(found.stack)]
+    return top ? { slug: bookSlugOf(top.params), isShown: false } : null
+}
+
+/**
+ * The keys of the focused routes from the root down: the screen that is shown. Two states
+ * with the same path show the same screen.
+ */
+export function shownPath(root: StackState | undefined): string {
+    const keys: string[] = []
+    let state = root
+    while (state) {
+        const focused: StackRoute | undefined = state.routes[focusedIndex(state)]
+        if (!focused) break
+        keys.push(focused.key ?? focused.name)
+        state = focused.state
+    }
+    return keys.join('/')
+}
+
+/**
+ * Whether the push of `push-after-pop` may run, read at the first navigation state after
+ * the pop (`root`). The pop must have landed: the copy is the focused route of Books' outer
+ * stack. And nothing else moved the person: Books is still shown when it was shown, and
+ * when another package was shown, the same screen is still shown (`shownBefore`, the
+ * shownPath when the move started). The state is read, not the URL: until the copy's own
+ * stack is built, the URL holds no book. Else the push would pull the person away.
+ */
+export function pushAfterPopIsSafe(input: {
+    root: StackState | undefined
+    slug: string
+    isShown: boolean
+    shownBefore: string
+}): boolean {
+    const top = input.root ? topBook(input.root) : null
+    if (top?.slug !== input.slug || top.isShown !== input.isShown) return false
+    return input.isShown || shownPath(input.root) === input.shownBefore
 }
