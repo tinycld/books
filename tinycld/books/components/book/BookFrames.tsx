@@ -40,7 +40,43 @@ function BooksLoadErrorFrame() {
                 testID="books-books-retry"
                 size="sm"
                 variant="outline"
-                style={{ minHeight: 44 }}
+                className="min-h-11"
+                onPress={retry}
+            >
+                <ButtonText>Retry</ButtonText>
+            </Button>
+        </View>
+    )
+}
+
+// A reload of the readable books failed while a book is open. The book's screens stay
+// (lib/book-route-state.ts resolveBookRoute), so this line sits above them instead of
+// replacing them, and a form being typed is not lost.
+export function BooksReadErrorBanner({ isVisible }: { isVisible: boolean }) {
+    if (!isVisible) return null
+    return <BooksReadErrorLine />
+}
+
+function BooksReadErrorLine() {
+    const { retry } = useReadableBooks()
+    // An effect, because it reports to the logger (an external system) once per failure.
+    useEffect(() => {
+        log.error('books.books', 'the readable books did not reload')
+    }, [])
+    return (
+        <View
+            accessibilityRole="alert"
+            testID="books-books-reload-error"
+            className="flex-row items-center gap-3 border-b border-border bg-background px-4 py-2"
+        >
+            <Text className="flex-1 text-sm text-foreground">
+                The list of books could not be refreshed.
+            </Text>
+            <Button
+                testID="books-books-reload-retry"
+                size="sm"
+                variant="outline"
+                className="min-h-11"
                 onPress={retry}
             >
                 <ButtonText>Retry</ButtonText>
@@ -62,7 +98,7 @@ export function BookMissing({ isVisible }: { isVisible: boolean }) {
             <Button
                 testID="books-book-missing-open"
                 size="sm"
-                style={{ minHeight: 44 }}
+                className="min-h-11"
                 onPress={openBooks}
             >
                 <ButtonText>Open Books</ButtonText>

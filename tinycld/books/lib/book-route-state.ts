@@ -28,7 +28,7 @@ export type BookRouteState<B> =
     | { kind: 'error' }
     | { kind: 'legacy'; href: string }
     | { kind: 'missing' }
-    | { kind: 'ready'; book: B }
+    | { kind: 'ready'; book: B; readError?: true }
 
 // A failed books read is an error at once: its isReady never turns true, so waiting for it
 // would hold Books on a spinner.
@@ -40,8 +40,14 @@ export function landingState<B extends RouteBook>(read: BooksRead<B>): LandingSt
 
 // What screens/[bookSlug] shows for the URL's first segment. A route name in that place
 // (an old link with `invoices/…` right after the Books prefix) is a legacy link to the landing book.
+//
+// `heldBook` is the URL's book as the read last gave it. A ready read can later fail or
+// reload (TanStack DB lets a ready live query move to error, for example when a source
+// collection errors or a later subset load fails, and a Retry reloads the read). The book
+// is then kept, with `readError` on a failure, so the book's screens stay mounted and a form
+// being typed is not lost. The error frame shows only when no book has resolved.
 export function resolveBookRoute<B extends RouteBook>(
-    input: BooksRead<B> & { slug: string; href: string }
+    input: BooksRead<B> & { slug: string; href: string; heldBook?: RouteBook }
 ): BookRouteState<RouteBook> {
     if (RESERVED_BOOK_SLUGS.has(input.slug)) {
         const landing = landingState(input)
@@ -49,12 +55,22 @@ export function resolveBookRoute<B extends RouteBook>(
         const target = landing.slug ? legacyRedirect(input.href, landing.slug) : null
         return target ? { kind: 'legacy', href: target } : { kind: 'missing' }
     }
-    if (input.isError) return { kind: 'error' }
-    if (!input.isReady) return { kind: 'loading' }
-    const found = input.books.find(book => book.slug === input.slug)
-    if (!found) return { kind: 'missing' }
-    const { id, slug, name, archived, default_level } = found
-    return { kind: 'ready', book: { id, slug, name, archived, default_level } }
+    if (input.isError || !input.isReady) {
+        const held = input.heldBook?.slug === input.slug ? input.heldBook : undefined
+        if (held && input.isError) return { kind: 'ready', book: held, readError: true }
+        if (held) return { kind: 'ready', book: held }
+        return input.isError ? { kind: 'error' } : { kind: 'loading' }
+    }
+    const found = findRouteBook(input.books, input.slug)
+    return found ? { kind: 'ready', book: found } : { kind: 'missing' }
+}
+
+// The URL's book in the read, in the shape the book layout keeps.
+export function findRouteBook(books: readonly RouteBook[], slug: string): RouteBook | undefined {
+    const found = books.find(book => book.slug === slug)
+    if (!found) return undefined
+    const { id, name, archived, default_level } = found
+    return { id, slug, name, archived, default_level }
 }
 
 // The book on screen stays while its delete is sent and the move to another book runs:

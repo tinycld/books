@@ -63,6 +63,36 @@ describe('resolveBookRoute', () => {
             kind: 'error',
         })
     })
+    it('keeps the resolved book when a later read fails, and marks the failure', () => {
+        const failed = { ...read, books: [], isReady: false, isError: true, slug: 'side', href }
+        expect(resolveBookRoute({ ...failed, heldBook: SIDE })).toEqual({
+            kind: 'ready',
+            book: SIDE,
+            readError: true,
+        })
+    })
+    it('keeps the resolved book while the read reloads', () => {
+        const reloading = { ...read, books: [], isReady: false, slug: 'side', href }
+        expect(resolveBookRoute({ ...reloading, heldBook: SIDE })).toEqual({
+            kind: 'ready',
+            book: SIDE,
+        })
+    })
+    it('holds no other book than the URL book', () => {
+        const failed = { ...read, isReady: false, isError: true, slug: 'side', href }
+        expect(resolveBookRoute({ ...failed, heldBook: MAIN })).toEqual({ kind: 'error' })
+        const reloading = { ...read, isReady: false, slug: 'side', href }
+        expect(resolveBookRoute({ ...reloading, heldBook: MAIN })).toEqual({ kind: 'loading' })
+    })
+    it('follows a settled read over the held book', () => {
+        expect(resolveBookRoute({ ...read, slug: 'side', href, heldBook: SIDE })).toEqual({
+            kind: 'ready',
+            book: SIDE,
+        })
+        expect(
+            resolveBookRoute({ ...read, books: [MAIN], slug: 'side', href, heldBook: SIDE })
+        ).toEqual({ kind: 'missing' })
+    })
     it('sends a reserved first segment to the landing book', () => {
         const legacy = { ...read, slug: 'invoices', href: '/a/books/invoices/abc?tab=1' }
         expect(resolveBookRoute(legacy)).toEqual({

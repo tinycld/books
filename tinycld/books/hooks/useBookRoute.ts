@@ -5,6 +5,7 @@ import { useIsFocused } from 'expo-router'
 import { useEffect } from 'react'
 import {
     type BookRouteState,
+    findRouteBook,
     holdLeavingBook,
     landingState,
     resolveBookRoute,
@@ -27,7 +28,7 @@ function useBooksRead() {
 }
 
 // The book a slug-less link opens: the one the user last opened on this device, else the
-// oldest readable book. It waits for both the books and the stored last book, so the
+// oldest readable book that is not archived (lib/book-routes.ts defaultBook). It waits for both the books and the stored last book, so the
 // landing does not open the oldest book and then switch.
 export function useLandingSlug() {
     return landingState(useBooksRead())
@@ -38,8 +39,9 @@ export function useBookRoute(slug: string): BookRoute {
     const read = useBooksRead()
     const href = useUrl().href
     const leavingSlug = useBookStore(s => s.leavingSlug)
-    const route = resolveBookRoute({ ...read, slug, href })
-    const lastBook = useLastDefined(route.kind === 'ready' ? route.book : undefined)
+    const isSettled = read.isReady && !read.isError
+    const lastBook = useLastDefined(isSettled ? findRouteBook(read.books, slug) : undefined)
+    const route = resolveBookRoute({ ...read, slug, href, heldBook: lastBook })
     return holdLeavingBook(route, { slug, lastBook, leavingSlug })
 }
 
