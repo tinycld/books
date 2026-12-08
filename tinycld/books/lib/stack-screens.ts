@@ -21,7 +21,7 @@ type StackRoute = {
     state?: StackState
 }
 
-type StackState = { routes: readonly StackRoute[] }
+type StackState = { key?: string; index?: number; routes: readonly StackRoute[] }
 
 type ScreenRef = { name: string; id: string }
 
@@ -215,4 +215,81 @@ export function rootRoutesAbove(state: StackState, key: string, count: number): 
     const ownFlat = flat.findIndex(screen => screen.key === key)
     if (ownFlat < count) return count
     return owners[ownFlat] - owners[ownFlat - count]
+}
+
+function bookSlugOf(params: object | undefined): string | null {
+    if (params === undefined || !('bookSlug' in params)) return null
+    return typeof params.bookSlug === 'string' ? params.bookSlug : null
+}
+
+/**
+ * For the Books landing (screens/index.tsx) at `index` of Books' outer stack: the number of
+ * routes to pop to show the nearest `[bookSlug]` route below it with the book `slug`, or 0
+ * when none is there and the landing replaces itself. A second `/a/books` while the first
+ * is still landing pushes the landing over that book; popping back keeps one copy of it.
+ */
+export function bookRoutePopCount(
+    routes: readonly StackRoute[],
+    index: number,
+    slug: string
+): number {
+    for (let below = index - 1; below >= 0; below--) {
+        const route = routes[below]
+        if (route.name === '[bookSlug]' && bookSlugOf(route.params) === slug) return index - below
+    }
+    return 0
+}
+
+// A stack action pinned to its route: `source` is the route it acts from, `target` the
+// stack that holds it.
+export type PinnedTo = { source: string; target: string }
+
+export type BookLandPlan =
+    | { kind: 'replace' }
+    | { kind: 'pop'; count: number; dashboard: PinnedTo | null }
+
+export type BookPopPlan = Extract<BookLandPlan, { kind: 'pop' }>
+
+/**
+ * How Books' outer stack, focused at `index`, shows the book `slug`: replace the focused
+ * route, or pop back to the nearest copy of that book below it, so the stack never holds
+ * two. After a pop the book shows its dashboard, by a move pinned to the screen its own
+ * stack shows; none when that stack is not built (the book's layout drops its stack while
+ * another book is entered, and builds it again at the dashboard).
+ */
+export function bookLandPlan(
+    state: { index: number; routes: readonly StackRoute[] },
+    slug: string
+): BookLandPlan {
+    const count = bookRoutePopCount(state.routes, state.index, slug)
+    if (count === 0) return { kind: 'replace' }
+    const book = state.routes[state.index - count]?.state
+    const shown = book?.routes[book.index ?? 0]
+    const dashboard = book?.key && shown?.key ? { source: shown.key, target: book.key } : null
+    return { kind: 'pop', count, dashboard }
+}
+
+/**
+ * The book switcher's move. It sits outside the Books routes, so it reads the root state:
+ * Books' outer stack is the one on the focused path whose focused route is a book, and the
+ * pop is pinned to that book route.
+ */
+export function bookSwitchPlan(
+    root: StackState | undefined,
+    slug: string
+): { kind: 'replace' } | (BookPopPlan & { stack: PinnedTo }) {
+    let state = root
+    while (state) {
+        const index = state.index ?? state.routes.length - 1
+        const focused = state.routes[index]
+        if (!focused) break
+        if (focused.name === '[bookSlug]') {
+            if (!state.key || !focused.key) break
+            const plan = bookLandPlan({ index, routes: state.routes }, slug)
+            if (plan.kind === 'replace') return plan
+            return { ...plan, stack: { source: focused.key, target: state.key } }
+        }
+        state = focused.state
+    }
+    return { kind: 'replace' }
 }

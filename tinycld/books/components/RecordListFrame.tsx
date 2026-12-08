@@ -1,12 +1,12 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../hooks/useBookHref'
 import { useDetailSurface } from '../hooks/useDetailSurface'
 import type { RecordListState } from '../hooks/useRecordList'
 import {
@@ -221,7 +221,7 @@ function LoadingBody({ isVisible, testID }: { isVisible: boolean; testID: string
 // caller's table (wide screens) or cards (phones), drawn only once the records are ready.
 export function RecordListFrame<Row>(props: RecordListFrameProps<Row>) {
     const { listPrefix, recordPrefix, copy, list, canWrite, openId } = props
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const selectedId = useDetailSurface() === 'panel' ? openId : ''
     const isWide = useBreakpoint() !== 'mobile'
     const { viewState } = list
@@ -236,7 +236,7 @@ export function RecordListFrame<Row>(props: RecordListFrameProps<Row>) {
     const cards = isReady && !isWide ? props.renderCards() : null
     const showInactive = () => list.setShowInactive(true)
     // Pops back to the Lists hub this list was opened from; `navigate` would stack a second hub.
-    const backToLists = () => router.dismissTo(orgHref('books/lists'))
+    const backToLists = () => router.dismissTo(bookHref('lists'))
 
     return (
         <View

@@ -22,6 +22,7 @@ import {
     storedAccounts,
 } from './accounts-form-harness'
 import { byTestId, classOf } from './accounts-test-rows'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -48,7 +49,8 @@ function renderPanel(target: PanelTarget | null, placement: Placement = wide) {
                     <AccountPanel {...placement} onViewRegister={() => {}} />
                 </PortalHost>
             </OverlayProvider>
-        </QueryClientProvider>
+        </QueryClientProvider>,
+        { wrapper: InTestBook }
     )
 }
 

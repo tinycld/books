@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import {
     afterNextFrames,
     createProduct,
@@ -60,7 +61,7 @@ function taxableSwitch(page: Page) {
     return page.getByTestId('form-input-taxable').getByRole('switch', { name: 'Taxable' })
 }
 
-const NEW_URL = /\/books\/products\/new(\?|$)/
+const NEW_URL = bookUrl('products/new(\\?|$)')
 const ACCOUNTS = '**/api/collections/books_accounts/records*'
 const ACCESS = '**/api/collections/books_access/records*'
 
@@ -79,11 +80,11 @@ test.describe('products-services: product form', () => {
         // A row replaces the chooser with the form in place: Back returns to the list.
         await page.getByTestId('product-type-service').click()
         await expect(title).toHaveText('New service')
-        expect(new URL(page.url()).pathname).toMatch(/\/books\/products\/new$/)
+        expect(new URL(page.url()).pathname).toMatch(bookUrl('products/new$'))
         expect(new URL(page.url()).searchParams.get('type')).toBe('service')
         await page.goBack()
         await expect(page.getByTestId('products-list')).toBeVisible()
-        await expect(page).toHaveURL(/\/books\/products$/)
+        await expect(page).toHaveURL(bookUrl('products$'))
         await expect(page.getByTestId('product-type-chooser')).toBeHidden()
 
         await openNewProduct(page, 'service')

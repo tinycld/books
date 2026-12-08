@@ -12,6 +12,7 @@ import {
 } from '../../tinycld/books/lib/inventory-adjust-fixture'
 import { PHONE } from './account-register-helpers'
 import { openBooks } from './bank-deposit-helpers'
+import { bookUrl } from './book-path'
 import {
     ADJUSTMENT_URL,
     ADJUSTMENTS_URL,
@@ -159,7 +160,7 @@ test.describe('inventory-adjust: list and read view', () => {
 
         // View journal entry opens the adjustment's entry, which moves Inventory asset.
         await readView(page).getByRole('link', { name: 'View journal entry' }).click()
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         await expect(shown(page, 'entry-read-only')).toBeVisible()
         await expect
             .poll(async () => (await entryAccounts(page)).some(a => /Inventory asset$/.test(a)))

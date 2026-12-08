@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Link } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 import type { MatchOption } from '../../../hooks/useBankMatch'
+import { useBookHref } from '../../../hooks/useBookHref'
 import { formatMoney } from '../../../lib/money'
 import { SelectBox } from '../../SelectBox'
 
@@ -41,8 +41,8 @@ function OptionBox({ option, isChosen, isDisabled, canChoose, onToggle }: MatchO
 // The type and number, opening the Books transaction (entryHref) as a real link, so the
 // web gets an href.
 function OptionLink({ option }: { option: OptionRowEntry }) {
-    const orgHref = useOrgHref()
-    const href = orgHref(option.href)
+    const bookHref = useBookHref()
+    const href = bookHref(option.href)
     return (
         <Link href={href} asChild>
             <Pressable

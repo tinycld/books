@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { extractValidationErrors, handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
@@ -12,6 +12,7 @@ import { materialize } from 'pbtsdb'
 import { newRecordId } from 'pbtsdb/core'
 import { useMemo } from 'react'
 import { filteredAccountOptions } from '../lib/account-options'
+import { bookKey, inBook } from '../lib/book-query'
 import { writeOffOffered } from '../lib/document-actions'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { formatMoney } from '../lib/money'
@@ -26,7 +27,7 @@ import {
     writeOffSchema,
 } from '../lib/write-off-schema'
 import { useWriteOffStore } from '../stores/write-off-store'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 import { useMyCloseOverride } from './useMyCloseOverride'
 
@@ -81,6 +82,7 @@ function recoveryOf(
  * dialog then mounts the form part (useWriteOffForm), which starts from it.
  */
 export function useWriteOff(owner: string) {
+    const bookId = useBookId()
     const openFor = useWriteOffStore(state => state.openFor)
     const isHeld = useWriteOffStore(state => state.isHeld)
     const invoiceId = openFor?.owner === owner ? openFor.invoiceId : ''
@@ -96,7 +98,9 @@ export function useWriteOff(owner: string) {
             if (!isOpen) return undefined
             return q
                 .from({ invoice: invoicesCollection })
-                .where(({ invoice }) => eq(invoice.id, invoiceId))
+                .where(({ invoice }) =>
+                    and(eq(invoice.id, invoiceId), inBook(invoice.book, bookId))
+                )
                 .select(({ invoice }) => ({
                     id: invoice.id,
                     number: invoice.number,
@@ -108,41 +112,46 @@ export function useWriteOff(owner: string) {
                     customer: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, invoice.customer))
+                            .where(({ c }) =>
+                                and(eq(c.id, invoice.customer), inBook(c.book, bookId))
+                            )
                             .select(({ c }) => ({ display_name: c.display_name }))
                             .findOne()
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.writeOff.invoice', invoiceId],
+        queryKey: bookKey(bookId, 'books.writeOff.invoice', invoiceId),
     })
     const accountsQuery = useLiveQuery({
         query: q => {
             if (!isOpen) return undefined
-            return q.from({ account: accountsCollection }).select(({ account }) => ({
-                id: account.id,
-                name: account.name,
-                number: account.number,
-                type: account.type,
-                parent: account.parent,
-                inactive: account.inactive,
-                detail_type: account.detail_type,
-            }))
+            return q
+                .from({ account: accountsCollection })
+                .where(({ account }) => inBook(account.book, bookId))
+                .select(({ account }) => ({
+                    id: account.id,
+                    name: account.name,
+                    number: account.number,
+                    type: account.type,
+                    parent: account.parent,
+                    inactive: account.inactive,
+                    detail_type: account.detail_type,
+                }))
         },
-        queryKey: ['books.writeOff.accounts', isOpen],
+        queryKey: bookKey(bookId, 'books.writeOff.accounts', isOpen),
     })
     const newestQuery = useLiveQuery({
         query: q => {
             if (!isOpen) return undefined
             return q
                 .from({ w: writeOffsCollection })
-                .where(({ w }) => eq(w.status, 'posted'))
+                .where(({ w }) => and(eq(w.status, 'posted'), inBook(w.book, bookId)))
                 .orderBy(({ w }) => w.created, 'desc')
                 .select(({ w }) => ({ account: w.account }))
                 .findOne()
         },
-        queryKey: ['books.writeOff.newest', isOpen],
+        queryKey: bookKey(bookId, 'books.writeOff.newest', isOpen),
     })
 
     const invoice = isOpen && invoiceQuery.isReady ? invoiceQuery.data : undefined

@@ -8,6 +8,7 @@ import {
     pickLineAccount,
     postBill,
 } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import {
     EXPENSE_URL,
@@ -269,7 +270,7 @@ test.describe('vendor-pages: vendor transactions', () => {
             // A draft bill, from the page's menu.
             await openFromRow(page, docs.vendorName)
             await chooseNew(page, 'vendor-new-bill')
-            await expect(page).toHaveURL(new RegExp(`/books/bills/new\\?vendor=${id}$`))
+            await expect(page).toHaveURL(bookUrl(`bills/new\\?vendor=${id}$`))
             await fillBill(page, { amount: '75.00', due: today })
             await page.getByTestId('bill-save-draft').click()
             await expect(page).toHaveURL(BILL_URL)
@@ -283,7 +284,7 @@ test.describe('vendor-pages: vendor transactions', () => {
 
             // A bill payment of $50.00 on the later bill: Pay bills returns to the page.
             await chooseNew(page, 'vendor-new-pay-bills')
-            await expect(page).toHaveURL(new RegExp(`/books/pay-bills\\?vendor=${id}$`))
+            await expect(page).toHaveURL(bookUrl(`pay-bills\\?vendor=${id}$`))
             await expect(page.getByTestId('pay-bills-title')).toHaveText('Pay bills')
             await payBillsRowAmount(page, docs.later).fill('50.00')
             await pickSelect(page, 'pay-bills-paid-from', CHECKING)
@@ -294,7 +295,7 @@ test.describe('vendor-pages: vendor transactions', () => {
 
             // A posted vendor credit of $80.00, from the page's menu.
             await chooseNew(page, 'vendor-new-vendor-credit')
-            await expect(page).toHaveURL(new RegExp(`/books/vendor-credits/new\\?vendor=${id}$`))
+            await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?vendor=${id}$`))
             const creditLine = await pickCreditLineAccount(page, 0, REFUND_CREDIT_ACCOUNT)
             await page
                 .getByTestId(creditCellTestId('account_lines', creditLine, 'amount'))
@@ -311,7 +312,7 @@ test.describe('vendor-pages: vendor transactions', () => {
             // which the expense above left lower in the one Books stack, so its nav press
             // would push a second entries list.
             await chooseNew(page, 'vendor-new-vendor-refund')
-            await expect(page).toHaveURL(new RegExp(`/books/vendor-refunds/new\\?vendor=${id}$`))
+            await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?vendor=${id}$`))
             await page.getByTestId('vendor-refund-amount').fill('30.00')
             await expect(refundCell(page, docs.credit)).toHaveValue('30.00')
             await page
@@ -493,7 +494,7 @@ test.describe('vendor-pages: vendor transactions', () => {
         const number = await postBill(page)
         const originalId = await billIdFromUrl(page)
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/bills/new\\?replaces=${originalId}$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?replaces=${originalId}$`))
         await expect(page.getByTestId('bill-title')).toHaveText(`Edit ${number}`)
         const line = await billLineRowId(page, 'account_lines', 0)
         await page.getByTestId(billCellTestId('account_lines', line, 'amount')).fill('95.00')

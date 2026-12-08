@@ -28,6 +28,7 @@ import {
     type AuditLogRow,
     recordTypeLabel,
 } from './audit-log'
+import { slugLessPath } from './book-routes'
 import { FIXTURE_BOOK_ID } from './fixture-book'
 
 export const AUDIT_LOG_SHIPPED_KEY = 'books.audit_log'
@@ -664,7 +665,7 @@ function detailRow(row: AuditLogRow): ResultRow {
         label: row.created,
         labelType: 'datetime',
         labelValue: row.created,
-        open: `books/history/${row.history_type}/${row.history_id}`,
+        open: slugLessPath(`history/${row.history_type}/${row.history_id}`),
         cells: {
             created: row.created,
             user: row.actor_name,

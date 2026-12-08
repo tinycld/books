@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { DESKTOP, PHONE } from './account-register-helpers'
 import { PURCHASES_CARD_TITLE, setPurchaseLines } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { batchAnswered } from './document-batch-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
@@ -302,7 +303,7 @@ test.describe('vendor-credit-form: keyboard', () => {
 
         // J: the entry debits Accounts payable for the Total.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         await expect(page.getByTestId('entry-read-only')).toBeVisible()
         await expect
             .poll(async () => {
@@ -490,7 +491,7 @@ test.describe('vendor-credit-form: refusals and read actions', () => {
         await searchToVendorCredit(second, memo, `Vendor credit ${posted.number} · ${SUMMIT}`)
         // Search opens the credit by id; the route swaps in its number only once it has
         // read the credit, which this page cannot.
-        await expect(second).toHaveURL(new RegExp(`/books/vendor-credits/${firstId}$`))
+        await expect(second).toHaveURL(bookUrl(`vendor-credits/${firstId}$`))
         // The rail's Books link first lands this page on the credit's number route, which
         // shows its own load error; the searched screen is pushed over it and the landing
         // one stays mounted and hidden: read the shown screen.
@@ -516,7 +517,7 @@ test.describe('vendor-credit-form: refusals and read actions', () => {
 
         // C: a copy with the vendor, the lines and the memo; today's date, no credit no.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/books/vendor-credits/new\\?copy=${firstId}$`))
+        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?copy=${firstId}$`))
         const vendor = page.getByTestId('form-input-vendor')
         await expect(vendor).toBeFocused()
         await expect(vendor).toContainText(SUMMIT)
@@ -537,7 +538,7 @@ test.describe('vendor-credit-form: refusals and read actions', () => {
 
         // E: a correction that keeps the number; Post shows the new total.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/vendor-credits/new\\?replaces=${firstId}$`))
+        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?replaces=${firstId}$`))
         await expect(shown(page, 'vendor-credit-title')).toHaveText(`Edit ${posted.number}`)
         await expect(refInput).toHaveValue(ref)
         const editLine = await creditLineRowId(page, 'account_lines', 0)

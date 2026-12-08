@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBooksUIStore } from '../tinycld/books/stores/books-ui-store'
 import { idsWith, renderSidebar, seedSidebar } from './sidebar-harness'
 
+// The sidebar draws only once the URL names a book: the fixture book's root.
+const BOOK_ROOT = '/a/books/fixture-books'
 const url = vi.hoisted(() => ({ pathname: '/' }))
 
 vi.mock('@tinycld/core/lib/use-url', () => ({
@@ -28,7 +30,7 @@ describe('BooksSidebar rendering', () => {
         seedSidebar()
         useBooksUIStore.setState({ isNewFirst: false })
         useWindowSizeStore.getState().setSize(1280, 800)
-        url.pathname = '/'
+        url.pathname = BOOK_ROOT
     })
 
     describe('the order of Shortcuts and New', () => {

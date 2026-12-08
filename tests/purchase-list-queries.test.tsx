@@ -16,6 +16,7 @@ import {
     type DocumentListTab,
     type ListSort,
 } from '../tinycld/books/lib/document-list'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { purchaseTabOf } from '../tinycld/books/lib/purchase-lists'
 import { todayIso } from '../tinycld/books/lib/register-range'
 import { salesTabOf } from '../tinycld/books/lib/sales-lists'
@@ -28,6 +29,7 @@ import {
     vendorRefundRow,
 } from '../tinycld/books/lib/vendor-transactions'
 import { accountsStore, heldOnDemandStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 // The purchase list reads (the Purchase lists design spec §4 "Data"), on the
@@ -49,12 +51,17 @@ const FUTURE = '2099-12-31'
 const VENDOR_A = 'vendlistaaaaa01'
 const VENDOR_B = 'vendlistbbbbb01'
 const VENDORS = [
-    { id: VENDOR_A, display_name: 'Acme Paper Supply', inactive: false },
-    { id: VENDOR_B, display_name: 'Bolt Hardware', inactive: false },
+    { id: VENDOR_A, book: FIXTURE_BOOK_ID, display_name: 'Acme Paper Supply', inactive: false },
+    { id: VENDOR_B, book: FIXTURE_BOOK_ID, display_name: 'Bolt Hardware', inactive: false },
 ]
 
 const ACCOUNT = ACCOUNTS[0]
-const PRODUCT = { id: 'prodlist0000001', name: 'Copy paper case', active: true }
+const PRODUCT = {
+    id: 'prodlist0000001',
+    book: FIXTURE_BOOK_ID,
+    name: 'Copy paper case',
+    active: true,
+}
 
 let next = 0
 // A strictly later `created` for each row made, so creation order is the call order.
@@ -76,6 +83,7 @@ function head(over: Doc) {
     const status = over.status ?? ('posted' as const)
     const number = over.number ?? (status === 'draft' ? '' : String(++next))
     return {
+        book: FIXTURE_BOOK_ID,
         vendor: '',
         status,
         number,
@@ -148,6 +156,7 @@ function purchaseOrder(over: {
     const number = String(++next)
     const total = over.total ?? 8_000
     return {
+        book: FIXTURE_BOOK_ID,
         vendor: '',
         status: 'open' as const,
         number,
@@ -166,6 +175,7 @@ function purchaseOrder(over: {
 function orderLine(order: string, position: number, of: { received?: number; billed?: number }) {
     return {
         id: `ol${position}${order.slice(3)}`,
+        book: FIXTURE_BOOK_ID,
         purchase_order: order,
         kind: 'account',
         account: ACCOUNT.id,
@@ -192,6 +202,7 @@ function line(
 ) {
     return {
         id: `ln${position}${parent.slice(3)}`,
+        book: FIXTURE_BOOK_ID,
         [parentField]: parent,
         kind: of.product ? 'item' : 'account',
         account: of.account ?? '',
@@ -291,7 +302,7 @@ function renderList(props: ListProps) {
                 filters: { ...DEFAULT_LIST_FILTERS, ...filters },
                 sort: sort ?? DEFAULT_LIST_SORT,
             }),
-        { initialProps: props }
+        { wrapper: InTestBook, initialProps: props }
     )
 }
 
@@ -702,6 +713,7 @@ describe('useDocumentList: purchase sort', () => {
 describe('useDocumentList: the areas read only their own collections', () => {
     const invoice = (id: string) => ({
         id,
+        book: FIXTURE_BOOK_ID,
         customer: '',
         status: 'posted',
         number: '1001',
@@ -811,7 +823,9 @@ describe('useDocumentList: the areas read only their own collections', () => {
 
     it('useVendorTransactions sends no request to a line collection', async () => {
         const { purchases } = seedList(LINE_DATA())
-        const hook = renderHook(() => useVendorTransactions(VENDOR_A, 'all'))
+        const hook = renderHook(() => useVendorTransactions(VENDOR_A, 'all'), {
+            wrapper: InTestBook,
+        })
         await waitFor(() => expect(hook.result.current.rows).toHaveLength(3))
         expect(hook.result.current.isLoading).toBe(false)
         expect(lineLoads(purchases)).toEqual(noLineLoads)
@@ -831,7 +845,7 @@ describe('useDocumentList: the areas read only their own collections', () => {
                 shown.push(idsOf(list.rows))
                 return list
             },
-            { initialProps: { tab: salesTabOf('all') } }
+            { wrapper: InTestBook, initialProps: { tab: salesTabOf('all') } }
         )
         await waitFor(() => expect(idsOf(watch.result.current.rows)).toEqual(['plareainvoice01']))
         shown.length = 0
@@ -866,7 +880,7 @@ describe('useDocumentList and usePurchaseCategories: recovery', () => {
         seedList({ accountsFailsOnce: true })
         expectLiveQueryError(accountsStore().id)
         const rows = [categoryRow({ kind: 'account', id: ACCOUNT.id })]
-        const hook = renderHook(() => usePurchaseCategories(rows))
+        const hook = renderHook(() => usePurchaseCategories(rows), { wrapper: InTestBook })
         await waitFor(() => expect(hook.result.current.recovery.queries.length).toBeGreaterThan(0))
         await act(() => recoverLiveQueries(hook.result.current.recovery))
         await waitFor(() => expect(hook.result.current.accounts.get(ACCOUNT.id)).toBe(ACCOUNT.name))
@@ -875,7 +889,7 @@ describe('useDocumentList and usePurchaseCategories: recovery', () => {
     it('reads the product names of the rows on screen', async () => {
         seedList()
         const rows = [categoryRow({ kind: 'product', id: PRODUCT.id })]
-        const hook = renderHook(() => usePurchaseCategories(rows))
+        const hook = renderHook(() => usePurchaseCategories(rows), { wrapper: InTestBook })
         await waitFor(() => expect(hook.result.current.products.get(PRODUCT.id)).toBe(PRODUCT.name))
     })
 })
@@ -911,6 +925,7 @@ describe('useCustomerTransactions with an empty customer id', () => {
     it('lists nothing and sends no request to a sales collection', async () => {
         const invoice = {
             id: 'plcustinvoice01',
+            book: FIXTURE_BOOK_ID,
             customer: 'custlistaaaaa01',
             status: 'posted',
             number: '1001',
@@ -926,7 +941,7 @@ describe('useCustomerTransactions with an empty customer id', () => {
             created: stamp(),
         }
         const { sales } = seedList({ invoices: [invoice] })
-        const hook = renderHook(() => useCustomerTransactions('', 'all'))
+        const hook = renderHook(() => useCustomerTransactions('', 'all'), { wrapper: InTestBook })
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 50))
         })
@@ -978,7 +993,7 @@ describe('useVendorTransactions through useDocumentList', () => {
                 shown?.push(idsOf(list.rows))
                 return list
             },
-            { initialProps: props }
+            { wrapper: InTestBook, initialProps: props }
         )
     }
 

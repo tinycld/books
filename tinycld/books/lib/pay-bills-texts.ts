@@ -126,5 +126,5 @@ export type AfterPayTarget = { kind: 'back' } | { kind: 'replace'; href: string 
 // read view.
 export function afterPayTarget(canGoBack: boolean, firstId: string): AfterPayTarget {
     if (canGoBack) return { kind: 'back' }
-    return { kind: 'replace', href: `books/bill-payments/${firstId}` }
+    return { kind: 'replace', href: `bill-payments/${firstId}` }
 }

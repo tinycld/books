@@ -1,8 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -17,6 +19,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * its query and its sources to the one merged recovery.
  */
 export function useDepositRecord(id: string) {
+    const bookId = useBookId()
     const [
         depositsCollection,
         itemsCollection,
@@ -41,7 +44,7 @@ export function useDepositRecord(id: string) {
             if (!id) return undefined
             return q
                 .from({ deposit: depositsCollection })
-                .where(({ deposit }) => eq(deposit.id, id))
+                .where(({ deposit }) => and(eq(deposit.id, id), inBook(deposit.book, bookId)))
                 .select(({ deposit }) => ({
                     id: deposit.id,
                     status: deposit.status,
@@ -59,7 +62,9 @@ export function useDepositRecord(id: string) {
                     depositTo: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, deposit.deposit_to))
+                            .where(({ a }) =>
+                                and(eq(a.id, deposit.deposit_to), inBook(a.book, bookId))
+                            )
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
@@ -80,21 +85,23 @@ export function useDepositRecord(id: string) {
                     replacement: materialize(
                         q
                             .from({ r: depositsCollection })
-                            .where(({ r }) => eq(r.id, deposit.replaced_by))
+                            .where(({ r }) =>
+                                and(eq(r.id, deposit.replaced_by), inBook(r.book, bookId))
+                            )
                             .select(({ r }) => ({ id: r.id, number: r.number }))
                             .findOne()
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.deposit.record', id],
+        queryKey: bookKey(bookId, 'books.deposit.record', id),
     })
     const itemsQuery = useLiveQuery({
         query: q => {
             if (!id) return undefined
             return q
                 .from({ item: itemsCollection })
-                .where(({ item }) => eq(item.deposit, id))
+                .where(({ item }) => and(eq(item.deposit, id), inBook(item.book, bookId)))
                 .orderBy(({ item }) => item.position)
                 .select(({ item }) => ({
                     id: item.id,
@@ -114,21 +121,21 @@ export function useDepositRecord(id: string) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, item.customer))
+                            .where(({ c }) => and(eq(c.id, item.customer), inBook(c.book, bookId)))
                             .select(({ c }) => ({ display_name: c.display_name }))
                             .findOne()
                     ),
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, item.vendor))
+                            .where(({ v }) => and(eq(v.id, item.vendor), inBook(v.book, bookId)))
                             .select(({ v }) => ({ display_name: v.display_name }))
                             .findOne()
                     ),
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, item.account))
+                            .where(({ a }) => and(eq(a.id, item.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
@@ -137,20 +144,20 @@ export function useDepositRecord(id: string) {
                     lineMemo: materialize(
                         q
                             .from({ jl: journalLinesCollection })
-                            .where(({ jl }) => eq(jl.id, item.line))
+                            .where(({ jl }) => and(eq(jl.id, item.line), inBook(jl.book, bookId)))
                             .select(({ jl }) => jl.memo)
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.deposit.items', id],
+        queryKey: bookKey(bookId, 'books.deposit.items', id),
     })
     const linesQuery = useLiveQuery({
         query: q => {
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.deposit, id))
+                .where(({ line }) => and(eq(line.deposit, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     id: line.id,
@@ -163,27 +170,27 @@ export function useDepositRecord(id: string) {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, line.account))
+                            .where(({ a }) => and(eq(a.id, line.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, line.customer))
+                            .where(({ c }) => and(eq(c.id, line.customer), inBook(c.book, bookId)))
                             .select(({ c }) => ({ display_name: c.display_name }))
                             .findOne()
                     ),
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, line.vendor))
+                            .where(({ v }) => and(eq(v.id, line.vendor), inBook(v.book, bookId)))
                             .select(({ v }) => ({ display_name: v.display_name }))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.deposit.lines', id],
+        queryKey: bookKey(bookId, 'books.deposit.lines', id),
     })
     const deposit = id ? (depositQuery.data ?? null) : null
     const items = itemsQuery.data ?? []

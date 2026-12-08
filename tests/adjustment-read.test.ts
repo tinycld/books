@@ -138,7 +138,7 @@ describe('booksMadeNotice', () => {
     it('names the document of a re-cost and links the document', () => {
         expect(booksMadeNotice(RECOST, { itemName: '', documentNumber: '318' })).toEqual({
             text: INVENTORY_TEXTS.recostNotice,
-            target: 'books/bills/billstockmov318',
+            target: 'bills/billstockmov318',
         })
     })
 
@@ -257,9 +257,9 @@ describe('stock-move-link', () => {
     })
 
     it('opens a source document on its route, and an unknown collection nowhere', () => {
-        expect(stockSourcePath('books_bills', 'b1')).toBe('books/bills/b1')
+        expect(stockSourcePath('books_bills', 'b1')).toBe('bills/b1')
         expect(stockSourcePath('books_inventory_adjustments', 'ia1')).toBe(
-            'books/inventory-adjustments/ia1'
+            'inventory-adjustments/ia1'
         )
         expect(stockSourcePath('books_unknown_things', 'x1')).toBeNull()
     })

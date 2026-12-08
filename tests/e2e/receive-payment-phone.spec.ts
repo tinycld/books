@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP, PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import {
     customerWithInvoices,
@@ -124,7 +125,7 @@ test.describe('receive-payment: phone and find', () => {
         await page.getByTestId('payment-cancel').click()
         await expect(page.getByTestId('discard-dialog')).toBeVisible()
         await page.getByTestId('discard-confirm').click()
-        await expect(page).not.toHaveURL(/\/books\/payments\//)
+        await expect(page).not.toHaveURL(bookUrl('payments/'))
         await openNewPayment(page)
         await expect(page.getByTestId('payment-choose-customer')).toBeVisible()
 
@@ -156,7 +157,7 @@ test.describe('receive-payment: phone and find', () => {
         await page.getByTestId('payment-cancel').click()
         await expect(page.getByTestId('discard-dialog')).toBeVisible()
         await page.getByTestId('discard-confirm').click()
-        await expect(page).not.toHaveURL(/\/books\/payments\//)
+        await expect(page).not.toHaveURL(bookUrl('payments/'))
         await openNewPayment(page)
         await expect(page.getByTestId('payment-choose-customer')).toBeVisible()
         await page.getByTestId('payment-amount').fill('100.00')

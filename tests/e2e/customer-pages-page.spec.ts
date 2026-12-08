@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     createCustomer,
     customerEntry,
@@ -43,7 +44,7 @@ import { codeRouteKeys, recordIdFromUrl } from './record-key-helpers'
 // `mailto:` and `tel:` targets of Email and Call are not followed (Linking leaves the
 // page); this spec checks that each control shows only when the customer has the value.
 
-const LIST_URL = /\/books\/customers$/
+const LIST_URL = bookUrl('customers$')
 const RECORD_WIDTH_LIST = 320
 const BUSY = 'Books is busy. Try again.'
 const PHONE = { width: 390, height: 844 }
@@ -217,9 +218,7 @@ test.describe('customer-pages: customer page', () => {
         await page.keyboard.press('ControlOrMeta+s')
         await expect(saveBar).toBeHidden()
         await expect(page).toHaveURL(
-            new RegExp(
-                `/books/customers/${await codeRouteKeys(page, 'customers', id)}\\?tab=notes$`
-            )
+            bookUrl(`customers/${await codeRouteKeys(page, 'customers', id)}\\?tab=notes$`)
         )
 
         // The tab is the URL's: a reload opens Notes with the saved note, and the phone
@@ -373,7 +372,7 @@ test.describe('customer-pages: customer page', () => {
 
         // Add sub-customer from P's More menu; Save opens S's page.
         await chooseMore(page, 'customer-more-add-sub')
-        await expect(page).toHaveURL(new RegExp(`/books/customers/new\\?parent=${idP}$`))
+        await expect(page).toHaveURL(bookUrl(`customers/new\\?parent=${idP}$`))
         await expect(title).toHaveText('New sub-customer')
         await field(page, 'display_name').fill(nameS)
         await page.getByTestId('customer-save').click()

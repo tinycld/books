@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage, TEST_USER_NAME } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { reportSnapshot, snapshotWhen } from './books-report-helpers'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import {
@@ -77,13 +78,11 @@ async function accountWithTwoStatements(page: Page): Promise<TwoStatements> {
 }
 
 function reportUrlOf(reconciliationId: string): RegExp {
-    return new RegExp(
-        `/a/books/reports/[a-z0-9]{15}\\?(?:.*&)?p-statement=${reconciliationId}(?:&|$)`
-    )
+    return bookUrl(`reports/[a-z0-9]{15}\\?(?:.*&)?p-statement=${reconciliationId}(?:&|$)`)
 }
 
 function summaryUrlOf(reconciliationId: string): RegExp {
-    return new RegExp(`/books/reconcile/${reconciliationId}/?$`)
+    return bookUrl(`reconcile/${reconciliationId}/?$`)
 }
 
 // The report opened for one statement shows its section, named by the account.
@@ -143,7 +142,7 @@ test.describe('reconciliation-report: history', () => {
 
         // The summary's link opens the history with the account picked.
         await page.getByTestId('reconcile-history-link').filter({ visible: true }).click()
-        await expect(page).toHaveURL(new RegExp(`/books/reconcile/history\\?account=${accountId}`))
+        await expect(page).toHaveURL(bookUrl(`reconcile/history\\?account=${accountId}`))
         await visibleScreen(page, 'reconcile-history-screen')
         await expect(historyFilter(page)).toContainText(name)
         await expect.poll(() => shownHistoryIds(page)).toEqual([laterId, earlierId])

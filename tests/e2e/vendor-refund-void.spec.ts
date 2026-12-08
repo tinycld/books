@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import { searchEntries } from './journal-entries-helpers'
 import { expectRecordUrl } from './record-key-helpers'
@@ -54,9 +55,7 @@ test.describe('vendor-refund: void and journal entry', () => {
         await page.getByTestId(`entries-row-menu-${entryId}`).click()
         await expect(page.getByTestId('entries-menu-reverse')).toHaveCount(0)
         await page.getByTestId('entries-menu-edit').click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/vendor-refunds/new\\?replaces=${refund.id}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replaces=${refund.id}$`))
         await expect(shownRefund(page, 'vendor-refund-title')).toHaveText(
             `Edit vendor refund ${refund.number}`
         )
@@ -139,7 +138,7 @@ test.describe('vendor-refund: void and journal entry', () => {
             })
         await expect(reversal).toHaveCount(1)
         await reversal.getByText(`Void of ${refund.number}`, { exact: true }).click()
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entry = page.getByTestId('entry-read-only')
         await expect(entry).toBeVisible()
         await expect(entry.getByTestId('entry-detail-type')).toContainText('Void reversal')

@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
 import { ActivityIndicator, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import {
     type ItemBinStockRow,
     type ItemBins,
@@ -93,8 +93,8 @@ function RecentMoves({ bins }: { bins: ItemBins }) {
 }
 
 function NoBins({ gutterClass }: { gutterClass: string }) {
-    const orgHref = useOrgHref()
-    const openBins = () => router.push(orgHref(BINS_PATH))
+    const bookHref = useBookHref()
+    const openBins = () => router.push(bookHref(BINS_PATH))
     return (
         <View testID="item-bins-empty" className={`items-center gap-2 p-8 ${gutterClass}`}>
             <Text className="text-base font-medium text-foreground">No bin locations yet</Text>

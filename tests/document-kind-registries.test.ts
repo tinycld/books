@@ -13,7 +13,7 @@ import { NEW_ACTIONS } from '../tinycld/books/lib/new-actions'
 import { PURCHASE_TABS, vendorTransactionsTab } from '../tinycld/books/lib/purchase-lists'
 import { DOC_TYPE_LABELS } from '../tinycld/books/lib/register'
 import { customerTransactionsTab, SALES_TABS } from '../tinycld/books/lib/sales-lists'
-import { searchTarget } from '../tinycld/books/lib/search-target'
+import { recordTarget } from '../tinycld/books/lib/search-target'
 import { SEND_DOC_TYPES } from '../tinycld/books/lib/send-doc-types'
 
 // A new document kind (a new entry in cli/documents.json, the one definition of the
@@ -93,8 +93,8 @@ const RECORD_TYPES = new Set(AUDIT_RECORD_TYPE_OPTIONS.map(option => option.valu
 
 // The New menu opens a bill payment from Pay bills.
 function newHrefOf(kind: Kind): string {
-    if (kind.key === 'bill_payment') return 'books/pay-bills'
-    return `books/${kind.route}/new`
+    if (kind.key === 'bill_payment') return 'pay-bills'
+    return `${kind.route}/new`
 }
 
 function routeScreenOf(kind: Kind): string | undefined {
@@ -129,7 +129,7 @@ const REGISTRIES: Registry[] = [
             auditRecordHref(kind.collection, 'rec000000000001', {
                 doc_type: kind.key,
                 origin: 'manual',
-            })?.startsWith(`books/${kind.route}/`) ?? false,
+            })?.startsWith(`${kind.route}/`) ?? false,
         excluded: {},
     },
     {
@@ -156,10 +156,10 @@ const REGISTRIES: Registry[] = [
         },
     },
     {
-        name: 'searchTarget (lib/search-target.ts)',
+        name: 'recordTarget (lib/search-target.ts)',
         has: kind => {
             const searchKind = kind.key === 'journal' ? 'entry' : kind.key
-            return searchTarget(`${searchKind}:rec1`)?.path === `books/${kind.route}/[id]`
+            return recordTarget(`${searchKind}:rec1`)?.path === `${kind.route}/[id]`
         },
         excluded: {},
     },

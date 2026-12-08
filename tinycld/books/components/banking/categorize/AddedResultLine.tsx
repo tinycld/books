@@ -1,15 +1,18 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { Text } from 'react-native'
+import { useBookId } from '../../../hooks/useBook'
 import { addedResultText } from '../../../lib/bank-categorize'
+import { bookKey, inBook } from '../../../lib/book-query'
 import { useBankingUIStore } from '../../../stores/banking-ui-store'
 
 // The categorization the last drawer Categorize or Record transfer created, with its
 // posted entry. The server stamps the entry in the create's own transaction, so the row
 // names it once the insert has settled.
 function useAddedEntry(categorizationId: string | null) {
+    const bookId = useBookId()
     const [categorizations, entries] = useStore(
         'books_bank_categorizations',
         'books_journal_entries'
@@ -19,13 +22,13 @@ function useAddedEntry(categorizationId: string | null) {
             if (!categorizationId) return null
             return q
                 .from({ c: categorizations })
-                .where(({ c }) => eq(c.id, categorizationId))
+                .where(({ c }) => and(eq(c.id, categorizationId), inBook(c.book, bookId)))
                 .select(({ c }) => ({
                     id: c.id,
                     entry: materialize(
                         q
                             .from({ e: entries })
-                            .where(({ e }) => eq(e.id, c.entry))
+                            .where(({ e }) => and(eq(e.id, c.entry), inBook(e.book, bookId)))
                             .select(({ e }) => ({
                                 number: e.number,
                                 doc_type: e.doc_type,
@@ -36,7 +39,7 @@ function useAddedEntry(categorizationId: string | null) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.categorize.added-note', categorizationId],
+        queryKey: bookKey(bookId, 'books.categorize.added-note', categorizationId),
     })
     return query.data?.entry
 }

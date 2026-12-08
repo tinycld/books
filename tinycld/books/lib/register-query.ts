@@ -21,6 +21,7 @@ import type {
     BooksReconciliations,
     BooksVendors,
 } from '../types'
+import { inBook } from './book-query'
 import { monthStartOf, periodOf, type RegisterRange } from './register-range'
 
 // The insert-input parameters are generic because a pbtsdb collection omits server-stamped
@@ -59,7 +60,8 @@ export function registerLinesQuery<
     range: RegisterRange,
     parties: RegisterParties<CI, VI>,
     reconcileLines: Rows<BooksReconcileLines, RI>,
-    reconciliations: Rows<BooksReconciliations, SI>
+    reconciliations: Rows<BooksReconciliations, SI>,
+    bookId: string
 ) {
     return (query: InitialQueryBuilder) =>
         query
@@ -69,7 +71,8 @@ export function registerLinesQuery<
                     eq(line.account, accountId),
                     eq(line.posted, true),
                     gte(line.date, monthStartOf(range.start)),
-                    lte(line.date, range.end)
+                    lte(line.date, range.end),
+                    inBook(line.book, bookId)
                 )
             )
             .select(({ line }) => ({
@@ -77,26 +80,30 @@ export function registerLinesQuery<
                 entryRecord: materialize(
                     query
                         .from({ e: entries })
-                        .where(({ e }) => eq(e.id, line.entry))
+                        .where(({ e }) => and(eq(e.id, line.entry), inBook(e.book, bookId)))
                         .findOne()
                 ),
                 entryLines: materialize(
                     query
                         .from({ l: lines })
-                        .where(({ l }) => eq(l.entry, line.entry))
+                        .where(({ l }) => and(eq(l.entry, line.entry), inBook(l.book, bookId)))
                         .select(({ l }) => ({
                             ...l,
                             customerRow: materialize(
                                 query
                                     .from({ c: parties.customers })
-                                    .where(({ c }) => eq(c.id, l.customer))
+                                    .where(({ c }) =>
+                                        and(eq(c.id, l.customer), inBook(c.book, bookId))
+                                    )
                                     .select(({ c }) => ({ display_name: c.display_name }))
                                     .findOne()
                             ),
                             vendorRow: materialize(
                                 query
                                     .from({ v: parties.vendors })
-                                    .where(({ v }) => eq(v.id, l.vendor))
+                                    .where(({ v }) =>
+                                        and(eq(v.id, l.vendor), inBook(v.book, bookId))
+                                    )
                                     .select(({ v }) => ({ display_name: v.display_name }))
                                     .findOne()
                             ),
@@ -105,7 +112,7 @@ export function registerLinesQuery<
                 reconcileRow: materialize(
                     query
                         .from({ r: reconcileLines })
-                        .where(({ r }) => eq(r.id, line.id))
+                        .where(({ r }) => and(eq(r.id, line.id), inBook(r.book, bookId)))
                         .select(({ r }) => ({
                             id: r.id,
                             reconciliation: r.reconciliation,
@@ -114,7 +121,9 @@ export function registerLinesQuery<
                             statement: materialize(
                                 query
                                     .from({ s: reconciliations })
-                                    .where(({ s }) => eq(s.id, r.reconciliation))
+                                    .where(({ s }) =>
+                                        and(eq(s.id, r.reconciliation), inBook(s.book, bookId))
+                                    )
                                     .select(({ s }) => ({ statement_date: s.statement_date }))
                                     .findOne()
                             ),
@@ -127,13 +136,18 @@ export function registerLinesQuery<
 export function openingTotalsQuery<BI extends object>(
     balances: Rows<BooksAccountBalances, BI>,
     accountId: string,
-    range: RegisterRange
+    range: RegisterRange,
+    bookId: string
 ) {
     return (query: InitialQueryBuilder) =>
         query
             .from({ balance: balances })
             .where(({ balance }) =>
-                and(eq(balance.account, accountId), lt(balance.period, periodOf(range.start)))
+                and(
+                    eq(balance.account, accountId),
+                    lt(balance.period, periodOf(range.start)),
+                    inBook(balance.book, bookId)
+                )
             )
             .groupBy(({ balance }) => balance.account)
             .select(({ balance }) => ({
@@ -145,23 +159,27 @@ export function openingTotalsQuery<BI extends object>(
 
 export function reversalOriginsQuery<EI extends object>(
     entries: Rows<BooksJournalEntries, EI>,
-    ids: readonly string[]
+    ids: readonly string[],
+    bookId: string
 ) {
     return (query: InitialQueryBuilder) =>
         query
             .from({ e: entries })
-            .where(({ e }) => inArray(e.id, [...ids]))
+            .where(({ e }) => and(inArray(e.id, [...ids]), inBook(e.book, bookId)))
             .select(({ e }) => ({ id: e.id, number: e.number }))
 }
 
 export function subAccountQuery<AI extends object>(
     accounts: Rows<BooksAccounts, AI>,
-    accountId: string
+    accountId: string,
+    bookId: string
 ) {
     return (query: InitialQueryBuilder) =>
         query
             .from({ account: accounts })
-            .where(({ account }) => eq(account.parent, accountId))
+            .where(({ account }) =>
+                and(eq(account.parent, accountId), inBook(account.book, bookId))
+            )
             .orderBy(({ account }) => account.id)
             .select(({ account }) => ({ id: account.id }))
             .limit(1)
@@ -169,12 +187,15 @@ export function subAccountQuery<AI extends object>(
 
 export function anyActivityQuery<BI extends object>(
     balances: Rows<BooksAccountBalances, BI>,
-    accountId: string
+    accountId: string,
+    bookId: string
 ) {
     return (query: InitialQueryBuilder) =>
         query
             .from({ balance: balances })
-            .where(({ balance }) => eq(balance.account, accountId))
+            .where(({ balance }) =>
+                and(eq(balance.account, accountId), inBook(balance.book, bookId))
+            )
             .orderBy(({ balance }) => balance.id)
             .select(({ balance }) => ({ account: balance.account }))
             .limit(1)

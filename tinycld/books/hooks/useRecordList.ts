@@ -1,10 +1,12 @@
 import type { Context, InitialQueryBuilder, QueryBuilder } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useState } from 'react'
+import { bookKey } from '../lib/book-query'
 import { retryListQuery } from '../lib/list-query'
 import { anyRecordState } from '../lib/list-search'
 import { keepLastSettled, listIsBusy, listViewState, type ShownList } from '../lib/list-state'
 import type { PartyListViewState } from '../lib/party-list'
+import { useBookId } from './useBook'
 import type { ListFilterState } from './useListFilters'
 
 export type RecordListState<Row> = {
@@ -84,17 +86,18 @@ type InfiniteListQuery = {
 }
 
 // What the three server-paged lists share around their own paged query. `oneRow` is a
-// one-row query on the list's collection with no `where`; it runs only while the page is
-// empty, to tell "no records" from "none to show". `key` names the list's queries and
-// its log context.
+// one-row query on the list's collection with only the book (and the view's own scope) in
+// its `where`; it runs only while the page is empty, to tell "no records" from "none to
+// show". `key` names the list's queries and its log context.
 export function usePagedListSource<Row, OneRow extends Context>(
     list: InfiniteListQuery,
     rows: readonly Row[],
     options: { key: string; oneRow(q: InitialQueryBuilder): QueryBuilder<OneRow> }
 ): PagedListSource<Row> & { retry(): void } {
+    const bookId = useBookId()
     const isEmpty = list.isReady && list.data.length === 0
     const anyQuery = useLiveQuery({
-        queryKey: [`${options.key}.any`, isEmpty],
+        queryKey: bookKey(bookId, `${options.key}.any`, isEmpty),
         query: q => (isEmpty ? options.oneRow(q) : undefined),
     })
     return {

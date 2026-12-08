@@ -3,12 +3,18 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { accountOptionList } from '../lib/account-options'
+import { bookKey, inBook } from '../lib/book-query'
+import { useBookId } from './useBook'
 
 export function useAccountOptions() {
+    const bookId = useBookId()
     const [accountsCollection] = useStore('books_accounts')
     const query = useLiveQuery({
-        query: q => q.from({ account: accountsCollection }),
-        queryKey: ['books.entry-form.accounts'],
+        query: q =>
+            q
+                .from({ account: accountsCollection })
+                .where(({ account }) => inBook(account.book, bookId)),
+        queryKey: bookKey(bookId, 'books.entry-form.accounts'),
     })
     const { options, names } = accountOptionList(query.data ?? [])
 

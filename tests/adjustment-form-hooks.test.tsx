@@ -18,7 +18,9 @@ import {
 import { useAdjustmentShortcuts } from '../tinycld/books/hooks/useAdjustmentShortcuts'
 import { ADJUSTMENT_FORM_KEYS } from '../tinycld/books/lib/adjustment-shortcuts'
 import { emptyAdjustmentLine } from '../tinycld/books/lib/adjustment-values'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { heldOnDemandStore, onDemandStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 
 // The adjustment form's hooks on the Books harness (inventory-adjust spec §3.3, §3.4):
 // the lines' stock keeps the rows it has while a new item's stock loads, a Change typed
@@ -39,6 +41,7 @@ const BIN_Y = 'binadjhooky0001'
 function item(id: string, quantity: number) {
     return {
         id,
+        book: FIXTURE_BOOK_ID,
         name: id,
         type: 'inventory',
         inactive: false,
@@ -55,8 +58,8 @@ function seedStock(rows = [item(ITEM_A, 10), item(ITEM_B, 10)]) {
     seedBooks()
     const products = heldOnDemandStore('books_products', rows)
     onDemandStore('books_bin_stock', [
-        { id: 'bstkadjhooka001', product: ITEM_A, bin: BIN_X, quantity: 4 },
-        { id: 'bstkadjhooka002', product: ITEM_A, bin: BIN_Y, quantity: 6 },
+        { id: 'bstkadjhooka001', book: FIXTURE_BOOK_ID, product: ITEM_A, bin: BIN_X, quantity: 4 },
+        { id: 'bstkadjhooka002', book: FIXTURE_BOOK_ID, product: ITEM_A, bin: BIN_Y, quantity: 6 },
     ])
     return products
 }
@@ -66,6 +69,7 @@ describe('useAdjustmentLineStock: a new item on a line', () => {
         const rows = [item(ITEM_A, 10)]
         const products = seedStock(rows)
         const hook = renderHook(({ ids }: { ids: string[] }) => useAdjustmentLineStock(ids, true), {
+            wrapper: InTestBook,
             initialProps: { ids: [ITEM_A] },
         })
         await waitFor(() => expect(hook.result.current.isKnown(ITEM_A)).toBe(true))
@@ -93,17 +97,19 @@ describe('useAdjustmentForm: a Change typed before the stock arrives', () => {
     it('gives New quantity = On hand + Change once the item’s stock arrives', async () => {
         const products = seedStock()
         products.hold()
-        const hook = renderHook(() =>
-            useAdjustmentForm({
-                initial: {
-                    date: '2026-11-27',
-                    account: '',
-                    memo: '',
-                    lines: [emptyAdjustmentLine()],
-                },
-                hasBins: false,
-                isActiveBin: () => true,
-            })
+        const hook = renderHook(
+            () =>
+                useAdjustmentForm({
+                    initial: {
+                        date: '2026-11-27',
+                        account: '',
+                        memo: '',
+                        lines: [emptyAdjustmentLine()],
+                    },
+                    hasBins: false,
+                    isActiveBin: () => true,
+                }),
+            { wrapper: InTestBook }
         )
         act(() => hook.result.current.line.setItem(0, ITEM_B))
         act(() => hook.result.current.line.setChange(0, '2'))
@@ -178,7 +184,7 @@ function renderHandedOff(storedLines: typeof STORED) {
     seedStock()
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
     const wrapper = ({ children }: { children: ReactNode }) =>
-        createElement(QueryClientProvider, { client }, children)
+        createElement(QueryClientProvider, { client }, createElement(InTestBook, null, children))
     return renderHook(
         () => {
             const adjustmentForm = useAdjustmentForm({
@@ -245,7 +251,7 @@ function renderShortcuts(over: Partial<ShortcutInput>) {
         run: { saveDraft: vi.fn(), postAndNew: vi.fn(), removeLine: vi.fn() },
         ...over,
     }
-    return renderHook(() => useAdjustmentShortcuts(input))
+    return renderHook(() => useAdjustmentShortcuts(input), { wrapper: InTestBook })
 }
 
 describe('useAdjustmentShortcuts: ⌘S in the ⇧? list', () => {

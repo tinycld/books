@@ -1,8 +1,8 @@
 import { FAB } from '@tinycld/core/components/FAB'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { useWorkspaceStore } from '@tinycld/core/lib/stores/workspace-store'
-import { useUrl } from '@tinycld/core/lib/use-url'
 import { Plus } from 'lucide-react-native'
+import { useBookPathname } from '../hooks/useBookHref'
 import { useNewMenu } from '../hooks/useNewMenu'
 import { hidesNewFab } from '../lib/shell-nav'
 import { useBooksUIStore } from '../stores/books-ui-store'
@@ -14,7 +14,7 @@ import { useBooksUIStore } from '../stores/books-ui-store'
 export function NewFab() {
     const isMobile = useBreakpoint() === 'mobile'
     const { isVisible } = useNewMenu()
-    const isOnEntry = hidesNewFab(useUrl().pathname)
+    const isOnEntry = hidesNewFab(useBookPathname())
     const setDrawerOpen = useWorkspaceStore(s => s.setDrawerOpen)
     const openNew = useBooksUIStore(s => s.openNew)
     const showNewActions = () => {

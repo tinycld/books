@@ -9,7 +9,7 @@ import {
 
 export { navigationModeFor } from './record-route'
 
-export const CUSTOMERS_PATH = 'books/customers'
+export const CUSTOMERS_PATH = 'customers'
 
 export type CustomerRoute = RecordRoute
 

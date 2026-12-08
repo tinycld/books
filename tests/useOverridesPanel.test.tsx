@@ -18,6 +18,7 @@ import {
     serverRefusal,
     writeLog,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -76,7 +77,11 @@ const ACCESS_ROWS = [access('a1', 'maya', 'bookkeeper'), access('a2', 'dana', 'a
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 
 function overrideWrites() {

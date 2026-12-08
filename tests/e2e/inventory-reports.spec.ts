@@ -60,6 +60,7 @@ import {
 import { openOtherBooksPage } from './journal-entries-helpers'
 import { uniqueName } from './products-services-helpers'
 import { openBooks } from './record-form-helpers'
+import { shownTestId } from './shown-test-id'
 
 // The Inventory Valuation Summary and Detail (inventory-reports spec §3.2, §3.3, §3.7).
 // The seeded Bubble mailers (BUBBLE_MAILERS: 8 units worth $19.20, opened on 2026-08-03)
@@ -156,7 +157,7 @@ test.describe('inventory-reports: valuation reports', () => {
         // Live: the Summary on this page, with the test's own item picked too, follows a
         // post made on a second page; this page is never left and never reloaded.
         await page.goBack()
-        await expect(page.getByTestId('report-table').filter({ visible: true })).toBeVisible()
+        await expect(shownTestId(page, 'report-table').filter({ visible: true })).toBeVisible()
         await pickItem(page, {
             from: 'chip',
             search: name,
@@ -185,7 +186,7 @@ test.describe('inventory-reports: valuation reports', () => {
         await openItem(page, BUBBLE_MAILERS.name)
         await openValuationDetail(page)
         await expect(
-            page.getByTestId('report-param-items').filter({ visible: true })
+            shownTestId(page, 'report-param-items').filter({ visible: true })
         ).toContainText(MAILERS)
 
         const allDates = runLanded(page, params =>
@@ -238,10 +239,10 @@ test.describe('inventory-reports: valuation reports', () => {
         await pickMailers(page)
         await pressFigure(page, 'value', MAILERS, shownReport(page))
         await expect(
-            page.getByTestId('report-document-title').filter({ visible: true })
+            shownTestId(page, 'report-document-title').filter({ visible: true })
         ).toHaveText(VALUATION_DETAIL_TITLE)
         await expect(
-            page.getByTestId('report-param-items').filter({ visible: true })
+            shownTestId(page, 'report-param-items').filter({ visible: true })
         ).toContainText(MAILERS)
         await expect
             .poll(async () =>
@@ -296,7 +297,7 @@ test.describe('inventory-reports: valuation reports', () => {
         await page.setViewportSize(PHONE)
         await pressFigure(page, 'value', MAILERS, shownReport(page))
         await expect(
-            page.getByTestId('report-document-title').filter({ visible: true })
+            shownTestId(page, 'report-document-title').filter({ visible: true })
         ).toHaveText(VALUATION_DETAIL_TITLE)
         await expect
             .poll(
@@ -475,7 +476,7 @@ test.describe('inventory-reports: stock status', () => {
 
         // A row opens the item page.
         const [printerRow] = rowsOf(inA2, PRINTER)
-        await page.getByTestId(`report-row-${printerRow.id}`).filter({ visible: true }).click()
+        await shownTestId(page, `report-row-${printerRow.id}`).filter({ visible: true }).click()
         await expect(page).toHaveURL(PRODUCT_URL)
         await expect(itemPage(page)).toContainText(INVENTORY_PRINTER.name)
     })

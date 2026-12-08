@@ -1,11 +1,11 @@
 import { DropZone } from '@tinycld/core/components/DropZone'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
 import { Upload } from 'lucide-react-native'
 import { ActivityIndicator, Platform, Text, View } from 'react-native'
 import type { BankFileUpload } from '../../hooks/useBankFileUpload'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { UploadState } from '../../stores/banking-ui-store'
 
 // Only the web has a drop; native offers the document picker alone.
@@ -37,9 +37,9 @@ function UploadDone({
     fileId: string
     isWriteBlocked: boolean
 }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const doneText = `${name} uploaded.`
-    const openImport = () => router.push(orgHref(`books/banking/import/${fileId}`))
+    const openImport = () => router.push(bookHref(`banking/import/${fileId}`))
     return (
         <View className="flex-row flex-wrap items-center gap-2">
             <Text testID="bank-upload-done" className="text-sm text-success">

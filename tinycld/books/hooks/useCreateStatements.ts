@@ -11,7 +11,7 @@ import {
     type StatementRunOutcome,
     useStatementsStore,
 } from '../stores/statements-store'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { type StatementSendRequest, useStatementSend } from './useStatementSend'
 
 type StatementsCollection = ReturnType<typeof useStore<['books_statements']>>[0]

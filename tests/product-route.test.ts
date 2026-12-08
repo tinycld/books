@@ -10,25 +10,25 @@ import {
 
 describe('product routes', () => {
     it('PRODUCTS_PATH is the list route', () => {
-        expect(PRODUCTS_PATH).toBe('books/products')
+        expect(PRODUCTS_PATH).toBe('products')
     })
 
     it('productPath names the [id] route with the id param', () => {
         expect(productPath('abc')).toEqual({
-            path: 'books/products/[id]',
+            path: 'products/[id]',
             params: { id: 'abc' },
         })
     })
 
     it('newProductPath with no type names the new route with no params key', () => {
         const route = newProductPath()
-        expect(route).toEqual({ path: 'books/products/new' })
+        expect(route).toEqual({ path: 'products/new' })
         expect('params' in route).toBe(false)
     })
 
     it('newProductPath with a type passes it as the type param', () => {
         expect(newProductPath('bundle')).toEqual({
-            path: 'books/products/new',
+            path: 'products/new',
             params: { type: 'bundle' },
         })
     })
@@ -40,19 +40,19 @@ describe('product routes', () => {
 
 describe('openProductFromPath', () => {
     it('is none on the list path', () => {
-        expect(openProductFromPath('/a/books/products')).toEqual({ kind: 'none' })
+        expect(openProductFromPath('/products')).toEqual({ kind: 'none' })
     })
 
     it('is new on the new path', () => {
-        expect(openProductFromPath('/a/books/products/new')).toEqual({ kind: 'new' })
+        expect(openProductFromPath('/products/new')).toEqual({ kind: 'new' })
     })
 
     it('is the id on a product path', () => {
-        expect(openProductFromPath('/a/books/products/abc')).toEqual({ kind: 'id', id: 'abc' })
+        expect(openProductFromPath('/products/abc')).toEqual({ kind: 'id', id: 'abc' })
     })
 
     it('is none on a vendor path', () => {
-        expect(openProductFromPath('/a/books/vendors/abc')).toEqual({ kind: 'none' })
+        expect(openProductFromPath('/vendors/abc')).toEqual({ kind: 'none' })
     })
 })
 

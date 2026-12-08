@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import { openVendorCreditBySearch } from './vendor-credit-helpers'
 import {
@@ -43,7 +44,7 @@ test.describe('vendor-refund: draft', () => {
         // Esc with no edits leaves at once.
         await page.keyboard.press('Escape')
         await expect(page.getByTestId('discard-dialog')).toHaveCount(0)
-        await expect(page).not.toHaveURL(/\/books\/vendor-refunds\//)
+        await expect(page).not.toHaveURL(bookUrl('vendor-refunds/'))
 
         // Search finds it as a draft and opens it in the form, as saved, focus on Vendor.
         const title = await searchToVendorRefund(page, memo)
@@ -71,7 +72,7 @@ test.describe('vendor-refund: draft', () => {
         await expect(deleteDialog).toBeVisible()
         await expect(deleteDialog).toContainText(DELETE_BODY)
         await page.getByTestId('delete-draft-confirm').click()
-        await expect(page).not.toHaveURL(/\/books\/vendor-refunds\//)
+        await expect(page).not.toHaveURL(bookUrl('vendor-refunds/'))
         await expect(page.getByTestId('vendor-refund-form')).toHaveCount(0)
 
         // The search no longer finds the memo.

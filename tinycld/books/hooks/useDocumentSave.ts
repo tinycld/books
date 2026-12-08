@@ -5,7 +5,6 @@ import type { TableRow } from '@tinycld/core/lib/forms/values'
 import { log } from '@tinycld/core/lib/logger'
 import { atomic, performMutations, useMutation } from '@tinycld/core/lib/mutations'
 import { notify } from '@tinycld/core/lib/notify/dispatcher'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router, useNavigation } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
 import { type RefObject, useRef, useState } from 'react'
@@ -47,6 +46,7 @@ import {
     hasAttachmentWork,
     useAttachmentSaveStep,
 } from './useAttachmentSaveStep'
+import { useBookHref } from './useBookHref'
 import type { DocumentFormState } from './useDocumentForm'
 
 // Each line table's columns (DocumentKind.lineSpecs), keyed by the table's key, in the
@@ -483,7 +483,7 @@ export function useDocumentSave(state: DocumentFormState, options: DocumentSaveO
     // (a bill, and a purchase order, which is sent from its read view).
     const sendKind = isSendKind(kind.key) ? kind.key : null
     const lineColumns = lineColumnsOf(documentKind)
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const surfaceRef = useRef<ViewInstance>(null)
     const isPresent = usePresence(surfaceRef)
     const lineWrites = lineWritesOf(state, writes)
@@ -571,7 +571,7 @@ export function useDocumentSave(state: DocumentFormState, options: DocumentSaveO
         const path = lifecycleSaves.editRoute
             ? documentEditPath(kind, key, tab)
             : documentPath(kind, key, tab)
-        return orgHref(path)
+        return bookHref(path)
     }
 
     // Save & close of an order opens its read view (spec §3.2); every other kind's goes the
@@ -581,7 +581,7 @@ export function useDocumentSave(state: DocumentFormState, options: DocumentSaveO
             options.leave?.()
             return
         }
-        router.replace(orgHref(documentPath(kind, writes.storedKey(id))))
+        router.replace(bookHref(documentPath(kind, writes.storedKey(id))))
     }
 
     const release = (id: string) => useDocumentSaveStore.getState().release(id)
@@ -630,10 +630,10 @@ export function useDocumentSave(state: DocumentFormState, options: DocumentSaveO
         }
         if (mode.convert) {
             if (state.isNew) replaceWithSaved(id, mode)
-            router.push(orgHref(documentNewHref(INVOICE_KIND, { estimate: id })))
+            router.push(bookHref(documentNewHref(INVOICE_KIND, { estimate: id })))
         } else if (mode.close) closeAfter(id)
         else if (mode.andNew) {
-            router.replace(orgHref(postAndNewHref(kind, state.openedWithParty)))
+            router.replace(bookHref(postAndNewHref(kind, state.openedWithParty)))
         } else if (state.isNew) replaceWithSaved(id, mode)
     }
 

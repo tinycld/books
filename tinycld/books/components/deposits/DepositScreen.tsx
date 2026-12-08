@@ -56,14 +56,14 @@ function DepositScreenBody({ screen, scopeOwner, refused }: DepositScreenBodyPro
 }
 
 interface DepositScreenProps {
-    // The deposit's id; null at `books/deposits/new`.
+    // The deposit's id; null at `deposits/new`.
     id: string | null
     // `?replaces`: the posted deposit a correction edits.
     replaces?: string
 }
 
 /**
- * The deposit screen at `books/deposits/<id>` (bank deposit spec §2, §3.8, §3.9): the
+ * The deposit screen at `deposits/<id>` (bank deposit spec §2, §3.8, §3.9): the
  * shared document chrome reads DEPOSIT_CHROME, and the screen's `compose` scope holds the
  * keys of the form and the read view. Loading, a failed read with Retry, not found, no
  * access and cannot edit (`?replaces` of a deposit that is not posted) are

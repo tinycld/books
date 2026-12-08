@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import { shiftTabTo, tabTo } from './keyboard-helpers'
 import { expectNotRecordUrl, expectRecordUrl } from './record-key-helpers'
@@ -45,9 +46,7 @@ test.describe('vendor-refund: keyboard edit', () => {
 
         // From here no click. E opens the correction of this refund.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(
-            new RegExp(`/books/vendor-refunds/new\\?replaces=${original.id}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replaces=${original.id}$`))
         await expect(shownRefund(page, 'vendor-refund-title')).toHaveText(
             `Edit vendor refund ${original.number}`
         )

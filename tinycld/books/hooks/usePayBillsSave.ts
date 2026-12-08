@@ -1,12 +1,12 @@
-import { inArray, queryOnce } from '@tanstack/db'
+import { and, inArray, queryOnce } from '@tanstack/db'
 import { log } from '@tinycld/core/lib/logger'
 import { atomic, useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { type UseFormReturn, useWatch } from 'react-hook-form'
+import { inBook } from '../lib/book-query'
 import {
     nextStartCheckNo,
     type PayBillsWritePlan,
@@ -21,7 +21,8 @@ import { entryCents, type Payments } from '../lib/payment-allocation'
 import { writeRefusalText } from '../lib/refusal'
 import { usePayBillsStore } from '../stores/pay-bills-store'
 import type { BooksBillPayments } from '../types'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
+import { useBookHref } from './useBookHref'
 import { useStoredDocumentKey } from './useRouteRecordId'
 import { useReplaceRecordBelow } from './useStackScreens'
 
@@ -111,7 +112,7 @@ export function usePayBillsSave({
         'books_bills'
     )
     const bookId = useBookId()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const replaceRecordBelow = useReplaceRecordBelow('bill-payments')
     const keyOf = useStoredDocumentKey('books_bill_payments')
     const isBusy = useRef(false)
@@ -174,7 +175,9 @@ export function usePayBillsSave({
                 query: q =>
                     q
                         .from({ payment: paymentsCollection })
-                        .where(({ payment }) => inArray(payment.id, ids))
+                        .where(({ payment }) =>
+                            and(inArray(payment.id, ids), inBook(payment.book, bookId))
+                        )
                         .select(({ payment }) => ({ id: payment.id, number: payment.number })),
             })
             const byId = new Map(found.map(row => [row.id, row.number]))
@@ -217,13 +220,13 @@ export function usePayBillsSave({
         // place there, so Back returns to the list (useReplaceRecordBelow).
         if (replacesId !== null) {
             if (!replaceRecordBelow(replacesId, keyOf(first))) {
-                router.replace(orgHref(`books/bill-payments/${keyOf(first)}`))
+                router.replace(bookHref(`bill-payments/${keyOf(first)}`))
             }
             return
         }
         const target = afterPayTarget(router.canGoBack(), first)
         if (target.kind === 'back') router.back()
-        else router.replace(orgHref(target.href))
+        else router.replace(bookHref(target.href))
     }
 
     const startNext = (values: PayBillsFormValues, plan: PayBillsWritePlan) => {

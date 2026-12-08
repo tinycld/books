@@ -1,10 +1,10 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import type { ReconcileTab } from '../lib/reconcile-history'
+import { useBookHref } from './useBookHref'
 
 const TAB_ROUTES: Record<ReconcileTab, string> = {
-    accounts: 'books/reconcile',
-    history: 'books/reconcile/history',
+    accounts: 'reconcile',
+    history: 'reconcile/history',
 }
 
 function isReconcileTab(key: string): key is ReconcileTab {
@@ -17,10 +17,10 @@ function isReconcileTab(key: string): key is ReconcileTab {
  * does nothing.
  */
 export function useReconcileTabs(selected: ReconcileTab) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const onSelect = (key: string) => {
         if (key === selected || !isReconcileTab(key)) return
-        router.replace(orgHref(TAB_ROUTES[key]))
+        router.replace(bookHref(TAB_ROUTES[key]))
     }
     return { onSelect }
 }

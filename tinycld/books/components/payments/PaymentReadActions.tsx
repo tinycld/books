@@ -1,8 +1,8 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { formatHint, type ScopeOwner } from '@tinycld/core/lib/shortcuts'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { router } from 'expo-router'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { DocumentReadItem } from '../../hooks/useDocumentReadActions'
 import { useOpenFromReadView } from '../../hooks/useOpenFromReadView'
 import type { PaymentRecordHeader } from '../../hooks/usePaymentRecord'
@@ -51,7 +51,7 @@ function usePaymentReadItems(
     offered: readonly PaymentReadAction[],
     target: PaymentReadTarget
 ) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const openFromReadView = useOpenFromReadView(payment.id)
     const voidPayment = useVoidPayment(target.collection)
     const confirmVoid = () => voidPayment.confirm(payment.id)
@@ -60,7 +60,7 @@ function usePaymentReadItems(
     const run: Record<PaymentReadAction, () => void> = {
         edit: () => openFromReadView(target.editHref),
         void: voidPayment.open,
-        entry: () => router.push(orgHref(`books/entries/${payment.entry}`)),
+        entry: () => router.push(bookHref(`entries/${payment.entry}`)),
     }
     // Void writes, so it waits for the server and for writes to be available; the others
     // only open a screen, and wait for a running void.

@@ -1,5 +1,4 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { Dialog } from '@tinycld/core/ui/dialog'
@@ -15,6 +14,7 @@ import { router } from 'expo-router'
 import type { UseFormReturn } from 'react-hook-form'
 import { Pressable, Text, View } from 'react-native'
 import type { BankConnectionRow } from '../../hooks/useBankConnections'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useBankDetailsForm, useConnectAccountForm } from '../../hooks/useConnectAccountForm'
 import { useConnectableAccounts } from '../../hooks/useConnectableAccounts'
 import {
@@ -98,10 +98,10 @@ function NoAccountToConnect({
     reason: keyof typeof CONNECT_EMPTY_TEXT
     onClose(): void
 }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const openChart = () => {
         onClose()
-        router.push(orgHref('books/accounts'))
+        router.push(bookHref('accounts'))
     }
     return (
         <View className="gap-3">

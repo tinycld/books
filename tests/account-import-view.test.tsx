@@ -14,6 +14,7 @@ import {
     importExampleCsv,
 } from '../tinycld/books/lib/account-import'
 import { byTestId } from './accounts-test-rows'
+import { InTestBook } from './book-fixture'
 
 type Flow = ReturnType<typeof useAccountImport>
 
@@ -82,13 +83,15 @@ function renderView(
 ) {
     const flow = flowOf(over)
     const view = render(
-        <OverlayProvider>
-            <ImportView
-                canWrite={props.canWrite ?? true}
-                isReady={props.isReady ?? true}
-                flow={flow}
-            />
-        </OverlayProvider>
+        <InTestBook>
+            <OverlayProvider>
+                <ImportView
+                    canWrite={props.canWrite ?? true}
+                    isReady={props.isReady ?? true}
+                    flow={flow}
+                />
+            </OverlayProvider>
+        </InTestBook>
     )
     return { ...view, flow }
 }
@@ -184,20 +187,20 @@ describe('leaving the import screen', () => {
     it('Cancel goes back to the accounts list without pushing a second Chart of Accounts', () => {
         const { container } = renderView({ step: 1 })
         clickText(container, 'Cancel')
-        expect(pushedTargets()).not.toContain('/a/books/accounts')
+        expect(pushedTargets()).not.toContain('/a/books/fixture-books/accounts')
         expect(router.back).toHaveBeenCalledTimes(1)
-        expect(router.replace).toHaveBeenCalledWith('/a/books/accounts')
+        expect(router.replace).toHaveBeenCalledWith('/a/books/fixture-books/accounts')
     })
 
     it('All lists never pushes a second Chart of Accounts and lands on the lists page', () => {
         const { container } = renderView({ step: 1 })
         clickText(container, 'All lists')
-        expect(pushedTargets()).not.toContain('/a/books/accounts')
+        expect(pushedTargets()).not.toContain('/a/books/fixture-books/accounts')
         const targets = [
             ...vi.mocked(router.push).mock.calls,
             ...vi.mocked(router.replace).mock.calls,
         ].map(call => call[0])
-        expect(targets).toContain('/a/books/lists')
+        expect(targets).toContain('/a/books/fixture-books/lists')
     })
 })
 
@@ -494,15 +497,15 @@ describe('ImportSummary', () => {
             ...vi.mocked(router.push).mock.calls,
             ...vi.mocked(router.replace).mock.calls,
         ].map(call => call[0])
-        expect(targets).toContain('/a/books/accounts')
+        expect(targets).toContain('/a/books/fixture-books/accounts')
     })
 
     it('Done pops back and replaces, never pushing a second Chart of Accounts', () => {
         const { container } = renderView({ step: 4, result: { created: 2, skipped: 1 } })
         fireEvent.click(byTestId(container, 'account-import-done') as HTMLElement)
-        expect(pushedTargets()).not.toContain('/a/books/accounts')
+        expect(pushedTargets()).not.toContain('/a/books/fixture-books/accounts')
         expect(router.back).toHaveBeenCalledTimes(1)
-        expect(router.replace).toHaveBeenCalledWith('/a/books/accounts')
+        expect(router.replace).toHaveBeenCalledWith('/a/books/fixture-books/accounts')
     })
 })
 

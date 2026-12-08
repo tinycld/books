@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { accountItem, chooseViewRegister, DESKTOP, openChart } from './account-register-helpers'
+import { bookUrl } from './book-path'
 
 // Entry points into the register from the Chart of Accounts, and Back out of it.
 // The entries the register reads are posted by `seed.ts` through the server's
@@ -9,8 +10,8 @@ import { accountItem, chooseViewRegister, DESKTOP, openChart } from './account-r
 // register from the menu and the panel, going back) is driven through the UI;
 // only the pre-existing ledger state is seeded. The spec writes nothing.
 
-const REGISTER_URL = /\/books\/accounts\/[^/?#]+$/
-const CHART_URL = /\/books\/accounts$/
+const REGISTER_URL = bookUrl('accounts/[^/?#]+$')
+const CHART_URL = bookUrl('accounts$')
 
 async function accountId(page: Page, name: string) {
     const testId = await accountItem(page, name).first().getAttribute('data-testid')

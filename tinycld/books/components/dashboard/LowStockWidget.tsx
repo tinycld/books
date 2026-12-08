@@ -1,6 +1,6 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { type Href, Link } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { LowStock } from '../../hooks/useLowStock'
 import { useShippedReportHref } from '../../hooks/useShippedReportHref'
 import {
@@ -34,8 +34,8 @@ const LOW_LIST_PARAMS = { [PRODUCTS_LOW_PARAM]: PRODUCTS_LOW_ON }
 // A low item: line 1 its name (one line, cut with "…") and "<n> on hand" (never cut), line 2
 // the reorder point and the quantity on PO. The row opens the item page.
 function LowStockItemRow({ row }: { row: LowStockRow }) {
-    const orgHref = useOrgHref()
-    const href = orgHref(`${PRODUCTS_PATH}/${row.id}`)
+    const bookHref = useBookHref()
+    const href = bookHref(`${PRODUCTS_PATH}/${row.id}`)
     const onHand = lowStockOnHandText(row)
     const note = lowStockRowNote(row)
     return (
@@ -106,9 +106,9 @@ function cardState(lowStock: LowStock): Loadable<LowStockModel> {
 // chip on. It shows no money, so Hide amounts changes nothing in it. The grid does not draw
 // it while the book has no active Inventory item (`hidden`).
 export function LowStockWidget({ lowStock }: WidgetProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const reportHref = useShippedReportHref(STOCK_STATUS_SHIPPED_KEY, LOW_ONLY_PARAMS)
-    const listHref = orgHref(PRODUCTS_PATH, LOW_LIST_PARAMS)
+    const listHref = bookHref(PRODUCTS_PATH, LOW_LIST_PARAMS)
     if (lowStock.state === 'hidden') return null
     const state = cardState(lowStock)
     const body =

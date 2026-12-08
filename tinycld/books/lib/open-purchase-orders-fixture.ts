@@ -10,6 +10,7 @@ import type {
     ResultRow,
     RunResult,
 } from '@tinycld/core/reports/lib/types'
+import { slugLessPath } from './book-routes'
 import {
     PURCHASE_ORDER_CURRENCY,
     PURCHASE_ORDER_LINES,
@@ -182,7 +183,7 @@ function orderRows(order: PurchaseOrderRecord, vendorRowId: string): ResultRow[]
         depth: 2,
         label: openOrderLineLabel(line),
         section: row.id,
-        open: `books/purchase-orders/${documentKey(order)}`,
+        open: slugLessPath(`purchase-orders/${documentKey(order)}`),
         cells: cellsOf([line]),
     }))
     return [row, ...details]

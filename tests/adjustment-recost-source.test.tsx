@@ -2,8 +2,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useRecostSourceNumber } from '../tinycld/books/hooks/useRecostSourceNumber'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { ADJUSTMENT_IDS, adjustmentOf } from '../tinycld/books/lib/inventory-adjust-fixture'
 import { heldOnDemandStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 // The number of a re-cost's source document (inventory-adjust spec §3.5, §3.13): read from
@@ -17,7 +19,7 @@ vi.mock('@tinycld/core/lib/pocketbase', async () => {
 vi.mock('@tinycld/core/lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
 
 // The fixture's re-cost names Bill 318 (`billstockmov318`).
-const BILL_318 = { id: 'billstockmov318', number: '318' }
+const BILL_318 = { id: 'billstockmov318', number: '318', book: FIXTURE_BOOK_ID }
 
 const OTHER_SOURCES = [
     'books_credit_memos',
@@ -47,14 +49,18 @@ function noticeInput(id: string) {
 describe('useRecostSourceNumber', () => {
     it("gives the number of a re-cost's bill", async () => {
         seedSources()
-        const hook = renderHook(() => useRecostSourceNumber(noticeInput(ADJUSTMENT_IDS.recost)))
+        const hook = renderHook(() => useRecostSourceNumber(noticeInput(ADJUSTMENT_IDS.recost)), {
+            wrapper: InTestBook,
+        })
         await waitFor(() => expect(hook.result.current.number).toBe('318'))
         expect(hook.result.current.recovery.queries).toEqual([])
     })
 
     it('reads nothing for a manual adjustment', async () => {
         const { bills, others } = seedSources()
-        const hook = renderHook(() => useRecostSourceNumber(noticeInput(ADJUSTMENT_IDS.posted)))
+        const hook = renderHook(() => useRecostSourceNumber(noticeInput(ADJUSTMENT_IDS.posted)), {
+            wrapper: InTestBook,
+        })
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 20))
         })
@@ -66,7 +72,9 @@ describe('useRecostSourceNumber', () => {
     it('gives a recovery naming the bills when the bill read fails', async () => {
         const { bills } = seedSources({ refuseBills: true })
         expectLiveQueryError(bills.id)
-        const hook = renderHook(() => useRecostSourceNumber(noticeInput(ADJUSTMENT_IDS.recost)))
+        const hook = renderHook(() => useRecostSourceNumber(noticeInput(ADJUSTMENT_IDS.recost)), {
+            wrapper: InTestBook,
+        })
         await waitFor(() => expect(hook.result.current.recovery.queries).toHaveLength(1))
         expect(hook.result.current.recovery.sources).toContain(bills)
         expect(hook.result.current.number).toBeUndefined()

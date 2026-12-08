@@ -1,12 +1,12 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { mergeRecoveries } from '../lib/live-recovery'
 import { NEW_ACTIONS } from '../lib/new-actions'
 import {
@@ -37,6 +37,8 @@ import { isNewActionAvailable } from '../lib/shell-nav'
 import { transferButtonVisible } from '../lib/transfer'
 import { useRegisterStore } from '../stores/register-store'
 import { useBackToChart } from './useBackToChart'
+import { useBookId } from './useBook'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useFitsTable } from './useFitsTable'
 import { useRegisterQuery } from './useRegisterQuery'
@@ -51,6 +53,7 @@ const EMPTY_REGISTER: Register = {
 }
 
 export function useRegisterScreen(accountId: string) {
+    const bookId = useBookId()
     const [preset, setPreset] = useState<RangePreset>(defaultRangePreset)
     const [order, setOrder] = useState<RegisterOrder>(defaultOrder)
     const today = todayIso()
@@ -59,7 +62,7 @@ export function useRegisterScreen(accountId: string) {
     const range = query.range ?? rangeForPreset(preset, today, 1)
     const access = useBooksAccess()
     const breakpoint = useBreakpoint()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const onBack = useBackToChart()
     const selected = useRegisterStore(s => s.selected)
     const anchor = useRegisterStore(s => s.anchor)
@@ -73,12 +76,12 @@ export function useRegisterScreen(accountId: string) {
         query: q =>
             q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => eq(r.account, accountId))
+                .where(({ r }) => and(eq(r.account, accountId), inBook(r.book, bookId)))
                 .select(({ r }) => ({
                     status: r.status,
                     statement_date: r.statement_date,
                 })),
-        queryKey: ['books.register.reconciliations', accountId],
+        queryKey: bookKey(bookId, 'books.register.reconciliations', accountId),
     })
     const reconciliations = registerReconciliations(reconciliationsQuery.data ?? [])
     // Leaving the register drops its selection and its anchor, so a later visit starts closed and
@@ -122,7 +125,7 @@ export function useRegisterScreen(accountId: string) {
         hasRows: register.rows.length > 0,
         hasAnyActivity: query.hasAnyActivity,
     })
-    const newEntryHref = orgHref(
+    const newEntryHref = bookHref(
         NEW_ACTIONS.find(action => action.id === NEW_ENTRY_ACTION)?.href ?? ''
     )
     const onRetry = () => {
@@ -165,7 +168,7 @@ export function useRegisterScreen(accountId: string) {
             inactive: account?.inactive ?? false,
         }),
         onTransfer: () =>
-            router.push(orgHref(`books/transfers/new?from=${encodeURIComponent(accountId)}`)),
+            router.push(bookHref(`transfers/new?from=${encodeURIComponent(accountId)}`)),
         isReconcileVisible: reconcileButtonVisible({
             canWrite: access.canWrite,
             accountType: account?.type,
@@ -173,7 +176,7 @@ export function useRegisterScreen(accountId: string) {
             hasInProgress: reconciliations.hasInProgress,
         }),
         onReconcile: () =>
-            router.push(orgHref(`books/reconcile?account=${encodeURIComponent(accountId)}`)),
+            router.push(bookHref(`reconcile?account=${encodeURIComponent(accountId)}`)),
         // "Reconciled through Oct 31, 2026", or '' when the account has no finished one.
         reconciledThrough: reconciledThrough === '' ? '' : reconciledThroughText(reconciledThrough),
         // "Statement of Oct 31, 2026" for each reconciled line of the open entry, by line id.

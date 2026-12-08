@@ -1,10 +1,10 @@
-import { eq, subtract } from '@tanstack/db'
+import { and, eq, subtract } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { TableRowWrite } from '@tinycld/core/lib/forms/table-rows'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { creditMemoColumnsFrom, type EMPTY_CREDIT_MEMO_COLUMNS } from '../lib/credit-memo-columns'
 import type { LinkSource } from '../lib/document-source-links'
 import { documentKey } from '../lib/record-key'
@@ -27,7 +27,8 @@ import {
     useHeldRecord,
 } from './document-data'
 import { customerPartyRead } from './party-read'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 type CreditMemoInsertColumns = typeof EMPTY_CREDIT_MEMO_COLUMNS
 
@@ -50,26 +51,29 @@ function creditMemoSourceOf<R extends BooksCreditMemos>(
 export function useInvoiceSourceReads(
     invoiceId: string
 ): Pick<DocumentScreenReads, 'linkSource' | 'linkSourceLines'> {
+    const bookId = useBookId()
     const [invoicesCollection, linesCollection] = useStore('books_invoices', 'books_invoice_lines')
     const sourceQuery = useLiveQuery({
         query: q => {
             if (!invoiceId) return undefined
             return q
                 .from({ invoice: invoicesCollection })
-                .where(({ invoice }) => eq(invoice.id, invoiceId))
+                .where(({ invoice }) =>
+                    and(eq(invoice.id, invoiceId), inBook(invoice.book, bookId))
+                )
                 .findOne()
         },
-        queryKey: ['books.creditMemo.invoice', invoiceId],
+        queryKey: bookKey(bookId, 'books.creditMemo.invoice', invoiceId),
     })
     const linesQuery = useLiveQuery({
         query: q => {
             if (!invoiceId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.invoice, invoiceId))
+                .where(({ line }) => and(eq(line.invoice, invoiceId), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.creditMemo.invoice-lines', invoiceId],
+        queryKey: bookKey(bookId, 'books.creditMemo.invoice-lines', invoiceId),
     })
     const invoice = sourceQuery.data
     const linkSource = useMemo<LinkSource | undefined>(
@@ -94,6 +98,7 @@ export function useInvoiceSourceReads(
 function useCreditMemoScreenReads(
     input: DocumentScreenInput & { isHeld: boolean }
 ): DocumentScreenReads {
+    const bookId = useBookId()
     const [memosCollection, linesCollection, usersCollection, productsCollection] = useStore(
         'books_credit_memos',
         'books_credit_memo_lines',
@@ -111,7 +116,7 @@ function useCreditMemoScreenReads(
             if (!id) return undefined
             return q
                 .from({ memo: memosCollection })
-                .where(({ memo }) => eq(memo.id, id))
+                .where(({ memo }) => and(eq(memo.id, id), inBook(memo.book, bookId)))
                 .select(({ memo }) => ({
                     ...memo,
                     postedBy: materialize(
@@ -130,20 +135,20 @@ function useCreditMemoScreenReads(
                     taxRateRow: materialize(
                         q
                             .from({ t: taxRatesCollection })
-                            .where(({ t }) => eq(t.id, memo.tax_rate))
+                            .where(({ t }) => and(eq(t.id, memo.tax_rate), inBook(t.book, bookId)))
                             .findOne()
                     ),
                     // "For invoice <n>" names it, with "(void)" when it is void.
                     invoiceRow: materialize(
                         q
                             .from({ i: invoicesCollection })
-                            .where(({ i }) => eq(i.id, memo.invoice))
+                            .where(({ i }) => and(eq(i.id, memo.invoice), inBook(i.book, bookId)))
                             .findOne()
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.creditMemo', id],
+        queryKey: bookKey(bookId, 'books.creditMemo', id),
     })
     // Each line with its product, which the read view names.
     const linesQuery = useLiveQuery({
@@ -151,19 +156,19 @@ function useCreditMemoScreenReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.credit_memo, id))
+                .where(({ line }) => and(eq(line.credit_memo, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.creditMemo.lines', id],
+        queryKey: bookKey(bookId, 'books.creditMemo.lines', id),
     })
     const read = memoQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -182,10 +187,12 @@ function useCreditMemoScreenReads(
             if (!ids.sourceId) return undefined
             return q
                 .from({ source: memosCollection })
-                .where(({ source }) => eq(source.id, ids.sourceId))
+                .where(({ source }) =>
+                    and(eq(source.id, ids.sourceId), inBook(source.book, bookId))
+                )
                 .findOne()
         },
-        queryKey: ['books.creditMemo.source', ids.sourceId],
+        queryKey: bookKey(bookId, 'books.creditMemo.source', ids.sourceId),
     })
     const sourceRow = sourceQuery.data
     const source = useMemo(
@@ -204,10 +211,12 @@ function useCreditMemoScreenReads(
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.credit_memo, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.credit_memo, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.creditMemo.source-lines', ids.sourceLinesId],
+        queryKey: bookKey(bookId, 'books.creditMemo.source-lines', ids.sourceLinesId),
     })
     // The tax lines the server wrote when the memo was posted (the tax-rates snapshot), in
     // position order: a rate changed after posting does not change a posted memo. The
@@ -218,7 +227,9 @@ function useCreditMemoScreenReads(
             if (!ids.postedReadsId) return undefined
             return q
                 .from({ line: taxLinesCollection })
-                .where(({ line }) => eq(line.credit_memo, ids.postedReadsId))
+                .where(({ line }) =>
+                    and(eq(line.credit_memo, ids.postedReadsId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     id: line.id,
@@ -226,7 +237,7 @@ function useCreditMemoScreenReads(
                     amount: subtract(0, line.amount),
                 }))
         },
-        queryKey: ['books.creditMemo.taxLines', ids.postedReadsId],
+        queryKey: bookKey(bookId, 'books.creditMemo.taxLines', ids.postedReadsId),
     })
     return {
         record: documentRead(id, memoQuery, record, [
@@ -325,7 +336,7 @@ function useCreditMemoWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useCreditMemoVersion(id: string | undefined): string {
     const [memosCollection] = useStore('books_credit_memos')
-    const { record } = useRecord(memosCollection, id)
+    const { record } = useBookRecord(memosCollection, id)
     return record?.updated ?? ''
 }
 

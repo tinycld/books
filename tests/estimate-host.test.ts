@@ -8,7 +8,7 @@ import {
     ExpirationDateField,
 } from '../tinycld/books/forms/estimate-fields'
 import hosts, { ESTIMATE_HOST_KEY, INVOICE_HOST_KEY } from '../tinycld/books/forms/hosts'
-import ui from '../tinycld/books/forms/ui'
+import ui, { FIELD_COMPONENTS } from '../tinycld/books/forms/ui'
 
 function parsedHost(key: string) {
     const host = hosts.find(h => h.key === key)
@@ -145,9 +145,9 @@ describe('books:estimate forms host', () => {
             ...(b.columns ?? []).flatMap(c => (c.component ? [c.component] : [])),
         ])
         for (const name of named) expect(ui.components[name], name).toBeDefined()
-        expect(ui.components.EstimateStatusField).toBe(EstimateStatusField)
-        expect(ui.components.ExpirationDateField).toBe(ExpirationDateField)
-        expect(ui.components.AcceptedDateField).toBe(AcceptedDateField)
+        expect(FIELD_COMPONENTS.EstimateStatusField).toBe(EstimateStatusField)
+        expect(FIELD_COMPONENTS.ExpirationDateField).toBe(ExpirationDateField)
+        expect(FIELD_COMPONENTS.AcceptedDateField).toBe(AcceptedDateField)
     })
 })
 

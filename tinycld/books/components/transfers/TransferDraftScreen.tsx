@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 import { useBackToEntries } from '../../hooks/useBackToEntries'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useDeleteDraft } from '../../hooks/useDeleteDraft'
 import type { SaveOutcome } from '../../hooks/useEntrySubmit'
 import type { ReadyTransferDetail, TransferDetail } from '../../hooks/useTransferDetail'
@@ -50,13 +50,13 @@ export function TransferDraftScreen({
     onDeleteBusyChange,
     isDeleting,
 }: TransferDraftScreenProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const { onBack } = useBackToEntries()
     const del = useDeleteDraft(held.entryId, onDeleteBusyChange)
     // A save stays on this screen, a post flips it to the read view, and only Post & new
     // moves on.
     const onSaved = (_id: string, outcome: SaveOutcome) => {
-        if (outcome === 'post-new') router.replace(orgHref('books/transfers/new'))
+        if (outcome === 'post-new') router.replace(bookHref('transfers/new'))
     }
     // A saved correction is titled by the posted transfer it replaces.
     const title = held.replacesNumber ? `Edit ${held.replacesNumber}` : 'Draft transfer'

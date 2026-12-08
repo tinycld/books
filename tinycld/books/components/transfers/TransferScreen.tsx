@@ -2,6 +2,7 @@ import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { useFocusEffect, useIsFocused, useNavigation } from 'expo-router'
 import { StackActions } from 'expo-router/react-navigation'
 import { useCallback, useState } from 'react'
+import { useBook } from '../../hooks/useBook'
 import { useTransferDetail } from '../../hooks/useTransferDetail'
 import { useTransferPostStore } from '../../stores/transfer-post-store'
 import { EntryNotice } from '../entries/EntryNotice'
@@ -12,13 +13,17 @@ import { TransferReadView } from './TransferReadView'
 
 // An entry that is not a transfer someone made opens on the journal entry screen. A stack
 // action changes only Books' own history: a queued router call or a <Redirect> could land
-// after the user moved on and pull them back.
+// after the user moved on and pull them back. The params carry the book, as useLandOnRoute's
+// do.
 function WrongTypeMove({ entryId }: { entryId: string }) {
     const navigation = useNavigation()
+    const { slug } = useBook()
     useFocusEffect(
         useCallback(() => {
-            navigation.dispatch(StackActions.replace('entries/[id]', { id: entryId }))
-        }, [navigation, entryId])
+            navigation.dispatch(
+                StackActions.replace('entries/[id]', { bookSlug: slug, id: entryId })
+            )
+        }, [navigation, entryId, slug])
     )
     return <LoadingState />
 }

@@ -1,9 +1,9 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { useContainerWidth } from '@tinycld/core/ui/forms/use-container-width'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { filterRowsByNumber, type OutstandingRow } from '../../lib/payment-allocation'
 import type { PaymentFlow } from '../../lib/payment-flow'
 import { fillPaymentText, PAYMENT_MESSAGES } from '../../lib/payment-texts'
@@ -77,10 +77,10 @@ function ListMessage({ text, testID }: { text: string; testID: string }) {
 // the flow has none. It pushes the opened form over this one (spec §2), and that form's
 // Back returns here with what was typed (useBackToEntries).
 function NoDocumentsButton({ flow, partyId }: { flow: PaymentFlow; partyId: string }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const hrefOf = flow.texts.noDocumentsHref
     if (hrefOf === null) return null
-    const open = () => router.push(orgHref(hrefOf(partyId)))
+    const open = () => router.push(bookHref(hrefOf(partyId)))
     return (
         <Button
             testID={`${flow.testId}-new-${flow.documentParam}`}

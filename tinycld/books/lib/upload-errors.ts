@@ -3,6 +3,9 @@
 
 import { UploadError } from '@tinycld/core/file-viewer/upload-file'
 
+// A file picker that failed to open (every Books picker: CSV, bank file, attachment, logo).
+export const PICK_FAILED_TEXT = 'The file picker could not open. Try again.'
+
 export const UPLOAD_TRANSPORT_TEXT =
     'The file could not be uploaded. Check your connection and try again.'
 

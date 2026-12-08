@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { RECONCILIATION_REPORT_SEED } from '../../tinycld/books/lib/reconciliation-report-fixture'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { DESKTOP, openRegister, PHONE, revealRegisterItem } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import {
     accountIdOf,
@@ -47,7 +48,7 @@ function visible(page: Page, testId: string): Locator {
 }
 
 function summaryUrlOf(reconciliationId: string): RegExp {
-    return new RegExp(`/books/reconcile/${reconciliationId}/?$`)
+    return bookUrl(`reconcile/${reconciliationId}/?$`)
 }
 
 // Waits two animation frames, so a navigation a key press started can land.

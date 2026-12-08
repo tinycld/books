@@ -2,13 +2,13 @@ import { EmptyState } from '@tinycld/core/components/EmptyState'
 import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useWritesAvailable } from '@tinycld/core/lib/use-writes-available'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, Text, View, type ViewStyle } from 'react-native'
+import { useBookHref } from '../../../hooks/useBookHref'
 import { useCustomerStatements } from '../../../hooks/useCustomerStatements'
 import { useEmailStatus } from '../../../hooks/useEmailStatus'
 import { useFitsTable } from '../../../hooks/useFitsTable'
@@ -366,7 +366,7 @@ export function CustomerStatementsTab({
     const download = usePdfDownload()
     const deletion = useStatementDelete()
     const fits = useFitsTable(STATEMENT_TAB_MIN_WIDTH)
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     // The row whose dialog is open: local to the tab, so it opens only on this screen.
     const [sendId, setSendId] = useState<string | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<{ id: string; number: string } | null>(null)
@@ -382,8 +382,8 @@ export function CustomerStatementsTab({
     const isDeleteRowListed = rows.some(row => row.id === deleteTarget?.id)
     const isDeleteOpen = deleteTarget !== null && (deletion.isDeleting || isDeleteRowListed)
 
-    const open = (row: StatementRow) => router.push(orgHref(statementHref(documentKey(row))))
-    const create = () => router.push(orgHref(newStatementHref(customerId)))
+    const open = (row: StatementRow) => router.push(bookHref(statementHref(documentKey(row))))
+    const create = () => router.push(bookHref(newStatementHref(customerId)))
     const retry = () => {
         void recoverLiveQueries({
             ...statements.recovery,

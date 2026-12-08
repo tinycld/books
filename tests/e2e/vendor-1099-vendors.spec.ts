@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { boxOf } from './record-form-helpers'
 import {
     besideCentered,
@@ -109,7 +110,7 @@ test.describe('vendor-1099: 1099 vendors', () => {
 
             await visible(page, 'vendor-back').click()
             await expect(visible(page, 'vendors-list')).toBeVisible()
-            await expect(page).toHaveURL(/\/books\/vendors$/)
+            await expect(page).toHaveURL(bookUrl('vendors$'))
         })
     }
 
@@ -134,6 +135,6 @@ test.describe('vendor-1099: 1099 vendors', () => {
 
         await visible(fresh, 'books-1099-vendors-open').click()
         await expect(visible(fresh, 'vendors-list')).toBeVisible()
-        await expect(fresh).toHaveURL(/\/books\/vendors$/)
+        await expect(fresh).toHaveURL(bookUrl('vendors$'))
     })
 })

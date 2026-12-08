@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { uniqueMemo } from './invoice-helpers'
 import {
@@ -121,7 +122,7 @@ test.describe('purchase-lists: tabs and rows', () => {
         await openBooks(page, DESKTOP)
         // Books lands on the dashboard (it replaces `/a/books`); that is the screen before
         // the area.
-        await expect(page).toHaveURL(/\/books\/dashboard$/)
+        await expect(page).toHaveURL(bookUrl('dashboard$'))
         await expect(visible(page, 'dashboard-screen')).toBeVisible()
         const before = page.url()
 
@@ -155,7 +156,7 @@ test.describe('purchase-lists: tabs and rows', () => {
             .poll(() => headerKeys(page))
             .toEqual(['date', 'number', 'vendor', 'due', 'balance', 'total', 'status'])
         await expect(visible(page, 'purchases-header-category')).toHaveCount(0)
-        await expect(page).toHaveURL(/\/books\/bills$/)
+        await expect(page).toHaveURL(bookUrl('bills$'))
         await expect(navLabel(page)).toHaveClass(/font-semibold/)
         await expect(visible(page, 'purchases-new')).toHaveText('New bill')
 
@@ -178,7 +179,7 @@ test.describe('purchase-lists: tabs and rows', () => {
 
         // Pay bills covers the list; Back returns to it.
         await page.getByTestId('purchases-new-pay-bills').click()
-        await expect(page).toHaveURL(/\/books\/pay-bills(?:[?#].*)?$/)
+        await expect(page).toHaveURL(bookUrl('pay-bills(?:[?#].*)?$'))
         await expect(visible(page, 'pay-bills-form')).toBeVisible()
         await expect.poll(() => reachableCount(page, 'purchases-list')).toBe(0)
         await page.goBack()
@@ -235,7 +236,7 @@ test.describe('purchase-lists: tabs and rows', () => {
         await expectRecordUrl(page, 'bills', BILL_1057)
         await expect(visible(page, 'bill-read-only')).toBeVisible()
         await visible(page, 'bill-read-entry').click()
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entry = visible(page, 'entry-read-only')
         await expect(entry.getByTestId('entry-detail-type')).toContainText('Bill')
         // The entry's in-app back link names the Bills list and returns to it.
@@ -295,7 +296,7 @@ test.describe('purchase-lists: tabs and rows', () => {
         // New in the column opens a new bill beside it; a row press over the typed memo
         // asks first, and Keep editing keeps the form and the memo.
         await visible(page, 'purchases-names').getByTestId('purchases-new').click()
-        await expect(page).toHaveURL(/\/books\/bills\/new(?:[?#].*)?$/)
+        await expect(page).toHaveURL(bookUrl('bills/new(?:[?#].*)?$'))
         await expect(visible(page, 'purchases-names')).toBeVisible()
         const memo = visible(page, 'form-input-memo')
         const typed = uniqueMemo('Unsaved beside')
@@ -306,7 +307,7 @@ test.describe('purchase-lists: tabs and rows', () => {
         await expect(page.getByTestId('discard-dialog')).toBeVisible()
         await page.getByRole('button', { name: 'Keep editing' }).click()
         await expect(page.getByTestId('discard-dialog')).toHaveCount(0)
-        await expect(page).toHaveURL(/\/books\/bills\/new(?:[?#].*)?$/)
+        await expect(page).toHaveURL(bookUrl('bills/new(?:[?#].*)?$'))
         await expect(visible(page, 'form-input-memo')).toHaveValue(typed)
     })
 })

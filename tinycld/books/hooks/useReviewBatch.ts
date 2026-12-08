@@ -16,7 +16,7 @@ import {
 import { useBankingUIStore } from '../stores/banking-ui-store'
 import type { AddedShown } from './useBankAdded'
 import type { MatchedView } from './useBankMatch'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 // Writes in flight at once: enough to move a large choice quickly, few enough that the
 // browser's connection limit and the server see a steady flow.

@@ -26,6 +26,7 @@ import {
 import { useDocumentSaveStore } from '../tinycld/books/stores/document-save-store'
 import type { BooksRefundReceiptLines, BooksRefundReceipts } from '../tinycld/books/types'
 import { enteredWrites, guardedStore, seedBooks, seedFormRecords } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -115,7 +116,8 @@ async function openCorrection(refundId: string) {
             QueryClientProvider,
             { client },
             createElement(ScreenStub, { value: screen }, createElement(Probe, { refundId, seen }))
-        )
+        ),
+        { wrapper: InTestBook }
     )
     const current = () => {
         if (!seen.current) throw new Error('the probe has not rendered')

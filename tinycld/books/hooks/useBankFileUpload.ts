@@ -7,9 +7,8 @@ import { acceptServerRow } from '@tinycld/core/lib/server-rows'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { newRecordId } from 'pbtsdb/core'
 import { bankFileIssue, droppedFilesIssue, isBankFileRow } from '../lib/bank-connections'
-import { uploadErrorText } from '../lib/upload-errors'
+import { PICK_FAILED_TEXT, uploadErrorText } from '../lib/upload-errors'
 import { type UploadState, useBankingUIStore } from '../stores/banking-ui-store'
-import { PICK_FAILED_TEXT } from './useCsvPicker'
 
 const IDLE: UploadState = { kind: 'idle' }
 

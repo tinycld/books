@@ -1,6 +1,7 @@
 import { expect, type Page, type Request, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { createCustomer, uniqueName } from './customer-form-helpers'
 import { uniqueMemo } from './invoice-helpers'
 import {
@@ -173,7 +174,7 @@ test.describe('receive-payment: form', () => {
         await page.route(INVOICES_URL, route => route.fulfill({ status: 400 }))
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-receive-payment').click()
-        await expect(page).toHaveURL(new RegExp(`/books/payments/new\\?customer=${customerId}$`))
+        await expect(page).toHaveURL(bookUrl(`payments/new\\?customer=${customerId}$`))
         await expect(customer).toContainText(name)
         await expect(page.getByTestId('payment-list-error')).toContainText(
             'Books could not load the open invoices.'
@@ -188,7 +189,7 @@ test.describe('receive-payment: form', () => {
         await expect(rowAmount(page, first.id)).toHaveValue('100.00')
         await page.getByTestId('payment-memo').fill(uniqueMemo('Payment post and new'))
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
-        await expect(page).toHaveURL(/\/books\/payments\/new\?.*fresh=/)
+        await expect(page).toHaveURL(bookUrl('payments/new\\?.*fresh='))
         const fresh = new URL(page.url())
         expect(fresh.searchParams.get('customer')).toBe(customerId)
         expect(fresh.searchParams.has('invoice')).toBe(false)

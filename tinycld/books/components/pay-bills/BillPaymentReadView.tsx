@@ -1,5 +1,4 @@
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { type ScopeOwner, ScopeProvider, useShortcutScope } from '@tinycld/core/lib/shortcuts'
 import { router } from 'expo-router'
@@ -9,6 +8,7 @@ import {
     type BillPaymentRow,
     useBillPaymentRecord,
 } from '../../hooks/useBillPaymentRecord'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useBooksSettings } from '../../hooks/useBooksSettings'
 import { accountLabel } from '../../lib/account-options'
@@ -77,7 +77,7 @@ function BillPaymentReadView({
     canWrite,
     scopeOwner,
 }: BillPaymentReadViewProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const paymentLine = paymentText({
         method: payment.payment_method,
         reference: payment.reference_no,
@@ -85,7 +85,7 @@ function BillPaymentReadView({
         verb: 'paid from',
     })
     const vendorName = payment.vendorRow?.display_name ?? ''
-    const openVendor = () => router.push(orgHref(`books/vendors/${payment.vendor}`))
+    const openVendor = () => router.push(bookHref(`vendors/${payment.vendor}`))
     const paidFrom = payment.paidFromRow ? accountLabel(payment.paidFromRow) : ''
     const posted = stampOf('Posted', payment.postedBy?.name, payment.posted_at)
     const voided = stampOf('Voided', payment.voidedBy?.name, payment.voided_at)
@@ -140,7 +140,7 @@ function BillPaymentReadView({
                     <Stamp text={voided} testID={`${TEST_ID_PREFIX}-voided-by`} />
                     <ReplacedBy
                         replacement={payment.replacedBy}
-                        routeBase="books/bill-payments"
+                        routeBase="bill-payments"
                         testID={`${TEST_ID_PREFIX}-replaced-by`}
                     />
                 </View>
@@ -200,7 +200,7 @@ function BillPaymentSurface({ id, scopeOwner }: { id: string; scopeOwner: ScopeO
 }
 
 /**
- * The bill payment read view at `books/bill-payments/<id>`: the shared document chrome
+ * The bill payment read view at `bill-payments/<id>`: the shared document chrome
  * reads BILL_PAYMENT_CHROME, and the screen's `compose` scope holds the bar's keys.
  * The root opts back into pointer events and draws its own background: the Bill payments
  * child stack (DocumentKindLayout) turns pointer events off on web and draws its screens

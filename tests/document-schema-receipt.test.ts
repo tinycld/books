@@ -36,6 +36,7 @@ import {
     seedBooks,
     seedFormRecords,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -305,7 +306,8 @@ async function openNewReceipt() {
             QueryClientProvider,
             { client },
             createElement(ScreenStub, { value: screen }, createElement(ReceiptProbe, { seen }))
-        )
+        ),
+        { wrapper: InTestBook }
     )
     const current = () => {
         if (!seen.current) throw new Error('the probe has not rendered')

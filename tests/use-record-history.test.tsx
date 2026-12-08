@@ -9,6 +9,7 @@ import { auditFieldsOf } from '../tinycld/books/lib/audit-fields'
 import { type AuditLogRow, auditRow, type RowInput } from '../tinycld/books/lib/audit-log-fixture'
 import { historyKey } from '../tinycld/books/stores/history-reads-store'
 import { accountsStore, guardedStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 // The live record's collection (books_invoices) is not one the harness seeds: each test
@@ -183,7 +184,9 @@ describe('useRecordHistory', () => {
         const auditLog = guardedStore<AuditLogRow>('books_audit_log', [...own, ...OTHER_ROWS])
         extra.stores.books_invoices = liveRecords([{ id: INVOICE }])
 
-        const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE))
+        const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE), {
+            wrapper: InTestBook,
+        })
 
         // Rows 51 down to 2: the newest 50, the invoice's own and its lines'.
         const newest50 = Array.from({ length: 50 }, (_, i) => idOf(51 - i))
@@ -222,7 +225,9 @@ describe('useRecordHistory', () => {
         extra.stores.books_audit_log = auditLog.collection
         extra.stores.books_invoices = liveRecords([{ id: INVOICE }])
 
-        const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE))
+        const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE), {
+            wrapper: InTestBook,
+        })
 
         const newest50 = Array.from({ length: 50 }, (_, i) => idOf(51 - i))
         await waitFor(() => expect(ids(result.current.events)).toEqual(newest50))
@@ -290,7 +295,9 @@ describe('useRecordHistory', () => {
         guardedStore<AuditLogRow>('books_audit_log', [added, posted, deleted, lineDeleted])
         extra.stores.books_invoices = liveRecords([])
 
-        const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE))
+        const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE), {
+            wrapper: InTestBook,
+        })
 
         await waitFor(() => expect(result.current.header.deletedOn).toBe(deleted.created))
         expect(result.current.header.openHref).toBeNull()
@@ -319,7 +326,9 @@ describe('useRecordHistory', () => {
         const held = heldRecords()
         extra.stores.books_invoices = held.collection
 
-        const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE))
+        const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE), {
+            wrapper: InTestBook,
+        })
 
         await waitFor(() => expect(ids(result.current.events)).toEqual([deleted.id]))
         expect(result.current.isLoading).toBe(true)
@@ -345,7 +354,7 @@ describe('useRecordHistory', () => {
         if (!incomeAccount) throw new Error('books_products has no income_account field')
         const history = historyKey('books_invoices', INVOICE)
         const wrapper = ({ children }: { children: ReactNode }) => (
-            <>
+            <InTestBook>
                 {children}
                 <FieldValue
                     field={incomeAccount}
@@ -353,7 +362,7 @@ describe('useRecordHistory', () => {
                     currency="USD"
                     history={history}
                 />
-            </>
+            </InTestBook>
         )
 
         const { result } = renderHook(() => useRecordHistory('books_invoices', INVOICE), {

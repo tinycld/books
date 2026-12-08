@@ -1,4 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { documentPath, documentStackRouteName } from '../lib/document-routes'
 import { LIST_AREAS, type ListArea } from '../lib/list-areas'
@@ -14,22 +13,19 @@ import {
     VENDOR_CREDIT_KIND,
 } from '../lib/sales-document-kinds'
 import { isReadOnlyRoute } from '../lib/search-target'
+import { useBookHref } from './useBookHref'
 import { usePopScreens, useStackPosition } from './useStackScreens'
 
 const LIST_ROUTE = 'entries/index'
 const REGISTER_ROUTE = 'accounts/[id]'
 const ESTIMATE_ROUTE = documentStackRouteName(ESTIMATE_KIND)
 
-// The flat screen name of a list (lib/stack-screens.ts): its tab path without `books/`,
-// then the list screen of its route (`invoices/index`, `sales/index`, `bills/index`,
-// `purchases/index`). The back link names a kind tab by its label and an area's all-kinds
+// The flat screen name of a list (lib/stack-screens.ts): its tab path, then the list
+// screen of its route (`invoices/index`, `sales/index`, `bills/index`, `purchases/index`). The back link names a kind tab by its label and an area's all-kinds
 // tab by the area's title ("Sales", "Expenses").
 function listLabels(area: ListArea) {
     return Object.fromEntries(
-        area.tabs.map(tab => [
-            `${tab.path.replace(/^books\//, '')}/index`,
-            tab.key === 'all' ? area.title : tab.label,
-        ])
+        area.tabs.map(tab => [`${tab.path}/index`, tab.key === 'all' ? area.title : tab.label])
     )
 }
 
@@ -127,7 +123,7 @@ export function backTarget(
 // other entry with the journal entry list (lesson 15). The stack is read as flat screens
 // (hooks/useStackScreens.ts), so a document of a kind's child stack sees the list below it.
 export function useBackToEntries(estimateId = '') {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const route = useStackPosition((state, key) => backTarget(state, key, estimateId).route)
     const depth = useStackPosition((state, key) => backTarget(state, key, estimateId).depth)
     const popScreens = usePopScreens()
@@ -137,8 +133,8 @@ export function useBackToEntries(estimateId = '') {
             popScreens(depth)
             return
         }
-        const href = estimateId ? documentPath(ESTIMATE_KIND, estimateId) : 'books/entries'
-        router.replace(orgHref(href))
+        const href = estimateId ? documentPath(ESTIMATE_KIND, estimateId) : 'entries'
+        router.replace(bookHref(href))
     }
     return { label, onBack }
 }

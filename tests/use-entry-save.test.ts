@@ -18,6 +18,7 @@ import {
     messageRefusal,
     seedBooks,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -61,7 +62,7 @@ function values(lines: EntryFormLine[], over: Partial<EntryFormValues> = {}): En
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return createElement(QueryClientProvider, { client }, children)
+    return createElement(QueryClientProvider, { client }, createElement(InTestBook, null, children))
 }
 
 type Props = {

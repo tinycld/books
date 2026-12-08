@@ -1,7 +1,8 @@
-import { eq, type InitialQueryBuilder } from '@tanstack/db'
+import { and, eq, type InitialQueryBuilder } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     allOf,
     chipClauses,
@@ -18,6 +19,7 @@ import {
 } from '../lib/document-list'
 import { searchPieces } from '../lib/list-search'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -39,6 +41,7 @@ const CATEGORY_LINES = 2
  * tab) or whose chip lists none of the kind returns `undefined` and sends no request.
  */
 export function usePurchaseListQueries(input: ListQueryInput) {
+    const bookId = useBookId()
     const { tab, chip, party: vendor, search, range, sort, today, n, queryKey } = input
     const [
         billsCollection,
@@ -82,7 +85,6 @@ export function usePurchaseListQueries(input: ListQueryInput) {
     const runsExpensesPlain = runsExpenses && !readsCategory
     const runsVendorCreditsLined = runsVendorCredits && readsCategory
     const runsVendorCreditsPlain = runsVendorCredits && !readsCategory
-    const linesKey = (key: unknown[], hasLines: boolean) => [...key, hasLines]
 
     const billRows = (q: InitialQueryBuilder) => {
         const field = sortField('bill', sort.key)
@@ -90,6 +92,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             .from({ b: billsCollection })
             .where(({ b }) =>
                 allOf([
+                    inBook(b.book, bookId),
                     listedClause(b),
                     ...chipClauses(tab, chip, 'bill', b, today),
                     ...rangeClauses(b, range),
@@ -109,12 +112,12 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, b.vendor))
+                        .where(({ v }) => and(eq(v.id, b.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('bill', runsBillsPlain), false),
+        queryKey: bookKey(bookId, ...queryKey('bill', runsBillsPlain), false),
     })
     const billsLinedQuery = useLiveQuery({
         query: q => {
@@ -124,19 +127,19 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, b.vendor))
+                        .where(({ v }) => and(eq(v.id, b.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
                 lines: materialize(
                     q
                         .from({ l: billLinesCollection })
-                        .where(({ l }) => eq(l.bill, b.id))
+                        .where(({ l }) => and(eq(l.bill, b.id), inBook(l.book, bookId)))
                         .orderBy(({ l }) => l.position)
                         .limit(CATEGORY_LINES)
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('bill', runsBillsLined), true),
+        queryKey: bookKey(bookId, ...queryKey('bill', runsBillsLined), true),
     })
 
     // A purchase order with its vendor, its lines' receipts (the Partly received badge,
@@ -151,7 +154,9 @@ export function usePurchaseListQueries(input: ListQueryInput) {
         query: q => {
             if (!runsPurchaseOrders) return undefined
             const field = sortField('purchase_order', sort.key)
-            const from = q.from({ o: purchaseOrdersCollection })
+            const from = q
+                .from({ o: purchaseOrdersCollection })
+                .where(({ o }) => inBook(o.book, bookId))
             const filtered = hasOrderWhere
                 ? from.where(({ o }) =>
                       allOf(
@@ -173,13 +178,15 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, o.vendor))
+                            .where(({ v }) => and(eq(v.id, o.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                     lineReceipts: materialize(
                         q
                             .from({ l: purchaseOrderLinesCollection })
-                            .where(({ l }) => eq(l.purchase_order, o.id))
+                            .where(({ l }) =>
+                                and(eq(l.purchase_order, o.id), inBook(l.book, bookId))
+                            )
                             .select(({ l }) => ({
                                 kind: l.kind,
                                 received: l.received,
@@ -191,13 +198,15 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     firstBill: materialize(
                         q
                             .from({ b: billsCollection })
-                            .where(({ b }) => eq(b.purchase_order, o.id))
+                            .where(({ b }) =>
+                                and(eq(b.purchase_order, o.id), inBook(b.book, bookId))
+                            )
                             .select(({ b }) => ({ id: b.id }))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('purchase_order', runsPurchaseOrders),
+        queryKey: bookKey(bookId, ...queryKey('purchase_order', runsPurchaseOrders)),
     })
 
     const expenseRows = (q: InitialQueryBuilder) => {
@@ -206,6 +215,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             .from({ e: expensesCollection })
             .where(({ e }) =>
                 allOf([
+                    inBook(e.book, bookId),
                     listedClause(e),
                     ...chipClauses(tab, chip, 'expense', e, today),
                     ...rangeClauses(e, range),
@@ -225,12 +235,12 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, e.vendor))
+                        .where(({ v }) => and(eq(v.id, e.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('expense', runsExpensesPlain), false),
+        queryKey: bookKey(bookId, ...queryKey('expense', runsExpensesPlain), false),
     })
     const expensesLinedQuery = useLiveQuery({
         query: q => {
@@ -240,19 +250,19 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, e.vendor))
+                        .where(({ v }) => and(eq(v.id, e.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
                 lines: materialize(
                     q
                         .from({ l: expenseLinesCollection })
-                        .where(({ l }) => eq(l.expense, e.id))
+                        .where(({ l }) => and(eq(l.expense, e.id), inBook(l.book, bookId)))
                         .orderBy(({ l }) => l.position)
                         .limit(CATEGORY_LINES)
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('expense', runsExpensesLined), true),
+        queryKey: bookKey(bookId, ...queryKey('expense', runsExpensesLined), true),
     })
 
     const billPaymentsQuery = useLiveQuery({
@@ -262,14 +272,17 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             return q
                 .from({ p: billPaymentsCollection })
                 .where(({ p }) =>
-                    allOf([
-                        listedClause(p),
-                        ...chipClauses(tab, chip, 'bill_payment', p, today),
-                        ...rangeClauses(p, range),
-                        ...(hasVendor ? [eq(p.vendor, vendor)] : []),
-                        // A bill payment has no memo.
-                        ...searchFieldClauses([p.number, p.reference_no], search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(p),
+                            ...chipClauses(tab, chip, 'bill_payment', p, today),
+                            ...rangeClauses(p, range),
+                            ...(hasVendor ? [eq(p.vendor, vendor)] : []),
+                            // A bill payment has no memo.
+                            ...searchFieldClauses([p.number, p.reference_no], search),
+                        ]),
+                        inBook(p.book, bookId)
+                    )
                 )
                 .orderBy(({ p }) => p[field], kindDirection(tab, 'bill_payment', sort))
                 .orderBy(({ p }) => p.created, 'desc')
@@ -279,12 +292,12 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, p.vendor))
+                            .where(({ v }) => and(eq(v.id, p.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('bill_payment', runsBillPayments),
+        queryKey: bookKey(bookId, ...queryKey('bill_payment', runsBillPayments)),
     })
 
     const vendorCreditRows = (q: InitialQueryBuilder) => {
@@ -293,6 +306,7 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             .from({ c: vendorCreditsCollection })
             .where(({ c }) =>
                 allOf([
+                    inBook(c.book, bookId),
                     listedClause(c),
                     ...chipClauses(tab, chip, 'vendor_credit', c, today),
                     ...rangeClauses(c, range),
@@ -312,12 +326,12 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, c.vendor))
+                        .where(({ v }) => and(eq(v.id, c.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('vendor_credit', runsVendorCreditsPlain), false),
+        queryKey: bookKey(bookId, ...queryKey('vendor_credit', runsVendorCreditsPlain), false),
     })
     const vendorCreditsLinedQuery = useLiveQuery({
         query: q => {
@@ -327,19 +341,19 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                 vendorRow: materialize(
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, c.vendor))
+                        .where(({ v }) => and(eq(v.id, c.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
                 lines: materialize(
                     q
                         .from({ l: vendorCreditLinesCollection })
-                        .where(({ l }) => eq(l.vendor_credit, c.id))
+                        .where(({ l }) => and(eq(l.vendor_credit, c.id), inBook(l.book, bookId)))
                         .orderBy(({ l }) => l.position)
                         .limit(CATEGORY_LINES)
                 ),
             }))
         },
-        queryKey: linesKey(queryKey('vendor_credit', runsVendorCreditsLined), true),
+        queryKey: bookKey(bookId, ...queryKey('vendor_credit', runsVendorCreditsLined), true),
     })
 
     const vendorRefundsQuery = useLiveQuery({
@@ -349,13 +363,16 @@ export function usePurchaseListQueries(input: ListQueryInput) {
             return q
                 .from({ r: vendorRefundsCollection })
                 .where(({ r }) =>
-                    allOf([
-                        listedClause(r),
-                        ...chipClauses(tab, chip, 'vendor_refund', r, today),
-                        ...rangeClauses(r, range),
-                        ...(hasVendor ? [eq(r.vendor, vendor)] : []),
-                        ...searchFieldClauses([r.number, r.reference_no, r.memo], search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(r),
+                            ...chipClauses(tab, chip, 'vendor_refund', r, today),
+                            ...rangeClauses(r, range),
+                            ...(hasVendor ? [eq(r.vendor, vendor)] : []),
+                            ...searchFieldClauses([r.number, r.reference_no, r.memo], search),
+                        ]),
+                        inBook(r.book, bookId)
+                    )
                 )
                 .orderBy(({ r }) => r[field], kindDirection(tab, 'vendor_refund', sort))
                 .orderBy(({ r }) => r.created, 'desc')
@@ -365,12 +382,12 @@ export function usePurchaseListQueries(input: ListQueryInput) {
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, r.vendor))
+                            .where(({ v }) => and(eq(v.id, r.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('vendor_refund', runsVendorRefunds),
+        queryKey: bookKey(bookId, ...queryKey('vendor_refund', runsVendorRefunds)),
     })
 
     // Every query reads the vendors through `materialize`, and a query with lines its line

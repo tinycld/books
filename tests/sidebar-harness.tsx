@@ -7,6 +7,7 @@ import type { Shortcut } from '../tinycld/books/lib/sidebar-shortcuts'
 import BooksSidebar from '../tinycld/books/sidebar'
 import type { BooksSidebarShortcuts } from '../tinycld/books/types'
 import { guardedStore, ME, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 
 // What the sidebar tests share: the stores the Books sidebar reads, and its render inside
 // the providers its hooks need. The test file mocks `@tinycld/core/lib/pocketbase`
@@ -84,7 +85,9 @@ export function SidebarProviders({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
     return (
         <QueryClientProvider client={client}>
-            <OverlayProvider>{children}</OverlayProvider>
+            <OverlayProvider>
+                <InTestBook>{children}</InTestBook>
+            </OverlayProvider>
         </QueryClientProvider>
     )
 }

@@ -1,9 +1,9 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { withNoOrderLine } from '../lib/purchase-line-columns'
 import {
     type EMPTY_PURCHASE_ORDER_COLUMNS,
@@ -32,7 +32,8 @@ import {
 } from './document-data'
 import { vendorPartyRead } from './party-read'
 import { NO_PURCHASE_TAX_LINES, purchaseLineOps, usePurchaseStart } from './purchase-data'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import { useBooksSettings } from './useBooksSettings'
 
 const LOG_CONTEXT = 'books.purchase-order'
@@ -89,16 +90,17 @@ function purchaseOrderSourceOf<R extends BooksPurchaseOrders>(
 
 // The order a copy starts from, as its own row.
 function usePurchaseOrderSourceQuery(sourceId: string) {
+    const bookId = useBookId()
     const [ordersCollection] = useStore('books_purchase_orders')
     return useLiveQuery({
         query: q => {
             if (!sourceId) return undefined
             return q
                 .from({ source: ordersCollection })
-                .where(({ source }) => eq(source.id, sourceId))
+                .where(({ source }) => and(eq(source.id, sourceId), inBook(source.book, bookId)))
                 .findOne()
         },
-        queryKey: ['books.purchase-order.source', sourceId],
+        queryKey: bookKey(bookId, 'books.purchase-order.source', sourceId),
     })
 }
 
@@ -130,6 +132,7 @@ function usePurchaseOrderFormStart(input: DocumentScreenInput): DocumentScreenRe
 function usePurchaseOrderScreenReads(
     input: DocumentScreenInput & { isHeld: boolean }
 ): DocumentScreenReads {
+    const bookId = useBookId()
     const [ordersCollection, linesCollection, usersCollection, productsCollection] = useStore(
         'books_purchase_orders',
         'books_purchase_order_lines',
@@ -143,13 +146,13 @@ function usePurchaseOrderScreenReads(
             if (!id) return undefined
             return q
                 .from({ order: ordersCollection })
-                .where(({ order }) => eq(order.id, id))
+                .where(({ order }) => and(eq(order.id, id), inBook(order.book, bookId)))
                 .select(({ order }) => ({
                     ...order,
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, order.vendor))
+                            .where(({ v }) => and(eq(v.id, order.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                     createdBy: materialize(
@@ -167,12 +170,14 @@ function usePurchaseOrderScreenReads(
                     lineReceipts: materialize(
                         q
                             .from({ l: linesCollection })
-                            .where(({ l }) => eq(l.purchase_order, order.id))
+                            .where(({ l }) =>
+                                and(eq(l.purchase_order, order.id), inBook(l.book, bookId))
+                            )
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.purchase-order', id],
+        queryKey: bookKey(bookId, 'books.purchase-order', id),
     })
     // Each line with its product or account, which the read view names.
     const linesQuery = useLiveQuery({
@@ -180,25 +185,25 @@ function usePurchaseOrderScreenReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.purchase_order, id))
+                .where(({ line }) => and(eq(line.purchase_order, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, line.account))
+                            .where(({ a }) => and(eq(a.id, line.account), inBook(a.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.purchase-order.lines', id],
+        queryKey: bookKey(bookId, 'books.purchase-order.lines', id),
     })
     const read = orderQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -232,10 +237,12 @@ function usePurchaseOrderScreenReads(
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.purchase_order, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.purchase_order, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.purchase-order.source-lines', ids.sourceLinesId],
+        queryKey: bookKey(bookId, 'books.purchase-order.source-lines', ids.sourceLinesId),
     })
     const formStart = usePurchaseOrderFormStart(input)
     const lineRows = linesQuery.data
@@ -324,7 +331,7 @@ function usePurchaseOrderWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function usePurchaseOrderVersion(id: string | undefined): string {
     const [ordersCollection] = useStore('books_purchase_orders')
-    const { record } = useRecord(ordersCollection, id)
+    const { record } = useBookRecord(ordersCollection, id)
     return record?.updated ?? ''
 }
 

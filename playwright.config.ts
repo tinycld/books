@@ -36,6 +36,12 @@ const COLLABORATOR_LEVEL = /\(collaborator level\)/
 // the rest.
 const COSTING_METHOD_SETTING = /: costing method setting/
 
+// The book logo is on the shared books_settings row too, and the public estimate and
+// invoice pages and the PDFs draw it: a test on another worker that expects no logo would
+// see the one the logo test uploads. So that test runs here, on one worker, after the other
+// setup projects (each saves the same row) and before the rest, and removes its logo.
+const BOOK_LOGO_SETTING = /: book logo setting/
+
 export default defineConfig({
     ...appConfig,
     testDir: TEST_DIR,
@@ -58,12 +64,24 @@ export default defineConfig({
             dependencies: ['books-access-level'],
         },
         {
+            name: 'book-logo-setting',
+            grep: BOOK_LOGO_SETTING,
+            workers: 1,
+            dependencies: ['costing-method-setting'],
+        },
+        {
             name: 'books',
-            grepInvert: [PURCHASE_LINES_SETTING, COLLABORATOR_LEVEL, COSTING_METHOD_SETTING],
+            grepInvert: [
+                PURCHASE_LINES_SETTING,
+                COLLABORATOR_LEVEL,
+                COSTING_METHOD_SETTING,
+                BOOK_LOGO_SETTING,
+            ],
             dependencies: [
                 'purchase-lines-setting',
                 'books-access-level',
                 'costing-method-setting',
+                'book-logo-setting',
             ],
         },
     ],

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP, isPhone, swipeFromLeftEdge } from './account-register-helpers'
+import { bookUrl } from './book-path'
 
 // The Shortcuts section of the Books sidebar and its Customize shortcuts dialog. The
 // sidebar's own rows are `books-shortcut-<kind>-<ref>`; the dialog's rows are
@@ -26,7 +27,7 @@ const ADD_OPTION_PREFIX = 'books-shortcuts-add-option-'
 export async function openBooksAt(page: Page, size: { width: number; height: number }) {
     await page.setViewportSize(DESKTOP)
     await navigateToPackage(page, 'books')
-    await expect(page).toHaveURL(/\/a\/books\/dashboard/)
+    await expect(page).toHaveURL(bookUrl('dashboard'))
     await page.getByTestId('dashboard-screen').filter({ visible: true }).waitFor()
     await page.setViewportSize(size)
 }

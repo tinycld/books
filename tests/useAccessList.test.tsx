@@ -7,6 +7,7 @@ import { useAccessList } from '../tinycld/books/hooks/useAccessList'
 import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksAccess } from '../tinycld/books/types'
 import { accessStore, seedBooks, usersStore } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -21,7 +22,11 @@ silenceLog()
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 
 // The books_access view has one row per (user, book); its id joins the two.
@@ -146,6 +151,41 @@ describe('useAccessList', () => {
         })
         expect(result.current.isReady).toBe(false)
         expect(result.current.hasLoadError).toBe(false)
+    })
+
+    it('carries the member row of this book, the core access and the Books admin grant', async () => {
+        const stamp = { created: '', updated: '' }
+        seedBooks({
+            level: 'admin',
+            users: USERS,
+            accessRows: ROWS,
+            bookMembers: [
+                { id: 'm1', book: FIXTURE_BOOK_ID, user: 'maya', role: 'read_only', ...stamp },
+                { id: 'm2', book: 'otherbook000001', user: 'lee', role: 'admin', ...stamp },
+            ],
+            coreAccess: [
+                { id: 'c1', user: 'maya', pkg: 'books', access: 'readonly', ...stamp },
+                { id: 'c2', user: 'lee', pkg: 'mail', access: 'none', ...stamp },
+            ],
+            bookAdmins: [{ id: 'a1', user: 'dana', ...stamp }],
+        })
+        const { result } = await renderReady()
+
+        await waitFor(() => {
+            const byId = Object.fromEntries((result.current.people ?? []).map(p => [p.id, p]))
+            expect(byId.maya).toMatchObject({
+                memberId: 'm1',
+                memberRole: 'read_only',
+                coreAccess: 'readonly',
+                isBooksAdmin: false,
+            })
+            expect(byId.lee).toMatchObject({
+                memberId: undefined,
+                memberRole: undefined,
+                coreAccess: undefined,
+            })
+            expect(byId.dana.isBooksAdmin).toBe(true)
+        })
     })
 })
 

@@ -46,7 +46,7 @@ async function runQuery(accounts: BooksAccounts[], balances: BooksAccountBalance
         })
     )
     const live = createLiveQueryCollection({
-        query: accountsWithBalances(accountsCollection, balancesCollection),
+        query: accountsWithBalances(accountsCollection, balancesCollection, FIXTURE_BOOK_ID),
         startSync: true,
     })
     await live.preload()
@@ -104,5 +104,22 @@ describe('accountsWithBalances', () => {
     it('returns exactly one row per account', async () => {
         const rows = await runQuery(ACCOUNTS, [...BALANCES, ...threePeriods])
         expect(rows.map(r => r.id).sort()).toEqual(ACCOUNTS.map(a => a.id).sort())
+    })
+
+    it('reads only the accounts and balances of its book', async () => {
+        const otherAccount = { ...ACCOUNTS[0], id: 'acct_other_book', book: 'otherbook000001' }
+        const otherBalance = {
+            ...extraBalance({
+                id: 'bal_other_book',
+                account: 'acct_bank_0003',
+                period: '2026-10',
+                debit_total: 999,
+                credit_total: 0,
+            }),
+            book: 'otherbook000001',
+        }
+        const rows = await runQuery([...ACCOUNTS, otherAccount], [...BALANCES, otherBalance])
+        expect(rows.map(r => r.id)).not.toContain('acct_other_book')
+        expect(rows.find(r => r.id === 'acct_bank_0003')?.debit_total).toBe(5_000_000)
     })
 })

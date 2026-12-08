@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
+import { bookUrl } from './book-path'
 import { createCustomer, customerPath, uniqueName } from './customer-form-helpers'
 import {
     INVOICE_URL,
@@ -17,9 +18,9 @@ import { recordIdFromUrl } from './record-key-helpers'
 // payment. The invoice steps (`nonTaxableService`, `fillInvoice`, `postInvoice`) moved here
 // from customer-pages-transactions.spec.ts, which imports them back.
 
-// A payment's own screen: `books/payments/<id>`, never `books/payments/new`.
-export const PAYMENT_URL = /\/books\/payments\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_PAYMENT_URL = /\/books\/payments\/new(?:[?#].*)?$/
+// A payment's own screen: `…/books/main/payments/<id>`, never `…/books/main/payments/new`.
+export const PAYMENT_URL = bookUrl('payments/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_PAYMENT_URL = bookUrl('payments/new(?:[?#].*)?$')
 
 export async function paymentIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'payments')
@@ -119,7 +120,7 @@ export async function customerWithInvoices(
     for (const invoice of invoices) {
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customerId}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
         const pastDue = invoice.dueDate < today ? invoice.dueDate : undefined
         await fillInvoice(page, {
             date: invoice.date ?? pastDue,

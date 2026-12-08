@@ -19,11 +19,11 @@ import {
 const icon = List
 
 function action(id: string, column: NewAction['column'], available: boolean): NewAction {
-    return { id, label: id, href: `books/${id}`, column, available }
+    return { id, label: id, href: `${id}`, column, available }
 }
 
 function entry(id: string, available: boolean, group?: 'accounting' | 'settings'): SidebarEntry {
-    return { id, label: id, icon, href: `books/${id}`, group, available }
+    return { id, label: id, icon, href: `${id}`, group, available }
 }
 
 describe('registries', () => {
@@ -40,15 +40,15 @@ describe('registries', () => {
 
     it('SIDEBAR_ENTRIES has Lists and Chart of Accounts and Journal Entries available', () => {
         const byHref = (href: string) => SIDEBAR_ENTRIES.find(e => e.href === href)
-        expect(byHref('books/lists')?.available).toBe(true)
-        expect(byHref('books/accounts')?.available).toBe(true)
-        expect(byHref('books/accounts')?.group).toBe('accounting')
-        expect(byHref('books/entries')?.available).toBe(true)
-        expect(byHref('books/entries')?.group).toBe('accounting')
+        expect(byHref('lists')?.available).toBe(true)
+        expect(byHref('accounts')?.available).toBe(true)
+        expect(byHref('accounts')?.group).toBe('accounting')
+        expect(byHref('entries')?.available).toBe(true)
+        expect(byHref('entries')?.group).toBe('accounting')
     })
 
     it('NEW_ACTIONS has an available Journal entry action in the other column', () => {
-        const journal = NEW_ACTIONS.find(a => a.href === 'books/entries/new')
+        const journal = NEW_ACTIONS.find(a => a.href === 'entries/new')
         expect(journal?.column).toBe('other')
         expect(journal?.available).toBe(true)
     })
@@ -58,7 +58,7 @@ describe('registries', () => {
         expect(customer).toEqual({
             id: 'customer',
             label: 'Customer',
-            href: 'books/customers/new',
+            href: 'customers/new',
             column: 'customers',
             available: true,
         })
@@ -69,7 +69,7 @@ describe('registries', () => {
         expect(vendor).toEqual({
             id: 'vendor',
             label: 'Vendor',
-            href: 'books/vendors/new',
+            href: 'vendors/new',
             column: 'vendors',
             available: true,
         })
@@ -80,7 +80,7 @@ describe('registries', () => {
         expect(product).toEqual({
             id: 'product',
             label: 'Product or service',
-            href: 'books/products/new',
+            href: 'products/new',
             column: 'other',
             available: true,
         })
@@ -90,11 +90,11 @@ describe('registries', () => {
         expect(ids.indexOf('product')).toBe(ids.indexOf('deposit') + 1)
     })
 
-    it('NEW_ACTIONS has an available Transfer action in the other column at books/transfers/new', () => {
+    it('NEW_ACTIONS has an available Transfer action in the other column at transfers/new', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'transfer')).toEqual({
             id: 'transfer',
             label: 'Transfer',
-            href: 'books/transfers/new',
+            href: 'transfers/new',
             column: 'other',
             available: true,
         })
@@ -104,7 +104,7 @@ describe('registries', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'inventory_adjustment')).toEqual({
             id: 'inventory_adjustment',
             label: 'Inventory adjustment',
-            href: 'books/inventory-adjustments/new',
+            href: 'inventory-adjustments/new',
             column: 'other',
             available: true,
         })
@@ -149,33 +149,33 @@ describe('registries', () => {
     })
 
     // Pay bills spec §2: + New → Vendors → "Pay bills", after "Bill".
-    it('NEW_ACTIONS has an available Pay bills action in the vendors column at books/pay-bills', () => {
+    it('NEW_ACTIONS has an available Pay bills action in the vendors column at pay-bills', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'pay_bills')).toEqual({
             id: 'pay_bills',
             label: 'Pay bills',
-            href: 'books/pay-bills',
+            href: 'pay-bills',
             column: 'vendors',
             available: true,
             takesVendor: true,
         })
     })
 
-    it('NEW_ACTIONS has an available Expense action in the vendors column at books/expenses/new', () => {
+    it('NEW_ACTIONS has an available Expense action in the vendors column at expenses/new', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'expense')).toEqual({
             id: 'expense',
             label: 'Expense',
-            href: 'books/expenses/new',
+            href: 'expenses/new',
             column: 'vendors',
             available: true,
             takesVendor: true,
         })
     })
 
-    it('NEW_ACTIONS has an available Bill action in the vendors column at books/bills/new', () => {
+    it('NEW_ACTIONS has an available Bill action in the vendors column at bills/new', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'bill')).toEqual({
             id: 'bill',
             label: 'Bill',
-            href: 'books/bills/new',
+            href: 'bills/new',
             column: 'vendors',
             available: true,
             takesVendor: true,
@@ -183,11 +183,11 @@ describe('registries', () => {
     })
 
     // Vendor credit spec §2: + New → Vendors → "Vendor credit", after "Expense".
-    it('NEW_ACTIONS has an available Vendor credit action in the vendors column at books/vendor-credits/new', () => {
+    it('NEW_ACTIONS has an available Vendor credit action in the vendors column at vendor-credits/new', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'vendor_credit')).toEqual({
             id: 'vendor_credit',
             label: 'Vendor credit',
-            href: 'books/vendor-credits/new',
+            href: 'vendor-credits/new',
             column: 'vendors',
             available: true,
             takesVendor: true,
@@ -195,11 +195,11 @@ describe('registries', () => {
     })
 
     // Vendor refund spec §2: + New → Vendors → "Vendor refund", after "Vendor credit".
-    it('NEW_ACTIONS has an available Vendor refund action in the vendors column at books/vendor-refunds/new', () => {
+    it('NEW_ACTIONS has an available Vendor refund action in the vendors column at vendor-refunds/new', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'vendor_refund')).toEqual({
             id: 'vendor_refund',
             label: 'Vendor refund',
-            href: 'books/vendor-refunds/new',
+            href: 'vendor-refunds/new',
             column: 'vendors',
             available: true,
             takesVendor: true,
@@ -208,11 +208,11 @@ describe('registries', () => {
 
     // Purchase order spec §2: "Purchase order" after "Vendor" and before "Bill", taking a
     // vendor so the vendor page's New transaction menu lists it (§3.9).
-    it('NEW_ACTIONS has an available Purchase order action in the vendors column at books/purchase-orders/new', () => {
+    it('NEW_ACTIONS has an available Purchase order action in the vendors column at purchase-orders/new', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'purchase_order')).toEqual({
             id: 'purchase_order',
             label: 'Purchase order',
-            href: 'books/purchase-orders/new',
+            href: 'purchase-orders/new',
             column: 'vendors',
             available: true,
             takesVendor: true,
@@ -247,7 +247,7 @@ describe('registries', () => {
         const invoice = NEW_ACTIONS.find(a => a.id === 'invoice')
         expect(invoice).toMatchObject({
             label: 'Invoice',
-            href: 'books/invoices/new',
+            href: 'invoices/new',
             column: 'customers',
             available: true,
             takesCustomer: true,
@@ -260,7 +260,7 @@ describe('registries', () => {
         expect(labels.indexOf('Sales receipt')).toBe(labels.indexOf('Estimate') + 1)
         expect(NEW_ACTIONS.find(a => a.id === 'sales_receipt')).toMatchObject({
             label: 'Sales receipt',
-            href: 'books/sales-receipts/new',
+            href: 'sales-receipts/new',
             column: 'customers',
             available: true,
             takesCustomer: true,
@@ -275,7 +275,7 @@ describe('registries', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'estimate')).toEqual({
             id: 'estimate',
             label: 'Estimate',
-            href: 'books/estimates/new',
+            href: 'estimates/new',
             column: 'customers',
             available: true,
             takesCustomer: true,
@@ -291,7 +291,7 @@ describe('registries', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'receive_payment')).toEqual({
             id: 'receive_payment',
             label: 'Receive payment',
-            href: 'books/payments/new',
+            href: 'payments/new',
             column: 'customers',
             available: true,
             takesCustomer: true,
@@ -310,7 +310,7 @@ describe('registries', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'credit_memo')).toEqual({
             id: 'credit_memo',
             label: 'Credit memo',
-            href: 'books/credit-memos/new',
+            href: 'credit-memos/new',
             column: 'customers',
             available: true,
             takesCustomer: true,
@@ -327,7 +327,7 @@ describe('registries', () => {
         expect(NEW_ACTIONS.find(a => a.id === 'refund_receipt')).toEqual({
             id: 'refund_receipt',
             label: 'Refund receipt',
-            href: 'books/refund-receipts/new',
+            href: 'refund-receipts/new',
             column: 'customers',
             available: true,
             takesCustomer: true,
@@ -371,12 +371,12 @@ describe('registries', () => {
     })
 
     it('LIST_ENTRIES has an available Accounts entry', () => {
-        const accounts = LIST_ENTRIES.find(e => e.href === 'books/accounts')
+        const accounts = LIST_ENTRIES.find(e => e.href === 'accounts')
         expect(accounts?.available).toBe(true)
     })
 
     it('LIST_ENTRIES has an available Journal entries card', () => {
-        const entries = LIST_ENTRIES.find(e => e.href === 'books/entries')
+        const entries = LIST_ENTRIES.find(e => e.href === 'entries')
         expect(entries?.id).toBe('entries')
         expect(entries?.available).toBe(true)
     })
@@ -387,7 +387,7 @@ describe('registries', () => {
             id: 'customers',
             label: 'Customers',
             description: 'People and companies you sell to',
-            href: 'books/customers',
+            href: 'customers',
             available: true,
         })
     })
@@ -398,7 +398,7 @@ describe('registries', () => {
             id: 'vendors',
             label: 'Vendors',
             description: 'People and companies you buy from',
-            href: 'books/vendors',
+            href: 'vendors',
             available: true,
         })
     })
@@ -411,7 +411,7 @@ describe('registries', () => {
             id: 'products',
             label: 'Products and services',
             description: 'What you sell and buy, stock and bins',
-            href: 'books/products',
+            href: 'products',
             available: true,
         })
         const ids = LIST_ENTRIES.map(e => e.id)
@@ -422,9 +422,9 @@ describe('registries', () => {
 describe('settings sidebar entry', () => {
     const settings = SIDEBAR_ENTRIES.find(e => e.id === 'settings')
 
-    it('is available with href books/settings in the settings group', () => {
+    it('is available with href settings in the settings group', () => {
         expect(settings?.available).toBe(true)
-        expect(settings?.href).toBe('books/settings')
+        expect(settings?.href).toBe('settings')
         expect(settings?.group).toBe('settings')
     })
 
@@ -456,7 +456,7 @@ describe('dashboard sidebar entry', () => {
             id: 'dashboard',
             label: 'Dashboard',
             icon: LayoutDashboard,
-            href: 'books/dashboard',
+            href: 'dashboard',
             available: true,
         })
         expect(SIDEBAR_ENTRIES[0]?.group).toBeUndefined()
@@ -472,14 +472,14 @@ describe('dashboard sidebar entry', () => {
     it('has no New action and no Lists card, and keeps the New button', () => {
         for (const item of [...NEW_ACTIONS, ...LIST_ENTRIES]) {
             expect(item.id).not.toBe('dashboard')
-            expect(item.href).not.toBe('books/dashboard')
+            expect(item.href).not.toBe('dashboard')
         }
-        expect(hidesNewFab('/a/books/dashboard')).toBe(false)
+        expect(hidesNewFab('/dashboard')).toBe(false)
     })
 
     it('is active on the dashboard and not on the Lists hub', () => {
-        expect(isActivePath('/a/org/books/dashboard', dashboardEntry())).toBe(true)
-        expect(isActivePath('/a/org/books/lists', dashboardEntry())).toBe(false)
+        expect(isActivePath('/dashboard', dashboardEntry())).toBe(true)
+        expect(isActivePath('/lists', dashboardEntry())).toBe(false)
     })
 })
 
@@ -489,7 +489,7 @@ describe('banking sidebar entry', () => {
             id: 'banking',
             label: 'Banking',
             icon: Landmark,
-            href: 'books/banking',
+            href: 'banking',
             available: true,
         })
         expect(SIDEBAR_ENTRIES[1]?.group).toBeUndefined()
@@ -502,9 +502,9 @@ describe('banking sidebar entry', () => {
         ])
         for (const item of [...NEW_ACTIONS, ...LIST_ENTRIES]) {
             expect(item.id).not.toBe('banking')
-            expect(item.href).not.toBe('books/banking')
+            expect(item.href).not.toBe('banking')
         }
-        expect(hidesNewFab('/a/books/banking')).toBe(false)
+        expect(hidesNewFab('/banking')).toBe(false)
     })
 })
 
@@ -517,19 +517,19 @@ describe('sales sidebar entry', () => {
         return sales
     }
 
-    it('is the third top entry, between Banking and Expenses, at books/sales', () => {
+    it('is the third top entry, between Banking and Expenses, at sales', () => {
         expect(SIDEBAR_ENTRIES[2]).toEqual({
             id: 'sales',
             label: 'Sales',
             icon: Receipt,
-            href: 'books/sales',
+            href: 'sales',
             activePaths: [
-                'books/invoices',
-                'books/estimates',
-                'books/sales-receipts',
-                'books/payments',
-                'books/credit-memos',
-                'books/refund-receipts',
+                'invoices',
+                'estimates',
+                'sales-receipts',
+                'payments',
+                'credit-memos',
+                'refund-receipts',
             ],
             available: true,
         })
@@ -538,28 +538,25 @@ describe('sales sidebar entry', () => {
     })
 
     it.each([
-        '/a/org/books/sales',
-        '/a/org/books/invoices',
-        '/a/org/books/invoices/abc',
-        '/a/org/books/payments/new',
-        '/a/org/books/credit-memos/abc',
-        '/a/org/books/refund-receipts',
-        '/a/org/books/refund-receipts/abc',
+        '/sales',
+        '/invoices',
+        '/invoices/abc',
+        '/payments/new',
+        '/credit-memos/abc',
+        '/refund-receipts',
+        '/refund-receipts/abc',
     ])('is active on %s', pathname => {
         expect(isActivePath(pathname, salesEntry())).toBe(true)
     })
 
-    it.each([
-        '/a/org/books/bill-payments/abc',
-        '/a/org/books/bills',
-    ])('is not active on %s', pathname => {
+    it.each(['/bill-payments/abc', '/bills'])('is not active on %s', pathname => {
         expect(isActivePath(pathname, salesEntry())).toBe(false)
     })
 
     it.each([
-        '/a/books/sales',
-        '/a/books/invoices',
-        '/a/books/payments',
+        '/sales',
+        '/invoices',
+        '/payments',
     ])('keeps the New button on the list route %s', pathname => {
         expect(hidesNewFab(pathname)).toBe(false)
     })
@@ -569,18 +566,18 @@ describe('sales sidebar entry', () => {
 // purchases, and is active on Pay Bills, the six list routes and every purchase document.
 describe('expenses sidebar entry', () => {
     const PURCHASE_PATHS = [
-        '/a/org/books/purchases',
-        '/a/org/books/pay-bills',
-        '/a/org/books/bills',
-        '/a/org/books/bills/x',
-        '/a/org/books/expenses/new',
-        '/a/org/books/bill-payments/x',
-        '/a/org/books/vendor-credits/new',
-        '/a/org/books/vendor-refunds/x',
+        '/purchases',
+        '/pay-bills',
+        '/bills',
+        '/bills/x',
+        '/expenses/new',
+        '/bill-payments/x',
+        '/vendor-credits/new',
+        '/vendor-refunds/x',
         // Purchase order spec §2: the Expenses entry stays active on the order's routes.
-        '/a/org/books/purchase-orders',
-        '/a/org/books/purchase-orders/new',
-        '/a/org/books/purchase-orders/x',
+        '/purchase-orders',
+        '/purchase-orders/new',
+        '/purchase-orders/x',
     ]
 
     function entryOf(id: string): SidebarEntry {
@@ -589,11 +586,11 @@ describe('expenses sidebar entry', () => {
         return found
     }
 
-    it('is an available top entry between Sales and Lists, at books/purchases', () => {
+    it('is an available top entry between Sales and Lists, at purchases', () => {
         expect(entryOf('expenses')).toMatchObject({
             id: 'expenses',
             label: 'Expenses',
-            href: 'books/purchases',
+            href: 'purchases',
             available: true,
         })
         expect(entryOf('expenses').group).toBeUndefined()
@@ -607,31 +604,31 @@ describe('expenses sidebar entry', () => {
         expect(isActivePath(pathname, entryOf('sales'))).toBe(false)
     })
 
-    it.each(['/a/org/books/sales', '/a/org/books/vendors/x'])('is not active on %s', pathname => {
+    it.each(['/sales', '/vendors/x'])('is not active on %s', pathname => {
         expect(isActivePath(pathname, entryOf('expenses'))).toBe(false)
     })
 
     it.each([
-        '/a/books/purchases',
-        '/a/books/bills',
-        '/a/books/expenses',
-        '/a/books/bill-payments',
-        '/a/books/vendor-credits',
-        '/a/books/vendor-refunds',
+        '/purchases',
+        '/bills',
+        '/expenses',
+        '/bill-payments',
+        '/vendor-credits',
+        '/vendor-refunds',
     ])('keeps the New button on the list route %s', pathname => {
         expect(hidesNewFab(pathname)).toBe(false)
     })
 
-    it.each(['/a/books/pay-bills', '/a/books/bills/x'])('hides the New button on %s', pathname => {
+    it.each(['/pay-bills', '/bills/x'])('hides the New button on %s', pathname => {
         expect(hidesNewFab(pathname)).toBe(true)
     })
 
     // Purchase order spec §2: `hidesNewFab` gains `purchase-orders` (the form and the read
     // view draw their own bars).
     it.each([
-        '/a/books/purchase-orders/new',
-        '/a/acme/books/purchase-orders/new',
-        '/a/books/purchase-orders/x',
+        '/purchase-orders/new',
+        '/purchase-orders/new',
+        '/purchase-orders/x',
     ])('hides the New button on the purchase order screen %s', pathname => {
         expect(hidesNewFab(pathname)).toBe(true)
     })
@@ -640,12 +637,12 @@ describe('expenses sidebar entry', () => {
 describe('taxes sidebar entry', () => {
     const taxes = SIDEBAR_ENTRIES.find(e => e.id === 'taxes')
 
-    it('is an available Taxes entry at books/taxes in the settings group', () => {
+    it('is an available Taxes entry at taxes in the settings group', () => {
         expect(taxes).toEqual({
             id: 'taxes',
             label: 'Taxes',
             icon: Percent,
-            href: 'books/taxes',
+            href: 'taxes',
             group: 'settings',
             available: true,
         })
@@ -653,11 +650,11 @@ describe('taxes sidebar entry', () => {
 
     it('is active on the Taxes page', () => {
         if (!taxes) throw new Error('SIDEBAR_ENTRIES has no taxes entry')
-        expect(isActivePath('/a/books/taxes', taxes)).toBe(true)
+        expect(isActivePath('/taxes', taxes)).toBe(true)
     })
 
     it('keeps the New button on the Taxes page', () => {
-        expect(hidesNewFab('/a/books/taxes')).toBe(false)
+        expect(hidesNewFab('/taxes')).toBe(false)
     })
 })
 
@@ -665,12 +662,12 @@ describe('taxes sidebar entry', () => {
 // work screen's phone Finish bar owns the bottom, so the New button stays off it (plan
 // settled difference 6).
 describe('reconcile sidebar entry', () => {
-    it('is an available Accounting entry at books/reconcile, directly after entries', () => {
+    it('is an available Accounting entry at reconcile, directly after entries', () => {
         expect(SIDEBAR_ENTRIES.find(e => e.id === 'reconcile')).toEqual({
             id: 'reconcile',
             label: 'Reconcile',
             icon: ListChecks,
-            href: 'books/reconcile',
+            href: 'reconcile',
             group: 'accounting',
             available: true,
         })
@@ -681,19 +678,19 @@ describe('reconcile sidebar entry', () => {
     })
 
     it('hides the New button on a reconciliation and keeps it on the accounts screen', () => {
-        expect(hidesNewFab('/a/books/reconcile/abc123def456ghi')).toBe(true)
-        expect(hidesNewFab('/a/acme/books/reconcile/abc123def456ghi/')).toBe(true)
-        expect(hidesNewFab('/a/books/reconcile')).toBe(false)
-        expect(hidesNewFab('/a/books/reconcile/')).toBe(false)
+        expect(hidesNewFab('/reconcile/abc123def456ghi')).toBe(true)
+        expect(hidesNewFab('/reconcile/abc123def456ghi/')).toBe(true)
+        expect(hidesNewFab('/reconcile')).toBe(false)
+        expect(hidesNewFab('/reconcile/')).toBe(false)
     })
 
     // Reconciliation report spec §2: books/reconcile/history is a list path, not a record.
     it('keeps the New button on the history and hides it on a reconciliation', () => {
-        expect(hidesNewFab('/a/books/reconcile/history')).toBe(false)
-        expect(hidesNewFab('/a/books/reconcile/history/')).toBe(false)
-        expect(hidesNewFab('/a/acme/books/reconcile/history')).toBe(false)
-        expect(hidesNewFab('/a/books/reconcile/historyabcdefgh')).toBe(true)
-        expect(hidesNewFab('/a/books/reconcile/rrptseedcrd0831')).toBe(true)
+        expect(hidesNewFab('/reconcile/history')).toBe(false)
+        expect(hidesNewFab('/reconcile/history/')).toBe(false)
+        expect(hidesNewFab('/reconcile/history')).toBe(false)
+        expect(hidesNewFab('/reconcile/historyabcdefgh')).toBe(true)
+        expect(hidesNewFab('/reconcile/rrptseedcrd0831')).toBe(true)
     })
 })
 
@@ -708,14 +705,14 @@ describe('inventory adjustments', () => {
     }
 
     it('the Lists entry names books/inventory-adjustments in its activePaths', () => {
-        expect(listsEntry().activePaths).toContain('books/inventory-adjustments')
+        expect(listsEntry().activePaths).toContain('inventory-adjustments')
     })
 
     it.each([
-        '/a/org/books/inventory-adjustments',
-        '/a/org/books/inventory-adjustments/',
-        '/a/org/books/inventory-adjustments/iadjposted00012',
-        '/a/org/books/inventory-adjustments/new',
+        '/inventory-adjustments',
+        '/inventory-adjustments/',
+        '/inventory-adjustments/iadjposted00012',
+        '/inventory-adjustments/new',
     ])('the Lists entry is active on %s, and no other entry is', pathname => {
         expect(isActivePath(pathname, listsEntry())).toBe(true)
         const others = SIDEBAR_ENTRIES.filter(e => e.id !== 'lists')
@@ -723,25 +720,25 @@ describe('inventory adjustments', () => {
     })
 
     it('the Lists entry is not active on a near-miss segment', () => {
-        expect(isActivePath('/a/org/books/inventory-adjustments-old', listsEntry())).toBe(false)
+        expect(isActivePath('/inventory-adjustments-old', listsEntry())).toBe(false)
     })
 
     it('keeps the New button on the list', () => {
-        expect(hidesNewFab('/a/books/inventory-adjustments')).toBe(false)
-        expect(hidesNewFab('/a/acme/books/inventory-adjustments/')).toBe(false)
+        expect(hidesNewFab('/inventory-adjustments')).toBe(false)
+        expect(hidesNewFab('/inventory-adjustments/')).toBe(false)
     })
 
     it.each([
-        '/a/books/inventory-adjustments/new',
-        '/a/acme/books/inventory-adjustments/new/',
-        '/a/books/inventory-adjustments/iadjposted00012',
-        '/a/acme/books/inventory-adjustments/5/',
+        '/inventory-adjustments/new',
+        '/inventory-adjustments/new/',
+        '/inventory-adjustments/iadjposted00012',
+        '/inventory-adjustments/5/',
     ])('hides the New button on the adjustment screen %s', pathname => {
         expect(hidesNewFab(pathname)).toBe(true)
     })
 })
 
-// Inventory-adjust spec §2 (Q2): the Bin locations tab (`books/bins`) has no sidebar entry
+// Inventory-adjust spec §2 (Q2): the Bin locations tab (`bins`) has no sidebar entry
 // of its own either, so the Lists entry stays active on it.
 describe('bin locations', () => {
     function listsEntry(): SidebarEntry {
@@ -751,12 +748,12 @@ describe('bin locations', () => {
     }
 
     it('the Lists entry names books/bins in its activePaths', () => {
-        expect(listsEntry().activePaths).toContain('books/bins')
+        expect(listsEntry().activePaths).toContain('bins')
     })
 
     it.each([
-        '/a/org/books/bins',
-        '/a/org/books/bins/',
+        '/bins',
+        '/bins/',
     ])('the Lists entry is active on %s, and no other entry is', pathname => {
         expect(isActivePath(pathname, listsEntry())).toBe(true)
         const others = SIDEBAR_ENTRIES.filter(e => e.id !== 'lists')
@@ -764,7 +761,7 @@ describe('bin locations', () => {
     })
 
     it('the Lists entry is not active on a near-miss segment', () => {
-        expect(isActivePath('/a/org/books/bins-old', listsEntry())).toBe(false)
+        expect(isActivePath('/bins-old', listsEntry())).toBe(false)
     })
 })
 
@@ -863,21 +860,21 @@ describe('isActivePath', () => {
     const accounts = entry('accounts', true, 'accounting')
 
     it('matches the exact path and sub-paths only', () => {
-        expect(isActivePath('/a/books/lists', lists)).toBe(true)
-        expect(isActivePath('/a/books/accounts', lists)).toBe(false)
-        expect(isActivePath('/a/books/accounts/42', accounts)).toBe(true)
+        expect(isActivePath('/lists', lists)).toBe(true)
+        expect(isActivePath('/accounts', lists)).toBe(false)
+        expect(isActivePath('/accounts/42', accounts)).toBe(true)
     })
 
     it('does not match a near-miss segment', () => {
-        expect(isActivePath('/a/books/accounts-foo', accounts)).toBe(false)
+        expect(isActivePath('/accounts-foo', accounts)).toBe(false)
     })
 
     it('matches a trailing slash', () => {
-        expect(isActivePath('/a/books/lists/', lists)).toBe(true)
+        expect(isActivePath('/lists/', lists)).toBe(true)
     })
 
     it('does not match a path with a query string (pathname only is expected)', () => {
-        expect(isActivePath('/a/books/lists?x=1', lists)).toBe(false)
+        expect(isActivePath('/lists?x=1', lists)).toBe(false)
     })
 })
 
@@ -900,74 +897,74 @@ describe('isNewActionAvailable', () => {
 
 describe('hidesNewFab', () => {
     it.each([
-        '/a/acme/books/entries',
-        '/a/acme/books/entries/',
+        '/entries',
+        '/entries/',
         '/a/entries/books',
-        '/a/acme/books/accounts',
-        '/a/books/customers',
-        '/a/books/customers/',
-        '/a/books/vendors',
-        '/a/books/vendors/',
-        '/a/books/products',
-        '/a/books/products/',
-        '/a/books/bills',
-        '/a/books/bills/',
+        '/accounts',
+        '/customers',
+        '/customers/',
+        '/vendors',
+        '/vendors/',
+        '/products',
+        '/products/',
+        '/bills',
+        '/bills/',
     ])('keeps the New button on %s', path => {
         expect(hidesNewFab(path)).toBe(false)
     })
 
     it.each([
-        '/a/acme/books/entries/new',
-        '/a/acme/books/entries/new/',
-        '/a/acme/books/entries/abc123',
-        '/a/acme/books/entries/abc123/',
-        '/a/books/customers/abc',
-        '/a/books/customers/new',
-        '/a/books/vendors/abc',
-        '/a/books/vendors/new',
-        '/a/books/products/abc',
-        '/a/books/products/new',
-        '/a/acme/books/transfers/new',
-        '/a/acme/books/transfers/abc123',
-        '/a/acme/books/transfers/abc123/',
-        '/a/books/invoices/new',
-        '/a/books/invoices/abc',
-        '/a/acme/books/invoices/abc123/',
-        '/a/books/sales-receipts/new',
-        '/a/books/sales-receipts/abc',
-        '/a/books/credit-memos/new',
-        '/a/books/credit-memos/abc',
-        '/a/x/books/refund-receipts/new',
-        '/a/x/books/refund-receipts/abc',
-        '/a/books/estimates/new',
-        '/a/books/estimates/abc',
-        '/a/books/bills/new',
-        '/a/books/bills/abc',
-        '/a/acme/books/bills/abc123/',
-        '/a/books/expenses/new',
-        '/a/books/expenses/abc',
-        '/a/acme/books/expenses/abc123/',
-        '/a/books/vendor-credits/new',
-        '/a/books/vendor-credits/abc',
-        '/a/acme/books/vendor-credits/abc123/',
-        '/a/books/vendor-refunds/new',
-        '/a/books/vendor-refunds/abc',
-        '/a/acme/books/vendor-refunds/abc123/',
-        '/a/books/payments/new',
-        '/a/books/payments/x',
-        '/a/acme/books/payments/abc123/',
-        '/a/books/pay-bills',
-        '/a/books/pay-bills/',
-        '/a/acme/books/pay-bills',
-        '/a/books/bill-payments/x',
-        '/a/acme/books/bill-payments/abc123/',
-        '/a/acme/books/write-offs/abc',
-        '/a/books/write-offs/abc123/',
+        '/entries/new',
+        '/entries/new/',
+        '/entries/abc123',
+        '/entries/abc123/',
+        '/customers/abc',
+        '/customers/new',
+        '/vendors/abc',
+        '/vendors/new',
+        '/products/abc',
+        '/products/new',
+        '/transfers/new',
+        '/transfers/abc123',
+        '/transfers/abc123/',
+        '/invoices/new',
+        '/invoices/abc',
+        '/invoices/abc123/',
+        '/sales-receipts/new',
+        '/sales-receipts/abc',
+        '/credit-memos/new',
+        '/credit-memos/abc',
+        '/refund-receipts/new',
+        '/refund-receipts/abc',
+        '/estimates/new',
+        '/estimates/abc',
+        '/bills/new',
+        '/bills/abc',
+        '/bills/abc123/',
+        '/expenses/new',
+        '/expenses/abc',
+        '/expenses/abc123/',
+        '/vendor-credits/new',
+        '/vendor-credits/abc',
+        '/vendor-credits/abc123/',
+        '/vendor-refunds/new',
+        '/vendor-refunds/abc',
+        '/vendor-refunds/abc123/',
+        '/payments/new',
+        '/payments/x',
+        '/payments/abc123/',
+        '/pay-bills',
+        '/pay-bills/',
+        '/pay-bills',
+        '/bill-payments/x',
+        '/bill-payments/abc123/',
+        '/write-offs/abc',
+        '/write-offs/abc123/',
         // Bank deposit spec §2: both deposit routes are pushed pages.
-        '/a/books/deposits/new',
-        '/a/acme/books/deposits/new/',
-        '/a/books/deposits/seeddeposit0001',
-        '/a/acme/books/deposits/abc123/',
+        '/deposits/new',
+        '/deposits/new/',
+        '/deposits/seeddeposit0001',
+        '/deposits/abc123/',
     ])('hides the New button on %s', path => {
         expect(hidesNewFab(path)).toBe(true)
     })
@@ -975,15 +972,15 @@ describe('hidesNewFab', () => {
 
 describe('activeNewActionId', () => {
     it('names the New action whose own route is open', () => {
-        expect(activeNewActionId('/a/books/invoices/new')).toBe('invoice')
-        expect(activeNewActionId('/a/books/invoices/new/')).toBe('invoice')
-        expect(activeNewActionId('/a/books/pay-bills')).toBe('pay_bills')
-        expect(activeNewActionId('/a/books/customers/new')).toBe('customer')
+        expect(activeNewActionId('/invoices/new')).toBe('invoice')
+        expect(activeNewActionId('/invoices/new/')).toBe('invoice')
+        expect(activeNewActionId('/pay-bills')).toBe('pay_bills')
+        expect(activeNewActionId('/customers/new')).toBe('customer')
     })
 
     it('names none on a list or a record', () => {
-        expect(activeNewActionId('/a/books/invoices')).toBeUndefined()
-        expect(activeNewActionId('/a/books/invoices/abc')).toBeUndefined()
-        expect(activeNewActionId('/a/books/dashboard')).toBeUndefined()
+        expect(activeNewActionId('/invoices')).toBeUndefined()
+        expect(activeNewActionId('/invoices/abc')).toBeUndefined()
+        expect(activeNewActionId('/dashboard')).toBeUndefined()
     })
 })

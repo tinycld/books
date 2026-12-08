@@ -68,12 +68,12 @@ describe('moveTransactionText', () => {
 
 describe('stockSourcePath', () => {
     const ROUTES: Record<string, string> = {
-        books_inventory_adjustments: 'books/inventory-adjustments',
-        books_invoices: 'books/invoices',
-        books_bills: 'books/bills',
-        books_sales_receipts: 'books/sales-receipts',
-        books_credit_memos: 'books/credit-memos',
-        books_vendor_credits: 'books/vendor-credits',
+        books_inventory_adjustments: 'inventory-adjustments',
+        books_invoices: 'invoices',
+        books_bills: 'bills',
+        books_sales_receipts: 'sales-receipts',
+        books_credit_memos: 'credit-memos',
+        books_vendor_credits: 'vendor-credits',
     }
 
     it('opens the document of each source collection a stock move has', () => {

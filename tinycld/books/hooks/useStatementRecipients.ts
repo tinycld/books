@@ -3,8 +3,10 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo, useState } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import type { RecipientRow } from '../lib/statement-recipients'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -28,6 +30,7 @@ type RecipientsInput = {
  * first load's).
  */
 export function useStatementRecipients({ overdueDay }: RecipientsInput) {
+    const bookId = useBookId()
     const [customersCollection, balancesCollection, invoicesCollection] = useStore(
         'books_customers',
         'books_party_balances',
@@ -35,26 +38,33 @@ export function useStatementRecipients({ overdueDay }: RecipientsInput) {
     )
     const customersQuery = useLiveQuery({
         query: q =>
-            q.from({ customer: customersCollection }).select(({ customer }) => ({
-                id: customer.id,
-                display_name: customer.display_name,
-                parent: customer.parent,
-                email: customer.email,
-                inactive: customer.inactive,
-                balanceRow: materialize(
-                    q
-                        .from({ balance: balancesCollection })
-                        .where(({ balance }) => eq(balance.id, customer.id))
-                        .findOne()
-                ),
-                parentRow: materialize(
-                    q
-                        .from({ parent: customersCollection })
-                        .where(({ parent }) => eq(parent.id, customer.parent))
-                        .findOne()
-                ),
-            })),
-        queryKey: ['books.statements.recipients'],
+            q
+                .from({ customer: customersCollection })
+                .where(({ customer }) => inBook(customer.book, bookId))
+                .select(({ customer }) => ({
+                    id: customer.id,
+                    display_name: customer.display_name,
+                    parent: customer.parent,
+                    email: customer.email,
+                    inactive: customer.inactive,
+                    balanceRow: materialize(
+                        q
+                            .from({ balance: balancesCollection })
+                            .where(({ balance }) =>
+                                and(eq(balance.id, customer.id), inBook(balance.book, bookId))
+                            )
+                            .findOne()
+                    ),
+                    parentRow: materialize(
+                        q
+                            .from({ parent: customersCollection })
+                            .where(({ parent }) =>
+                                and(eq(parent.id, customer.parent), inBook(parent.book, bookId))
+                            )
+                            .findOne()
+                    ),
+                })),
+        queryKey: bookKey(bookId, 'books.statements.recipients'),
     })
     const overdueQuery = useLiveQuery({
         query: q =>
@@ -64,11 +74,12 @@ export function useStatementRecipients({ overdueDay }: RecipientsInput) {
                     and(
                         eq(invoice.status, 'posted'),
                         gt(invoice.balance, 0),
-                        lt(invoice.due_date, overdueDay)
+                        lt(invoice.due_date, overdueDay),
+                        inBook(invoice.book, bookId)
                     )
                 )
                 .select(({ invoice }) => ({ id: invoice.id, customer: invoice.customer })),
-        queryKey: ['books.statements.overdue', overdueDay],
+        queryKey: bookKey(bookId, 'books.statements.overdue', overdueDay),
     })
 
     // The overdue rows of the last ready query, kept from render to render (React's

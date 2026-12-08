@@ -1,8 +1,8 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { documentNewHref, documentPath, documentStackRouteName } from '../lib/document-routes'
 import type { SalesDocumentKind } from '../lib/sales-document-kinds'
 import { screensAboveTarget } from '../lib/stack-screens'
+import { useBookHref } from './useBookHref'
 import { usePopScreens, useStackPosition, useStackPositionAtCall } from './useStackScreens'
 
 type LinkKind = Pick<SalesDocumentKind, 'routeBase'>
@@ -14,7 +14,7 @@ type LinkKind = Pick<SalesDocumentKind, 'routeBase'>
  * screen; else it pushes the document's route, so Back returns here.
  */
 export function useOpenDocument(kind: LinkKind, id: string) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const name = documentStackRouteName(kind)
     const screensAbove = useStackPosition((state, key) =>
         screensAboveTarget(state.routes, key, { name, id })
@@ -25,7 +25,7 @@ export function useOpenDocument(kind: LinkKind, id: string) {
             popScreens(screensAbove)
             return
         }
-        router.push(orgHref(documentPath(kind, id)))
+        router.push(bookHref(documentPath(kind, id)))
     }
 }
 
@@ -38,9 +38,9 @@ type NewFormInput = Parameters<typeof documentNewHref>[1]
  * chosen before (it reads the start once, at mount), and this one starts from `input`.
  */
 export function useOpenNewDocument(kind: LinkKind): (input: NewFormInput) => void {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     return input => {
-        router.push(orgHref(documentNewHref(kind, input)))
+        router.push(bookHref(documentNewHref(kind, input)))
     }
 }
 
@@ -50,7 +50,7 @@ export function useOpenNewDocument(kind: LinkKind): (input: NewFormInput) => voi
  * native overlay host does not pass the screen's navigation) and hands the function in.
  */
 export function useOpenDocumentById(kind: LinkKind): (id: string) => void {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const name = documentStackRouteName(kind)
     const readStack = useStackPositionAtCall()
     const popScreens = usePopScreens()
@@ -62,6 +62,6 @@ export function useOpenDocumentById(kind: LinkKind): (id: string) => void {
             popScreens(screensAbove)
             return
         }
-        router.push(orgHref(documentPath(kind, id)))
+        router.push(bookHref(documentPath(kind, id)))
     }
 }

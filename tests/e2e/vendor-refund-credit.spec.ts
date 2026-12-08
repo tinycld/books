@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { formatDay } from '../../tinycld/books/lib/register-range'
+import { bookUrl } from './book-path'
 import { localToday, uniqueMemo } from './invoice-helpers'
 import {
     filterToVendor,
@@ -48,7 +49,7 @@ const REFUND_LINES = 'books_vendor_refund_lines'
 
 // The form a vendor credit's Record refund opens: `?vendor=<vendor>&credit=<credit>`.
 function refundFormUrl(vendorId: string, creditId: string): RegExp {
-    return new RegExp(`/books/vendor-refunds/new\\?vendor=${vendorId}&credit=${creditId}$`)
+    return bookUrl(`vendor-refunds/new\\?vendor=${vendorId}&credit=${creditId}$`)
 }
 
 // The read bar's Apply to bills, Record refund and Edit, in screen order.
@@ -383,7 +384,7 @@ test.describe('vendor-refund: vendor credit', () => {
         // and the correction is not posted.
         await openCreditFromRefund(page, credit.id)
         await page.keyboard.press('e')
-        const editUrl = new RegExp(`/books/vendor-credits/new\\?replaces=${credit.id}$`)
+        const editUrl = bookUrl(`vendor-credits/new\\?replaces=${credit.id}$`)
         await expect(page).toHaveURL(editUrl)
         await shownRefund(page, 'form-input-date').fill(await localDay(page, -1))
         await page.keyboard.press('ControlOrMeta+Enter')

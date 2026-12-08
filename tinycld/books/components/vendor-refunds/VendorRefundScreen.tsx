@@ -116,7 +116,7 @@ function VendorRefundFormRoute({
 }
 
 export interface VendorRefundScreenProps {
-    // The refund's id; null at `books/vendor-refunds/new`.
+    // The refund's id; null at `vendor-refunds/new`.
     id: string | null
     // `?replaces`: the posted refund a new form corrects.
     replaces?: string
@@ -127,7 +127,7 @@ export interface VendorRefundScreenProps {
 }
 
 /**
- * The vendor refund screen at `books/vendor-refunds/new` and `books/vendor-refunds/<id>`
+ * The vendor refund screen at `vendor-refunds/new` and `vendor-refunds/<id>`
  * (vendor refund spec §2, §3.8): the shared payment surface under VENDOR_REFUND_FLOW, with
  * the refund's reads and form. A draft opens in the form, a posted or void refund in the
  * read view.

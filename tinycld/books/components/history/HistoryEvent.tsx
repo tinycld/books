@@ -1,19 +1,21 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { dateTimeText } from '@tinycld/core/reports/lib/date-time'
 import { useId } from 'react'
 import { Text, View } from 'react-native'
+import { useBookId } from '../../hooks/useBook'
 import {
     changedFieldRows,
     eventCurrency,
     eventWords,
-    isAuditedCollection,
+    isBookAuditedCollection,
     isLineEvent,
     lineEventTitle,
     snapshotFieldRows,
 } from '../../lib/audit-fields'
 import type { AuditLogRow } from '../../lib/audit-log'
+import { bookKey, inBook } from '../../lib/book-query'
 import { useReportHistoryRead } from '../../stores/history-reads-store'
 import { FieldChanges } from './FieldChanges'
 import { SendEvent } from './SendEvent'
@@ -35,8 +37,9 @@ interface RowProps {
 // own live query), else the snapshot's, else the record label. A failed read keeps that
 // fallback and reports to the history, whose Retry recovers it.
 function LineEventTitle({ row, history }: RowProps) {
+    const bookId = useBookId()
     const lineType = row.record_type
-    const audited = isAuditedCollection(lineType)
+    const audited = isBookAuditedCollection(lineType)
     const [lines] = useStore(audited ? lineType : NO_LINE_STORE)
     const read = useId()
     const { data, isError, collection } = useLiveQuery({
@@ -44,10 +47,10 @@ function LineEventTitle({ row, history }: RowProps) {
             if (!audited) return undefined
             return query
                 .from({ line: lines })
-                .where(({ line }) => eq(line.id, row.record_id))
+                .where(({ line }) => and(eq(line.id, row.record_id), inBook(line.book, bookId)))
                 .findOne()
         },
-        queryKey: ['books.history.line', lineType, row.record_id],
+        queryKey: bookKey(bookId, 'books.history.line', lineType, row.record_id),
     })
     const failed = isError && collection ? { query: collection, source: lines } : null
     useReportHistoryRead(history, read, failed)

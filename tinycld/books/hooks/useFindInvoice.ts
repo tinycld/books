@@ -1,7 +1,9 @@
 import { and, eq, gt, inArray, queryOnce } from '@tanstack/db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { inBook } from '../lib/book-query'
 import { type FindMatch, type FindResult, findOutcome } from '../lib/payment-find'
+import { useBookId } from './useBook'
 
 /**
  * Find invoice no. with no customer chosen (spec §3.5, §4.4): one bounded read of the
@@ -11,6 +13,7 @@ import { type FindMatch, type FindResult, findOutcome } from '../lib/payment-fin
  * A rejected read answers `failed`.
  */
 export function useFindInvoice() {
+    const bookId = useBookId()
     const [invoicesCollection, customersCollection] = useStore('books_invoices', 'books_customers')
 
     const readMatches = async (number: string): Promise<FindMatch[]> => {
@@ -22,7 +25,8 @@ export function useFindInvoice() {
                         and(
                             eq(invoice.number, number),
                             eq(invoice.status, 'posted'),
-                            gt(invoice.balance, 0)
+                            gt(invoice.balance, 0),
+                            inBook(invoice.book, bookId)
                         )
                     )
                     .orderBy(({ invoice }) => invoice.id)
@@ -43,7 +47,9 @@ export function useFindInvoice() {
             query: q =>
                 q
                     .from({ customer: customersCollection })
-                    .where(({ customer }) => inArray(customer.id, ids))
+                    .where(({ customer }) =>
+                        and(inArray(customer.id, ids), inBook(customer.book, bookId))
+                    )
                     .select(({ customer }) => ({
                         id: customer.id,
                         name: customer.display_name,

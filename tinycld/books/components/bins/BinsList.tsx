@@ -1,9 +1,9 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router, useIsFocused } from 'expo-router'
 import { View } from 'react-native'
 import { useBinActions } from '../../hooks/useBinActions'
 import { type EditedBin, useEditedBin } from '../../hooks/useBinDialog'
 import { type BinListRow, useBinsQuery } from '../../hooks/useBinsQuery'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useFitsTable } from '../../hooks/useFitsTable'
 import { useListFilters } from '../../hooks/useListFilters'
@@ -106,11 +106,11 @@ function OpenBinDialog({ target, edited }: { target: BinDialogTarget | null; edi
  */
 export function BinsList() {
     const { canWrite } = useBooksAccess()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const reportId = useShippedReportId(STOCK_STATUS_SHIPPED_KEY)
     const hasReport = reportId !== null
     const reportHref =
-        reportId === null ? null : shippedReportHref(orgHref, reportId, COUNT_SHEET_PARAMS)
+        reportId === null ? null : shippedReportHref(bookHref, reportId, COUNT_SHEET_PARAMS)
     // Undefined, not a button that renders null, so the header draws no empty button group.
     const reportButton =
         reportHref === null ? undefined : (
@@ -118,7 +118,7 @@ export function BinsList() {
         )
     const openCountSheet = (bin: BinListRow) => {
         if (reportId === null) return
-        router.push(shippedReportHref(orgHref, reportId, countSheetParams(bin.id)))
+        router.push(shippedReportHref(bookHref, reportId, countSheetParams(bin.id)))
     }
     const onExtra = (bin: BinListRow, item: BinRowAction) => {
         if (item === 'stock') openCountSheet(bin)

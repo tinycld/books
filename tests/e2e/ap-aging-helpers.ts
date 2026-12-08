@@ -1,8 +1,9 @@
 import { expect, type Page } from '@playwright/test'
-import { chooseParamOption, hubRow } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption, shownReport } from '@tinycld/core/e2e-helpers'
 import { AP_AGING_EMPTY_DAY, AP_AGING_TITLE } from '~/tinycld/books/lib/ap-aging-fixture'
 import { type AgedCents, agingRow } from './ar-aging-helpers'
 import {
+    booksReportRow,
     openBooksReports,
     type ReportSnapshot,
     reportSnapshot,
@@ -18,6 +19,7 @@ import {
     uniqueCheckNo,
     vendorWithBills,
 } from './pay-bills-helpers'
+import { shownTestId } from './shown-test-id'
 
 // Steps and row readers of the A/P Aging e2e (ap-aging plan, checkpoint 3): they import
 // agingRow and AgedCents from ar-aging-helpers.ts, the report helpers of
@@ -61,8 +63,8 @@ export const groups = (snapshot: ReportSnapshot) =>
 
 // The distinct tops (rounded) of the row with id `rowId`: its label and every cell.
 export function rowTops(page: Page, rowId: string): Promise<number[]> {
-    return page.evaluate(id => {
-        const table = document.querySelector('[data-testid="report-table"]')
+    return shownReport(page).evaluate((root, id) => {
+        const table = root.querySelector('[data-testid="report-table"]')
         const parts = [...(table?.querySelectorAll('[data-testid]') ?? [])].filter(element => {
             const testId = element.getAttribute('data-testid') ?? ''
             return (
@@ -95,16 +97,16 @@ export const AP_DAY = {
 // has an empty state, so the table or the empty text shows.
 export async function openApAging(page: Page): Promise<void> {
     await openBooksReports(page)
-    const row = hubRow(page, AP_AGING_TITLE).filter({
+    const row = booksReportRow(page, AP_AGING_TITLE).filter({
         has: page.getByText(AP_AGING_TITLE, { exact: true }),
     })
     await expect(row, `the Books hub lists ${AP_AGING_TITLE}`).toBeVisible()
     await row.click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await expect(shownTestId(page, 'report-screen')).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        shownTestId(page, 'report-table').or(shownTestId(page, 'report-empty'))
     ).toBeVisible()
-    await expect(page.getByTestId('report-document-title').filter({ visible: true })).toHaveText(
+    await expect(shownTestId(page, 'report-document-title').filter({ visible: true })).toHaveText(
         AP_AGING_TITLE
     )
 }
@@ -130,7 +132,7 @@ export async function filterToVendors(page: Page, names: readonly string[]): Pro
     }
     await expect.poll(() => new URL(page.url()).searchParams.get('p-vendors')).not.toBeNull()
     // A stacked screen keeps a hidden report, with its own header, in the DOM.
-    const header = page.getByTestId('report-header-param-vendors').filter({ visible: true })
+    const header = shownTestId(page, 'report-header-param-vendors').filter({ visible: true })
     await expect(header).toContainText('Vendor: ')
     for (const name of names) await expect(header).toContainText(name)
     const wanted = [...names].sort((a, b) => a.localeCompare(b))
@@ -176,12 +178,12 @@ export async function payPartOfBill(
 ): Promise<string> {
     await openPayBills(page)
     await pickSelect(page, 'pay-bills-paid-from', CHECKING)
-    await expect(page.getByTestId('pay-bills-method')).toContainText('Check')
-    await page.getByTestId('pay-bills-check-no').fill(uniqueCheckNo())
+    await expect(shownTestId(page, 'pay-bills-method')).toContainText('Check')
+    await shownTestId(page, 'pay-bills-check-no').fill(uniqueCheckNo())
     await filterToVendor(page, input.vendor)
     const amount = payBillsRowAmount(page, input.billId)
     await amount.fill(input.amount)
     await expect(amount).toHaveValue(input.amount)
-    await page.getByTestId('pay-bills-pay').click()
+    await shownTestId(page, 'pay-bills-pay').click()
     return postedNumber(page)
 }

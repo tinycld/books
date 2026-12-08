@@ -9,8 +9,10 @@ import {
     adjustmentListFilter,
     BOOKS_MADE_KINDS,
 } from '../lib/adjustment-list'
+import { bookKey, inBook } from '../lib/book-query'
 import { retryListQuery } from '../lib/list-query'
 import { ID_ORDER, LIST_PAGE_SIZE, searchPieces } from '../lib/list-search'
+import { useBookId } from './useBook'
 import { usePagedListSource } from './useRecordList'
 
 export type AdjustmentListSort = { key: AdjustmentSort; isAscending: boolean }
@@ -33,6 +35,7 @@ export type AdjustmentListFilters = {
  * line's item and counts the others.
  */
 export function useAdjustmentsQuery(filters: AdjustmentListFilters) {
+    const bookId = useBookId()
     const [adjustmentsCollection, linesCollection, productsCollection, accountsCollection] =
         useStore(
             'books_inventory_adjustments',
@@ -48,6 +51,7 @@ export function useAdjustmentsQuery(filters: AdjustmentListFilters) {
         q => {
             const filtered = q
                 .from({ adjustment: adjustmentsCollection })
+                .where(({ adjustment }) => inBook(adjustment.book, bookId))
                 .where(({ adjustment }) => {
                     const text = pieces.map(piece =>
                         or(
@@ -87,21 +91,27 @@ export function useAdjustmentsQuery(filters: AdjustmentListFilters) {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, adjustment.account))
+                            .where(({ a }) =>
+                                and(eq(a.id, adjustment.account), inBook(a.book, bookId))
+                            )
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
                     lines: materialize(
                         q
                             .from({ line: linesCollection })
-                            .where(({ line }) => eq(line.adjustment, adjustment.id))
+                            .where(({ line }) =>
+                                and(eq(line.adjustment, adjustment.id), inBook(line.book, bookId))
+                            )
                             .select(({ line }) => ({
                                 id: line.id,
                                 position: line.position,
                                 itemName: materialize(
                                     q
                                         .from({ p: productsCollection })
-                                        .where(({ p }) => eq(p.id, line.product))
+                                        .where(({ p }) =>
+                                            and(eq(p.id, line.product), inBook(p.book, bookId))
+                                        )
                                         .select(({ p }) => p.name)
                                         .findOne()
                                 ),
@@ -110,14 +120,15 @@ export function useAdjustmentsQuery(filters: AdjustmentListFilters) {
                 }))
         },
         {
-            queryKey: [
+            queryKey: bookKey(
+                bookId,
                 'books.inventory-adjustments.list',
                 filters.search,
                 filters.chip,
                 filters.madeByBooks,
                 sort.key,
-                sort.isAscending,
-            ],
+                sort.isAscending
+            ),
             pageSize: LIST_PAGE_SIZE,
         }
     )
@@ -141,7 +152,9 @@ export function useAdjustmentsQuery(filters: AdjustmentListFilters) {
         oneRow: q =>
             q
                 .from({ adjustment: adjustmentsCollection })
-                .where(({ adjustment }) => inArray(adjustment.kind, [...kinds]))
+                .where(({ adjustment }) =>
+                    and(inArray(adjustment.kind, [...kinds]), inBook(adjustment.book, bookId))
+                )
                 .orderBy(({ adjustment }) => adjustment.id, ID_ORDER)
                 .limit(1),
     })
@@ -149,12 +162,17 @@ export function useAdjustmentsQuery(filters: AdjustmentListFilters) {
     // list then keeps its toolbar, so the Made by Books chip stays reachable.
     const asksBooksMade = query.isReady && data.length === 0 && !filters.madeByBooks
     const booksMadeQuery = useLiveQuery({
-        queryKey: ['books.inventory-adjustments.books-made', asksBooksMade],
+        queryKey: bookKey(bookId, 'books.inventory-adjustments.books-made', asksBooksMade),
         query: q =>
             asksBooksMade
                 ? q
                       .from({ adjustment: adjustmentsCollection })
-                      .where(({ adjustment }) => inArray(adjustment.kind, [...BOOKS_MADE_KINDS]))
+                      .where(({ adjustment }) =>
+                          and(
+                              inArray(adjustment.kind, [...BOOKS_MADE_KINDS]),
+                              inBook(adjustment.book, bookId)
+                          )
+                      )
                       .orderBy(({ adjustment }) => adjustment.id, ID_ORDER)
                       .limit(1)
                 : undefined,

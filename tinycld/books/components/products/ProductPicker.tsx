@@ -5,6 +5,8 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import type { ReactNode } from 'react'
 import { type PressableInstance, Text, View } from 'react-native'
+import { useBookId } from '../../hooks/useBook'
+import { bookKey, inBook } from '../../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../../lib/live-recovery'
 import { PRODUCT_PICKER_LIMIT, productPickerOptions } from '../../lib/product-list'
 import {
@@ -88,6 +90,7 @@ function usePickerProducts(
     types: readonly ProductType[],
     purpose: ProductPickerPurpose
 ) {
+    const bookId = useBookId()
     const [productsCollection] = useStore('books_products')
     const typeKey = types.join(',')
     const query = useLiveQuery({
@@ -96,13 +99,17 @@ function usePickerProducts(
             const base = q
                 .from({ p: productsCollection })
                 .where(({ p }) => {
-                    const listed = and(inArray(p.type, [...types]), eq(p.inactive, false))
+                    const listed = and(
+                        inArray(p.type, [...types]),
+                        eq(p.inactive, false),
+                        inBook(p.book, bookId)
+                    )
                     return purpose === 'purchases' ? and(listed, eq(p.purchases, true)) : listed
                 })
                 .orderBy(({ p }) => p.name)
             return isSearching ? base : base.limit(PRODUCT_PICKER_LIMIT)
         },
-        queryKey: ['books.products.picker', isOpen, isSearching, typeKey, purpose],
+        queryKey: bookKey(bookId, 'books.products.picker', isOpen, isSearching, typeKey, purpose),
     })
     return { query, productsCollection }
 }
@@ -113,15 +120,16 @@ function useChosenProduct(
     productsCollection: ReturnType<typeof usePickerProducts>['productsCollection'],
     id: string
 ) {
+    const bookId = useBookId()
     return useLiveQuery({
         query: q =>
             id
                 ? q
                       .from({ p: productsCollection })
-                      .where(({ p }) => eq(p.id, id))
+                      .where(({ p }) => and(eq(p.id, id), inBook(p.book, bookId)))
                       .findOne()
                 : null,
-        queryKey: ['books.products.chosen', id],
+        queryKey: bookKey(bookId, 'books.products.chosen', id),
     })
 }
 

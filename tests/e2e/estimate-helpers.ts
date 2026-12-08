@@ -1,14 +1,15 @@
 import { expect, type Page } from '@playwright/test'
 import { isPhone } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { lineCellTestId } from './invoice-helpers'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
 import { pickFromSearchPicker } from './search-picker-helpers'
 
-// An estimate's own screen: `books/estimates/<id>`, never `books/estimates/new`.
-export const ESTIMATE_URL = /\/books\/estimates\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_ESTIMATE_URL = /\/books\/estimates\/new(?:[?#].*)?$/
+// An estimate's own screen: `…/books/main/estimates/<id>`, never `…/books/main/estimates/new`.
+export const ESTIMATE_URL = bookUrl('estimates/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_ESTIMATE_URL = bookUrl('estimates/new(?:[?#].*)?$')
 
 export async function estimateIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'estimates')
@@ -113,8 +114,8 @@ export async function openEstimateBySearch(page: Page, memo: string) {
     ).toBeVisible()
 }
 
-// The invoice form started from an estimate: `books/invoices/new?estimate=<id>`.
-export const INVOICE_FROM_ESTIMATE_URL = /\/books\/invoices\/new\?estimate=([^&#]+)$/
+// The invoice form started from an estimate: `…/books/main/invoices/new?estimate=<id>`.
+export const INVOICE_FROM_ESTIMATE_URL = bookUrl('invoices/new\\?estimate=([^&#]+)$')
 
 // The estimate id of the invoice form started from it.
 export function estimateIdOfInvoiceUrl(page: Page): string {

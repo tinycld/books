@@ -18,6 +18,7 @@ import {
     visibleTestId,
 } from './bank-match-helpers'
 import { BANKING_PHONE, fakeReadOnlyAccess } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { openReviewTab } from './for-review-helpers'
 import { tabTo } from './keyboard-helpers'
 import { uniqueMemo } from './transfer-helpers'
@@ -137,6 +138,8 @@ test.describe('bank-categorize: drawer', () => {
         const description = label(stamp, 'keys')
         const amount = money(dollars(stamp, 86))
         const row = await visibleRow(page, description)
+        // J with no rows does nothing, so it waits until the tab has loaded the row.
+        await expect(row).toHaveCount(1)
 
         // J focuses the only row; Enter opens it on Categorize, with the focus in Account.
         await page.keyboard.press('Escape')
@@ -445,7 +448,7 @@ test.describe('bank-categorize: drawer', () => {
         const dropboxId = await reviewRowId(dropbox)
         const inBooks = await inBanking(page, `bank-review-inbooks-${dropboxId}`)
         await expect(inBooks).toHaveText(/^Added · Journal entry \S+$/)
-        await expect(inBooks).toHaveAttribute('href', /books\/entries\/[^/]+$/)
+        await expect(inBooks).toHaveAttribute('href', bookUrl('entries/[^/]+$'))
         await dropbox.getByText(DROPBOX, { exact: true }).click()
         await expect(drawerShows(page, DROPBOX)).toBeVisible()
         await expect(page.getByTestId('bank-added-section')).toBeVisible()

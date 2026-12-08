@@ -18,7 +18,6 @@ export {
     uniqueName,
 } from './record-form-helpers'
 
-const ACCESS_RECORDS = '**/api/collections/books_access/records*'
 const AGENCIES_RECORDS = '**/api/collections/books_tax_agencies/records*'
 const RATES_RECORDS = '**/api/collections/books_tax_rates/records*'
 
@@ -50,42 +49,9 @@ export function rowByName(scope: Locator, name: string): Locator {
     })
 }
 
-// The PocketBase auth token is a JWT whose payload carries the user's `id`.
-function authIdOf(authorization: string | undefined): string {
-    const payload = authorization?.replace(/^Bearer\s+/i, '').split('.')[1]
-    if (!payload) return ''
-    const json = Buffer.from(payload, 'base64url').toString('utf8')
-    return (JSON.parse(json) as { id?: string }).id ?? ''
-}
-
-// Answers the caller's books_access read with a read-only level, because the seed has
-// no read-only Books member. It covers the client only; the Go tests cover the server.
-// Realtime is shut off, so no update replaces the faked row.
-export async function fakeReadOnlyAccess(page: Page): Promise<void> {
-    await page.route('**/api/realtime*', route => route.abort())
-    await page.route(ACCESS_RECORDS, route => {
-        const authId = authIdOf(route.request().headers().authorization)
-        const item = {
-            id: authId,
-            user: authId,
-            level: 'read_only',
-            can_read: true,
-            can_write: false,
-            is_admin: false,
-        }
-        return route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-                page: 1,
-                perPage: 30,
-                totalItems: 1,
-                totalPages: 1,
-                items: [item],
-            }),
-        })
-    })
-}
+// The access row is per book, and the client keeps only the row of the open book, so the
+// read-only fake rewrites the server's own row (with its book) instead of making one.
+export { fakeReadOnlyAccess } from './banking-helpers'
 
 // An edit dialog by its title text, at every width: the wide dialog has no accessible
 // name, and on a phone a closing menu sheet is a dialog too, so the title text picks it.

@@ -1,4 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { entryActions, voidsFromDocument } from '../lib/entry-actions'
@@ -6,6 +5,7 @@ import { entryNumberText } from '../lib/entry-display'
 import { entryEditHref, entryHref } from '../lib/entry-route'
 import { defaultReverseDate } from '../lib/entry-schema'
 import { todayIso } from '../lib/register-range'
+import { useBookHref } from './useBookHref'
 import type { ReadyEntryDetail } from './useEntryDetail'
 import { useEntryDialogs } from './useEntryDialogs'
 
@@ -15,7 +15,7 @@ type OpenDialog = 'reverse' | 'void' | null
 // optimistic write changes the entry under it, so a refusal stays visible in its dialog.
 export function useReadOnlyActions(detail: ReadyEntryDetail) {
     const { entry, canWrite, reversedBy } = detail
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const [open, setOpen] = useState<OpenDialog>(null)
     const onClose = () => setOpen(null)
     const dialogs = useEntryDialogs(entry.id, { navigation: 'replace', onClose })
@@ -40,11 +40,11 @@ export function useReadOnlyActions(detail: ReadyEntryDetail) {
         voidError: dialogs.voidError,
         // Replace, not push: a pushed screen leaves this one mounted under it, and two
         // entry screens would share one page.
-        onEdit: () => router.replace(orgHref(entryEditHref(entry))),
+        onEdit: () => router.replace(bookHref(entryEditHref(entry))),
         onReverse: () => setOpen('reverse'),
         onVoid: () => {
             if (voidsFromDocument(entry)) {
-                router.replace(orgHref(entryHref(entry)))
+                router.replace(bookHref(entryHref(entry)))
                 return
             }
             dialogs.clearErrors()

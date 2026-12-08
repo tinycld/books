@@ -14,6 +14,7 @@ export type SectionId =
     | 'numbering'
     | 'form-1099'
     | 'access'
+    | 'books'
 
 export type SettingsSection = { id: SectionId; label: string; adminOnly: boolean }
 
@@ -25,10 +26,35 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     { id: 'numbering', label: 'Numbering', adminOnly: false },
     { id: 'form-1099', label: '1099s', adminOnly: false },
     { id: 'access', label: 'Access', adminOnly: true },
+    // Admin-only, but see visibleSections: it manages every book, not this one.
+    { id: 'books', label: 'Books', adminOnly: true },
 ]
 
-export function visibleSections(isAdmin: boolean): SettingsSection[] {
-    return SETTINGS_SECTIONS.filter(s => isAdmin || !s.adminOnly)
+// An archived book caps every level at read-only, so two admin sections do not follow the
+// capped level. The Books section is listed for a Books admin, because unarchiving is done
+// from it (P15); it gates itself on the user's rows in every book. Access is listed for an
+// admin of this book (books_access.is_admin, which the archive keeps), because the server
+// lets them manage the book's members there (migration 2100000061, P16).
+// The one gate of the section list, the panel and the section bodies.
+export function canOpenSection(
+    id: SectionId,
+    gates: { isAdmin: boolean; isBooksAdmin?: boolean; isBookAdmin?: boolean }
+): boolean {
+    const adminOnly = SETTINGS_SECTIONS.find(s => s.id === id)?.adminOnly ?? false
+    if (gates.isAdmin || !adminOnly) return true
+    if (id === 'books') return gates.isBooksAdmin === true
+    if (id === 'access') return gates.isBookAdmin === true
+    return false
+}
+
+export function visibleSections(
+    isAdmin: boolean,
+    isBooksAdmin = false,
+    isBookAdmin = false
+): SettingsSection[] {
+    return SETTINGS_SECTIONS.filter(s =>
+        canOpenSection(s.id, { isAdmin, isBooksAdmin, isBookAdmin })
+    )
 }
 
 export type SectionPanelState = 'loading' | 'error' | 'no-access' | 'admin-only' | 'body'
@@ -38,6 +64,8 @@ interface SectionPanelReads {
     isAccessError: boolean
     canRead: boolean
     isAdmin: boolean
+    // books_access.is_admin, not capped in an archived book.
+    isBookAdmin: boolean
     isSettingsReady: boolean
     isSettingsError: boolean
     hasSettings: boolean
@@ -51,8 +79,10 @@ export function sectionPanelState(section: SectionId, reads: SectionPanelReads):
     if (reads.isAccessError) return 'error'
     if (!reads.isAccessReady) return 'loading'
     if (!reads.canRead) return 'no-access'
-    const adminOnly = SETTINGS_SECTIONS.find(s => s.id === section)?.adminOnly ?? false
-    if (adminOnly && !reads.isAdmin) return 'admin-only'
+    // The Books section does not come here (SectionPanel draws it apart), so it counts as no Books admin.
+    if (!canOpenSection(section, { isAdmin: reads.isAdmin, isBookAdmin: reads.isBookAdmin })) {
+        return 'admin-only'
+    }
     if (reads.isSettingsError) return 'error'
     if (!reads.isSettingsReady) return 'loading'
     // A ready read with no settings row has nothing to show.
@@ -135,5 +165,6 @@ export function sectionSummary(
         return data.sequenceCount === 1 ? '1 document type' : `${data.sequenceCount} document types`
     }
     if (id === 'form-1099') return form1099Summary(data.settings, data.accounts1099)
+    if (id === 'books') return 'Your books'
     return 'Who can open Books'
 }

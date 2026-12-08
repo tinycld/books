@@ -10,7 +10,7 @@ import { binLabel } from '../lib/adjustment-read'
 import { NO_BIN } from '../lib/inventory-texts'
 import { type MoveStockValues, moveStockSchema } from '../lib/move-stock-schema'
 import { quantityText } from '../lib/stock-display'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { type ItemBinStockRow, useItemBinStock } from './useItemBins'
 
 export type MoveStockState = 'loading' | 'load-error' | 'nothing' | 'form'

@@ -1,6 +1,5 @@
 import { useLeaveGuard } from '@tinycld/core/components/forms-builder/use-leave-guard'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useCallback, useState } from 'react'
@@ -16,6 +15,7 @@ import type { MoveChip } from '../lib/stock-move-chips'
 import { useProductFormStore } from '../stores/product-form-store'
 import { useDeletingRecord } from '../stores/record-form-store'
 import type { BooksProducts } from '../types'
+import { useBookHref } from './useBookHref'
 import { useBooksSettings } from './useBooksSettings'
 import { useHasBins } from './useHasBins'
 import { useProductActions } from './useProductActions'
@@ -84,7 +84,7 @@ export function useItemPage(record: BooksProducts) {
     const navigation = useProductNavigation()
     const actions = useProductActions()
     const isShowing = useIsShowingRecord(PRODUCTS_PATH)
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const stock = useItemStock(record.id)
     // Local UI state above the tabbed area: the movements' chip.
     const [chip, setChip] = useState<MoveChip>('all')
@@ -149,7 +149,7 @@ export function useItemPage(record: BooksProducts) {
 
     const adjustStock = () => {
         const route = newAdjustmentPath({ product: record.id })
-        router.push(orgHref(route.path, route.params))
+        router.push(bookHref(route.path, route.params))
     }
 
     // Move stock is offered only while the book has a bin location (spec §3.6 "Header").

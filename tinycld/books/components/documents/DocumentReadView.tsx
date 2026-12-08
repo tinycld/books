@@ -1,6 +1,5 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { useFormHost } from '@tinycld/core/lib/forms/use-form-hosts'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { ScopeProvider, useShortcutScope } from '@tinycld/core/lib/shortcuts'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { useContainerWidth } from '@tinycld/core/ui/forms/use-container-width'
@@ -14,6 +13,7 @@ import {
     storedPartyAddressOf,
 } from '../../hooks/document-data'
 import { useReadAttachmentSession } from '../../hooks/useAttachmentUpload'
+import { useBookHref } from '../../hooks/useBookHref'
 import { type CreditApplicationRow, useCreditApplications } from '../../hooks/useCreditApplications'
 import { type CreditRefunds, useCreditRefunds } from '../../hooks/useCreditRefunds'
 import { useDepositOf } from '../../hooks/useDepositOf'
@@ -301,13 +301,13 @@ const PAYMENTS_BLOCKS: Partial<
 > = {
     invoice: {
         noun: 'Payment',
-        routeBase: 'books/payments',
+        routeBase: 'payments',
         rowTarget: 'credit_memo',
         creditsLoadFailed: INVOICE_CREDITS_LOAD_FAILED,
     },
     bill: {
         noun: 'Bill payment',
-        routeBase: 'books/bill-payments',
+        routeBase: 'bill-payments',
         rowTarget: 'credit',
         creditsLoadFailed: BILL_CREDITS_LOAD_FAILED,
     },
@@ -600,11 +600,11 @@ function Stamp({ testID, text }: { testID: string; text: string }) {
 
 function ReplacedByLink({ record, isVisible }: { record: DocumentRecord; isVisible: boolean }) {
     const { doc } = useDocumentKind()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (!isVisible || !record.replaced_by) return null
     const open = () =>
         router.replace(
-            orgHref(documentHref(doc, { id: record.replaced_by, sequence: record.sequence }))
+            bookHref(documentHref(doc, { id: record.replaced_by, sequence: record.sequence }))
         )
     // A correction keeps the number of the document it replaces.
     const text = `Replaced by ${record.number} (edited)`

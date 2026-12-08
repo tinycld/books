@@ -101,7 +101,7 @@ function WorkDialogs({ model }: { model: ReconcileScreenModel }) {
 }
 
 /**
- * The screen of `books/reconcile/<id>` (reconcile spec §3 "The work screen", "The finished
+ * The screen of `reconcile/<id>` (reconcile spec §3 "The work screen", "The finished
  * summary"): a fixed column of the header, then in progress the summary band, the hint line,
  * the toolbar and the list (table or cards) of the transactions to clear, with the phone's
  * Finish bar at the bottom; finished, the summary block and the undo dialog of its More

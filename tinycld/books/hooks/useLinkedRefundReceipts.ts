@@ -1,8 +1,10 @@
 import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import { NO_RECOVERY } from './document-data'
+import { useBookId } from './useBook'
 
 /**
  * The refund receipts that name a sales receipt or a credit memo in `field` (refund receipt
@@ -12,6 +14,7 @@ import { NO_RECOVERY } from './document-data'
  * ready with no rows. A failed read hands its `recovery` to the read view's one Retry.
  */
 export function useLinkedRefundReceipts(field: 'sales_receipt' | 'credit_memo', id: string) {
+    const bookId = useBookId()
     const [refundsCollection] = useStore('books_refund_receipts')
     const isEnabled = id !== ''
     const query = useLiveQuery({
@@ -22,7 +25,8 @@ export function useLinkedRefundReceipts(field: 'sales_receipt' | 'credit_memo', 
                 .where(({ r }) =>
                     and(
                         field === 'sales_receipt' ? eq(r.sales_receipt, id) : eq(r.credit_memo, id),
-                        eq(r.replaced_by, '')
+                        eq(r.replaced_by, ''),
+                        inBook(r.book, bookId)
                     )
                 )
                 .orderBy(({ r }) => r.date)
@@ -35,7 +39,7 @@ export function useLinkedRefundReceipts(field: 'sales_receipt' | 'credit_memo', 
                     currency: r.currency,
                 }))
         },
-        queryKey: ['books.linkedRefundReceipts', field, id],
+        queryKey: bookKey(bookId, 'books.linkedRefundReceipts', field, id),
     })
     const rows = (isEnabled ? query.data : undefined) ?? []
     const refunded = rows

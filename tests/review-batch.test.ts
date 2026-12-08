@@ -25,6 +25,7 @@ import {
     refuseNthWrite,
     seedBooks,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -160,7 +161,7 @@ function statusOf(id: string) {
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return createElement(QueryClientProvider, { client }, children)
+    return createElement(QueryClientProvider, { client }, createElement(InTestBook, null, children))
 }
 
 async function settle() {

@@ -11,6 +11,7 @@ import {
     PAYMENT_INVOICES,
 } from '../tinycld/books/lib/receive-payment-fixture'
 import { guardedStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 // Find invoice no. (spec §3.5, §4.4): the pure outcome of a lookup's matches, and the hook
@@ -84,7 +85,7 @@ describe('useFindInvoice', () => {
             { ...OVERDUE, id: 'invfinddraft001', customer: CEDAR.customer, status: 'draft' },
             { ...OVERDUE, id: 'invfindvoid0001', customer: CEDAR.customer, status: 'void' },
         ])
-        const { result } = renderHook(() => useFindInvoice())
+        const { result } = renderHook(() => useFindInvoice(), { wrapper: InTestBook })
         await expect(result.current.find('1006')).resolves.toEqual({
             kind: 'picked',
             invoice: {
@@ -102,14 +103,14 @@ describe('useFindInvoice', () => {
 
     it('misses a paid invoice (balance 0) and logs nothing', async () => {
         seedInvoices()
-        const { result } = renderHook(() => useFindInvoice())
+        const { result } = renderHook(() => useFindInvoice(), { wrapper: InTestBook })
         await expect(result.current.find('1003')).resolves.toEqual({ kind: 'miss' })
         expect(logged.warn).not.toHaveBeenCalled()
     })
 
     it('misses two open invoices that share a number and logs the warning', async () => {
         seedInvoices([{ ...CEDAR, id: 'invfindtwin0001', customer: OVERDUE.customer }])
-        const { result } = renderHook(() => useFindInvoice())
+        const { result } = renderHook(() => useFindInvoice(), { wrapper: InTestBook })
         await expect(result.current.find('1012')).resolves.toEqual({ kind: 'miss' })
         expect(logged.warn).toHaveBeenCalledWith(
             'books.payment',

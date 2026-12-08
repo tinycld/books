@@ -8,6 +8,7 @@ import { useSettingsShell } from '../tinycld/books/hooks/useSettingsShell'
 import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksSettings } from '../tinycld/books/types'
 import { seedBooks, sequencesStore, settingsStore } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -83,9 +84,11 @@ function stackScreen(routes: readonly StackRoute[]) {
         getState: () => ({ index: routes.length - 1, routes }),
     }
     return ({ children }: { children: ReactNode }) =>
-        createElement(ScreenStub, {
-            value: { pathname: '/a/books/settings/company', navigation },
-            children,
+        createElement(InTestBook, {
+            children: createElement(ScreenStub, {
+                value: { pathname: '/a/books/fixture-books/settings/company', navigation },
+                children,
+            }),
         })
 }
 
@@ -93,7 +96,7 @@ async function renderShell(
     section: Parameters<typeof useSettingsShell>[0],
     stack?: readonly StackRoute[]
 ) {
-    const wrapper = stack ? stackScreen(stack) : undefined
+    const wrapper = stack ? stackScreen(stack) : InTestBook
     const view = renderHook(() => useSettingsShell(section), { wrapper })
     await waitFor(() => expect(view.result.current.part).not.toBe('loading'))
     return view
@@ -125,7 +128,7 @@ describe('useSettingsShell part', () => {
     it('does not block Company when the doc sequences read fails', async () => {
         seed({ sequencesErrored: true })
         expectLiveQueryError(sequencesStore().id)
-        const { result } = renderHook(() => useSettingsShell('company'))
+        const { result } = renderHook(() => useSettingsShell('company'), { wrapper: InTestBook })
         await waitFor(() => expect(result.current.part).toBe('detail'))
         expect(result.current.sections.find(s => s.id === 'company')?.isActive).toBe(true)
     })
@@ -135,7 +138,7 @@ describe('useSettingsShell navigation', () => {
     it('openSection from the wide rail replaces the history entry', async () => {
         const { result } = await renderShell('company')
         act(() => result.current.openSection('accounting'))
-        expect(router.replace).toHaveBeenCalledWith('/a/books/settings/accounting')
+        expect(router.replace).toHaveBeenCalledWith('/a/books/fixture-books/settings/accounting')
         expect(router.push).not.toHaveBeenCalled()
     })
 
@@ -157,7 +160,7 @@ describe('useSettingsShell navigation', () => {
         setWidth(390)
         const { result } = await renderShell(undefined)
         act(() => result.current.openSection('accounting'))
-        expect(router.push).toHaveBeenCalledWith('/a/books/settings/accounting')
+        expect(router.push).toHaveBeenCalledWith('/a/books/fixture-books/settings/accounting')
         expect(router.replace).not.toHaveBeenCalled()
     })
 
@@ -165,7 +168,7 @@ describe('useSettingsShell navigation', () => {
         setWidth(390)
         const { result } = await renderShell('company', [{ name: 'settings/[section]' }])
         act(() => result.current.back())
-        expect(router.replace).toHaveBeenCalledWith('/a/books/settings')
+        expect(router.replace).toHaveBeenCalledWith('/a/books/fixture-books/settings')
         expect(router.back).not.toHaveBeenCalled()
         expect(router.push).not.toHaveBeenCalled()
     })
@@ -191,7 +194,7 @@ describe('useSettingsShell navigation', () => {
             { name: 'settings/[section]' },
         ])
         act(() => result.current.back())
-        expect(router.replace).toHaveBeenCalledWith('/a/books/settings')
+        expect(router.replace).toHaveBeenCalledWith('/a/books/fixture-books/settings')
         expect(router.back).not.toHaveBeenCalled()
     })
 })

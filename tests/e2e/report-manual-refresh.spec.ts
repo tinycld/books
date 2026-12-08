@@ -147,13 +147,12 @@ test.describe('report-manual-refresh', () => {
         page,
     }) => {
         await startBooks(page)
-        // navigateToPackage and the Books sidebar are the desktop layout's: the hub is
-        // opened at the default viewport, then the window becomes a phone.
+        // navigateToPackage and the Books sidebar are the desktop layout's: the Books reports
+        // screen is opened at the default viewport, then the window becomes a phone.
         await openBooksReports(page)
         await page.setViewportSize(PHONE)
-        await expect(page.getByTestId('reports-hub')).toBeVisible()
 
-        await page.getByTestId('reports-hub-new').click()
+        await page.getByTestId('books-reports-new').filter({ visible: true }).click()
         await page.getByTestId(`reports-new-source-${JOURNAL_LINES_SOURCE}`).click()
         const builder = page.getByTestId('report-builder')
         await expect(builder).toBeVisible()

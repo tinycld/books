@@ -2,6 +2,7 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { DESKTOP, PHONE } from './account-register-helpers'
+import { booksPath, bookUrl } from './book-path'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import { tabTo } from './keyboard-helpers'
 import {
@@ -23,7 +24,7 @@ import { visibleScreen } from './screen-helpers'
 // the work screen's header, summary band and states; §4 "Writes" (start). Each test makes
 // its own account and drives every write through the UI.
 
-const WORK_URL = /\/books\/reconcile\/[a-z0-9]{15}\/?$/
+const WORK_URL = bookUrl('reconcile/[a-z0-9]{15}/?$')
 
 // Every request that would create a reconciliation: a POST of books_reconciliations, alone
 // or inside a batch.
@@ -226,13 +227,13 @@ test.describe('reconcile: accounts screen and start', () => {
         // The fresh page's first load is the work screen itself (login's `startAt`), so no
         // screen before it has put the reconciliation in the store and the work screen's own
         // read of the row is a request. Every read of books_reconciliations fails.
-        const workPath = `/a/books/reconcile/${reconciliationId}`
+        const workPath = booksPath(`reconcile/${reconciliationId}`)
         const second = await page.context().newPage()
         await cutRealtime(second)
         await second.route('**/api/collections/books_reconciliations/records*', refuseLoad)
         await login(second, { startAt: workPath })
         await second.setViewportSize(DESKTOP)
-        await expect(second).toHaveURL(new RegExp(`/books/reconcile/${reconciliationId}/?$`))
+        await expect(second).toHaveURL(bookUrl(`reconcile/${reconciliationId}/?$`))
         const work = await visibleScreen(second, 'reconcile-screen')
         await expect(work.getByTestId('reconcile-error')).toContainText(
             'Books could not load this reconciliation.'

@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { formatDay } from '../../tinycld/books/lib/register-range'
+import { bookUrl } from './book-path'
 import {
     CREDIT_MEMO_URL,
     creditMemoIdFromUrl,
@@ -149,7 +150,7 @@ async function backToCustomerTransactions(page: Page, customerId: string) {
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId(item).click()
-    await expect(page).toHaveURL(new RegExp(`/books/${path}/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
 }
 
 async function titleNumber(page: Page, testId: string, noun: string): Promise<string> {
@@ -380,7 +381,7 @@ test.describe('refund-receipt-form: elsewhere', () => {
         await expectRecordUrl(page, 'credit-memos', memoId)
         await visibleTestId(page, 'credit-memo-read-refund-credit').click()
         await expect(page).toHaveURL(
-            new RegExp(`/books/refund-receipts/new\\?(?:[^#]*&)?credit_memo=${memoId}(?:[&#]|$)`)
+            bookUrl(`refund-receipts/new\\?(?:[^#]*&)?credit_memo=${memoId}(?:[&#]|$)`)
         )
         const partRow = await refundLineRowId(page, 0)
         await page.getByTestId(lineCellTestId(partRow, 'rate')).fill('40.00')
@@ -416,7 +417,7 @@ test.describe('refund-receipt-form: elsewhere', () => {
 
         // J: the journal entry, whose lines name the customer.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entryId = await entryIdFromUrl(page)
         await expect(page.getByTestId('entry-read-only')).toBeVisible()
         await expect
@@ -440,10 +441,10 @@ test.describe('refund-receipt-form: elsewhere', () => {
         await searchEntries(page, memo)
         await page.getByTestId(`entries-row-menu-${entryId}`).click()
         await page.getByTestId('entries-menu-edit').click()
-        await expect(page).toHaveURL(new RegExp(`/books/refund-receipts/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?replaces=${id}$`))
         await expect(page.getByTestId('refund-receipt-title')).toHaveText(`Edit ${number}`)
         await page.keyboard.press('Escape')
-        await expect(page).not.toHaveURL(/\/books\/refund-receipts\/new/)
+        await expect(page).not.toHaveURL(bookUrl('refund-receipts/new'))
 
         // The search palette finds the refund by its reference no.
         const title = `Refund receipt ${number} · ${HARBORVIEW}`

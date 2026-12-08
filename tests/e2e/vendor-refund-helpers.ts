@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
@@ -22,10 +23,10 @@ import { createVendor, uniqueName, vendorHelpers } from './vendor-form-helpers'
 // posts its own vendor credits through the vendor credit form, gives each refund a unique
 // memo, and reopens a refund through core's search palette.
 
-// A vendor refund's own screen: `books/vendor-refunds/<id>`, never
-// `books/vendor-refunds/new`.
-export const VENDOR_REFUND_URL = /\/books\/vendor-refunds\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_VENDOR_REFUND_URL = /\/books\/vendor-refunds\/new(?:[?#].*)?$/
+// A vendor refund's own screen: `…/books/main/vendor-refunds/<id>`, never
+// `…/books/main/vendor-refunds/new`.
+export const VENDOR_REFUND_URL = bookUrl('vendor-refunds/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_VENDOR_REFUND_URL = bookUrl('vendor-refunds/new(?:[?#].*)?$')
 
 // The seeded expense account the helper's vendor credits credit.
 export const REFUND_CREDIT_ACCOUNT = '6100 Rent'

@@ -12,6 +12,7 @@ import type {
     RunResult,
 } from '@tinycld/core/reports/lib/types'
 import type { BooksCustomers, BooksInvoices, BooksPayments } from '../types'
+import { slugLessPath } from './book-routes'
 import { CUSTOMERS } from './customer-form-fixture'
 
 // "Today" for the reference captures: the As of param's default.
@@ -248,7 +249,7 @@ function paymentLine(n: number, date: string, cents: number, suffix = ''): Line 
         date,
         doc: `Payment ${n}`,
         net: -cents,
-        open: `books/payments/arpayment0${pad(n)}`,
+        open: slugLessPath(`payments/arpayment0${pad(n)}`),
     }
 }
 
@@ -271,7 +272,7 @@ function invoice(
         date,
         doc: `Invoice ${n}`,
         net: cents,
-        open: `books/invoices/arinvoice0${pad(n)}`,
+        open: slugLessPath(`invoices/arinvoice0${pad(n)}`),
     }
     const payments = applied.map(p => paymentLine(p.payment, p.date, p.cents, `a${n}`))
     return {
@@ -300,7 +301,7 @@ function creditMemo(n: number, date: string, cents: number): Item {
         date,
         doc: `Credit memo ${n}`,
         net: -cents,
-        open: `books/credit-memos/arcredit00${pad(n)}`,
+        open: slugLessPath(`credit-memos/arcredit00${pad(n)}`),
     }
     return {
         id: `arcredit00${pad(n)}`,
@@ -317,7 +318,7 @@ function journal(n: number, date: string, net: number): Item {
         date,
         doc: `Journal entry JE-${n}`,
         net,
-        open: `books/entries/arentry000${pad(n)}`,
+        open: slugLessPath(`entries/arentry000${pad(n)}`),
     }
     return { id: own.id, kind: 'entry', number: `JE-${n}`, dueDate: date, lines: [own] }
 }

@@ -329,7 +329,7 @@ type StartDialogProps =
 
 /**
  * The statement dialog (reconcile spec §3 "The start dialog", "Edit info"). 'start', on
- * `books/reconcile`: drawn for the account the store names (`account`, a listed account and
+ * `reconcile`: drawn for the account the store names (`account`, a listed account and
  * a writer; the caller gives none to a reader), titled "Reconcile <account>", and Start
  * reconciling inserts a reconciliation; an account with a bank connection reads its latest
  * statement file (ConnectedStart, so the statement hook runs only with a connection id)

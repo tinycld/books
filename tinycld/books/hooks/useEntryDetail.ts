@@ -1,4 +1,4 @@
-import { eq, or } from '@tanstack/db'
+import { and, eq, or } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -6,14 +6,18 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useEffect } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { entryInitialValues } from '../lib/entry-initial'
 import { linePartyName } from '../lib/line-party-options'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import { useBooksAccess } from './useBooksAccess'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
 export function useEntryDetail(entryId: string) {
+    const bookId = useBookId()
     const [entriesCollection, linesCollection, accountsCollection, usersCollection] = useStore(
         'books_journal_entries',
         'books_journal_lines',
@@ -26,33 +30,33 @@ export function useEntryDetail(entryId: string) {
         'books_access'
     )
     const access = useBooksAccess()
-    const { record: entry, isLoading } = useRecord(entriesCollection, entryId)
+    const { record: entry, isLoading } = useBookRecord(entriesCollection, entryId)
     // Each line materializes its customer's and vendor's display name (the read view's
     // Name), so an inactive party still shows: the line keeps it.
     const linesQuery = useLiveQuery({
         query: query =>
             query
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.entry, entryId))
+                .where(({ line }) => and(eq(line.entry, entryId), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
                     customerRow: materialize(
                         query
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, line.customer))
+                            .where(({ c }) => and(eq(c.id, line.customer), inBook(c.book, bookId)))
                             .select(({ c }) => ({ display_name: c.display_name }))
                             .findOne()
                     ),
                     vendorRow: materialize(
                         query
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, line.vendor))
+                            .where(({ v }) => and(eq(v.id, line.vendor), inBook(v.book, bookId)))
                             .select(({ v }) => ({ display_name: v.display_name }))
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.entry.lines', entryId],
+        queryKey: bookKey(bookId, 'books.entry.lines', entryId),
     })
     const linesReady = linesQuery.isReady
     const lines = (linesQuery.data ?? []).map(line => ({
@@ -60,8 +64,11 @@ export function useEntryDetail(entryId: string) {
         partyName: linePartyName(line),
     }))
     const accountsQuery = useLiveQuery({
-        query: query => query.from({ account: accountsCollection }),
-        queryKey: ['books.entry.accounts'],
+        query: query =>
+            query
+                .from({ account: accountsCollection })
+                .where(({ account }) => inBook(account.book, bookId)),
+        queryKey: bookKey(bookId, 'books.entry.accounts'),
     })
     const accounts = accountsQuery.data ?? []
     const accountsReady = accountsQuery.isReady
@@ -69,8 +76,13 @@ export function useEntryDetail(entryId: string) {
         query: query =>
             query
                 .from({ e: entriesCollection })
-                .where(({ e }) => or(eq(e.reverses, entryId), eq(e.replaces, entryId))),
-        queryKey: ['books.entry.linked', entryId],
+                .where(({ e }) =>
+                    and(
+                        or(eq(e.reverses, entryId), eq(e.replaces, entryId)),
+                        inBook(e.book, bookId)
+                    )
+                ),
+        queryKey: bookKey(bookId, 'books.entry.linked', entryId),
     })
     const linked = linkedQuery.data ?? []
     const linkedReady = linkedQuery.isReady
@@ -100,11 +112,11 @@ export function useEntryDetail(entryId: string) {
             onError: err => log.error('books.entries', err),
         })
     }
-    const { record: reversesEntry, isLoading: reversesLoading } = useRecord(
+    const { record: reversesEntry, isLoading: reversesLoading } = useBookRecord(
         entriesCollection,
         entry?.reverses
     )
-    const { record: replacesEntry, isLoading: replacesLoading } = useRecord(
+    const { record: replacesEntry, isLoading: replacesLoading } = useBookRecord(
         entriesCollection,
         entry?.replaces
     )

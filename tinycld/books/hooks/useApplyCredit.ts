@@ -42,7 +42,7 @@ import {
 import { fillPaymentText } from '../lib/payment-texts'
 import { todayIso } from '../lib/register-range'
 import { useApplyCreditStore } from '../stores/apply-credit-store'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 import { useMyCloseOverride } from './useMyCloseOverride'
 import { useOpenBills } from './useOpenBills'

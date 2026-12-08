@@ -1,4 +1,4 @@
-import { eq, type InitialQueryBuilder } from '@tanstack/db'
+import { and, eq, type InitialQueryBuilder } from '@tanstack/db'
 import { useLiveInfiniteQuery, useLiveQuery } from '@tanstack/react-db'
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
@@ -37,10 +37,12 @@ import {
     toggleChoice,
     writeControlState,
 } from '../lib/bank-review'
+import { bookKey, inBook } from '../lib/book-query'
 import { ID_ORDER, LIST_PAGE_SIZE, SEARCH_DELAY_MS } from '../lib/list-search'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { fiscalStartMonth, todayIso } from '../lib/register-range'
 import { useBankingUIStore } from '../stores/banking-ui-store'
+import { useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 import { useBooksSettings } from './useBooksSettings'
 import type { MatchSuggestions, RowSuggestion } from './useMatchSuggestions'
@@ -110,23 +112,27 @@ function queueKey(connectionId: string, input: ReviewQueryInput) {
 }
 
 function useReviewQueueQuery(connectionId: string, input: ReviewQueryInput) {
+    const bookId = useBookId()
     const [txns] = useStore('books_bank_transactions')
     return useLiveQuery({
         query: q =>
             q
                 .from({ txn: txns })
                 .where(({ txn }) =>
-                    reviewWhere(
-                        {
-                            connection: txn.connection,
-                            status: txn.status,
-                            description: txn.description,
-                            memo: txn.memo,
-                            checkNumber: txn.check_number,
-                            amount: txn.amount,
-                            date: txn.date,
-                        },
-                        input.where
+                    and(
+                        reviewWhere(
+                            {
+                                connection: txn.connection,
+                                status: txn.status,
+                                description: txn.description,
+                                memo: txn.memo,
+                                checkNumber: txn.check_number,
+                                amount: txn.amount,
+                                date: txn.date,
+                            },
+                            input.where
+                        ),
+                        inBook(txn.book, bookId)
                     )
                 )
                 .orderBy(({ txn }) => txn.date, input.dateDirection)
@@ -142,7 +148,7 @@ function useReviewQueueQuery(connectionId: string, input: ReviewQueryInput) {
                     line: txn.line,
                     status: txn.status,
                 })),
-        queryKey: queueKey(connectionId, input),
+        queryKey: bookKey(bookId, ...queueKey(connectionId, input)),
     })
 }
 
@@ -152,21 +158,29 @@ type PagedTxns = ReturnType<typeof useStore<['books_bank_transactions']>>[0]
 
 // The Reviewed and Excluded rows of a connection under the filters, by date in the chosen
 // direction, then id; each tab's read adds its own `select`.
-function pagedTxns(q: InitialQueryBuilder, txns: PagedTxns, input: ReviewQueryInput) {
+function pagedTxns(
+    q: InitialQueryBuilder,
+    txns: PagedTxns,
+    input: ReviewQueryInput,
+    bookId: string
+) {
     return q
         .from({ txn: txns })
         .where(({ txn }) =>
-            reviewWhere(
-                {
-                    connection: txn.connection,
-                    status: txn.status,
-                    description: txn.description,
-                    memo: txn.memo,
-                    checkNumber: txn.check_number,
-                    amount: txn.amount,
-                    date: txn.date,
-                },
-                input.where
+            and(
+                reviewWhere(
+                    {
+                        connection: txn.connection,
+                        status: txn.status,
+                        description: txn.description,
+                        memo: txn.memo,
+                        checkNumber: txn.check_number,
+                        amount: txn.amount,
+                        date: txn.date,
+                    },
+                    input.where
+                ),
+                inBook(txn.book, bookId)
             )
         )
         .orderBy(({ txn }) => txn.date, input.dateDirection)
@@ -178,6 +192,7 @@ function pagedTxns(q: InitialQueryBuilder, txns: PagedTxns, input: ReviewQueryIn
 // (the In Books column). The server also writes a match for an added transaction, so the
 // In Books text reads the categorization first.
 function useReviewedQuery(connectionId: string, input: ReviewQueryInput) {
+    const bookId = useBookId()
     const [txns, matchLines, entries, categorizations] = useStore(
         'books_bank_transactions',
         'books_bank_match_lines',
@@ -187,7 +202,7 @@ function useReviewedQuery(connectionId: string, input: ReviewQueryInput) {
     const queryKey = ['books.review.reviewed', connectionId, ...input.keyParts]
     const query = useLiveInfiniteQuery(
         q =>
-            pagedTxns(q, txns, input).select(({ txn }) => ({
+            pagedTxns(q, txns, input, bookId).select(({ txn }) => ({
                 id: txn.id,
                 date: txn.date,
                 description: txn.description,
@@ -199,13 +214,17 @@ function useReviewedQuery(connectionId: string, input: ReviewQueryInput) {
                 matchLines: materialize(
                     q
                         .from({ ml: matchLines })
-                        .where(({ ml }) => eq(ml.bank_transaction, txn.id))
+                        .where(({ ml }) =>
+                            and(eq(ml.bank_transaction, txn.id), inBook(ml.book, bookId))
+                        )
                         .select(({ ml }) => ({
                             id: ml.id,
                             entry: materialize(
                                 q
                                     .from({ e: entries })
-                                    .where(({ e }) => eq(e.id, ml.entry))
+                                    .where(({ e }) =>
+                                        and(eq(e.id, ml.entry), inBook(e.book, bookId))
+                                    )
                                     .select(({ e }) => ({
                                         id: e.id,
                                         number: e.number,
@@ -223,14 +242,18 @@ function useReviewedQuery(connectionId: string, input: ReviewQueryInput) {
                 categorization: materialize(
                     q
                         .from({ c: categorizations })
-                        .where(({ c }) => eq(c.bank_transaction, txn.id))
+                        .where(({ c }) =>
+                            and(eq(c.bank_transaction, txn.id), inBook(c.book, bookId))
+                        )
                         .select(({ c }) => ({
                             id: c.id,
                             kind: c.kind,
                             entry: materialize(
                                 q
                                     .from({ e: entries })
-                                    .where(({ e }) => eq(e.id, c.entry))
+                                    .where(({ e }) =>
+                                        and(eq(e.id, c.entry), inBook(e.book, bookId))
+                                    )
                                     .select(({ e }) => ({
                                         id: e.id,
                                         number: e.number,
@@ -247,7 +270,7 @@ function useReviewedQuery(connectionId: string, input: ReviewQueryInput) {
                         .findOne()
                 ),
             })),
-        { queryKey, pageSize: LIST_PAGE_SIZE }
+        { queryKey: bookKey(bookId, ...queryKey), pageSize: LIST_PAGE_SIZE }
     )
     return { query, queryKey, sources: [txns, matchLines, entries, categorizations] }
 }
@@ -256,11 +279,12 @@ function useReviewedQuery(connectionId: string, input: ReviewQueryInput) {
 // transaction only, and an undo moves it back to For review), so this read has no
 // match-line subquery and sends no reads for one.
 function useExcludedQuery(connectionId: string, input: ReviewQueryInput) {
+    const bookId = useBookId()
     const [txns] = useStore('books_bank_transactions')
     const queryKey = ['books.review.excluded', connectionId, ...input.keyParts]
     const query = useLiveInfiniteQuery(
         q =>
-            pagedTxns(q, txns, input).select(({ txn }) => ({
+            pagedTxns(q, txns, input, bookId).select(({ txn }) => ({
                 id: txn.id,
                 date: txn.date,
                 description: txn.description,
@@ -270,7 +294,7 @@ function useExcludedQuery(connectionId: string, input: ReviewQueryInput) {
                 line: txn.line,
                 status: txn.status,
             })),
-        { queryKey, pageSize: LIST_PAGE_SIZE }
+        { queryKey: bookKey(bookId, ...queryKey), pageSize: LIST_PAGE_SIZE }
     )
     return { query, queryKey, sources: [txns] }
 }

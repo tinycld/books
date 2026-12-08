@@ -1,10 +1,10 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { router, useIsFocused } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { useBackToEntries } from '../../hooks/useBackToEntries'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useDeleteDraft } from '../../hooks/useDeleteDraft'
 import { type ReadyEntryDetail, useEntryDetail } from '../../hooks/useEntryDetail'
 import type { SaveOutcome } from '../../hooks/useEntrySubmit'
@@ -56,13 +56,13 @@ function DraftScreen({
     onReload,
 }: DraftScreenProps) {
     const { entryId, currency, revision, initialValues, replacesNumber } = held
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const { onBack } = useBackToEntries()
     const del = useDeleteDraft(entryId, onDeleteBusyChange)
     // A save stays on this screen, a post flips it to the read-only view, and only
     // Post & new moves on.
     const onSaved = (_id: string, outcome: SaveOutcome) => {
-        if (outcome === 'post-new') router.replace(orgHref('books/entries/new'))
+        if (outcome === 'post-new') router.replace(bookHref('entries/new'))
     }
     // The hidden form keeps its state but not its header, so the read-only view's
     // header is the only one on screen.

@@ -132,7 +132,7 @@ function AccountsBody({ model, fits }: { model: ReconcileAccountsModel; fits: Fi
 }
 
 /**
- * The accounts screen of `books/reconcile` (reconcile spec §3 "The accounts screen"): the
+ * The accounts screen of `reconcile` (reconcile spec §3 "The accounts screen"): the
  * title and its line, then the accounts that can be reconciled (a table, or cards below
  * the table's own minimum width), or the loading, error or empty state; and the start
  * dialog of the account the store names, for a writer.

@@ -21,6 +21,7 @@ import {
 } from '../tinycld/books/lib/tax-rates-fixture'
 import type { BooksTaxAgencies, BooksTaxRates } from '../tinycld/books/types'
 import { seedBooks, taxRatesStore } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { publishedRow } from './live-rows'
 import { expectLiveQueryError } from './silence-log'
 
@@ -305,7 +306,7 @@ describe('useTaxRateOptions', () => {
             taxAgencies: TAX_AGENCIES.map(agencyColumns),
             taxRates: TAX_RATE_ROWS.map(rateColumns),
         })
-        const { result } = renderHook(() => useTaxRateOptions())
+        const { result } = renderHook(() => useTaxRateOptions(), { wrapper: InTestBook })
         await waitFor(() => expect(result.current.isReady).toBe(true))
         const { rows, agencies } = result.current
 
@@ -324,7 +325,7 @@ describe('useTaxRateOptions', () => {
             taxRatesFailsOnce: true,
         })
         expectLiveQueryError(taxRatesStore().id)
-        const { result } = renderHook(() => useTaxRateOptions())
+        const { result } = renderHook(() => useTaxRateOptions(), { wrapper: InTestBook })
 
         await waitFor(() => expect(result.current.isError).toBe(true))
         expect(result.current.rows).toEqual([])

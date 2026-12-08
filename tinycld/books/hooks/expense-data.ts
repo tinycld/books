@@ -1,9 +1,9 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { type EMPTY_EXPENSE_COLUMNS, expenseColumnsFrom } from '../lib/expense-columns'
 import { mergeRecoveries } from '../lib/live-recovery'
 import { withNoOrderLine } from '../lib/purchase-line-columns'
@@ -33,7 +33,8 @@ import {
     purchaseLineOps,
     usePurchaseStart,
 } from './purchase-data'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import { usePaidFromAccounts } from './usePaidFromAccounts'
 
 const LOG_CONTEXT = 'books.expense'
@@ -65,16 +66,17 @@ function expenseSourceOf<R extends BooksExpenses>(
 
 // The expense a correction replaces or a copy starts from, as its own row.
 function useExpenseSourceQuery(sourceId: string) {
+    const bookId = useBookId()
     const [expensesCollection] = useStore('books_expenses')
     return useLiveQuery({
         query: q => {
             if (!sourceId) return undefined
             return q
                 .from({ source: expensesCollection })
-                .where(({ source }) => eq(source.id, sourceId))
+                .where(({ source }) => and(eq(source.id, sourceId), inBook(source.book, bookId)))
                 .findOne()
         },
-        queryKey: ['books.expense.source', sourceId],
+        queryKey: bookKey(bookId, 'books.expense.source', sourceId),
     })
 }
 
@@ -119,6 +121,7 @@ function useExpenseFormStart(input: DocumentScreenInput): DocumentScreenReads['f
 function useExpenseScreenReads(
     input: DocumentScreenInput & { isHeld: boolean }
 ): DocumentScreenReads {
+    const bookId = useBookId()
     const [expensesCollection, linesCollection, usersCollection, productsCollection] = useStore(
         'books_expenses',
         'books_expense_lines',
@@ -132,19 +135,21 @@ function useExpenseScreenReads(
             if (!id) return undefined
             return q
                 .from({ expense: expensesCollection })
-                .where(({ expense }) => eq(expense.id, id))
+                .where(({ expense }) => and(eq(expense.id, id), inBook(expense.book, bookId)))
                 .select(({ expense }) => ({
                     ...expense,
                     vendorRow: materialize(
                         q
                             .from({ v: vendorsCollection })
-                            .where(({ v }) => eq(v.id, expense.vendor))
+                            .where(({ v }) => and(eq(v.id, expense.vendor), inBook(v.book, bookId)))
                             .findOne()
                     ),
                     paidFromRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, expense.paid_from))
+                            .where(({ a }) =>
+                                and(eq(a.id, expense.paid_from), inBook(a.book, bookId))
+                            )
                             .findOne()
                     ),
                     postedBy: materialize(
@@ -162,7 +167,7 @@ function useExpenseScreenReads(
                 }))
                 .findOne()
         },
-        queryKey: ['books.expense', id],
+        queryKey: bookKey(bookId, 'books.expense', id),
     })
     // Each line with its product or account, which the read view names.
     const linesQuery = useLiveQuery({
@@ -170,25 +175,25 @@ function useExpenseScreenReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.expense, id))
+                .where(({ line }) => and(eq(line.expense, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, line.account))
+                            .where(({ a }) => and(eq(a.id, line.account), inBook(a.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.expense.lines', id],
+        queryKey: bookKey(bookId, 'books.expense.lines', id),
     })
     const read = expenseQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -211,10 +216,12 @@ function useExpenseScreenReads(
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.expense, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.expense, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.expense.source-lines', ids.sourceLinesId],
+        queryKey: bookKey(bookId, 'books.expense.source-lines', ids.sourceLinesId),
     })
     const formStart = useExpenseFormStart(input)
     const lineRows = linesQuery.data
@@ -303,7 +310,7 @@ function useExpenseWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useExpenseVersion(id: string | undefined): string {
     const [expensesCollection] = useStore('books_expenses')
-    const { record } = useRecord(expensesCollection, id)
+    const { record } = useBookRecord(expensesCollection, id)
     return record?.updated ?? ''
 }
 

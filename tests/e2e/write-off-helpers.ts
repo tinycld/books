@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { createCustomer, uniqueName } from './customer-form-helpers'
 import { INVOICE_URL, openInvoiceBySearch, uniqueMemo } from './invoice-helpers'
 import { fillInvoice, localDay, postInvoice } from './receive-payment-helpers'
@@ -10,8 +11,8 @@ import { recordIdFromUrl } from './record-key-helpers'
 // dialog's default account is the account of the newest posted write-off in the shared
 // database, so a spec that picked another account would change a parallel spec's default.
 
-// A write-off's own page: `books/write-offs/<id>`.
-export const WRITE_OFF_URL = /\/books\/write-offs\/(?!new(?:[?#]|$))[^/?#]+(?:[?#].*)?$/
+// A write-off's own page: `…/books/main/write-offs/<id>`.
+export const WRITE_OFF_URL = bookUrl('write-offs/(?!new(?:[?#]|$))[^/?#]+(?:[?#].*)?$')
 
 // The one account every e2e write-off names.
 export const BAD_DEBTS = '6050 Bad debts'
@@ -34,7 +35,7 @@ export async function invoiceToWriteOff(
     const customerId = await recordIdFromUrl(page, 'customers')
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
     await page.getByTestId('form-input-memo').fill(memo)
     await fillInvoice(page, { dueDate: await localDay(page, 30), rate: '400.00' })
     const { number } = await postInvoice(page)

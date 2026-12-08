@@ -45,23 +45,23 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
         id: 'dashboard',
         label: 'Dashboard',
         icon: LayoutDashboard,
-        href: 'books/dashboard',
+        href: 'dashboard',
         available: true,
     },
-    { id: 'banking', label: 'Banking', icon: Landmark, href: 'books/banking', available: true },
+    { id: 'banking', label: 'Banking', icon: Landmark, href: 'banking', available: true },
     // All sales; the six kind tabs and every sales document keep the entry active.
     {
         id: 'sales',
         label: 'Sales',
         icon: Receipt,
-        href: 'books/sales',
+        href: 'sales',
         activePaths: [
-            'books/invoices',
-            'books/estimates',
-            'books/sales-receipts',
-            'books/payments',
-            'books/credit-memos',
-            'books/refund-receipts',
+            'invoices',
+            'estimates',
+            'sales-receipts',
+            'payments',
+            'credit-memos',
+            'refund-receipts',
         ],
         available: true,
     },
@@ -71,15 +71,15 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
         id: 'expenses',
         label: 'Expenses',
         icon: ShoppingCart,
-        href: 'books/purchases',
+        href: 'purchases',
         activePaths: [
-            'books/pay-bills',
-            'books/purchase-orders',
-            'books/bills',
-            'books/expenses',
-            'books/bill-payments',
-            'books/vendor-credits',
-            'books/vendor-refunds',
+            'pay-bills',
+            'purchase-orders',
+            'bills',
+            'expenses',
+            'bill-payments',
+            'vendor-credits',
+            'vendor-refunds',
         ],
         available: true,
     },
@@ -90,15 +90,15 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
         id: 'lists',
         label: 'Lists',
         icon: List,
-        href: 'books/lists',
-        activePaths: ['books/inventory-adjustments', 'books/bins'],
+        href: 'lists',
+        activePaths: ['inventory-adjustments', 'bins'],
         available: true,
     },
     {
         id: 'accounts',
         label: 'Chart of Accounts',
         icon: BookOpen,
-        href: 'books/accounts',
+        href: 'accounts',
         group: 'accounting',
         available: true,
     },
@@ -106,7 +106,7 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
         id: 'entries',
         label: 'Journal Entries',
         icon: FileText,
-        href: 'books/entries',
+        href: 'entries',
         group: 'accounting',
         available: true,
     },
@@ -114,7 +114,7 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
         id: 'reconcile',
         label: 'Reconcile',
         icon: ListChecks,
-        href: 'books/reconcile',
+        href: 'reconcile',
         group: 'accounting',
         available: true,
     },
@@ -122,7 +122,7 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
         id: 'taxes',
         label: 'Taxes',
         icon: Percent,
-        href: 'books/taxes',
+        href: 'taxes',
         group: 'settings',
         available: true,
     },
@@ -130,7 +130,7 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
         id: 'settings',
         label: 'Settings',
         icon: Settings,
-        href: 'books/settings',
+        href: 'settings',
         group: 'settings',
         available: true,
     },
@@ -141,35 +141,35 @@ export const LIST_ENTRIES: ListEntry[] = [
         id: 'accounts',
         label: 'Accounts',
         description: 'Chart of accounts',
-        href: 'books/accounts',
+        href: 'accounts',
         available: true,
     },
     {
         id: 'entries',
         label: 'Journal entries',
         description: 'Manual entries',
-        href: 'books/entries',
+        href: 'entries',
         available: true,
     },
     {
         id: 'customers',
         label: 'Customers',
         description: 'People and companies you sell to',
-        href: 'books/customers',
+        href: 'customers',
         available: true,
     },
     {
         id: 'vendors',
         label: 'Vendors',
         description: 'People and companies you buy from',
-        href: 'books/vendors',
+        href: 'vendors',
         available: true,
     },
     {
         id: 'products',
         label: 'Products and services',
         description: 'What you sell and buy, stock and bins',
-        href: 'books/products',
+        href: 'products',
         available: true,
     },
 ]
@@ -215,8 +215,8 @@ function isOnPath(pathname: string, path: string): boolean {
     return pathname.endsWith(`/${path}`) || pathname.includes(`/${path}/`)
 }
 
-// The New action whose own route is open (`/books/invoices/new`), or undefined. A New
-// action's route is under a navigation entry's path (Sales holds books/invoices), so while
+// The New action whose own route is open (`/invoices/new`, book-relative), or undefined. A New
+// action's route is under a navigation entry's path (Sales holds invoices), so while
 // one is open the sidebar marks the New action and no navigation entry.
 export function activeNewActionId(
     pathname: string,
@@ -249,7 +249,7 @@ export function isActivePath(pathname: string, entry: SidebarEntry): boolean {
 // reconciliation, so it keeps the button too. A report (`/reports/<id>`) is core's report
 // view, which leaves no room under its table for the button.
 const FAB_FREE_SCREEN =
-    /\/books\/((entries|customers|vendors|products|transfers|invoices|sales-receipts|credit-memos|refund-receipts|estimates|purchase-orders|bills|expenses|vendor-credits|vendor-refunds|payments|bill-payments|write-offs|deposits|inventory-adjustments|reports)\/[^/]+|reconcile\/(?!history\/?$)[^/]+|pay-bills)\/?$/
+    /^\/((entries|customers|vendors|products|transfers|invoices|sales-receipts|credit-memos|refund-receipts|estimates|purchase-orders|bills|expenses|vendor-credits|vendor-refunds|payments|bill-payments|write-offs|deposits|inventory-adjustments|reports)\/[^/]+|reconcile\/(?!history\/?$)[^/]+|pay-bills)\/?$/
 
 export function hidesNewFab(pathname: string): boolean {
     return FAB_FREE_SCREEN.test(pathname)

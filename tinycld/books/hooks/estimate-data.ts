@@ -1,10 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { TableRowWrite } from '@tinycld/core/lib/forms/table-rows'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { type EMPTY_ESTIMATE_COLUMNS, estimateColumnsFrom } from '../lib/estimate-columns'
 import { documentKey } from '../lib/record-key'
 import { columnsOrThrow } from '../lib/record-save'
@@ -28,7 +28,8 @@ import {
     useHeldRecord,
 } from './document-data'
 import { customerPartyRead } from './party-read'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 const LOG_CONTEXT = 'books.estimate'
 
@@ -64,16 +65,17 @@ function estimateSourceOf<R extends BooksEstimates>(
 
 // The estimate a copy starts from, as its own row.
 function useEstimateSourceQuery(sourceId: string) {
+    const bookId = useBookId()
     const [estimatesCollection] = useStore('books_estimates')
     return useLiveQuery({
         query: q => {
             if (!sourceId) return undefined
             return q
                 .from({ source: estimatesCollection })
-                .where(({ source }) => eq(source.id, sourceId))
+                .where(({ source }) => and(eq(source.id, sourceId), inBook(source.book, bookId)))
                 .findOne()
         },
-        queryKey: ['books.estimate.source', sourceId],
+        queryKey: bookKey(bookId, 'books.estimate.source', sourceId),
     })
 }
 
@@ -88,6 +90,7 @@ export type EstimateSourceRow = NonNullable<ReturnType<typeof useEstimateSourceQ
 export function useEstimateSourceReads(
     id: string
 ): Pick<DocumentScreenReads, 'estimateSource' | 'estimateSourceLines'> {
+    const bookId = useBookId()
     const [estimatesCollection, linesCollection] = useStore(
         'books_estimates',
         'books_estimate_lines'
@@ -98,10 +101,10 @@ export function useEstimateSourceReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.estimate, id))
+                .where(({ line }) => and(eq(line.estimate, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.estimate.convert-lines', id],
+        queryKey: bookKey(bookId, 'books.estimate.convert-lines', id),
     })
     return {
         estimateSource: documentRead(id, sourceQuery, sourceQuery.data, [estimatesCollection]),
@@ -119,6 +122,7 @@ export function useEstimateSourceReads(
 function useEstimateScreenReads(
     input: DocumentScreenInput & { isHeld: boolean }
 ): DocumentScreenReads {
+    const bookId = useBookId()
     const [estimatesCollection, linesCollection, productsCollection, taxRatesCollection] = useStore(
         'books_estimates',
         'books_estimate_lines',
@@ -132,26 +136,30 @@ function useEstimateScreenReads(
             if (!id) return undefined
             return q
                 .from({ estimate: estimatesCollection })
-                .where(({ estimate }) => eq(estimate.id, id))
+                .where(({ estimate }) => and(eq(estimate.id, id), inBook(estimate.book, bookId)))
                 .select(({ estimate }) => ({
                     ...estimate,
                     taxRateRow: materialize(
                         q
                             .from({ t: taxRatesCollection })
-                            .where(({ t }) => eq(t.id, estimate.tax_rate))
+                            .where(({ t }) =>
+                                and(eq(t.id, estimate.tax_rate), inBook(t.book, bookId))
+                            )
                             .findOne()
                     ),
                     // A closed estimate's invoice: its number, or a draft's status.
                     invoiceRow: materialize(
                         q
                             .from({ i: invoicesCollection })
-                            .where(({ i }) => eq(i.id, estimate.invoice))
+                            .where(({ i }) =>
+                                and(eq(i.id, estimate.invoice), inBook(i.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.estimate', id],
+        queryKey: bookKey(bookId, 'books.estimate', id),
     })
     // Each line with its product, which the read view names.
     const linesQuery = useLiveQuery({
@@ -159,19 +167,19 @@ function useEstimateScreenReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.estimate, id))
+                .where(({ line }) => and(eq(line.estimate, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.estimate.lines', id],
+        queryKey: bookKey(bookId, 'books.estimate.lines', id),
     })
     const read = estimateQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -195,10 +203,12 @@ function useEstimateScreenReads(
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.estimate, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.estimate, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.estimate.source-lines', ids.sourceLinesId],
+        queryKey: bookKey(bookId, 'books.estimate.source-lines', ids.sourceLinesId),
     })
     return {
         record: documentRead(id, estimateQuery, record, [estimatesCollection, invoicesCollection]),
@@ -297,7 +307,7 @@ function useEstimateWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useEstimateVersion(id: string | undefined): string {
     const [estimatesCollection] = useStore('books_estimates')
-    const { record } = useRecord(estimatesCollection, id)
+    const { record } = useBookRecord(estimatesCollection, id)
     return record?.updated ?? ''
 }
 

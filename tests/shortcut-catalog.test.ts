@@ -18,7 +18,7 @@ import {
 import { DEFAULT_SHORTCUTS, shortcutKey } from '../tinycld/books/lib/sidebar-shortcuts'
 
 function sidebarEntry(id: string, over: Partial<SidebarEntry> = {}): SidebarEntry {
-    return { id, label: `Label ${id}`, icon: List, href: `books/${id}`, available: true, ...over }
+    return { id, label: `Label ${id}`, icon: List, href: `${id}`, available: true, ...over }
 }
 
 function listEntry(id: string, over: Partial<ListEntry> = {}): ListEntry {
@@ -26,14 +26,14 @@ function listEntry(id: string, over: Partial<ListEntry> = {}): ListEntry {
         id,
         label: `List ${id}`,
         description: '',
-        href: `books/${id}`,
+        href: `${id}`,
         available: true,
         ...over,
     }
 }
 
 function action(id: string, label: string, over: Partial<NewAction> = {}): NewAction {
-    return { id, label, href: `books/${id}/new`, column: 'other', available: true, ...over }
+    return { id, label, href: `${id}/new`, column: 'other', available: true, ...over }
 }
 
 describe('screenTargets', () => {
@@ -59,7 +59,7 @@ describe('screenTargets', () => {
         expect(refs.slice(-3)).toEqual(['customers', 'vendors', 'products'])
         expect(SCREEN_TARGETS.find(target => target.shortcut.ref === 'customers')).toMatchObject({
             label: 'Customers',
-            href: 'books/customers',
+            href: 'customers',
         })
     })
 
@@ -120,7 +120,7 @@ describe('newTargets', () => {
         const order = NEW_TARGETS.find(target => target.shortcut.ref === 'purchase_order')
         expect(order).toMatchObject({
             label: 'New purchase order',
-            href: 'books/purchase-orders/new',
+            href: 'purchase-orders/new',
             needsWrite: true,
         })
         expect(refs.indexOf('purchase_order')).toBe(refs.indexOf('vendor') + 1)
@@ -135,7 +135,7 @@ describe('newTargets', () => {
             NEW_TARGETS.find(target => target.shortcut.ref === 'inventory_adjustment')
         ).toMatchObject({
             label: 'New inventory adjustment',
-            href: 'books/inventory-adjustments/new',
+            href: 'inventory-adjustments/new',
             needsWrite: true,
         })
         expect(refs.indexOf('inventory_adjustment')).toBe(refs.indexOf('product') + 1)
@@ -159,10 +159,8 @@ describe('staticTargets and staticTarget', () => {
     })
 
     it('finds a screen for every user and a form for a writer only', () => {
-        expect(staticTarget({ kind: 'screen', ref: 'customers' }, false)?.href).toBe(
-            'books/customers'
-        )
-        expect(staticTarget({ kind: 'new', ref: 'invoice' }, true)?.href).toBe('books/invoices/new')
+        expect(staticTarget({ kind: 'screen', ref: 'customers' }, false)?.href).toBe('customers')
+        expect(staticTarget({ kind: 'new', ref: 'invoice' }, true)?.href).toBe('invoices/new')
         expect(staticTarget({ kind: 'new', ref: 'invoice' }, false)).toBeNull()
     })
 
@@ -171,8 +169,8 @@ describe('staticTargets and staticTarget', () => {
             ...screenTargets([sidebarEntry('x')], []),
             ...newTargets([action('x', 'X')]),
         ]
-        expect(staticTarget({ kind: 'screen', ref: 'x' }, true, targets)?.href).toBe('books/x')
-        expect(staticTarget({ kind: 'new', ref: 'x' }, true, targets)?.href).toBe('books/x/new')
+        expect(staticTarget({ kind: 'screen', ref: 'x' }, true, targets)?.href).toBe('x')
+        expect(staticTarget({ kind: 'new', ref: 'x' }, true, targets)?.href).toBe('x/new')
     })
 
     it('has no target for a ref it does not know, a report or a register', () => {

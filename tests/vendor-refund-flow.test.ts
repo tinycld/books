@@ -19,7 +19,7 @@ describe('VENDOR_REFUND_FLOW', () => {
         expect(VENDOR_REFUND_FLOW.chrome).toBe(VENDOR_REFUND_CHROME)
         expect(VENDOR_REFUND_FLOW.testId).toBe('vendor-refund')
         expect(VENDOR_REFUND_FLOW.logContext).toBe('books.vendorRefund')
-        expect(VENDOR_REFUND_FLOW.routeBase).toBe('books/vendor-refunds')
+        expect(VENDOR_REFUND_FLOW.routeBase).toBe('vendor-refunds')
         expect(VENDOR_REFUND_FLOW.partyParam).toBe('vendor')
         expect(VENDOR_REFUND_FLOW.documentParam).toBe('credit')
         expect(VENDOR_REFUND_FLOW.doc).toBe(REFUND_OUTSTANDING)
@@ -83,7 +83,7 @@ describe('VENDOR_REFUND_FLOW', () => {
         )
         expect(texts.noDocumentsLabel).toBe('New vendor credit')
         expect(texts.noDocumentsHref?.('vendorpacific01')).toBe(
-            'books/vendor-credits/new?vendor=vendorpacific01'
+            'vendor-credits/new?vendor=vendorpacific01'
         )
         expect(texts.listLoadFailed).toBe('Books could not load the vendor credits.')
         expect(texts.clearLabel).toBe('Clear refunds')
@@ -202,7 +202,7 @@ describe('paymentFormKeysOffered with the vendor refund', () => {
 
 type ScreenInput = Parameters<typeof paymentScreenState>[0]
 
-// A writer at `books/vendor-refunds/new` with every read ready.
+// A writer at `vendor-refunds/new` with every read ready.
 const NEW: ScreenInput = {
     isReady: true,
     isError: false,

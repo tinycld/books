@@ -1,4 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useForm, useWatch, z, zodResolver } from '@tinycld/core/ui/form'
 import { router } from 'expo-router'
 import { useRef, useState } from 'react'
@@ -7,6 +6,7 @@ import { accountCountLabel } from '../lib/setup-copy'
 import { type SetupValues, setupSchema } from '../lib/setup-schema'
 import { availableOnly, LIST_ENTRIES, SIDEBAR_ENTRIES } from '../lib/shell-nav'
 import { groupStarterChart, type Ownership, starterChart } from '../lib/starter-chart'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { type SetupOutcome, useBooksSetup } from './useBooksSetup'
 
@@ -64,7 +64,7 @@ function useOpeningBalancesEntry() {
 export function useSetupParts(next?: () => void) {
     const setup = useBooksSetup()
     const access = useBooksAccess()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const openingBalances = useOpeningBalancesEntry()
     // `null` until the person moves: a half-done book then opens on the chart.
     const [moved, setMoved] = useState<Stage | null>(null)
@@ -210,9 +210,9 @@ export function useSetupParts(next?: () => void) {
         create,
         skipChart,
         retry: create,
-        openChart: () => router.push(orgHref('books/accounts')),
+        openChart: () => router.push(bookHref('accounts')),
         openOpeningBalances: () => {
-            if (openingBalances) router.push(orgHref(openingBalances.href))
+            if (openingBalances) router.push(bookHref(openingBalances.href))
         },
         continueAction: continueActionOf(part, {
             chartCount: chart.length,

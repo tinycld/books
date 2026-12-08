@@ -1,9 +1,11 @@
-import { inArray } from '@tanstack/db'
+import { and, inArray } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import type { DocumentListRow } from '../lib/document-list'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -26,6 +28,7 @@ function categoryIds(rows: readonly DocumentListRow[], kind: 'account' | 'produc
  * `onError`.
  */
 export function usePurchaseCategories(rows: readonly DocumentListRow[]) {
+    const bookId = useBookId()
     const [accountsCollection, productsCollection] = useStore('books_accounts', 'books_products')
     const accountIds = categoryIds(rows, 'account')
     const productIds = categoryIds(rows, 'product')
@@ -35,20 +38,24 @@ export function usePurchaseCategories(rows: readonly DocumentListRow[]) {
             if (accountIds.length === 0) return undefined
             return q
                 .from({ account: accountsCollection })
-                .where(({ account }) => inArray(account.id, accountIds))
+                .where(({ account }) =>
+                    and(inArray(account.id, accountIds), inBook(account.book, bookId))
+                )
                 .select(({ account }) => ({ id: account.id, name: account.name }))
         },
-        queryKey: ['books.purchase-lists.category-accounts', accountIds.join(',')],
+        queryKey: bookKey(bookId, 'books.purchase-lists.category-accounts', accountIds.join(',')),
     })
     const productsQuery = useLiveQuery({
         query: q => {
             if (productIds.length === 0) return undefined
             return q
                 .from({ product: productsCollection })
-                .where(({ product }) => inArray(product.id, productIds))
+                .where(({ product }) =>
+                    and(inArray(product.id, productIds), inBook(product.book, bookId))
+                )
                 .select(({ product }) => ({ id: product.id, name: product.name }))
         },
-        queryKey: ['books.purchase-lists.category-products', productIds.join(',')],
+        queryKey: bookKey(bookId, 'books.purchase-lists.category-products', productIds.join(',')),
     })
 
     const accounts = new Map((accountsQuery.data ?? []).map(row => [row.id, row.name]))

@@ -1,8 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -13,6 +15,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * `recovery` is non-empty only when the query failed, for the screen's Retry.
  */
 export function useStatementRecord(id: string) {
+    const bookId = useBookId()
     const [statementsCollection, customersCollection] = useStore(
         'books_statements',
         'books_customers'
@@ -23,18 +26,25 @@ export function useStatementRecord(id: string) {
                 ? null
                 : q
                       .from({ statement: statementsCollection })
-                      .where(({ statement }) => eq(statement.id, id))
+                      .where(({ statement }) =>
+                          and(eq(statement.id, id), inBook(statement.book, bookId))
+                      )
                       .select(({ statement }) => ({
                           ...statement,
                           customerRow: materialize(
                               q
                                   .from({ customer: customersCollection })
-                                  .where(({ customer }) => eq(customer.id, statement.customer))
+                                  .where(({ customer }) =>
+                                      and(
+                                          eq(customer.id, statement.customer),
+                                          inBook(customer.book, bookId)
+                                      )
+                                  )
                                   .findOne()
                           ),
                       }))
                       .findOne(),
-        queryKey: ['books.statement.record', id],
+        queryKey: bookKey(bookId, 'books.statement.record', id),
     })
     const row = query.data ?? null
     const isError = query.isError

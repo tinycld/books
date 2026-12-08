@@ -1,5 +1,5 @@
 // The screen that shows an audited record, for its history's Open button (spec §5
-// Client). Paths are without the org prefix; callers pass them through `useOrgHref`. A
+// Client). Paths are book-relative; callers pass them through `useBookHref`. A
 // line, bundle item, estimate response, payment application or bill payment line never
 // reaches here: its history is its parent's.
 import { recordTypeLabel } from './audit-log'
@@ -52,15 +52,15 @@ const RECORD_PATHS: Record<string, (id: string) => string> = {
     books_customers: id => filledPath(customerPath(id)),
     books_vendors: id => filledPath(vendorPath(id)),
     books_products: id => filledPath(productPath(id)),
-    books_accounts: id => `books/accounts/${id}`,
-    books_payments: id => `books/payments/${id}`,
-    books_bill_payments: id => `books/bill-payments/${id}`,
-    books_vendor_refunds: id => `books/vendor-refunds/${id}`,
-    books_write_offs: id => `books/write-offs/${id}`,
-    books_statements: id => `books/statements/${id}`,
-    books_deposits: id => `books/deposits/${id}`,
-    books_inventory_adjustments: id => `books/inventory-adjustments/${id}`,
-    books_reconciliations: id => `books/reconcile/${id}`,
+    books_accounts: id => `accounts/${id}`,
+    books_payments: id => `payments/${id}`,
+    books_bill_payments: id => `bill-payments/${id}`,
+    books_vendor_refunds: id => `vendor-refunds/${id}`,
+    books_write_offs: id => `write-offs/${id}`,
+    books_statements: id => `statements/${id}`,
+    books_deposits: id => `deposits/${id}`,
+    books_inventory_adjustments: id => `inventory-adjustments/${id}`,
+    books_reconciliations: id => `reconcile/${id}`,
 }
 
 // A record whose Open label names its screen in fewer words than its record type
@@ -71,18 +71,18 @@ const OPEN_LABELS: Record<string, string> = {
 
 // Records shown on a screen that holds a group of them, and that screen's Open label.
 const GROUP_SCREENS: Record<string, { path: string; label: string }> = {
-    books_tax_agencies: { path: 'books/taxes', label: 'Open taxes' },
-    books_tax_rates: { path: 'books/taxes', label: 'Open taxes' },
-    books_settings: { path: 'books/settings', label: 'Open settings' },
-    books_doc_sequences: { path: 'books/settings', label: 'Open settings' },
-    books_close_overrides: { path: 'books/settings', label: 'Open settings' },
-    books_admins: { path: 'books/settings', label: 'Open settings' },
-    books_bank_connections: { path: 'books/banking', label: 'Open banking' },
-    books_bank_files: { path: 'books/banking', label: 'Open banking' },
-    books_bank_imports: { path: 'books/banking', label: 'Open banking' },
-    books_bank_transactions: { path: 'books/banking', label: 'Open banking' },
-    books_bank_matches: { path: 'books/banking', label: 'Open banking' },
-    books_bank_categorizations: { path: 'books/banking', label: 'Open banking' },
+    books_tax_agencies: { path: 'taxes', label: 'Open taxes' },
+    books_tax_rates: { path: 'taxes', label: 'Open taxes' },
+    books_settings: { path: 'settings', label: 'Open settings' },
+    books_doc_sequences: { path: 'settings', label: 'Open settings' },
+    books_close_overrides: { path: 'settings', label: 'Open settings' },
+    books_admins: { path: 'settings', label: 'Open settings' },
+    books_bank_connections: { path: 'banking', label: 'Open banking' },
+    books_bank_files: { path: 'banking', label: 'Open banking' },
+    books_bank_imports: { path: 'banking', label: 'Open banking' },
+    books_bank_transactions: { path: 'banking', label: 'Open banking' },
+    books_bank_matches: { path: 'banking', label: 'Open banking' },
+    books_bank_categorizations: { path: 'banking', label: 'Open banking' },
 }
 
 function textOf(live: LiveRecord, key: string): string {

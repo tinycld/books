@@ -1,10 +1,10 @@
-import { eq, subtract } from '@tanstack/db'
+import { and, eq, subtract } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { TableRowWrite } from '@tinycld/core/lib/forms/table-rows'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LinkSource } from '../lib/document-source-links'
 import { mergeRecoveries } from '../lib/live-recovery'
 import { documentKey } from '../lib/record-key'
@@ -33,7 +33,8 @@ import {
     useHeldRecord,
 } from './document-data'
 import { customerPartyRead } from './party-read'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import { useDepositAccounts } from './useDepositAccounts'
 import { usePaidFromAccounts } from './usePaidFromAccounts'
 
@@ -51,6 +52,7 @@ export function useRefundSourceReads(input: {
     salesReceipt: string
     creditMemo: string
 }): Pick<DocumentScreenReads, 'linkSource' | 'linkSourceLines'> {
+    const bookId = useBookId()
     const [receiptsCollection, receiptLinesCollection, memosCollection, memoLinesCollection] =
         useStore(
             'books_sales_receipts',
@@ -65,40 +67,44 @@ export function useRefundSourceReads(input: {
             if (!receiptId) return undefined
             return q
                 .from({ receipt: receiptsCollection })
-                .where(({ receipt }) => eq(receipt.id, receiptId))
+                .where(({ receipt }) =>
+                    and(eq(receipt.id, receiptId), inBook(receipt.book, bookId))
+                )
                 .findOne()
         },
-        queryKey: ['books.refundReceipt.salesReceipt', receiptId],
+        queryKey: bookKey(bookId, 'books.refundReceipt.salesReceipt', receiptId),
     })
     const receiptLinesQuery = useLiveQuery({
         query: q => {
             if (!receiptId) return undefined
             return q
                 .from({ line: receiptLinesCollection })
-                .where(({ line }) => eq(line.sales_receipt, receiptId))
+                .where(({ line }) =>
+                    and(eq(line.sales_receipt, receiptId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.refundReceipt.salesReceipt-lines', receiptId],
+        queryKey: bookKey(bookId, 'books.refundReceipt.salesReceipt-lines', receiptId),
     })
     const memoQuery = useLiveQuery({
         query: q => {
             if (!memoId) return undefined
             return q
                 .from({ memo: memosCollection })
-                .where(({ memo }) => eq(memo.id, memoId))
+                .where(({ memo }) => and(eq(memo.id, memoId), inBook(memo.book, bookId)))
                 .findOne()
         },
-        queryKey: ['books.refundReceipt.creditMemo', memoId],
+        queryKey: bookKey(bookId, 'books.refundReceipt.creditMemo', memoId),
     })
     const memoLinesQuery = useLiveQuery({
         query: q => {
             if (!memoId) return undefined
             return q
                 .from({ line: memoLinesCollection })
-                .where(({ line }) => eq(line.credit_memo, memoId))
+                .where(({ line }) => and(eq(line.credit_memo, memoId), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.refundReceipt.creditMemo-lines', memoId],
+        queryKey: bookKey(bookId, 'books.refundReceipt.creditMemo-lines', memoId),
     })
     const receipt = receiptQuery.data
     const memo = memoQuery.data
@@ -163,6 +169,7 @@ function refundReceiptSourceOf<R extends BooksRefundReceipts>(
 function useRefundReceiptScreenReads(
     input: DocumentScreenInput & { isHeld: boolean }
 ): DocumentScreenReads {
+    const bookId = useBookId()
     const [refundsCollection, linesCollection, usersCollection, productsCollection] = useStore(
         'books_refund_receipts',
         'books_refund_receipt_lines',
@@ -184,7 +191,7 @@ function useRefundReceiptScreenReads(
             if (!id) return undefined
             return q
                 .from({ refund: refundsCollection })
-                .where(({ refund }) => eq(refund.id, id))
+                .where(({ refund }) => and(eq(refund.id, id), inBook(refund.book, bookId)))
                 .select(({ refund }) => ({
                     ...refund,
                     postedBy: materialize(
@@ -203,33 +210,41 @@ function useRefundReceiptScreenReads(
                     taxRateRow: materialize(
                         q
                             .from({ t: taxRatesCollection })
-                            .where(({ t }) => eq(t.id, refund.tax_rate))
+                            .where(({ t }) =>
+                                and(eq(t.id, refund.tax_rate), inBook(t.book, bookId))
+                            )
                             .findOne()
                     ),
                     // The read view's payment line names it, inactive or not.
                     refundFromRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, refund.refund_from))
+                            .where(({ a }) =>
+                                and(eq(a.id, refund.refund_from), inBook(a.book, bookId))
+                            )
                             .findOne()
                     ),
                     // The link row names the source it refunds, with its status.
                     salesReceiptRow: materialize(
                         q
                             .from({ s: receiptsCollection })
-                            .where(({ s }) => eq(s.id, refund.sales_receipt))
+                            .where(({ s }) =>
+                                and(eq(s.id, refund.sales_receipt), inBook(s.book, bookId))
+                            )
                             .findOne()
                     ),
                     creditMemoRow: materialize(
                         q
                             .from({ m: memosCollection })
-                            .where(({ m }) => eq(m.id, refund.credit_memo))
+                            .where(({ m }) =>
+                                and(eq(m.id, refund.credit_memo), inBook(m.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.refundReceipt', id],
+        queryKey: bookKey(bookId, 'books.refundReceipt', id),
     })
     // Each line with its product, which the read view names.
     const linesQuery = useLiveQuery({
@@ -237,19 +252,19 @@ function useRefundReceiptScreenReads(
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.refund_receipt, id))
+                .where(({ line }) => and(eq(line.refund_receipt, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     ...line,
                     productRow: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.refundReceipt.lines', id],
+        queryKey: bookKey(bookId, 'books.refundReceipt.lines', id),
     })
     const read = refundQuery.data
     const mapped = useMemo<DocumentRecord | undefined>(() => {
@@ -268,10 +283,12 @@ function useRefundReceiptScreenReads(
             if (!ids.sourceId) return undefined
             return q
                 .from({ source: refundsCollection })
-                .where(({ source }) => eq(source.id, ids.sourceId))
+                .where(({ source }) =>
+                    and(eq(source.id, ids.sourceId), inBook(source.book, bookId))
+                )
                 .findOne()
         },
-        queryKey: ['books.refundReceipt.source', ids.sourceId],
+        queryKey: bookKey(bookId, 'books.refundReceipt.source', ids.sourceId),
     })
     const sourceRow = sourceQuery.data
     const source = useMemo(
@@ -283,10 +300,12 @@ function useRefundReceiptScreenReads(
             if (!ids.sourceLinesId) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.refund_receipt, ids.sourceLinesId))
+                .where(({ line }) =>
+                    and(eq(line.refund_receipt, ids.sourceLinesId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
         },
-        queryKey: ['books.refundReceipt.source-lines', ids.sourceLinesId],
+        queryKey: bookKey(bookId, 'books.refundReceipt.source-lines', ids.sourceLinesId),
     })
     // The tax lines the server wrote when the refund was posted (the tax-rates snapshot),
     // in position order: a rate changed after posting does not change it. The snapshot
@@ -298,7 +317,9 @@ function useRefundReceiptScreenReads(
             if (!ids.postedReadsId) return undefined
             return q
                 .from({ line: taxLinesCollection })
-                .where(({ line }) => eq(line.refund_receipt, ids.postedReadsId))
+                .where(({ line }) =>
+                    and(eq(line.refund_receipt, ids.postedReadsId), inBook(line.book, bookId))
+                )
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     id: line.id,
@@ -306,7 +327,7 @@ function useRefundReceiptScreenReads(
                     amount: subtract(0, line.amount),
                 }))
         },
-        queryKey: ['books.refundReceipt.taxLines', ids.postedReadsId],
+        queryKey: bookKey(bookId, 'books.refundReceipt.taxLines', ids.postedReadsId),
     })
     // Only a new form reads it: the source it is made from (`?sales_receipt`,
     // `?credit_memo`), or, on a new correction, the one the posted refund names (the
@@ -442,7 +463,7 @@ function useRefundReceiptWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useRefundReceiptVersion(id: string | undefined): string {
     const [refundsCollection] = useStore('books_refund_receipts')
-    const { record } = useRecord(refundsCollection, id)
+    const { record } = useBookRecord(refundsCollection, id)
     return record?.updated ?? ''
 }
 

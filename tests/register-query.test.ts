@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { REGISTER_ACCOUNT_ID } from '../tinycld/books/lib/account-register-fixture'
 import { ACCOUNTS } from '../tinycld/books/lib/chart-of-accounts-fixture'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import {
     anyActivityQuery,
     openingTotalsQuery,
@@ -103,7 +104,8 @@ async function registerRows(
             range,
             { customers, vendors },
             reconcileRows,
-            reconciliations
+            reconciliations,
+            FIXTURE_BOOK_ID
         )
     )
 }
@@ -237,7 +239,7 @@ describe('registerLinesQuery', () => {
 describe('reversalOriginsQuery', () => {
     it('returns the id and number of the reversed entry', async () => {
         const { entries } = stores({})
-        const rows = await run(reversalOriginsQuery(entries, ['je_1046']))
+        const rows = await run(reversalOriginsQuery(entries, ['je_1046'], FIXTURE_BOOK_ID))
         expect(rows.map(({ id, number }) => ({ id, number }))).toEqual([
             { id: 'je_1046', number: 'JE-1046' },
         ])
@@ -247,7 +249,9 @@ describe('reversalOriginsQuery', () => {
 describe('openingTotalsQuery', () => {
     it('sums the periods before the month of range.start', async () => {
         const { balances } = stores({})
-        const rows = await run(openingTotalsQuery(balances, REGISTER_ACCOUNT_ID, RANGE))
+        const rows = await run(
+            openingTotalsQuery(balances, REGISTER_ACCOUNT_ID, RANGE, FIXTURE_BOOK_ID)
+        )
         expect(rows).toHaveLength(1)
         expect(rows[0].debit_total).toBe(10_715_500)
         expect(rows[0].credit_total).toBe(9_289_250)
@@ -256,17 +260,21 @@ describe('openingTotalsQuery', () => {
     it('leaves out the period that holds range.start', async () => {
         const { balances } = stores({})
         const rows = await run(
-            openingTotalsQuery(balances, REGISTER_ACCOUNT_ID, {
-                start: '2026-08-10',
-                end: '2026-10-23',
-            })
+            openingTotalsQuery(
+                balances,
+                REGISTER_ACCOUNT_ID,
+                { start: '2026-08-10', end: '2026-10-23' },
+                FIXTURE_BOOK_ID
+            )
         )
         expect(rows).toHaveLength(0)
     })
 
     it('returns no row for an account without balance rows', async () => {
         const { balances } = stores({})
-        const rows = await run(openingTotalsQuery(balances, 'acct_exp_0002', RANGE))
+        const rows = await run(
+            openingTotalsQuery(balances, 'acct_exp_0002', RANGE, FIXTURE_BOOK_ID)
+        )
         expect(rows).toHaveLength(0)
     })
 })
@@ -274,8 +282,8 @@ describe('openingTotalsQuery', () => {
 describe('subAccountQuery and anyActivityQuery', () => {
     it('finds a sub-account of a parent and none for a leaf', async () => {
         const { accounts } = stores({})
-        const parent = await run(subAccountQuery(accounts, 'acct_bank_0001'))
-        const leaf = await run(subAccountQuery(accounts, REGISTER_ACCOUNT_ID))
+        const parent = await run(subAccountQuery(accounts, 'acct_bank_0001', FIXTURE_BOOK_ID))
+        const leaf = await run(subAccountQuery(accounts, REGISTER_ACCOUNT_ID, FIXTURE_BOOK_ID))
         expect(parent).toHaveLength(1)
         expect(parent[0].id).not.toBe('acct_bank_0001')
         expect(leaf).toHaveLength(0)
@@ -283,8 +291,8 @@ describe('subAccountQuery and anyActivityQuery', () => {
 
     it('finds one balance row for the register account and none for an idle account', async () => {
         const { balances } = stores({})
-        const busy = await run(anyActivityQuery(balances, REGISTER_ACCOUNT_ID))
-        const idle = await run(anyActivityQuery(balances, 'acct_exp_0002'))
+        const busy = await run(anyActivityQuery(balances, REGISTER_ACCOUNT_ID, FIXTURE_BOOK_ID))
+        const idle = await run(anyActivityQuery(balances, 'acct_exp_0002', FIXTURE_BOOK_ID))
         expect(busy).toHaveLength(1)
         expect(busy[0].account).toBe(REGISTER_ACCOUNT_ID)
         expect(idle).toHaveLength(0)

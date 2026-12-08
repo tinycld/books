@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { swipeFromLeftEdge } from './books-report-helpers'
 
 // MobileDrawer is the left slide-in package sidebar on phones. It opens from a
@@ -26,7 +27,7 @@ async function openBooksOnPhone(page: Page) {
     // The books index redirects to the dashboard; this is the suite's check of that redirect.
     // ActivePkgSync closes the drawer on every route change, so a swipe that
     // lands before the redirect settles is undone by it.
-    await expect(page).toHaveURL(/\/a\/books\/dashboard/)
+    await expect(page).toHaveURL(bookUrl('dashboard'))
     await page
         .getByTestId('dashboard-screen')
         .filter({ visible: true })

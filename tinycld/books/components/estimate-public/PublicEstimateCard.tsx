@@ -1,5 +1,3 @@
-import { OrgLogo } from '@tinycld/core/components/OrgLogo'
-import { useOrgInfo } from '@tinycld/core/lib/use-org-info'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
@@ -13,6 +11,7 @@ import {
     publicHeadingOf,
 } from '../../lib/estimate-public'
 import { formatMoney } from '../../lib/money'
+import { PublicBookLogo } from '../public/PublicBookLogo'
 import { PublicCardSurface } from '../public/PublicFrame'
 import { PublicEstimateOutcome } from './PublicEstimateOutcome'
 
@@ -23,19 +22,6 @@ interface PublicEstimateCardProps {
     // The customer's decision (checkpoint 3), drawn between the total and Download PDF.
     decision?: ReactNode
     refusal?: string
-}
-
-// Core OrgLogo draws an initials avatar when the deployment has no logo; the page shows
-// a logo only when one is set.
-function CardLogo() {
-    const { org } = useOrgInfo()
-    const logoUrl = org?.logoUrl ?? ''
-    if (logoUrl === '') return null
-    return (
-        <View className="items-center">
-            <OrgLogo org={org} size={48} />
-        </View>
-    )
 }
 
 function TotalBlock({ row }: { row: PublicEstimateRow }) {
@@ -97,7 +83,7 @@ export function PublicEstimateCard({ view, decision, refusal }: PublicEstimateCa
     const lines = outcomeTextOf(outcome, row, business)
     return (
         <PublicCardSurface testID="estimate-public">
-            <CardLogo />
+            <PublicBookLogo kind="estimate" token={row.token} />
             <Text
                 testID="estimate-public-business"
                 accessibilityRole="header"

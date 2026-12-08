@@ -1,6 +1,6 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { formatDateTime } from '../../lib/entry-display'
 
 // The parts a payment read view (receive-payment §3.7, pay-bills §3.8) is drawn from.
@@ -62,16 +62,16 @@ export function stampOf(verb: string, userName: string | undefined, at: string):
 interface ReplacedByProps {
     // The payment that replaced this one; nothing shows when there is none.
     replacement: { id: string; number: string } | undefined
-    // The read view route of the replacement: 'books/payments' or 'books/bill-payments'.
+    // The read view route of the replacement: 'payments' or 'bill-payments'.
     routeBase: string
     testID: string
 }
 
 /** "Replaced by 1004 (edited)" on a replaced original: a link to the correction. */
 export function ReplacedBy({ replacement, routeBase, testID }: ReplacedByProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (!replacement) return null
-    const open = () => router.push(orgHref(`${routeBase}/${replacement.id}`))
+    const open = () => router.push(bookHref(`${routeBase}/${replacement.id}`))
     const text = `Replaced by ${replacement.number} (edited)`
     return <TextLink text={text} onPress={open} testID={testID} />
 }

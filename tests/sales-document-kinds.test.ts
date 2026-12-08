@@ -122,7 +122,7 @@ describe('DOCUMENT_PARTIES', () => {
             addressField: 'mailing_address',
             addressLabel: 'Mailing address',
             editLabel: 'Edit vendor',
-            routeBase: 'books/vendors',
+            routeBase: 'vendors',
             editParams: { tab: 'details' },
             inactiveText: '%s is inactive. Choose an active vendor.',
         })
@@ -136,7 +136,7 @@ describe('DOCUMENT_PARTIES', () => {
             addressField: 'bill_to',
             addressLabel: 'Bill to',
             editLabel: 'Edit customer',
-            routeBase: 'books/customers',
+            routeBase: 'customers',
             editParams: { tab: 'details' },
             inactiveText: '%s is inactive. Choose an active customer.',
         })
@@ -217,7 +217,7 @@ describe('PURCHASE_ORDER_KIND', () => {
         expect(PURCHASE_ORDER_KIND.hostKey).toBe(PURCHASE_ORDER_HOST_KEY)
         expect(PURCHASE_ORDER_KIND.hostKey).toBe('books:purchase_order')
         expect(PURCHASE_ORDER_KIND.testId).toBe('purchase-order')
-        expect(PURCHASE_ORDER_KIND.routeBase).toBe('books/purchase-orders')
+        expect(PURCHASE_ORDER_KIND.routeBase).toBe('purchase-orders')
         expect(PURCHASE_ORDER_KIND.noun).toBe('Purchase order')
         expect(PURCHASE_ORDER_KIND.newTitle).toBe('New purchase order')
         expect(PURCHASE_ORDER_KIND.shortcutGroup).toBe('Purchase order')
@@ -369,7 +369,7 @@ describe('CREDIT_MEMO_KIND', () => {
         expect(CREDIT_MEMO_KIND.lifecycle).toBe('posting')
         expect(CREDIT_MEMO_KIND.hostKey).toBe('books:credit_memo')
         expect(CREDIT_MEMO_KIND.testId).toBe('credit-memo')
-        expect(CREDIT_MEMO_KIND.routeBase).toBe('books/credit-memos')
+        expect(CREDIT_MEMO_KIND.routeBase).toBe('credit-memos')
         expect(CREDIT_MEMO_KIND.noun).toBe('Credit memo')
         expect(CREDIT_MEMO_KIND.thisNoun).toBe('This credit memo')
         expect(CREDIT_MEMO_KIND.draftTitle).toBe('Draft credit memo')
@@ -407,7 +407,7 @@ describe('REFUND_RECEIPT_KIND', () => {
         expect(REFUND_RECEIPT_KIND.lifecycle).toBe('posting')
         expect(REFUND_RECEIPT_KIND.hostKey).toBe('books:refund_receipt')
         expect(REFUND_RECEIPT_KIND.testId).toBe('refund-receipt')
-        expect(REFUND_RECEIPT_KIND.routeBase).toBe('books/refund-receipts')
+        expect(REFUND_RECEIPT_KIND.routeBase).toBe('refund-receipts')
         expect(REFUND_RECEIPT_KIND.noun).toBe('Refund receipt')
         expect(REFUND_RECEIPT_KIND.thisNoun).toBe('This refund receipt')
         expect(REFUND_RECEIPT_KIND.draftTitle).toBe('Draft refund receipt')
@@ -455,7 +455,7 @@ describe('VENDOR_CREDIT_KIND', () => {
         expect(VENDOR_CREDIT_KIND.lifecycle).toBe('posting')
         expect(VENDOR_CREDIT_KIND.hostKey).toBe('books:vendor_credit')
         expect(VENDOR_CREDIT_KIND.testId).toBe('vendor-credit')
-        expect(VENDOR_CREDIT_KIND.routeBase).toBe('books/vendor-credits')
+        expect(VENDOR_CREDIT_KIND.routeBase).toBe('vendor-credits')
         expect(VENDOR_CREDIT_KIND.noun).toBe('Vendor credit')
         expect(VENDOR_CREDIT_KIND.thisNoun).toBe('This vendor credit')
         expect(VENDOR_CREDIT_KIND.draftTitle).toBe('Draft vendor credit')

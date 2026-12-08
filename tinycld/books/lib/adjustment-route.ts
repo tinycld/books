@@ -7,9 +7,9 @@ import {
 } from './record-route'
 
 // The inventory adjustments list and its records (inventory-adjust spec §2): the list at
-// `books/inventory-adjustments`, an adjustment at `…/<id>`, the form at `…/new` with its
+// `inventory-adjustments`, an adjustment at `…/<id>`, the form at `…/new` with its
 // query (`product`, `copy`, `replaces`, `fresh`).
-export const ADJUSTMENTS_PATH = 'books/inventory-adjustments'
+export const ADJUSTMENTS_PATH = 'inventory-adjustments'
 
 export function adjustmentPath(id: string): RecordRoute {
     return recordPath(ADJUSTMENTS_PATH, id)

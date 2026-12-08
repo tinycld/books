@@ -72,7 +72,7 @@ export function DepositReadView({
                     <Stamp text={voided} testID="deposit-voided-by" />
                     <ReplacedBy
                         replacement={deposit.replacement}
-                        routeBase="books/deposits"
+                        routeBase="deposits"
                         testID="deposit-replaced-by"
                     />
                 </View>

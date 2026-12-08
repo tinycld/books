@@ -26,6 +26,7 @@ import {
     storedAccounts,
 } from './accounts-form-harness'
 import { fixtureRows } from './accounts-test-rows'
+import { InTestBook } from './book-fixture'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
     const { useStoreStub } = await import('./accounts-form-harness')
@@ -37,7 +38,11 @@ const rows = fixtureRows()
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 
 function renderForm(initial: PanelTarget) {
@@ -256,27 +261,6 @@ describe('useAccountForm save', () => {
         expect('currency' in (row ?? {})).toBe(false)
         expect('isSubAccount' in (row ?? {})).toBe(false)
         expect(row?.book).toBe(FIXTURE_BOOK_ID)
-    })
-
-    it('writes nothing and tells the user while the books are not loaded', async () => {
-        const emit = vi.spyOn(notify, 'emit').mockImplementation(() => {})
-        seedBooks({ books: [] })
-        const rendered = renderForm(blankNew)
-        await ready(rendered)
-        const before = storedAccounts().length
-        fill(rendered, newAccount)
-
-        await act(async () => {
-            await rendered.result.current.save()
-        })
-
-        expect(emit).toHaveBeenCalledWith(
-            expect.objectContaining({
-                body: 'The books are still loading. Try again in a moment.',
-            })
-        )
-        expect(storedAccounts()).toHaveLength(before)
-        emit.mockRestore()
     })
 
     it('calls update with only the form fields for an edit target', async () => {

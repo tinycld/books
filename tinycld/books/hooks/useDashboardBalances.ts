@@ -3,9 +3,11 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
 import { earliestMonth } from '../lib/dashboard-periods'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { fiscalStartMonth, todayIso } from '../lib/register-range'
+import { useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -50,6 +52,7 @@ export function useDashboardBalances() {
 // The one query: the balance rows from `fromMonth` on, each with the account fields the
 // widgets filter, roll up and label by.
 function useBalancesQuery(fromMonth: string, isEnabled: boolean) {
+    const bookId = useBookId()
     const [balancesCollection, accountsCollection] = useStore(
         'books_account_balances',
         'books_accounts'
@@ -59,9 +62,11 @@ function useBalancesQuery(fromMonth: string, isEnabled: boolean) {
             if (!isEnabled) return undefined
             return q
                 .from({ balance: balancesCollection })
+                .where(({ balance }) => inBook(balance.book, bookId))
                 .innerJoin({ account: accountsCollection }, ({ balance, account }) =>
                     eq(balance.account, account.id)
                 )
+                .where(({ account }) => inBook(account.book, bookId))
                 .where(({ balance }) => gte(balance.month_start, fromMonth))
                 .select(({ balance, account }) => ({
                     account: balance.account,
@@ -74,7 +79,7 @@ function useBalancesQuery(fromMonth: string, isEnabled: boolean) {
                     number: account.number,
                 }))
         },
-        queryKey: ['books.dashboard.balances', fromMonth],
+        queryKey: bookKey(bookId, 'books.dashboard.balances', fromMonth),
     })
     return { query, balancesCollection, accountsCollection }
 }

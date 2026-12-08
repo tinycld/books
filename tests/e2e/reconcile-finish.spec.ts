@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type Route, test } from '@playwright/t
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { DESKTOP, PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { importReviewStatement } from './for-review-helpers'
 import { ACCOUNT_LABELS, openOtherBooksPage } from './journal-entries-helpers'
 import { tabTo } from './keyboard-helpers'
@@ -34,7 +35,7 @@ import { visibleScreen } from './screen-helpers'
 // account in the Chart of Accounts and posts its own entries through the journal entry form
 // against 3000 Owner's Equity, dated today or a few days before.
 
-const WORK_URL = /\/books\/reconcile\/[a-z0-9]{15}\/?$/
+const WORK_URL = bookUrl('reconcile/[a-z0-9]{15}/?$')
 const FINISH_HINT = 'The difference must be $0.00 to finish.'
 const RECONCILIATION_RECORD_URL = '**/api/collections/books_reconciliations/records/*'
 // The server's refusal of an Edit info update; PocketBase adds the final period.
@@ -169,7 +170,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await expect(visible(page, 'reconcile-disabled-reason')).toHaveCount(0)
 
         const finished = await finishReconciliation(page)
-        await expect(page).toHaveURL(new RegExp(`/books/reconcile/${reconciliationId}/?$`))
+        await expect(page).toHaveURL(bookUrl(`reconcile/${reconciliationId}/?$`))
         await expect(bandFigure(finished, 'Statement ending balance')).toContainText('$603.00')
         await expect(finished).toContainText('2 payments')
         await expect(finished).toContainText('1 deposit')
@@ -191,7 +192,7 @@ test.describe('reconcile: finish and statement edits', () => {
             accountRow(page, name).getByTestId(`reconcile-start-${accountId}`)
         ).toBeVisible()
         await through.click()
-        await expect(page).toHaveURL(new RegExp(`/books/reconcile/${reconciliationId}/?$`))
+        await expect(page).toHaveURL(bookUrl(`reconcile/${reconciliationId}/?$`))
         await expect(visible(page, 'reconcile-finished')).toContainText('$603.00')
     })
 
@@ -219,7 +220,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await expect(open).toHaveText('Open Banking')
         await open.click()
         await expect(page).toHaveURL(
-            new RegExp(`/books/banking\\?(?=.*account=${connectionId})(?=.*tab=review)`)
+            bookUrl(`banking\\?(?=.*account=${connectionId})(?=.*tab=review)`)
         )
 
         // The work screen stays mounted under Banking, whose own `list` scope now holds the
@@ -236,7 +237,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await page.keyboard.press('ControlOrMeta+s')
         await page.keyboard.press('2')
         await expect(page).toHaveURL(
-            new RegExp(`/books/banking\\?(?=.*account=${connectionId})(?=.*tab=reviewed)`)
+            bookUrl(`banking\\?(?=.*account=${connectionId})(?=.*tab=reviewed)`)
         )
         await expect(visible(page, 'reconcile-accounts-screen')).toHaveCount(0)
         await visibleScreen(page, 'banking-screen')
@@ -418,7 +419,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await expect(visible(page, `reconcile-resume-${accountId}`)).toBeVisible()
         await focusAccountRow(page, accountId)
         await page.keyboard.press('Enter')
-        await expect(page).toHaveURL(new RegExp(`/books/reconcile/${reconciliationId}/?$`))
+        await expect(page).toHaveURL(bookUrl(`reconcile/${reconciliationId}/?$`))
         await visibleScreen(page, 'reconcile-screen')
         await expect.poll(() => shownLineIds(page)).toEqual([olderId])
         await expectChecked(page, older, true)
@@ -484,7 +485,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await visible(page, 'reconcile-menu-discard').click()
         await visible(page, 'reconcile-discard-confirm').click()
         await visibleScreen(page, 'reconcile-accounts-screen')
-        await expect(page).toHaveURL(/\/books\/reconcile\/?$/)
+        await expect(page).toHaveURL(bookUrl('reconcile/?$'))
         const accountId = await accountIdOf(page, name)
         const row = accountRow(page, name)
         await expect(row.getByTestId(`reconcile-start-${accountId}`)).toBeVisible()

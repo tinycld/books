@@ -1,10 +1,10 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Menu } from '@tinycld/core/ui/menu'
 import { ShortcutButton } from '@tinycld/core/ui/shortcut-button'
 import { router } from 'expo-router'
 import { ChevronDown } from 'lucide-react-native'
 import { useRef } from 'react'
 import { Text, View, type ViewInstance } from 'react-native'
+import { useBookHref } from '../../../hooks/useBookHref'
 import type { DocumentPartyKey } from '../../../lib/sales-document-kinds'
 import {
     transactionActions,
@@ -72,12 +72,12 @@ export function NewTransactionMenu({
     onOpenChange,
     testIdPrefix,
 }: NewTransactionMenuProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const anchorRef = useRef<ViewInstance>(null)
     if (!isVisible) return null
     const open = () => onOpenChange(true)
     const items = ACTIONS[party].map(action => {
-        const select = () => router.push(orgHref(transactionHref(party, action.id, id)))
+        const select = () => router.push(bookHref(transactionHref(party, action.id, id)))
         return (
             <Menu.Item
                 key={action.id}

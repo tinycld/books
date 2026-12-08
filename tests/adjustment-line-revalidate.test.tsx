@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { useAdjustmentForm } from '../tinycld/books/hooks/useAdjustmentForm'
 import { ADJUSTMENT_MESSAGES } from '../tinycld/books/lib/adjustment-schema'
 import { emptyAdjustmentLine } from '../tinycld/books/lib/adjustment-values'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import { onDemandStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 
 // After a submit, an edit of a line validates the line again. The line's inputs are
 // controlled (no register), so the check runs on each path of the line: an error stays
@@ -25,6 +27,7 @@ function renderForm() {
     onDemandStore('books_products', [
         {
             id: ITEM,
+            book: FIXTURE_BOOK_ID,
             name: ITEM,
             type: 'inventory',
             inactive: false,
@@ -34,17 +37,19 @@ function renderForm() {
         },
     ])
     onDemandStore('books_bin_stock', [])
-    return renderHook(() =>
-        useAdjustmentForm({
-            initial: {
-                date: '2026-11-27',
-                account: '',
-                memo: '',
-                lines: [emptyAdjustmentLine(), emptyAdjustmentLine()],
-            },
-            hasBins: false,
-            isActiveBin: () => true,
-        })
+    return renderHook(
+        () =>
+            useAdjustmentForm({
+                initial: {
+                    date: '2026-11-27',
+                    account: '',
+                    memo: '',
+                    lines: [emptyAdjustmentLine(), emptyAdjustmentLine()],
+                },
+                hasBins: false,
+                isActiveBin: () => true,
+            }),
+        { wrapper: InTestBook }
     )
 }
 

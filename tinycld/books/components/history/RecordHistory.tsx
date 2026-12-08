@@ -1,4 +1,3 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { usePanelTitle } from '@tinycld/core/reports/hooks/usePanelTitle'
 import { readerTimeZone } from '@tinycld/core/reports/lib/date-time'
 import { shortDay } from '@tinycld/core/reports/lib/dates'
@@ -6,6 +5,7 @@ import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { type RecordHistoryHeader, useRecordHistory } from '../../hooks/useRecordHistory'
 import type { AuditLogRow } from '../../lib/audit-log'
@@ -35,7 +35,7 @@ function deletedLine(deletedOn: string): string {
 // Open <record> while the record exists and the reader can open it; the deleted line
 // once its live read answered with no record; nothing while that read loads.
 function OpenRecord({ header }: { header: RecordHistoryHeader }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const { openHref, deletedOn } = header
     if (deletedOn) {
         return (
@@ -49,7 +49,7 @@ function OpenRecord({ header }: { header: RecordHistoryHeader }) {
     // history opened from a report is watched by core (useRowLinks watchRecordReturn),
     // which shows the report again when the opened route leaves the stack, so a pop to
     // the record would land on the report instead.
-    const open = () => router.push(orgHref(openHref))
+    const open = () => router.push(bookHref(openHref))
     return (
         <View className="self-start">
             <Button testID="history-open" variant="outline" style={TAP} onPress={open}>

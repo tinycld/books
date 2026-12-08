@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { DESKTOP, openBooks, openCustomer } from './customer-form-helpers'
 import { newActionTestId } from './new-menu-helpers'
 import { fillInvoice, localDay, postInvoice } from './receive-payment-helpers'
@@ -51,8 +52,8 @@ function shown(page: Page, testId: string) {
 }
 
 async function tabUrl(page: Page, customerId: string) {
-    return new RegExp(
-        `/books/customers/${await codeRouteKeys(page, 'customers', customerId)}\\?tab=statements$`
+    return bookUrl(
+        `customers/${await codeRouteKeys(page, 'customers', customerId)}\\?tab=statements$`
     )
 }
 
@@ -121,7 +122,8 @@ test.describe('statements: tab and statement', () => {
             'true'
         )
 
-        expect(await shownRowIds(page)).toEqual([stored.id])
+        // The tab's rows load after the tab shows.
+        await expect.poll(() => shownRowIds(page)).toEqual([stored.id])
         const row = shown(page, `statement-row-${stored.id}`)
         await expect(row).toContainText(stored.number)
         await expect(row).toContainText('Balance forward')
@@ -226,7 +228,7 @@ test.describe('statements: tab and statement', () => {
         await expect(page).toHaveURL(await tabUrl(page, customer.id))
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customer.id}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customer.id}$`))
         await fillInvoice(page, { dueDate: await localDay(page, 30), rate: '50.00' })
         await postInvoice(page)
         await page.goBack()
@@ -262,7 +264,7 @@ test.describe('statements: tab and statement', () => {
 
         // The deleted statement's screen is the forward history entry: it shows Not found.
         await page.goForward()
-        await expect(page).toHaveURL(new RegExp(`/books/statements/${firstKey}$`))
+        await expect(page).toHaveURL(bookUrl(`statements/${firstKey}$`))
         await expect(shown(page, 'statement-not-found')).toContainText(
             'This statement does not exist, or you cannot open it.'
         )

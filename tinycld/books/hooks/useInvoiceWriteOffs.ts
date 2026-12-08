@@ -1,9 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -14,6 +16,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * Retry; `retry` recovers it alone.
  */
 export function useInvoiceWriteOffs(invoiceId: string) {
+    const bookId = useBookId()
     const [writeOffsCollection] = useStore('books_write_offs')
     const isEnabled = invoiceId !== ''
     const query = useLiveQuery({
@@ -21,7 +24,7 @@ export function useInvoiceWriteOffs(invoiceId: string) {
             if (!isEnabled) return undefined
             return q
                 .from({ w: writeOffsCollection })
-                .where(({ w }) => eq(w.invoice, invoiceId))
+                .where(({ w }) => and(eq(w.invoice, invoiceId), inBook(w.book, bookId)))
                 .orderBy(({ w }) => w.date)
                 .orderBy(({ w }) => w.created)
                 .select(({ w }) => ({
@@ -33,7 +36,7 @@ export function useInvoiceWriteOffs(invoiceId: string) {
                     currency: w.currency,
                 }))
         },
-        queryKey: ['books.invoice.writeOffs', invoiceId],
+        queryKey: bookKey(bookId, 'books.invoice.writeOffs', invoiceId),
     })
     const isError = isEnabled && query.isError
     const recovery: LiveRecovery =

@@ -1,7 +1,6 @@
 import { planTableWrites } from '@tinycld/core/lib/forms/table-rows'
 import { log } from '@tinycld/core/lib/logger'
 import { useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
 import { useEffect, useRef, useState } from 'react'
@@ -14,6 +13,7 @@ import { writeRefusalText } from '../lib/refusal'
 import { tableWriteSteps } from '../lib/table-writes'
 import { usePaymentSaveStore } from '../stores/payment-save-store'
 import { useBackToEntries } from './useBackToEntries'
+import { useBookHref } from './useBookHref'
 import { useFormLeaveGuard } from './useFormLeaveGuard'
 import { usePaymentDraftDelete } from './usePaymentDraftDelete'
 import type { PaymentFormState } from './usePaymentForm'
@@ -84,7 +84,7 @@ export function usePaymentSave(flow: PaymentFlow, writes: PaymentWrites, input: 
         openedWithParty = '',
         holdsHandOff,
     } = input
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const back = useBackToEntries()
     const { form, outstanding } = paymentForm
     // Read in render, so the form state follows it.
@@ -193,11 +193,11 @@ export function usePaymentSave(flow: PaymentFlow, writes: PaymentWrites, input: 
             const party = openedWithParty
                 ? `&${flow.partyParam}=${encodeURIComponent(openedWithParty)}`
                 : ''
-            router.replace(orgHref(`${flow.routeBase}/new?fresh=${newRecordId()}${party}`))
+            router.replace(bookHref(`${flow.routeBase}/new?fresh=${newRecordId()}${party}`))
             return
         }
         // A saved or posted new payment moves to its own route; a draft's route already is.
-        if (isNew) router.replace(orgHref(`${flow.routeBase}/${id}`))
+        if (isNew) router.replace(bookHref(`${flow.routeBase}/${id}`))
     }
 
     const submit = (mode: PaymentSaveMode) => async () => {
@@ -238,7 +238,7 @@ export function usePaymentSave(flow: PaymentFlow, writes: PaymentWrites, input: 
                         log.warn(flow.logContext, writeRefusalText(error))
                     } else if (isNew && progress.isHeaderWritten) {
                         store.handOff(flowKey, { id, values: submitted, error, stored })
-                        router.replace(orgHref(`${flow.routeBase}/${id}`))
+                        router.replace(bookHref(`${flow.routeBase}/${id}`))
                     } else {
                         paymentRefusalHandler(form, stored, flow)(error)
                     }

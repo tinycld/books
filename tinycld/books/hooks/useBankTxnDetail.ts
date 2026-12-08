@@ -1,12 +1,15 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
 function useTxnDetailQuery(txnId: string | null) {
+    const bookId = useBookId()
     const [txns, files, imports, users] = useStore(
         'books_bank_transactions',
         'books_bank_files',
@@ -18,7 +21,7 @@ function useTxnDetailQuery(txnId: string | null) {
             if (!txnId) return undefined
             return q
                 .from({ txn: txns })
-                .where(({ txn }) => eq(txn.id, txnId))
+                .where(({ txn }) => and(eq(txn.id, txnId), inBook(txn.book, bookId)))
                 .select(({ txn }) => ({
                     id: txn.id,
                     status: txn.status,
@@ -31,14 +34,18 @@ function useTxnDetailQuery(txnId: string | null) {
                     file: materialize(
                         q
                             .from({ file: files })
-                            .where(({ file }) => eq(file.id, txn.file))
+                            .where(({ file }) =>
+                                and(eq(file.id, txn.file), inBook(file.book, bookId))
+                            )
                             .select(({ file }) => ({ name: file.name }))
                             .findOne()
                     ),
                     imported: materialize(
                         q
                             .from({ imp: imports })
-                            .where(({ imp }) => eq(imp.id, txn.bank_import))
+                            .where(({ imp }) =>
+                                and(eq(imp.id, txn.bank_import), inBook(imp.book, bookId))
+                            )
                             .select(({ imp }) => ({
                                 created: imp.created,
                                 importer: materialize(
@@ -53,7 +60,7 @@ function useTxnDetailQuery(txnId: string | null) {
                 }))
                 .findOne()
         },
-        queryKey: ['books.review.txn', txnId],
+        queryKey: bookKey(bookId, 'books.review.txn', txnId),
     })
     return { query, sources: [txns, files, imports, users] }
 }

@@ -1,9 +1,6 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import {
-    Drawer,
     DrawerBackdrop,
     DrawerBody,
     DrawerCloseButton,
@@ -13,12 +10,15 @@ import {
 import { router } from 'expo-router'
 import { X } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
+import { useBookRecord } from '../../hooks/useBookRecord'
 import { entryHref } from '../../lib/entry-route'
 import { amountText } from '../../lib/money'
 import { lineStatusTone } from '../../lib/reconcile-status'
 import { type EntryDetail, entryNumberLabel } from '../../lib/register'
 import { formatDay } from '../../lib/register-range'
 import { useRegisterStore } from '../../stores/register-store'
+import { BookDrawer } from '../book/BookDrawer'
 
 interface Placement {
     isWide: boolean
@@ -58,7 +58,7 @@ type DetailLine = EntryDetail['lines'][number]
 
 function LineAccountName({ accountId }: { accountId: string }) {
     const [accountsCollection] = useStore('books_accounts')
-    const { record } = useRecord(accountsCollection, accountId)
+    const { record } = useBookRecord(accountsCollection, accountId)
     return (
         <Text numberOfLines={2} className="min-w-0 flex-1 text-sm text-foreground">
             {record?.name ?? ''}
@@ -192,7 +192,7 @@ function EntryFields({
 }
 
 function OpenEntryLink({ detail, onClose }: { detail: EntryDetail | null; onClose: () => void }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const entryId = useRegisterStore(s => s.selected?.entryId)
     if (!entryId) return null
     const href = entryHref({
@@ -209,7 +209,7 @@ function OpenEntryLink({ detail, onClose }: { detail: EntryDetail | null; onClos
             accessibilityRole="link"
             onPress={() => {
                 onClose()
-                router.push(orgHref(href))
+                router.push(bookHref(href))
             }}
             style={{ minHeight: 44, justifyContent: 'center' }}
         >
@@ -236,7 +236,7 @@ export function EntryDrawer({
     const closeColor = useThemeColor('foreground')
     const number = entryNumberLabel(detail?.number ?? '')
     return (
-        <Drawer isOpen={detail !== null} onClose={onClose} {...placementProps(placement)}>
+        <BookDrawer isOpen={detail !== null} onClose={onClose} {...placementProps(placement)}>
             <DrawerBackdrop testID="register-drawer-backdrop" />
             <DrawerContent
                 testID="register-entry-drawer"
@@ -263,6 +263,6 @@ export function EntryDrawer({
                     />
                 </DrawerBody>
             </DrawerContent>
-        </Drawer>
+        </BookDrawer>
     )
 }

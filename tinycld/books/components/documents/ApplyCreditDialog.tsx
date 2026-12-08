@@ -1,5 +1,4 @@
 import { HelpIcon } from '@tinycld/core/components/help/HelpIcon'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { type Shortcut, useRegisterShortcuts } from '@tinycld/core/lib/shortcuts'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { DIALOG_SUBMIT_SHORTCUT, Dialog } from '@tinycld/core/ui/dialog'
@@ -15,6 +14,7 @@ import {
     type ApplyCreditTarget,
     useApplyCredit,
 } from '../../hooks/useApplyCredit'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { CreditApplicationKind } from '../../lib/credit-application-kinds'
 import type { LiveRecovery } from '../../lib/live-recovery'
 import { formatMoney } from '../../lib/money'
@@ -150,11 +150,11 @@ function EmptyActionButton({
     label: string
     href: string
 }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const close = useApplyCreditStore(state => state.close)
     const openPushed = () => {
         close()
-        router.push(orgHref(href))
+        router.push(bookHref(href))
     }
     return (
         <Button testID={testID} variant="outline" style={TAP} onPress={openPushed}>

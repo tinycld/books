@@ -14,6 +14,7 @@ import {
     itemLineRows,
     postBill,
 } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { dashboardScreen, openDashboard } from './dashboard-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
 import { settleFrames } from './journal-entries-helpers'
@@ -583,7 +584,7 @@ test.describe('purchase-orders: copy to bill', () => {
             })
         })
         await openBooks(second)
-        await expect(second).toHaveURL(/\/books\/dashboard\/?$/)
+        await expect(second).toHaveURL(bookUrl('dashboard/?$'))
         await expect(dashboardScreen(second)).toBeVisible()
         await openPurchaseOrderBySearch(second, memo)
         const section = visibleOrderPart(second, 'purchase-order-bills')
@@ -609,7 +610,7 @@ test.describe('purchase-orders: copy to bill', () => {
         // E opens the correction of the posted bill; it keeps the order, and its band names
         // the order's number (spec §3.8 "From purchase order 1004"). The correction
         // replaces the bill's read view, so Cancel goes to the order below it (lesson 6).
-        const correctionUrl = new RegExp(`/books/bills/new\\?replaces=${billId}$`)
+        const correctionUrl = bookUrl(`bills/new\\?replaces=${billId}$`)
         await second.keyboard.press('e')
         await expect(second).toHaveURL(correctionUrl)
         await expect(visibleBillForm(second)).toBeVisible()
@@ -625,7 +626,7 @@ test.describe('purchase-orders: copy to bill', () => {
         await expectRecordUrl(second, 'bills', billId)
         await expect(second.getByTestId('bill-read-only').filter({ visible: true })).toBeVisible()
         await second.keyboard.press('c')
-        await expect(second).toHaveURL(/\/books\/bills\/new\?copy=[^&#]+$/)
+        await expect(second).toHaveURL(bookUrl('bills/new\\?copy=[^&#]+$'))
         await expect(visibleBillForm(second)).toBeVisible()
         await expect(visibleBillForm(second).getByTestId('form-field-vendor')).toContainText(
             OFFICE_SUPPLY.name

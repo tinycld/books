@@ -1,6 +1,6 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { Pressable, Text, View } from 'react-native'
+import { useBookRecord } from '../../../hooks/useBookRecord'
 import { formatAddressLines, isCustomerAddress } from '../../../lib/address'
 import type { BooksCustomers } from '../../../types'
 
@@ -45,7 +45,7 @@ function Address({ record }: { record: BooksCustomers }) {
 // parent loads, or when it cannot be read, the line names no parent and links nowhere.
 function ParentLine({ parentId, onOpen }: { parentId: string; onOpen: (id: string) => void }) {
     const [customersCollection] = useStore('books_customers')
-    const { record: parent } = useRecord(customersCollection, parentId)
+    const { record: parent } = useBookRecord(customersCollection, parentId)
     if (parentId === '') return null
     if (!parent) {
         return <Text className="text-sm text-muted-foreground">Sub-customer</Text>

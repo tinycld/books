@@ -1,11 +1,13 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
 import { PICKER_LIMIT } from '../lib/customer-tree'
 import { linePartyOptions, type StoredLineParty } from '../lib/line-party-options'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -19,6 +21,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * held when its picker mounted, listed once even when it is no longer active (PartyPicker).
  */
 export function useLinePartyOptions(term: string, isEnabled: boolean, stored?: StoredLineParty) {
+    const bookId = useBookId()
     const [customersCollection, vendorsCollection] = useStore('books_customers', 'books_vendors')
     const isSearching = term.trim() !== ''
     const customersQuery = useLiveQuery({
@@ -26,24 +29,24 @@ export function useLinePartyOptions(term: string, isEnabled: boolean, stored?: S
             if (!isEnabled) return null
             const base = q
                 .from({ c: customersCollection })
-                .where(({ c }) => eq(c.inactive, false))
+                .where(({ c }) => and(eq(c.inactive, false), inBook(c.book, bookId)))
                 .orderBy(({ c }) => c.display_name)
                 .select(({ c }) => ({ id: c.id, display_name: c.display_name, code: c.code }))
             return isSearching ? base : base.limit(PICKER_LIMIT)
         },
-        queryKey: ['books.line-party.customers', isEnabled, isSearching],
+        queryKey: bookKey(bookId, 'books.line-party.customers', isEnabled, isSearching),
     })
     const vendorsQuery = useLiveQuery({
         query: q => {
             if (!isEnabled) return null
             const base = q
                 .from({ v: vendorsCollection })
-                .where(({ v }) => eq(v.inactive, false))
+                .where(({ v }) => and(eq(v.inactive, false), inBook(v.book, bookId)))
                 .orderBy(({ v }) => v.display_name)
                 .select(({ v }) => ({ id: v.id, display_name: v.display_name, code: v.code }))
             return isSearching ? base : base.limit(PICKER_LIMIT)
         },
-        queryKey: ['books.line-party.vendors', isEnabled, isSearching],
+        queryKey: bookKey(bookId, 'books.line-party.vendors', isEnabled, isSearching),
     })
 
     const loadFailed = customersQuery.isError || vendorsQuery.isError

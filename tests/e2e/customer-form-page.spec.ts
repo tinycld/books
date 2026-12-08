@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import {
     boxOf,
     customerIdOf,
@@ -235,7 +236,7 @@ test.describe('customer-form: customer page and form', () => {
             await newCustomer.click()
             await expect(surface).toBeVisible()
             await expect(title).toHaveText('New customer')
-            await expect(page).toHaveURL(/\/books\/customers\/new$/)
+            await expect(page).toHaveURL(bookUrl('customers/new$'))
             if (phone) await expect(fab).toBeHidden()
 
             // (2) The page chrome, and the built-in fields top to bottom in the default order.
@@ -377,7 +378,7 @@ test.describe('customer-form: customer page and form', () => {
             // (7) Escape on a clean form leaves without a question.
             await page.keyboard.press('Escape')
             await expectListShown(page)
-            await expect(page).toHaveURL(/\/books\/customers$/)
+            await expect(page).toHaveURL(bookUrl('customers$'))
         })
 
         test(`a new customer survives a reload, limits an address part and reads ?parent (${sizeName})`, async ({
@@ -435,7 +436,7 @@ test.describe('customer-form: customer page and form', () => {
             const seattleId = await customerIdOf(page, SEATTLE)
             const cancel = page.getByTestId('customer-cancel')
 
-            await navigateInApp(page, `${customersBase(page)}/new?parent=${northwindId}`)
+            await navigateInApp(page, `${customersBase()}/new?parent=${northwindId}`)
             await expect(surface).toBeVisible()
             await expect(title).toHaveText('New sub-customer')
             await expect(parent).toContainText(NORTHWIND)
@@ -448,7 +449,7 @@ test.describe('customer-form: customer page and form', () => {
             await cancel.click()
             await expectListShown(page)
 
-            await navigateInApp(page, `${customersBase(page)}/new?parent=${seattleId}`)
+            await navigateInApp(page, `${customersBase()}/new?parent=${seattleId}`)
             await expect(surface).toBeVisible()
             await expect(title).toHaveText('New customer')
             await expect(parent).toContainText('None (top level)')
@@ -578,7 +579,7 @@ test.describe('customer-form: customer page and form', () => {
         await expectListShown(page)
 
         // (11) An unknown customer id.
-        await navigateInApp(page, `${customersBase(page)}/doesnotexist000`)
+        await navigateInApp(page, `${customersBase()}/doesnotexist000`)
         await expect(page.getByTestId('customer-not-found')).toContainText(
             "This customer doesn't exist or was removed"
         )

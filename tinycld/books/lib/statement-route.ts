@@ -1,11 +1,11 @@
 // The routes of customer statements (statements spec §2).
 import { CUSTOMERS_PATH, type CustomerRoute, customerPath } from './customer-route'
 
-const STATEMENTS_PATH = 'books/statements'
+const STATEMENTS_PATH = 'statements'
 
 // The kind route of the customer pages in the Books root stack: the statement screen pops to
 // it after a delete when the customer's page is right below (spec §3.8).
-export const CUSTOMERS_KIND_ROUTE = CUSTOMERS_PATH.replace(/^books\//, '')
+export const CUSTOMERS_KIND_ROUTE = CUSTOMERS_PATH
 
 // `key` is the statement's URL key (lib/record-key.ts): its number, or its id.
 export function statementHref(key: string): string {

@@ -1,8 +1,10 @@
-import { coalesce, eq, isUndefined, not } from '@tanstack/db'
+import { and, coalesce, eq, isUndefined, not, or } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -18,6 +20,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * line with no open balance.
  */
 export function usePaymentRecord(id: string) {
+    const bookId = useBookId()
     const [paymentsCollection, applicationsCollection, usersCollection, invoicesCollection] =
         useStore('books_payments', 'books_payment_applications', 'users', 'books_invoices')
     const paymentQuery = useLiveQuery({
@@ -25,7 +28,7 @@ export function usePaymentRecord(id: string) {
             if (!id) return undefined
             return q
                 .from({ payment: paymentsCollection })
-                .where(({ payment }) => eq(payment.id, id))
+                .where(({ payment }) => and(eq(payment.id, id), inBook(payment.book, bookId)))
                 .select(({ payment }) => ({
                     id: payment.id,
                     number: payment.number,
@@ -60,23 +63,27 @@ export function usePaymentRecord(id: string) {
                     replacement: materialize(
                         q
                             .from({ r: paymentsCollection })
-                            .where(({ r }) => eq(r.id, payment.replaced_by))
+                            .where(({ r }) =>
+                                and(eq(r.id, payment.replaced_by), inBook(r.book, bookId))
+                            )
                             .select(({ r }) => ({ id: r.id, number: r.number }))
                             .findOne()
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.payment', id],
+        queryKey: bookKey(bookId, 'books.payment', id),
     })
     const applicationsQuery = useLiveQuery({
         query: q => {
             if (!id) return undefined
             return q
                 .from({ application: applicationsCollection })
+                .where(({ application }) => inBook(application.book, bookId))
                 .leftJoin({ invoice: invoicesCollection }, ({ application, invoice }) =>
                     eq(application.invoice, invoice.id)
                 )
+                .where(({ invoice }) => or(isUndefined(invoice.id), inBook(invoice.book, bookId)))
                 .where(({ application }) => eq(application.payment, id))
                 .orderBy(({ application }) => application.position)
                 .select(({ application, invoice }) => ({
@@ -94,7 +101,7 @@ export function usePaymentRecord(id: string) {
                     ref: '',
                 }))
         },
-        queryKey: ['books.payment.applications', id],
+        queryKey: bookKey(bookId, 'books.payment.applications', id),
     })
     const payment = id ? (paymentQuery.data ?? null) : null
     const lines = applicationsQuery.data ?? []

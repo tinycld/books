@@ -1,5 +1,4 @@
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import { useWritesAvailable } from '@tinycld/core/lib/use-writes-available'
@@ -39,6 +38,7 @@ import {
     type StatementRunOutcome,
     useStatementsStore,
 } from '../stores/statements-store'
+import { useBookHref } from './useBookHref'
 import { useBooksSettings } from './useBooksSettings'
 import { type StatementRun, useCreateStatements } from './useCreateStatements'
 import { useEmailStatus } from './useEmailStatus'
@@ -156,7 +156,7 @@ export function useCreateStatementsForm({
     customer: string | undefined
     canWrite: boolean
 }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const settings = useBooksSettings()
     const writes = useWritesAvailable()
     const isHeld = useStatementsStore(state => state.isHeld)
@@ -231,8 +231,8 @@ export function useCreateStatementsForm({
             router.back()
             return
         }
-        const fallback = customer ? `books/customers/${customer}` : 'books/customers'
-        router.replace(orgHref(fallback))
+        const fallback = customer ? `customers/${customer}` : 'customers'
+        router.replace(bookHref(fallback))
     }
     const leaveGuard = useFormLeaveGuard({
         isDirty,

@@ -1,15 +1,17 @@
-import { type Collection, eq, type InitialQueryBuilder, type UtilsRecord } from '@tanstack/db'
+import { and, type Collection, eq, type InitialQueryBuilder, type UtilsRecord } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useOrgInfo } from '@tinycld/core/lib/use-org-info'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import type { DocumentEmailRecord } from '../lib/document-email'
 import { type SendDialogStatus, type SendKind, sendDialogStatus } from '../lib/document-send'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import type { DocumentSendTarget } from '../stores/document-send-store'
 import type { BooksCustomers, BooksPurchaseOrders, BooksVendors } from '../types'
+import { useBookId } from './useBook'
 import { useEmailStatus } from './useEmailStatus'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -29,27 +31,28 @@ type Rows<T extends object, I extends object> = Collection<
 // `partyId`. Only the target's kind runs it (`kind` is the target's), so the dialog makes
 // one document read.
 function sendDocumentQuery<
-    T extends { id: string; customer: string },
+    T extends { id: string; customer: string; book: string },
     I extends object,
     CI extends object,
 >(
     documents: Rows<T, I>,
     customers: Rows<BooksCustomers, CI>,
     target: { kind: SendKind | undefined; id: string },
-    ownKind: SendKind
+    ownKind: SendKind,
+    bookId: string
 ) {
     return (q: InitialQueryBuilder) => {
         if (target.kind !== ownKind || target.id === '') return undefined
         return q
             .from({ d: documents })
-            .where(({ d }) => eq(d.id, target.id))
+            .where(({ d }) => and(eq(d.id, target.id), inBook(d.book, bookId)))
             .select(({ d }) => ({
                 ...d,
                 partyId: d.customer,
                 customerRow: materialize(
                     q
                         .from({ c: customers })
-                        .where(({ c }) => eq(c.id, d.customer))
+                        .where(({ c }) => and(eq(c.id, d.customer), inBook(c.book, bookId)))
                         .findOne()
                 ),
             }))
@@ -62,20 +65,21 @@ function sendDocumentQuery<
 function sendOrderQuery<OI extends object, VI extends object>(
     orders: Rows<BooksPurchaseOrders, OI>,
     vendors: Rows<BooksVendors, VI>,
-    target: { kind: SendKind | undefined; id: string }
+    target: { kind: SendKind | undefined; id: string },
+    bookId: string
 ) {
     return (q: InitialQueryBuilder) => {
         if (target.kind !== 'purchase_order' || target.id === '') return undefined
         return q
             .from({ d: orders })
-            .where(({ d }) => eq(d.id, target.id))
+            .where(({ d }) => and(eq(d.id, target.id), inBook(d.book, bookId)))
             .select(({ d }) => ({
                 ...d,
                 partyId: d.vendor,
                 customerRow: materialize(
                     q
                         .from({ v: vendors })
-                        .where(({ v }) => eq(v.id, d.vendor))
+                        .where(({ v }) => and(eq(v.id, d.vendor), inBook(v.book, bookId)))
                         .findOne()
                 ),
             }))
@@ -101,6 +105,7 @@ export type SendDialogDataStatus = SendDialogStatus | 'not-found'
  * is one `recoverLiveQueries` call over the failed reads.
  */
 export function useSendDialogData(target: DocumentSendTarget | null) {
+    const bookId = useBookId()
     const [invoices, estimates, salesReceipts, creditMemos, refundReceipts] = useStore(
         'books_invoices',
         'books_estimates',
@@ -114,32 +119,36 @@ export function useSendDialogData(target: DocumentSendTarget | null) {
     const id = target?.id ?? ''
     const on = { kind, id }
     const invoiceQuery = useLiveQuery({
-        query: sendDocumentQuery(invoices, customers, on, 'invoice'),
-        queryKey: ['books.send.invoice', id],
+        query: sendDocumentQuery(invoices, customers, on, 'invoice', bookId),
+        queryKey: bookKey(bookId, 'books.send.invoice', id),
     })
     const estimateQuery = useLiveQuery({
-        query: sendDocumentQuery(estimates, customers, on, 'estimate'),
-        queryKey: ['books.send.estimate', id],
+        query: sendDocumentQuery(estimates, customers, on, 'estimate', bookId),
+        queryKey: bookKey(bookId, 'books.send.estimate', id),
     })
     const salesReceiptQuery = useLiveQuery({
-        query: sendDocumentQuery(salesReceipts, customers, on, 'sales_receipt'),
-        queryKey: ['books.send.sales-receipt', id],
+        query: sendDocumentQuery(salesReceipts, customers, on, 'sales_receipt', bookId),
+        queryKey: bookKey(bookId, 'books.send.sales-receipt', id),
     })
     const creditMemoQuery = useLiveQuery({
-        query: sendDocumentQuery(creditMemos, customers, on, 'credit_memo'),
-        queryKey: ['books.send.credit-memo', id],
+        query: sendDocumentQuery(creditMemos, customers, on, 'credit_memo', bookId),
+        queryKey: bookKey(bookId, 'books.send.credit-memo', id),
     })
     const refundReceiptQuery = useLiveQuery({
-        query: sendDocumentQuery(refundReceipts, customers, on, 'refund_receipt'),
-        queryKey: ['books.send.refund-receipt', id],
+        query: sendDocumentQuery(refundReceipts, customers, on, 'refund_receipt', bookId),
+        queryKey: bookKey(bookId, 'books.send.refund-receipt', id),
     })
     const purchaseOrderQuery = useLiveQuery({
-        query: sendOrderQuery(purchaseOrders, vendors, on),
-        queryKey: ['books.send.purchase-order', id],
+        query: sendOrderQuery(purchaseOrders, vendors, on, bookId),
+        queryKey: bookKey(bookId, 'books.send.purchase-order', id),
     })
     const settingsQuery = useLiveQuery({
-        query: q => q.from({ settings: settingsCollection }).findOne(),
-        queryKey: ['books.send.settings'],
+        query: q =>
+            q
+                .from({ settings: settingsCollection })
+                .where(({ settings }) => inBook(settings.book, bookId))
+                .findOne(),
+        queryKey: bookKey(bookId, 'books.send.settings'),
     })
     const email = useEmailStatus()
     const orgInfo = useOrgInfo()

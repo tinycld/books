@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Link } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 import { useBankAccountsWidget } from '../../hooks/useBankAccountsWidget'
+import { useBookHref } from '../../hooks/useBookHref'
 import { type BankAccountsModel, type BankRow, dashboardAmount } from '../../lib/dashboard-figures'
 import {
     LABEL_STYLE,
@@ -35,9 +35,9 @@ function balanceClass(balance: number | null, hideAmounts: boolean): string {
 // "N to review" under the row: Banking opened on that account's connection. It sits
 // below the row's link, not inside it: a link inside a link is not valid on web.
 function ReviewLink({ row }: { row: BankRow }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (row.reviewCount <= 0 || !row.connectionId) return null
-    const href = orgHref('books/banking', { account: row.connectionId })
+    const href = bookHref('banking', { account: row.connectionId })
     return (
         <Link href={href} asChild>
             <Pressable
@@ -61,8 +61,8 @@ function BankAccountRow({
     money: Money
     hideAmounts: boolean
 }) {
-    const orgHref = useOrgHref()
-    const href = orgHref(`books/accounts/${row.accountId}`)
+    const bookHref = useBookHref()
+    const href = bookHref(`accounts/${row.accountId}`)
     const amountClass = balanceClass(row.balance, hideAmounts)
     const amount = money(row.balance)
     return (
@@ -98,8 +98,8 @@ function BankAccountsBody({
     hideAmounts: boolean
     canWrite: boolean
 }) {
-    const orgHref = useOrgHref()
-    const chartHref = orgHref('books/accounts')
+    const bookHref = useBookHref()
+    const chartHref = bookHref('accounts')
     if (model.isEmpty) {
         return (
             <WidgetEmpty
@@ -134,8 +134,8 @@ function BankAccountsBody({
 // balance), its count to review, and the link to Banking.
 export function BankAccountsWidget({ hideAmounts, canWrite }: WidgetProps) {
     const { state, retry, currency } = useBankAccountsWidget()
-    const orgHref = useOrgHref()
-    const bankingHref = orgHref('books/banking')
+    const bookHref = useBookHref()
+    const bankingHref = bookHref('banking')
     const money: Money = cents => dashboardAmount(cents, currency, hideAmounts)
     const body =
         state.status === 'ready' ? (

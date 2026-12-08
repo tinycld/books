@@ -1,13 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { lineCellTestId } from './invoice-helpers'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
 import { pickFromSearchPicker } from './search-picker-helpers'
 
-// A refund receipt's own screen: `books/refund-receipts/<id>`, never `.../new`.
-export const REFUND_RECEIPT_URL = /\/books\/refund-receipts\/(?!new(?:[?#]|$))[^/?#]+$/
-export const NEW_REFUND_RECEIPT_URL = /\/books\/refund-receipts\/new(?:[?#].*)?$/
+// A refund receipt's own screen: `…/books/main/refund-receipts/<id>`, never `.../new`.
+export const REFUND_RECEIPT_URL = bookUrl('refund-receipts/(?!new(?:[?#]|$))[^/?#]+$')
+export const NEW_REFUND_RECEIPT_URL = bookUrl('refund-receipts/new(?:[?#].*)?$')
 
 export async function refundReceiptIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'refund-receipts')

@@ -44,13 +44,14 @@ import {
     wayViewOf,
 } from '../lib/bank-categorize'
 import { batchFailure } from '../lib/bank-review'
+import { bookKey, inBook } from '../lib/book-query'
 import { parsePartyOptionId } from '../lib/line-party-options'
 import { mergeRecoveries } from '../lib/live-recovery'
 import { centsToText } from '../lib/money'
 import { useBankingUIStore } from '../stores/banking-ui-store'
 import type { BooksBankCategorizations } from '../types'
 import type { BankMatchModel } from './useBankMatch'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useLinePartyOptions } from './useLinePartyOptions'
 import type { ReviewBatch } from './useReviewBatch'
 import type { ReviewDrawerModel } from './useReviewDrawer'
@@ -62,20 +63,24 @@ import type { ReviewDrawerModel } from './useReviewDrawer'
 // (useCategorizeChosen): a reader sees no form, and a Banking visit with no open For review
 // transaction needs no chart.
 export function useCategorizeAccounts(isEnabled: boolean) {
+    const bookId = useBookId()
     const [accountsCollection] = useStore('books_accounts')
     const query = useLiveQuery({
         query: q => {
             if (!isEnabled) return null
-            return q.from({ account: accountsCollection }).select(({ account }) => ({
-                id: account.id,
-                name: account.name,
-                number: account.number,
-                type: account.type,
-                parent: account.parent,
-                inactive: account.inactive,
-            }))
+            return q
+                .from({ account: accountsCollection })
+                .where(({ account }) => inBook(account.book, bookId))
+                .select(({ account }) => ({
+                    id: account.id,
+                    name: account.name,
+                    number: account.number,
+                    type: account.type,
+                    parent: account.parent,
+                    inactive: account.inactive,
+                }))
         },
-        queryKey: ['books.categorize.accounts', isEnabled],
+        queryKey: bookKey(bookId, 'books.categorize.accounts', isEnabled),
     })
     const retryLoad = () => {
         void recoverLiveQueries({

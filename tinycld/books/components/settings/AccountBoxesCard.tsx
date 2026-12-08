@@ -1,6 +1,6 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { form1099Controls } from '../../lib/form-1099'
 import { type Form1099AccountRow, form1099Accounts } from '../../lib/form-1099-accounts'
 import { heldAccountIds, useAccountBoxStore } from '../../stores/account-box-store'
@@ -40,10 +40,10 @@ export function AccountBoxesCard({ accounts, controls }: AccountBoxesCardProps) 
     // An inactive account whose clear is in flight stays listed, so its row shows the
     // outcome.
     const rows = form1099Accounts(accounts, heldAccountIds({ pending }))
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const hasRows = rows.length > 0
     const action = controls.showsChartButton ? 'Chart of accounts' : undefined
-    const openChart = () => router.push(orgHref('books/accounts'))
+    const openChart = () => router.push(bookHref('accounts'))
     return (
         <SectionCard title="Accounts reported on 1099s">
             <View testID="books-1099-accounts">

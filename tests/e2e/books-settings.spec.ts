@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
-import { expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
     login,
+    test as memberTest,
     navigateToPackage,
     signInAsCollaborator,
     TEST_COLLABORATOR_EMAIL,
@@ -10,7 +11,9 @@ import {
     TEST_USER_NAME,
 } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
+import { ESTIMATE_IDS } from '../../tinycld/books/lib/estimate-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
+import { bookUrl } from './book-path'
 import {
     accessRow,
     chipOf,
@@ -22,7 +25,13 @@ import {
     setCollaboratorLevel,
     userIdOf,
 } from './books-access-helpers'
-import { pressBooksNav } from './books-nav-helpers'
+import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
+import {
+    openPublicPage,
+    publicCard,
+    publicLinkOf,
+    seededEstimateToken,
+} from './estimate-public-link-helpers'
 import { openNewInvoice, pickInvoiceCustomer, pickLineProduct } from './invoice-helpers'
 import { openOtherBooksPage } from './journal-entries-helpers'
 import { openOpeningBalances } from './opening-balances-helpers'
@@ -53,9 +62,50 @@ import { superuserClient } from './superuser-seed'
 const DESKTOP = { width: 1280, height: 800 }
 const PHONE = { width: 390, height: 844 }
 
+// A 1×1 transparent PNG, so the spec needs no fixture file.
+const PIXEL_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64'
+)
+
 // A screen that is covered in the navigation stack stays mounted but hidden, so only the visible match counts.
 function id(page: Page, testId: string) {
     return page.locator(`[data-testid="${testId}"]:visible`)
+}
+
+// Opens the customer's page of a seeded estimate of the default book, as a customer who never
+// signed in, and checks whether it draws a logo. With no logo it first waits until the page
+// has had the logo route's answer, so a page that draws none is not read before it could
+// have drawn one.
+async function expectPublicEstimateLogo(page: Page, browser: Browser, isShown: boolean) {
+    const token = await seededEstimateToken(page, ESTIMATE_IDS.pending)
+    const logoPath = `/api/books/public/estimates/${token}/logo`
+    const customer = await openPublicPage(browser, publicLinkOf(page, token))
+    try {
+        const q = customer.page
+        const answer = await q.request.get(logoPath)
+        expect(answer.status()).toBe(isShown ? 200 : 404)
+        await expect(publicCard(q)).toBeVisible()
+        const logo = q.getByTestId('estimate-public-logo')
+        if (isShown) {
+            await expect(logo).toBeVisible()
+            return
+        }
+        await expect
+            .poll(() =>
+                q.evaluate(
+                    path =>
+                        performance
+                            .getEntriesByType('resource')
+                            .some(entry => entry.name.endsWith(path)),
+                    logoPath
+                )
+            )
+            .toBe(true)
+        await expect(logo).toHaveCount(0)
+    } finally {
+        await customer.close()
+    }
 }
 
 async function openSettings(page: Page) {
@@ -68,7 +118,7 @@ async function openSettings(page: Page) {
 // The wide rail swaps sections in place; the index route shows Company without navigating.
 async function openRailSection(page: Page, section: string) {
     await id(page, `books-settings-section-${section}`).click()
-    await expect(page).toHaveURL(new RegExp(`/books/settings/${section}$`))
+    await expect(page).toHaveURL(bookUrl(`settings/${section}$`))
     await expect(id(page, 'books-settings')).toBeVisible()
 }
 
@@ -217,6 +267,62 @@ test.describe('books-settings: Settings screens', () => {
         await expect(id(page, 'books-settings-section-company')).toContainText(saved)
         await id(page, 'books-settings-section-company').click()
         await expect(name).toHaveValue(saved)
+    })
+
+    // The logo is on the shared settings row, which the PDFs and the public pages draw. The
+    // "book logo setting" project runs this test before the specs that expect no logo, and the
+    // test removes the logo in `finally` too, so a failure never leaves it for them.
+    test('Company: book logo setting: a book logo can be uploaded and removed', async ({
+        page,
+        browser,
+    }) => {
+        await openSettings(page)
+        const image = id(page, 'books-settings-logo-image')
+        const fallback = id(page, 'books-settings-logo-fallback')
+        const remove = id(page, 'books-settings-logo-remove')
+        // Once the PATCH is sent the logo may land at any time, so `finally` waits for its
+        // answer before it removes the logo; a check of the screen alone could run too early.
+        const isUpload = (method: string, url: string) =>
+            method === 'PATCH' && url.includes('/api/collections/books_settings/records/')
+        let uploadAnswer: Promise<unknown> | undefined
+        page.on('request', request => {
+            if (!uploadAnswer && isUpload(request.method(), request.url())) {
+                uploadAnswer = request.response()
+            }
+        })
+        try {
+            const chooser = page.waitForEvent('filechooser')
+            await id(page, 'books-settings-logo-upload').click()
+            await (await chooser).setFiles({
+                name: 'logo.png',
+                mimeType: 'image/png',
+                buffer: PIXEL_PNG,
+            })
+            await expect(image).toBeVisible()
+            await expect(fallback).toHaveCount(0)
+
+            // The customer's page of an estimate in this book draws the book's logo.
+            await expectPublicEstimateLogo(page, browser, true)
+
+            const removed = page.waitForResponse(response =>
+                isUpload(response.request().method(), response.url())
+            )
+            await remove.click()
+            await expect(image).toHaveCount(0)
+            await expect(fallback).toHaveText('PDFs and emails use the organization logo.')
+            await removed
+            // With no book logo the route answers 404, and with no organization logo (the e2e
+            // deployment has none) the page draws no logo.
+            await expectPublicEstimateLogo(page, browser, false)
+        } finally {
+            if (uploadAnswer) {
+                await uploadAnswer
+                if (await remove.isVisible()) {
+                    await remove.click()
+                    await expect(image).toHaveCount(0)
+                }
+            }
+        }
     })
 
     async function openAccounting(page: Page) {
@@ -749,27 +855,28 @@ test.describe('books-settings: Settings screens', () => {
             'numbering',
             'form-1099',
             'access',
+            'books',
         ].map(section => `books-settings-section-${section}`)
         await expect.poll(sectionOrder).toEqual(order)
         const historyLength = () => page.evaluate(() => window.history.length)
         const before = await historyLength()
         for (const section of ['numbering', 'accounting', 'company', 'numbering']) {
             await openRailSection(page, section)
-            await expect(page).toHaveURL(new RegExp(`/books/settings/${section}$`))
+            await expect(page).toHaveURL(bookUrl(`settings/${section}$`))
         }
         expect(await historyLength()).toBe(before)
 
         await page.setViewportSize(PHONE)
         await id(page, 'books-settings-back').click()
-        await expect(page).toHaveURL(/\/books\/settings$/)
+        await expect(page).toHaveURL(bookUrl('settings$'))
         await expect(id(page, 'books-settings-section-accounting')).toBeVisible()
         await expect.poll(sectionOrder).toEqual(order)
         await id(page, 'books-settings-section-accounting').click()
-        await expect(page).toHaveURL(/\/books\/settings\/accounting$/)
+        await expect(page).toHaveURL(bookUrl('settings/accounting$'))
         await expect(id(page, 'books-settings-back')).toBeVisible()
         await expect(id(page, 'books-settings-fiscal-month')).toBeVisible()
         await id(page, 'books-settings-back').click()
-        await expect(page).toHaveURL(/\/books\/settings$/)
+        await expect(page).toHaveURL(bookUrl('settings$'))
         await expect(id(page, 'books-settings-section-company')).toBeVisible()
         await expect(id(page, 'books-settings-back')).toHaveCount(0)
     })
@@ -781,9 +888,65 @@ test.describe('books-settings: Settings screens', () => {
         const settings = id(page, 'books-nav-settings')
         await expect(settings).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
         await settings.click()
-        await expect(page).toHaveURL(/\/a\/books\/settings/)
+        await expect(page).toHaveURL(bookUrl('settings'))
         await expect(settings).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
         await expect(lists).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    })
+})
+
+// A role in the book is a books_book_members row of the shared e2e book. The test takes
+// core's `freshMember`, a member of its own whom no other test reads, so it runs on the
+// normal parallel workers and changes no level that another test sees. The Book default at
+// the end is a step of the test, not a restore: a failure part-way leaves a role only on
+// that member, whom no other test reads.
+memberTest.describe('books-settings: Access role in this book', () => {
+    memberTest(
+        'Access: the owner sets a role in this book and puts back the book default',
+        async ({ page, freshMember }) => {
+            await openSettings(page)
+            await openRailSection(page, 'access')
+            const row = accessRow(page, freshMember.user.email)
+            await expect(row).toBeVisible()
+            const userId = await userIdOf(row)
+            const source = id(page, `books-settings-access-source-${userId}`)
+            const role = id(page, `books-settings-access-book-role-${userId}`)
+            // The e2e book's default level is Bookkeeper (migration 2100000053).
+            await expect(source).toHaveText('Book default')
+            await expect(chipOf(page, userId)).toHaveText(LABELS.bookkeeper)
+            await expect(role).toContainText('Book default (Bookkeeper)')
+
+            await role.click()
+            await id(page, `books-settings-access-book-role-${userId}-read_only`).click()
+            await expect(chipOf(page, userId)).toHaveText(LABELS.read_only)
+            await expect(source).toHaveText('Role in this book')
+            // The trigger is a div, which toBeEnabled does not read aria-disabled of.
+            await expect(role).not.toHaveAttribute('aria-disabled', 'true')
+
+            await role.click()
+            await id(page, `books-settings-access-book-role-${userId}-default`).click()
+            await expect(chipOf(page, userId)).toHaveText(LABELS.bookkeeper)
+            await expect(source).toHaveText('Book default')
+        }
+    )
+})
+
+// The owner row is both the org role and the viewer's own row; the unit test of
+// isRoleSelectDisabled tells the two causes apart.
+test.describe('books-settings: Access level source', () => {
+    test('Access: the role select is off for a person whose level is the org role', async ({
+        page,
+    }) => {
+        await openSettings(page)
+        await openRailSection(page, 'access')
+        const owner = accessRow(page, TEST_USER_EMAIL)
+        const userId = await userIdOf(owner)
+        await expect(id(page, `books-settings-access-source-${userId}`)).toHaveText(
+            'Organization role'
+        )
+        await expect(id(page, `books-settings-access-book-role-${userId}`)).toHaveAttribute(
+            'aria-disabled',
+            'true'
+        )
     })
 })
 
@@ -1039,6 +1202,8 @@ test.describe('books-settings: setup wizard flow', () => {
         await login(page)
         await navigateToPackage(page, 'books')
         await page.getByTestId('books-setup-card').click()
+        // The wizard runs in the book of its URL (Q55).
+        await expect(page).toHaveURL(bookUrl('setup$'))
 
         const partLabel = page.getByTestId('books-setup-part-label')
         const businessName = page.getByTestId('books-setup-business-name')
@@ -1130,9 +1295,16 @@ test.describe('books-settings: setup wizard flow', () => {
 
         await page.setViewportSize(DESKTOP)
         await page.getByTestId('books-setup-open-chart').click()
-        await expect(page).toHaveURL(/\/books\/accounts$/)
+        await expect(page).toHaveURL(bookUrl('accounts$'))
         await pressBooksNav(page, 'lists')
         await expect(page.getByTestId('books-setup-card')).toHaveCount(0)
+
+        // The wizard saved to the book of its URL: that book's Accounting settings hold the
+        // July start month, which only the wizard writes (the afterEach puts back January).
+        await pressBooksNav(page, 'settings')
+        await expect(id(page, 'books-settings')).toBeVisible()
+        await openRailSection(page, 'accounting')
+        await expect(id(page, 'books-settings-fiscal-month')).toContainText('July')
     })
 
     // Finishing saves fiscal start month July on the shared DB, and other specs read the fiscal
@@ -1144,14 +1316,22 @@ test.describe('books-settings: setup wizard flow', () => {
     })
 })
 
+// The Books settings screen or one of its sections, in the e2e book.
+const SETTINGS_URL = bookUrl('settings(/[a-z0-9-]+)?$')
+
 const MONTH_NAME =
     /January|February|March|April|May|June|July|August|September|October|November|December/
 
 // Puts the fiscal start month back to January through Settings, when the wizard saved another.
 async function restoreJanuaryFiscalStart(page: Page) {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await pressBooksNav(page, 'settings')
-    await expect(id(page, 'books-settings')).toBeVisible()
+    await waitForBooksLanding(page)
+    // On a Settings screen, a Settings press pushes a second one over it, and a rail click
+    // can land on the covered screen before it hides. Use the rail of the shown one instead.
+    if (!SETTINGS_URL.test(page.url())) {
+        await pressBooksNav(page, 'settings')
+        await expect(id(page, 'books-settings')).toBeVisible()
+    }
     await openRailSection(page, 'accounting')
     const month = id(page, 'books-settings-fiscal-month')
     await expect(month).toContainText(MONTH_NAME)

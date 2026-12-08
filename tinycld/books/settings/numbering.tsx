@@ -1,5 +1,10 @@
+import { BookPanelScope } from '../components/settings/BookPanelScope'
 import { SectionPanelScreen } from '../components/settings/SectionPanel'
 
 export default function NumberingSettingsPanel() {
-    return <SectionPanelScreen section="numbering" />
+    return (
+        <BookPanelScope>
+            <SectionPanelScreen section="numbering" />
+        </BookPanelScope>
+    )
 }

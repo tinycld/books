@@ -1,6 +1,6 @@
 import { SidebarDivider, SidebarItem } from '@tinycld/core/components/sidebar-primitives'
-import { useUrl } from '@tinycld/core/lib/use-url'
 import { View } from 'react-native'
+import { useBookPathname } from '../../hooks/useBookHref'
 import { useNewMenu } from '../../hooks/useNewMenu'
 import { type NewAction, newActionSidebarLabel } from '../../lib/new-actions'
 import { activeNewActionId, type NewMenuColumn } from '../../lib/shell-nav'
@@ -55,8 +55,7 @@ export function NewSection() {
     const { isVisible, columns, open } = useNewMenu()
     const isOpen = useBooksUIStore(s => s.isNewOpen)
     const toggle = useBooksUIStore(s => s.toggleNew)
-    const { pathname } = useUrl()
-    const activeId = activeNewActionId(pathname)
+    const activeId = activeNewActionId(useBookPathname())
     if (!isVisible) return null
 
     const groups = isOpen

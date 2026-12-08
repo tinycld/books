@@ -1,12 +1,14 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { PICKER_LIMIT } from '../lib/customer-tree'
 import { documentCustomerOptions } from '../lib/document-fills'
 import { SORT_KEY_ORDER } from '../lib/list-search'
+import { useBookId } from './useBook'
 
 /**
  * A sales document's Customer picker options: active customers in tree order (sort_key:
@@ -17,6 +19,7 @@ import { SORT_KEY_ORDER } from '../lib/list-search'
  * matches before the filter sees them (the useLinePartyOptions pattern).
  */
 export function useDocumentCustomerOptions(term: string, isOpen: boolean) {
+    const bookId = useBookId()
     const [customersCollection] = useStore('books_customers')
     const isSearching = term.trim() !== ''
     const query = useLiveQuery({
@@ -24,7 +27,7 @@ export function useDocumentCustomerOptions(term: string, isOpen: boolean) {
             if (!isOpen) return null
             const base = q
                 .from({ c: customersCollection })
-                .where(({ c }) => eq(c.inactive, false))
+                .where(({ c }) => and(eq(c.inactive, false), inBook(c.book, bookId)))
                 .orderBy(({ c }) => c.sort_key, SORT_KEY_ORDER)
                 .select(({ c }) => ({
                     id: c.id,
@@ -33,13 +36,15 @@ export function useDocumentCustomerOptions(term: string, isOpen: boolean) {
                     parentRow: materialize(
                         q
                             .from({ parent: customersCollection })
-                            .where(({ parent }) => eq(parent.id, c.parent))
+                            .where(({ parent }) =>
+                                and(eq(parent.id, c.parent), inBook(parent.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
             return isSearching ? base : base.limit(PICKER_LIMIT)
         },
-        queryKey: ['books.document.customers', isOpen, isSearching],
+        queryKey: bookKey(bookId, 'books.document.customers', isOpen, isSearching),
     })
     const loadFailed = query.isError
     const isLoading = isOpen && !loadFailed && query.isLoading

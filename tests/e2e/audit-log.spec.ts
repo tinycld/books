@@ -1,18 +1,14 @@
 import { expect, test } from '@playwright/test'
 import {
     chooseParamOption,
-    hubRow,
     login,
     navigateToPackage,
+    shownReport,
     TEST_USER_NAME,
 } from '@tinycld/core/e2e-helpers'
 import { rangeWords } from '@tinycld/core/reports/lib/dates'
 import { AUDIT_SHOWN_EVENT_OPTIONS } from '~/tinycld/books/lib/audit-log'
-import {
-    AUDIT_LOG_DESCRIPTION,
-    AUDIT_LOG_TITLE,
-    AUDIT_LOG_ZONE_WORDS,
-} from '~/tinycld/books/lib/audit-log-fixture'
+import { AUDIT_LOG_TITLE, AUDIT_LOG_ZONE_WORDS } from '~/tinycld/books/lib/audit-log-fixture'
 import {
     type AuditRowText,
     auditRows,
@@ -25,7 +21,6 @@ import {
     browserToday,
     dayWords,
     expectedHeading,
-    openBooksReports,
     reportSnapshot,
     snapshotWhen,
     voidPostedEntry,
@@ -107,8 +102,6 @@ test.describe('audit-log: report', () => {
         page,
     }) => {
         await login(page)
-        await openBooksReports(page)
-        await expect(hubRow(page, AUDIT_LOG_TITLE)).toContainText(AUDIT_LOG_DESCRIPTION)
         await openAuditLog(page)
 
         const shown = await snapshotWhen(
@@ -132,9 +125,9 @@ test.describe('audit-log: report', () => {
         await expect(page.getByTestId('report-document-zone')).toHaveText(AUDIT_LOG_ZONE_WORDS)
         // Only the defaulted Date changed is a chip; the unset params wait under Add filter,
         // in the spec's order.
-        const chips = await page.evaluate(
-            ids =>
-                [...document.querySelectorAll('[data-testid^="report-param-"]')]
+        const chips = await shownReport(page).evaluate(
+            (root, ids) =>
+                [...root.querySelectorAll('[data-testid^="report-param-"]')]
                     .map(element => element.getAttribute('data-testid') ?? '')
                     .filter(id => ids.includes(id)),
             PARAM_CHIPS
@@ -143,6 +136,7 @@ test.describe('audit-log: report', () => {
         await expect(page.getByTestId('report-param-period')).toContainText('This month')
         await page.getByTestId('report-add-filter').click()
         await expect(page.getByTestId('report-add-filter-users')).toBeVisible()
+        // The Add filter menu is portaled out of the report, and only one menu is open.
         const addable = await page.evaluate(
             ids =>
                 [...document.querySelectorAll('[data-testid^="report-add-filter-"]')]

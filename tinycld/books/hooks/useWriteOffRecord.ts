@@ -1,10 +1,12 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -17,6 +19,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * recovers it alone.
  */
 export function useWriteOffRecord(id: string) {
+    const bookId = useBookId()
     const [
         writeOffsCollection,
         usersCollection,
@@ -30,7 +33,7 @@ export function useWriteOffRecord(id: string) {
             if (!isEnabled) return undefined
             return q
                 .from({ w: writeOffsCollection })
-                .where(({ w }) => eq(w.id, id))
+                .where(({ w }) => and(eq(w.id, id), inBook(w.book, bookId)))
                 .select(({ w }) => ({
                     id: w.id,
                     number: w.number,
@@ -61,28 +64,28 @@ export function useWriteOffRecord(id: string) {
                     invoice: materialize(
                         q
                             .from({ i: invoicesCollection })
-                            .where(({ i }) => eq(i.id, w.invoice))
+                            .where(({ i }) => and(eq(i.id, w.invoice), inBook(i.book, bookId)))
                             .select(({ i }) => ({ number: i.number }))
                             .findOne()
                     ),
                     customer: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, w.customer))
+                            .where(({ c }) => and(eq(c.id, w.customer), inBook(c.book, bookId)))
                             .select(({ c }) => ({ name: c.display_name }))
                             .findOne()
                     ),
                     account: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, w.account))
+                            .where(({ a }) => and(eq(a.id, w.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.writeOff', id],
+        queryKey: bookKey(bookId, 'books.writeOff', id),
     })
     const record = isEnabled ? (query.data ?? null) : null
     const isError = isEnabled && query.isError

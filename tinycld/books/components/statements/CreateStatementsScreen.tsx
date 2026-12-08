@@ -1,6 +1,5 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { type ScopeOwner, ScopeProvider, useShortcutScope } from '@tinycld/core/lib/shortcuts'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
@@ -8,6 +7,7 @@ import { FormErrorSummary } from '@tinycld/core/ui/form'
 import { router } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useCreateStatementsForm } from '../../hooks/useCreateStatementsForm'
 import { FORM_KEYS } from '../../lib/entry-shortcuts'
@@ -59,10 +59,10 @@ function BackLink({ onPress }: { onPress: () => void }) {
  */
 function StatementsNotice() {
     const access = useBooksAccess()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const leave = () => {
         if (router.canGoBack()) router.back()
-        else router.replace(orgHref('books/customers'))
+        else router.replace(bookHref('customers'))
     }
     const retry = {
         testID: 'statements-retry',
@@ -238,7 +238,7 @@ function StatementsSurface({ customer, scopeOwner }: Omit<StatementsFormProps, '
 }
 
 /**
- * Create statements at `books/statements/new` (statements spec §3): the screen's `compose`
+ * Create statements at `statements/new` (statements spec §3): the screen's `compose`
  * scope holds the bar's keys. `?customer=<id>` opens it with Customer balance "All", only
  * that customer ticked and the list scrolled to it.
  */

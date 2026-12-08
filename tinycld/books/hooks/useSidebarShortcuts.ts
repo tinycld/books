@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useAuth } from '@tinycld/core/lib/auth'
 import { log } from '@tinycld/core/lib/logger'
 import { useMutation } from '@tinycld/core/lib/mutations'
@@ -7,9 +7,10 @@ import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import { useMyLiveQuery } from '@tinycld/core/lib/use-my-live-query'
 import { newRecordId } from 'pbtsdb/core'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import { DEFAULT_SHORTCUTS, parseShortcuts, type Shortcut } from '../lib/sidebar-shortcuts'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 const NO_SHORTCUTS: Shortcut[] = []
@@ -50,9 +51,9 @@ export function useSidebarShortcuts() {
         (q, me) =>
             q
                 .from({ row: shortcutsCollection })
-                .where(({ row }) => eq(row.user, me.userId))
+                .where(({ row }) => and(eq(row.user, me.userId), inBook(row.book, bookId)))
                 .findOne(),
-        { queryKey: ['books', 'sidebar-shortcuts'] }
+        { queryKey: bookKey(bookId, 'books', 'sidebar-shortcuts') }
     )
 
     // With no user, useMyLiveQuery disables the query and a disabled query reports ready;

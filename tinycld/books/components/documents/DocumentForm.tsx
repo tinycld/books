@@ -1,7 +1,6 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import type { FormDefinition } from '@tinycld/core/lib/forms/definition'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { formatHint, ScopeProvider } from '@tinycld/core/lib/shortcuts'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
@@ -23,6 +22,7 @@ import { ScrollView, Text, View } from 'react-native'
 import { SELF_HINTED_FIELDS } from '../../forms/document-fields'
 import { estimateNumberOf, expiredOnOf, payoutMemoOf } from '../../hooks/document-data'
 import { useBackToEntries } from '../../hooks/useBackToEntries'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useCopyEstimateLink } from '../../hooks/useCopyEstimateLink'
 import { useDocumentAttachments } from '../../hooks/useDocumentAttachments'
 import {
@@ -834,12 +834,12 @@ function useFormLeave(
     record: DocumentScreenData['record'],
     back: () => void
 ) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (!LEAVES_TO_READ_VIEW[kind.lifecycle]) return { cancel: back, afterDelete: back }
-    const listHref = orgHref(purchaseTabOf('all').path)
+    const listHref = bookHref(purchaseTabOf('all').path)
     const afterDelete = () => router.push(listHref)
     if (!record) return { cancel: back, afterDelete }
-    const readHref = orgHref(documentHref(kind, record))
+    const readHref = bookHref(documentHref(kind, record))
     return { cancel: () => router.replace(readHref), afterDelete }
 }
 

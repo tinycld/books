@@ -1,9 +1,9 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import type { ScopeOwner } from '@tinycld/core/lib/shortcuts'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { useCallback, useMemo, useState } from 'react'
 import type { FieldErrors } from 'react-hook-form'
+import { useBookRecord } from '../../hooks/useBookRecord'
 import {
     type PaymentRowDates,
     usePaymentForm,
@@ -104,7 +104,7 @@ export function VendorRefundForm({
     })
     const loadCredits = useRefundableLoader(storedCredits)
     const [vendorsCollection] = useStore('books_vendors')
-    const vendorRow = useRecord(vendorsCollection, party || null)
+    const vendorRow = useBookRecord(vendorsCollection, party || null)
     const partyName = vendorRow.record?.display_name ?? ''
     const paymentForm = usePaymentForm({
         flow: FLOW,

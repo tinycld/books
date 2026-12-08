@@ -2,16 +2,18 @@ import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useServerActionState } from '@tinycld/core/lib/use-writes-available'
 import { router, useLocalSearchParams } from 'expo-router'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { RECONCILE_TEXTS } from '../lib/reconcile'
 import { undoDialogTexts, undoResultText } from '../lib/reconcile-history'
 import { errorStatus, writeRefusalText } from '../lib/refusal'
 import { useReconcileStore } from '../stores/reconcile-store'
+import { useBookId } from './useBook'
+import { useBookHref } from './useBookHref'
 
 const LOG_CONTEXT = 'books.reconcile'
 
@@ -43,11 +45,12 @@ function undoFailureText(err: unknown): string {
  * id is the target). While the server takes no writes, Undo is disabled (`writes`).
  */
 export function useReconcileUndo() {
+    const bookId = useBookId()
     const [reconciliationsCollection, accountsCollection] = useStore(
         'books_reconciliations',
         'books_accounts'
     )
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const writes = useServerActionState()
     const params = useLocalSearchParams<{ id?: string }>()
     const target = useReconcileStore(s => s.undoTarget)
@@ -61,7 +64,7 @@ export function useReconcileUndo() {
             if (targetId === '') return undefined
             return q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => eq(r.id, targetId))
+                .where(({ r }) => and(eq(r.id, targetId), inBook(r.book, bookId)))
                 .select(({ r }) => ({
                     id: r.id,
                     account: r.account,
@@ -72,7 +75,7 @@ export function useReconcileUndo() {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, r.account))
+                            .where(({ a }) => and(eq(a.id, r.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({ id: a.id, name: a.name, number: a.number }))
                             .findOne()
                     ),
@@ -80,14 +83,18 @@ export function useReconcileUndo() {
                         q
                             .from({ o: reconciliationsCollection })
                             .where(({ o }) =>
-                                and(eq(o.account, r.account), eq(o.status, 'in_progress'))
+                                and(
+                                    eq(o.account, r.account),
+                                    eq(o.status, 'in_progress'),
+                                    inBook(o.book, bookId)
+                                )
                             )
                             .select(({ o }) => ({ id: o.id, statement_date: o.statement_date }))
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.reconcile.undo', targetId],
+        queryKey: bookKey(bookId, 'books.reconcile.undo', targetId),
     })
 
     const isError = targetId !== '' && query.isError
@@ -118,7 +125,7 @@ export function useReconcileUndo() {
             store.endUndo()
             store.closeUndo()
             // On the summary the same route now draws the work screen.
-            if (params.id !== id) router.push(orgHref(`books/reconcile/${id}`))
+            if (params.id !== id) router.push(bookHref(`reconcile/${id}`))
         },
         // A supplied onError replaces core's default report, so the failure is logged here.
         onError: (err, { id }) => {
@@ -140,7 +147,7 @@ export function useReconcileUndo() {
     const onOpenBlocking = () => {
         if (!openOne) return
         useReconcileStore.getState().closeUndo()
-        router.push(orgHref(`books/reconcile/${openOne.id}`))
+        router.push(bookHref(`reconcile/${openOne.id}`))
     }
     const onRetry = () => {
         void recoverLiveQueries({

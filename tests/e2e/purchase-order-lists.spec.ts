@@ -3,6 +3,7 @@ import { waitForEmailTo } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { VENDOR_IDS, VENDORS } from '../../tinycld/books/lib/vendor-form-fixture'
 import { DESKTOP, isPhone, PHONE, showListsHub } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { businessName, emailBody, sendDialog, todayWords } from './email-share-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
@@ -189,7 +190,7 @@ test.describe('purchase-orders: lists and actions', () => {
 
         // Copy to bill opens the order with its dialog; Esc, then back to the list.
         await visible(page, 'purchases-row-action-copy-to-bill').click()
-        await expect(page).toHaveURL(/\/books\/purchase-orders\/(?!new(?:[?#]|$))[^/?#]+/)
+        await expect(page).toHaveURL(bookUrl('purchase-orders/(?!new(?:[?#]|$))[^/?#]+'))
         await expectRecordUrl(page, 'purchase-orders', first.id)
         await expect(copyToBillDialog(page)).toBeVisible()
         await page.keyboard.press('Escape')
@@ -266,9 +267,7 @@ test.describe('purchase-orders: lists and actions', () => {
         await expect(vendorRow).toContainText(first.number)
         await page.getByTestId('vendor-new-transaction').click()
         await page.getByTestId('vendor-new-purchase-order').click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/purchase-orders/new\\?vendor=${OFFICE_SUPPLY.id}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`purchase-orders/new\\?vendor=${OFFICE_SUPPLY.id}$`))
         await expect(visibleOrderPart(page, 'purchase-order-form')).toBeVisible()
         await expect(page.getByTestId('form-input-vendor')).toContainText(OFFICE_SUPPLY.name)
         // Unchanged, so the leave guard does not ask.

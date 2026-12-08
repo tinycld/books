@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useShortcutChoices } from '../tinycld/books/hooks/useShortcutChoices'
 import { accessStore, cleanups, heldOnDemandStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -28,7 +29,7 @@ function ids(choices: readonly { id: string }[]) {
 describe('useShortcutChoices', () => {
     it('offers a writer the forms once the level has loaded', async () => {
         seedWriter({})
-        const hook = renderHook(() => useShortcutChoices([], ''))
+        const hook = renderHook(() => useShortcutChoices([], ''), { wrapper: InTestBook })
 
         await waitFor(() => expect(hook.result.current.isLoading).toBe(false))
         expect(hook.result.current.isError).toBe(false)
@@ -37,7 +38,7 @@ describe('useShortcutChoices', () => {
 
     it('shows loading, not a list without forms, while the level loads', async () => {
         seedWriter({ accessNeverReady: true })
-        const hook = renderHook(() => useShortcutChoices([], ''))
+        const hook = renderHook(() => useShortcutChoices([], ''), { wrapper: InTestBook })
 
         // The reports and accounts are ready at once; the level is the read still pending.
         await waitFor(() => expect(ids(hook.result.current.choices).length).toBeGreaterThan(0))
@@ -49,7 +50,7 @@ describe('useShortcutChoices', () => {
     it('shows the error when the access read fails, and Retry recovers it with the forms', async () => {
         seedWriter({ accessFailsOnce: true })
         expectLiveQueryError(accessStore().id)
-        const hook = renderHook(() => useShortcutChoices([], ''))
+        const hook = renderHook(() => useShortcutChoices([], ''), { wrapper: InTestBook })
 
         await waitFor(() => expect(hook.result.current.isError).toBe(true))
         expect(hook.result.current.isLoading).toBe(false)

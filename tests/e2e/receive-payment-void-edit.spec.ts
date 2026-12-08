@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { customerPath } from './customer-form-helpers'
 import { uniqueMemo } from './invoice-helpers'
 import { searchEntries } from './journal-entries-helpers'
@@ -35,7 +36,7 @@ async function openBooks(page: Page) {
 async function receivePaymentFor(page: Page, customerId: string, name: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-receive-payment').click()
-    await expect(page).toHaveURL(new RegExp(`/books/payments/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`payments/new\\?customer=${customerId}$`))
     await expect(page.getByTestId('payment-customer')).toContainText(name)
 }
 
@@ -141,7 +142,7 @@ test.describe('receive-payment: void and edit', () => {
 
         // The payment's entry: Type Payment, the customer named on both lines.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entry = page.getByTestId('entry-read-only')
         await expect(entry.getByTestId('entry-detail-type')).toContainText('Payment')
         const names = entry.locator('[data-testid^="entry-line-party-"]')
@@ -169,7 +170,7 @@ test.describe('receive-payment: void and edit', () => {
         await page.getByTestId(`entries-row-menu-${entryId}`).click()
         await expect(page.getByTestId('entries-menu-reverse')).toHaveCount(0)
         await page.getByTestId('entries-menu-edit').click()
-        await expect(page).toHaveURL(new RegExp(`/books/payments/new\\?replaces=${original.id}$`))
+        await expect(page).toHaveURL(bookUrl(`payments/new\\?replaces=${original.id}$`))
         await expect(shown(page, 'payment-title')).toHaveText(`Edit payment ${original.number}`)
 
         // A correction keeps its customer: Customer shows it and cannot open, so the

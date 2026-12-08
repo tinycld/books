@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { openEntriesList, searchEntries } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { recordIdFromUrl } from './record-key-helpers'
@@ -12,8 +13,8 @@ export const TRANSFER_LABELS = {
     savings: '1010 Business Savings',
 }
 
-// A transfer's own screen: `books/transfers/<id>`, never `books/transfers/new`.
-export const TRANSFER_URL = /\/books\/transfers\/(?!new$)[^/?#]+$/
+// A transfer's own screen: `…/books/main/transfers/<id>`, never `…/books/main/transfers/new`.
+export const TRANSFER_URL = bookUrl('transfers/(?!new$)[^/?#]+$')
 
 const ENTRY_ROWS = '[data-testid^="entries-row-"]:not([data-testid^="entries-row-menu-"])'
 

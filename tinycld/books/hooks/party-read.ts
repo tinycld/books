@@ -1,11 +1,13 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
 import type { DocumentPartyKey } from '../lib/sales-document-kinds'
 import type { DocumentPartyRead } from './document-data'
 import { documentRead } from './document-data'
+import { useBookId } from './useBook'
 
 const PARTY_COLLECTIONS = {
     customer: 'books_customers',
@@ -21,16 +23,17 @@ const PARTY_COLLECTIONS = {
 export function partyRead(party: DocumentPartyKey, logContext: string) {
     const collectionName = PARTY_COLLECTIONS[party]
     return function useParty(id: string): DocumentPartyRead {
+        const bookId = useBookId()
         const [partiesCollection] = useStore(collectionName)
         const query = useLiveQuery({
             query: q => {
                 if (!id) return undefined
                 return q
                     .from({ p: partiesCollection })
-                    .where(({ p }) => eq(p.id, id))
+                    .where(({ p }) => and(eq(p.id, id), inBook(p.book, bookId)))
                     .findOne()
             },
-            queryKey: ['books.document.party', party, id],
+            queryKey: bookKey(bookId, 'books.document.party', party, id),
         })
         const read = documentRead(id, query, id ? query.data : undefined, [partiesCollection])
         const retry = () => {

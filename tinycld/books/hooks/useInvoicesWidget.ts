@@ -1,8 +1,9 @@
-import { gte } from '@tanstack/db'
+import { and, gte } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     type InvoicesModel,
     invoicesModel,
@@ -13,6 +14,7 @@ import {
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { todayIso } from '../lib/register-range'
 import { useAccountsQuery } from './useAccountsQuery'
+import { useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -25,6 +27,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * failed, `loading` until all are ready; `retry` restarts only the failed reads.
  */
 export function useInvoicesWidget() {
+    const bookId = useBookId()
     const [dueTotalsCollection, paymentTotalsCollection] = useStore(
         'books_invoice_due_totals',
         'books_payment_day_totals'
@@ -32,15 +35,16 @@ export function useInvoicesWidget() {
     const today = todayIso()
     const windowStart = paidWindowStart(today)
     const dueQuery = useLiveQuery({
-        query: q => q.from({ due: dueTotalsCollection }),
-        queryKey: ['books.dashboard.due-totals'],
+        query: q =>
+            q.from({ due: dueTotalsCollection }).where(({ due }) => inBook(due.book, bookId)),
+        queryKey: bookKey(bookId, 'books.dashboard.due-totals'),
     })
     const paymentQuery = useLiveQuery({
         query: q =>
             q
                 .from({ paid: paymentTotalsCollection })
-                .where(({ paid }) => gte(paid.date, windowStart)),
-        queryKey: ['books.dashboard.payment-totals', windowStart],
+                .where(({ paid }) => and(gte(paid.date, windowStart), inBook(paid.book, bookId))),
+        queryKey: bookKey(bookId, 'books.dashboard.payment-totals', windowStart),
     })
     const accounts = useAccountsQuery()
     const settings = useBooksSettings()

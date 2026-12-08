@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type Response } from '@playwright/test
 import type { BooksInvoiceDueTotals } from '../../tinycld/books/types'
 import { isPhone } from './account-register-helpers'
 import { fakeReadOnlyAccess } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
 import { swipeFromLeftEdge } from './books-report-helpers'
 import { authToken } from './estimate-public-link-helpers'
@@ -34,7 +35,7 @@ export function hideAmountsSwitch(page: Page): Locator {
 // phone.
 export async function openDashboard(page: Page): Promise<void> {
     await waitForBooksLanding(page)
-    if (/\/books\/dashboard\/?$/.test(new URL(page.url()).pathname)) {
+    if (bookUrl('dashboard/?$').test(new URL(page.url()).pathname)) {
         await expect(dashboardScreen(page)).toBeVisible()
         return
     }
@@ -47,7 +48,7 @@ export async function openDashboard(page: Page): Promise<void> {
     } else {
         await pressBooksNav(page, 'dashboard')
     }
-    await expect(page).toHaveURL(/\/books\/dashboard\/?$/)
+    await expect(page).toHaveURL(bookUrl('dashboard/?$'))
     await expect(dashboardScreen(page)).toBeVisible()
 }
 

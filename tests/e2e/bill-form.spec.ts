@@ -24,6 +24,7 @@ import {
     searchToBill,
     setPurchaseLines,
 } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { batchAnswered, refuseBatchWrite } from './document-batch-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
@@ -370,7 +371,7 @@ test.describe('bill-form: keyboard', () => {
 
         // Post & new: a fresh new form, with no vendor (this form was not opened with one).
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
-        await expect(page).toHaveURL(/\/books\/bills\/new\?fresh=[^&#]+$/)
+        await expect(page).toHaveURL(bookUrl('bills/new\\?fresh=[^&#]+$'))
         await expect(page.getByTestId('bill-title')).toHaveText('New bill')
         const vendor = page.getByTestId('form-input-vendor')
         await expect(vendor).toBeFocused()
@@ -634,7 +635,7 @@ test.describe('bill-form: form', () => {
 
         // E: a correction that keeps the number.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/bills/new\\?replaces=${originalId}$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?replaces=${originalId}$`))
         await expect(page.getByTestId('bill-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('bill-replace-note')).toBeVisible()
         await expect(page.getByTestId('form-input-vendor')).toBeFocused()
@@ -649,7 +650,7 @@ test.describe('bill-form: form', () => {
 
         // C: a copy of the correction, dated today with no vendor's bill no.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/books/bills/new\\?copy=${correctionId}$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?copy=${correctionId}$`))
         const vendor = page.getByTestId('form-input-vendor')
         await expect(vendor).toBeFocused()
         await expect(vendor).toContainText(SUMMIT)
@@ -751,7 +752,7 @@ test.describe('bill-form: across Books', () => {
         // J: the entry, typed Bill with the bill's number; it debits 6200 and credits
         // Accounts payable, each line naming the vendor.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entryId = await entryIdFromUrl(page)
         const entry = page.getByTestId('entry-read-only')
         await expect(entry).toBeVisible()
@@ -784,7 +785,7 @@ test.describe('bill-form: across Books', () => {
         await page.getByTestId(`entries-row-menu-${entryId}`).click()
         await expect(page.getByTestId('entries-menu-open')).toBeVisible()
         await expect(page.getByTestId('entries-menu-reverse')).toHaveCount(0)
-        const editUrl = new RegExp(`/books/bills/new\\?replaces=${id}$`)
+        const editUrl = bookUrl(`bills/new\\?replaces=${id}$`)
         await page.getByTestId('entries-menu-edit').click()
         await expect(page).toHaveURL(editUrl)
         await expect(page.getByTestId('bill-title')).toHaveText(`Edit ${number}`)
@@ -844,7 +845,7 @@ test.describe('bill-form: phone read view', () => {
         await expect(page.getByTestId('bill-read-edit')).toHaveCount(0)
 
         await page.getByTestId('bill-read-copy').click()
-        await expect(page).toHaveURL(new RegExp(`/books/bills/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?copy=${id}$`))
         await expect(page.getByTestId('bill-title')).toHaveText('New bill')
         await expect(page.getByTestId('form-input-vendor')).toContainText(SUMMIT)
         const copyLine = await billLineRowId(page, 'account_lines', 0)
@@ -1258,7 +1259,7 @@ test.describe('bill-form: bill lines setting', () => {
 
         // E: the correction still shows the product table with its line.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/bills/new\\?replaces=${originalId}$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?replaces=${originalId}$`))
         await expect(page.getByTestId('bill-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('bill-item-lines-heading')).toHaveText(ITEM_HEADING)
         await expect(itemLineRows(page)).toHaveCount(1)

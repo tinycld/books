@@ -1,9 +1,11 @@
 import { expect, type Page, test } from '@playwright/test'
-import { chooseParamOption, hubRow, login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption, login, navigateToPackage, shownReport } from '@tinycld/core/e2e-helpers'
 import * as stlFixture from '~/tinycld/books/lib/sales-tax-liability-fixture'
 import { TAX_AGENCIES, TAX_IDS, TAX_RATE_ROWS } from '~/tinycld/books/lib/tax-rates-fixture'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
+    booksReportRow,
     chooseAgencies,
     chooseOctober,
     choosePeriod,
@@ -52,12 +54,8 @@ import {
 // Not covered here (core's own e2e cover them for every report, D4): loading, error and
 // Retry, Customize, sort, Copy link and Save as.
 
-const {
-    SALES_TAX_LIABILITY_DESCRIPTION,
-    SALES_TAX_LIABILITY_EMPTY_FROM,
-    SALES_TAX_LIABILITY_EMPTY_TO,
-    SALES_TAX_LIABILITY_TITLE,
-} = stlFixture
+const { SALES_TAX_LIABILITY_EMPTY_FROM, SALES_TAX_LIABILITY_EMPTY_TO, SALES_TAX_LIABILITY_TITLE } =
+    stlFixture
 
 const TALL = { width: DESKTOP.width, height: 2000 }
 
@@ -255,7 +253,7 @@ async function expectPhoneLinesAt(page: Page, size: { width: number; height: num
     await expectPhoneLines(page, rowOfKind(snapshot, 'subtotal', `Total ${LODGING}`).id)
 }
 
-const REPORT_URL = /\/a\/books\/reports\/[a-z0-9]{15}(\?|$)/
+const REPORT_URL = bookUrl('reports/[a-z0-9]{15}(\\?|$)')
 
 // A press on the Sales tax page's Liability report button, then the report screen.
 async function pressLiabilityReport(page: Page) {
@@ -271,12 +269,10 @@ const OCTOBER_AGENCIES = [
 ]
 
 test.describe('sales-tax-liability: report', () => {
-    test('opens from the Books hub with its params and columns', async ({ page }) => {
+    test('opens from the Books reports screen with its params and columns', async ({ page }) => {
         await startBooks(page)
         await openBooksReports(page)
-        const row = hubRow(page, SALES_TAX_LIABILITY_TITLE)
-        await expect(row).toContainText(SALES_TAX_LIABILITY_DESCRIPTION)
-        await row.click()
+        await booksReportRow(page, SALES_TAX_LIABILITY_TITLE).click()
         await expect(page.getByTestId('report-screen')).toBeVisible()
 
         await expect(page.getByTestId('report-param-period')).toHaveText('Period: Last month')
@@ -406,7 +402,7 @@ test.describe('sales-tax-liability: report', () => {
         await expect(page.getByTestId('report-empty')).toContainText(
             'No rows for September 1 – September 30, 2026'
         )
-        await expect(page.locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
+        await expect(shownReport(page).locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
     })
 
     test('a rate opens into its documents, by date, with their figures', async ({ page }) => {

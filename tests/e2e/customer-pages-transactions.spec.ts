@@ -1,4 +1,5 @@
 import { expect, type Page, type Route, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     createCustomer,
     customerEntry,
@@ -121,7 +122,7 @@ function refusedResponse(page: Page, collection: string) {
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId(item).click()
-    await expect(page).toHaveURL(new RegExp(`/books/${path}/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
 }
 
 // Back from a document to the customer page kept under it, on its Transactions tab.
@@ -184,7 +185,7 @@ test.describe('customer-pages: transactions tab', () => {
         await fillInvoice(page, { date: '2026-11-02', dueDate: today, rate: '140.00' })
         const { id: originalId, number: correctedNumber } = await postInvoice(page)
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?replaces=${originalId}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?replaces=${originalId}$`))
         await expect(page.getByTestId('invoice-title')).toHaveText(`Edit ${correctedNumber}`)
         const lineId = await lineRowId(page, 0)
         await page.getByTestId(lineCellTestId(lineId, 'rate')).fill('145.00')

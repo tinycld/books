@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import {
     CREDIT_MEMO_URL,
@@ -171,7 +172,7 @@ test.describe('credit-memo-form: form and read view', () => {
 
         // `e` opens the correction with Customer focused.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/credit-memos/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?replaces=${id}$`))
         await expect(page.getByTestId('credit-memo-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('form-input-customer')).toBeFocused()
         const rowId = await creditMemoLineRowId(page, 0)
@@ -189,7 +190,7 @@ test.describe('credit-memo-form: form and read view', () => {
         // each tax component ("Denver combined" has three: one income and three tax debit
         // lines); every line names the customer.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entryId = await entryIdFromUrl(page)
         const entry = page.getByTestId('entry-read-only')
         await expect(entry.getByTestId('entry-detail-type')).toContainText('Credit memo')
@@ -236,9 +237,9 @@ test.describe('credit-memo-form: form and read view', () => {
 
         // Settings → Numbering (read only): the credit memo's card.
         await pressBooksNav(page, 'settings')
-        await expect(page).toHaveURL(/\/books\/settings$/)
+        await expect(page).toHaveURL(bookUrl('settings$'))
         await page.locator('[data-testid="books-settings-section-numbering"]:visible').click()
-        await expect(page).toHaveURL(/\/books\/settings\/numbering$/)
+        await expect(page).toHaveURL(bookUrl('settings/numbering$'))
         // The card's title sits in the SectionCard around the sequence's view.
         await expect(
             page.locator('[data-testid="books-settings-seq-credit_memo"]:visible').locator('..')
@@ -445,7 +446,7 @@ test.describe('credit-memo-form: form and read view', () => {
         await page.getByTestId('credit-memo-read-more').click()
         await expect(page.getByTestId('credit-memo-read-void')).toHaveCount(0)
         await page.getByTestId('credit-memo-read-copy').click()
-        await expect(page).toHaveURL(new RegExp(`/books/credit-memos/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?copy=${id}$`))
         await expect(page.getByTestId('credit-memo-title')).toHaveText('New credit memo')
         await expect(page.getByTestId('form-input-customer')).toContainText(HARBORVIEW)
         const rowId = await creditMemoLineRowId(page, 0)

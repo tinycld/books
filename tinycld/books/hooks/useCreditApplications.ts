@@ -3,8 +3,10 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { CreditApplicationKind } from '../lib/credit-application-kinds'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -29,6 +31,7 @@ export function useCreditApplications(
     kind: CreditApplicationKind,
     { credit, document }: CreditApplicationsInput
 ) {
+    const bookId = useBookId()
     const [
         vendorApplications,
         memoApplications,
@@ -56,6 +59,7 @@ export function useCreditApplications(
             if (!isVendorEnabled) return undefined
             return q
                 .from({ a: vendorApplications })
+                .where(({ a }) => inBook(a.book, bookId))
                 .where(({ a }) => {
                     if (creditId !== '' && documentId !== '') {
                         return and(eq(a.vendor_credit, creditId), eq(a.bill, documentId))
@@ -74,26 +78,29 @@ export function useCreditApplications(
                     documentRow: materialize(
                         q
                             .from({ b: billsCollection })
-                            .where(({ b }) => eq(b.id, a.bill))
+                            .where(({ b }) => and(eq(b.id, a.bill), inBook(b.book, bookId)))
                             .select(({ b }) => ({ number: b.number }))
                             .findOne()
                     ),
                     creditRow: materialize(
                         q
                             .from({ c: vendorCreditsCollection })
-                            .where(({ c }) => eq(c.id, a.vendor_credit))
+                            .where(({ c }) =>
+                                and(eq(c.id, a.vendor_credit), inBook(c.book, bookId))
+                            )
                             .select(({ c }) => ({ number: c.number }))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: [
+        queryKey: bookKey(
+            bookId,
             'books.creditApplications',
             'vendor_credit',
             creditId,
             documentId,
-            isVendorEnabled,
-        ],
+            isVendorEnabled
+        ),
     })
 
     const memoQuery = useLiveQuery({
@@ -101,6 +108,7 @@ export function useCreditApplications(
             if (!isMemoEnabled) return undefined
             return q
                 .from({ a: memoApplications })
+                .where(({ a }) => inBook(a.book, bookId))
                 .where(({ a }) => {
                     if (creditId !== '' && documentId !== '') {
                         return and(eq(a.credit_memo, creditId), eq(a.invoice, documentId))
@@ -119,20 +127,27 @@ export function useCreditApplications(
                     documentRow: materialize(
                         q
                             .from({ i: invoicesCollection })
-                            .where(({ i }) => eq(i.id, a.invoice))
+                            .where(({ i }) => and(eq(i.id, a.invoice), inBook(i.book, bookId)))
                             .select(({ i }) => ({ number: i.number }))
                             .findOne()
                     ),
                     creditRow: materialize(
                         q
                             .from({ c: creditMemosCollection })
-                            .where(({ c }) => eq(c.id, a.credit_memo))
+                            .where(({ c }) => and(eq(c.id, a.credit_memo), inBook(c.book, bookId)))
                             .select(({ c }) => ({ number: c.number }))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.creditApplications', 'credit_memo', creditId, documentId, isMemoEnabled],
+        queryKey: bookKey(
+            bookId,
+            'books.creditApplications',
+            'credit_memo',
+            creditId,
+            documentId,
+            isMemoEnabled
+        ),
     })
 
     const query = isVendor ? vendorQuery : memoQuery

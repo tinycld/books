@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { OPEN_PURCHASE_ORDERS_TITLE } from '~/tinycld/books/lib/open-purchase-orders-fixture'
+import { bookUrl } from './book-path'
 import { openPurchaseOrdersTab } from './purchase-order-helpers'
 
 // Steps and row readers of the Open Purchase Orders e2e (purchase-orders checkpoint 6).
@@ -41,7 +42,7 @@ export async function openOpenPurchaseOrders(page: Page): Promise<void> {
     )
     await link.click()
     await expectOpenPurchaseOrdersShown(page)
-    await expect(page).toHaveURL(/\/a\/books\/reports\//)
+    await expect(page).toHaveURL(bookUrl('reports/'))
 }
 
 // Books must be open on the Vendors list. Its Reports menu, then the item of the report.
@@ -55,7 +56,7 @@ export async function openOpenPurchaseOrdersFromVendors(page: Page): Promise<voi
     )
     await item.click()
     await expectOpenPurchaseOrdersShown(page)
-    await expect(page).toHaveURL(/\/a\/books\/reports\//)
+    await expect(page).toHaveURL(bookUrl('reports/'))
 }
 
 const QUANTITIES = ['ordered', 'received', 'open'] as const

@@ -71,15 +71,15 @@ function ViewReportButton({
 }
 
 /**
- * The finished summary of `books/reconcile/<id>` (reconcile spec §3 "The finished
+ * The finished summary of `reconcile/<id>` (reconcile spec §3 "The finished
  * summary"): the block `reconcile-finished` from the stamped fields (the model's totals are
  * stampedTotals: the beginning balance, each side's sum and count, the cleared balance by
  * reconcileTotals' formula and the difference), "Finished <day> by <name>", the line with
  * the count of reconciled transactions, and the buttons View report (the Reconciliation
  * Report with this statement, reconciliation report spec §3), Reconcile another account
- * (back to `books/reconcile`) and View register (`books/accounts/<accountId>`); under them
+ * (back to `reconcile`) and View register (`accounts/<accountId>`); under them
  * the link "All reconciliations of <account>" to the account's history
- * (`books/reconcile/history?account=<accountId>`).
+ * (`reconcile/history?account=<accountId>`).
  */
 export function ReconcileFinished({ model }: { model: ReconcileScreenModel }) {
     const { reconciliation, totals, words, currency } = model

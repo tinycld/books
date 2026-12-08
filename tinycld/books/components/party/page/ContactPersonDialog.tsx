@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
@@ -10,7 +10,8 @@ import { FormErrorSummary, TextInput, Toggle, useForm, zodResolver } from '@tiny
 import { newRecordId } from 'pbtsdb/core'
 import { useRef } from 'react'
 import { Text, type TextInputInstance, View } from 'react-native'
-import { requireBookId, useBookId } from '../../../hooks/useBookId'
+import { requireBookId, useBookId } from '../../../hooks/useBook'
+import { bookKey, inBook } from '../../../lib/book-query'
 import { type ContactPersonValues, contactPersonSchema } from '../../../lib/contact-person-schema'
 import { rootErrorOnly } from '../../../lib/root-errors'
 import type { DocumentPartyKey } from '../../../lib/sales-document-kinds'
@@ -69,10 +70,10 @@ function useContactPersonDialog({ party, partyId, contact, onClose }: ContactPer
             contactId
                 ? q
                       .from({ c: contactsCollection })
-                      .where(({ c }) => eq(c.id, contactId))
+                      .where(({ c }) => and(eq(c.id, contactId), inBook(c.book, bookId)))
                       .findOne()
                 : undefined,
-        queryKey: [`books.${party}-page.contact`, contactId],
+        queryKey: bookKey(bookId, `books.${party}-page.contact`, contactId),
     })
     const form = useForm<ContactPersonValues>({
         resolver: zodResolver(contactPersonSchema),

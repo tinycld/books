@@ -184,7 +184,7 @@ function AccountFilter({ model }: { model: ReconcileHistoryModel }) {
 }
 
 /**
- * The History tab of Reconcile, `books/reconcile/history` (reconciliation report spec §3
+ * The History tab of Reconcile, `reconcile/history` (reconciliation report spec §3
  * "The history"): the title, the tab row with History selected and the line; the Account
  * filter with Clear filter; then the finished reconciliations (a table, or cards below the
  * table's own minimum width), or the loading, error or empty state; and the undo dialog of

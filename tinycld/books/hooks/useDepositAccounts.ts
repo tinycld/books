@@ -1,8 +1,10 @@
-import { eq, or } from '@tanstack/db'
+import { and, eq, or } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import type { DepositAccountRow } from '../lib/deposit-accounts'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -18,15 +20,19 @@ export function useDepositAccounts(): {
     isError: boolean
     recovery: LiveRecovery
 } {
+    const bookId = useBookId()
     const [accountsCollection] = useStore('books_accounts')
     const query = useLiveQuery({
         query: q =>
             q
                 .from({ account: accountsCollection })
                 .where(({ account }) =>
-                    or(eq(account.type, 'bank'), eq(account.detail_type, 'undeposited_funds'))
+                    and(
+                        or(eq(account.type, 'bank'), eq(account.detail_type, 'undeposited_funds')),
+                        inBook(account.book, bookId)
+                    )
                 ),
-        queryKey: ['books.form.depositAccounts'],
+        queryKey: bookKey(bookId, 'books.form.depositAccounts'),
     })
     // Non-empty only when the read failed, so one Retry recovers exactly that read.
     const recovery: LiveRecovery = query.isError

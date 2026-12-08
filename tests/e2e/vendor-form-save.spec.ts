@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     afterNextFrames,
     createVendor,
@@ -145,7 +146,7 @@ test.describe('vendor-form: save and discard', () => {
         expect(body.fields).not.toBeNull()
         expect(typeof body.expense_account).toBe('string')
         expect(body.expense_account).not.toBe('')
-        await expect(page).toHaveURL(/\/books\/vendors\/new$/)
+        await expect(page).toHaveURL(bookUrl('vendors/new$'))
         await expect(title).toHaveText('New vendor')
         await expect(field(page, 'display_name')).toHaveValue('')
         await expect(field(page, 'company')).toHaveValue('')

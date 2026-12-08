@@ -27,6 +27,7 @@ import {
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import { CLASSIC_SCROLLBARS, uniqueName } from './record-form-helpers'
 import { expectRecordUrl, recordIdFromUrl } from './record-key-helpers'
+import { shownTestId } from './shown-test-id'
 
 // A statement figure on a phone (report drill-down spec §3 "Window below 1360 px, and
 // every phone", §7 phone item 1): the phone path runs different code (core's wrapped
@@ -88,12 +89,12 @@ test.describe('report-drill-down: phone', () => {
         await rowOf(page, EXPENSES).click()
         await expect(rowOf(page, EXPENSES)).toHaveAttribute('aria-expanded', 'true')
         await expect(rowOf(page, expense)).toBeVisible()
-        const periodChip = (await page.getByTestId('report-param-period').innerText()).trim()
+        const periodChip = (await shownTestId(page, 'report-param-period').innerText()).trim()
         const statementUrl = page.url()
 
         // On a phone the row wraps: its Total is on the row's second line.
         await pressFigure(page, 'amount', expense)
-        await expect(page.getByTestId('report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
+        await expect(shownTestId(page, 'report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
         await expect(drillPanel(page)).toHaveCount(0)
         const opened = await snapshotWhen(
             page,
@@ -104,22 +105,22 @@ test.describe('report-drill-down: phone', () => {
         const line = tdLinesOf(opened, expense)[0]
         expect(figureDigits(line.cells.amount)).toBe('52.00')
         await expectLineFits(page, line.id, 375)
-        await expect(page.getByTestId('report-back')).toHaveText(PL_TITLE)
+        await expect(shownTestId(page, 'report-back')).toHaveText(PL_TITLE)
 
         await page.setViewportSize(ROW_390)
         await expectLineFits(page, line.id, 390)
         await page.setViewportSize(PHONE)
 
-        const label = page.getByTestId(`report-row-${line.id}`)
+        const label = shownTestId(page, `report-row-${line.id}`)
         await expect(label).toHaveRole('link')
         await label.click()
         await expectRecordUrl(page, 'entries', entryId)
 
         await page.goBack()
-        await expect(page.getByTestId('report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
+        await expect(shownTestId(page, 'report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
         await page.goBack()
-        await expect(page.getByTestId('report-title')).toHaveText(PL_TITLE)
+        await expect(shownTestId(page, 'report-title')).toHaveText(PL_TITLE)
         await expect(page).toHaveURL(statementUrl)
-        await expect(page.getByTestId('report-param-period')).toHaveText(periodChip)
+        await expect(shownTestId(page, 'report-param-period')).toHaveText(periodChip)
     })
 })

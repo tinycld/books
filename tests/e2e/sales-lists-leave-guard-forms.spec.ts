@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { openBooks } from './customer-form-helpers'
 import { DESKTOP, openNewEntry, settleFrames } from './journal-entries-helpers'
 import {
@@ -33,9 +34,9 @@ import {
 //   goes through by core's design and keeps the edits mounted;
 // - the Android path (no browser Back).
 
-const ENTRIES_URL = /\/books\/entries$/
-const NEW_ENTRY_URL = /\/books\/entries\/new$/
-const NEW_TRANSFER_URL = /\/books\/transfers\/new$/
+const ENTRIES_URL = bookUrl('entries$')
+const NEW_ENTRY_URL = bookUrl('entries/new$')
+const NEW_TRANSFER_URL = bookUrl('transfers/new$')
 
 function visible(page: Page, testId: string) {
     return page.getByTestId(testId).filter({ visible: true })

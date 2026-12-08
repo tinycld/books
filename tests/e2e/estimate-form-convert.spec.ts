@@ -4,6 +4,7 @@ import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-f
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { refuseBatchWrite } from './document-batch-helpers'
 import {
     convertEstimate,
@@ -381,7 +382,7 @@ test.describe('estimate-form: convert and delete', () => {
 
         // C copies the closed estimate into a new Pending one.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/books/estimates/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`estimates/new\\?copy=${id}$`))
         await expect(page.getByTestId('estimate-title')).toHaveText('New estimate')
         await expect(page.getByTestId('form-input-customer')).toContainText(HARBORVIEW)
         const copied = await estimateLineRowId(page, 0)

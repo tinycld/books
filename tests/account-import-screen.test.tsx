@@ -7,6 +7,7 @@ import { ImportView } from '../tinycld/books/components/accounts/import/ImportVi
 import { useAccountsImportScreen } from '../tinycld/books/hooks/useAccountsImportScreen'
 import { accountsStore, requestedStores, seedBooks } from './accounts-form-harness'
 import { byTestId } from './accounts-test-rows'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -37,7 +38,8 @@ function renderScreen() {
             <OverlayProvider>
                 <Screen />
             </OverlayProvider>
-        </QueryClientProvider>
+        </QueryClientProvider>,
+        { wrapper: InTestBook }
     )
 }
 

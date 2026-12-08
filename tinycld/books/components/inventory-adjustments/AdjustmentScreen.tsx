@@ -332,7 +332,7 @@ interface AdjustmentScreenProps {
 }
 
 /**
- * The inventory adjustment screen at `books/inventory-adjustments/<id>` and `…/new`
+ * The inventory adjustment screen at `inventory-adjustments/<id>` and `…/new`
  * (inventory-adjust spec §3.2 to §3.5, §3.13): the shared document chrome reads
  * ADJUSTMENT_CHROME, and the screen's `compose` scope holds its keys. Loading, a failed
  * read with Retry, not found, no access and cannot be edited are notices; a new

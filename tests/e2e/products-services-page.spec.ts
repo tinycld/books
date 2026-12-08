@@ -76,7 +76,7 @@ test.describe('products-services: product page', () => {
         await openBooksAtDesktop(page)
 
         await openProductsList(page)
-        await navigateInApp(page, `${productsBase(page)}/doesnotexist000`)
+        await navigateInApp(page, `${productsBase()}/doesnotexist000`)
         await expect(page.getByTestId('product-not-found')).toContainText(
             "This product or service doesn't exist or was removed"
         )

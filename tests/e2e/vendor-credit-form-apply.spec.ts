@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type Request, test } from '@playwright
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { batchWriteIndex } from './document-batch-helpers'
 import { localToday, uniqueMemo } from './invoice-helpers'
 import { BATCH_WRITE, refuseBatchOperation, settleFrames } from './journal-entries-helpers'
@@ -482,9 +483,7 @@ test.describe('vendor-credit-form: remove and empty states', () => {
 
         // New bill opens the bill form with the vendor filled.
         await page.getByTestId('apply-credit-new-bill').click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/bills/new\\?(?:.*&)?vendor=${vendor.id}(?:&.*)?$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?(?:.*&)?vendor=${vendor.id}(?:&.*)?$`))
         await expect(shown(page, 'bill-form')).toBeVisible()
         await expect(shown(page, 'form-input-vendor')).toContainText(vendor.name)
         await page.keyboard.press('Escape')

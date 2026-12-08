@@ -1,4 +1,4 @@
-import { eq, or } from '@tanstack/db'
+import { and, eq, or } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { errorToString } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
@@ -10,10 +10,11 @@ import { writesAvailability } from '@tinycld/core/lib/writes-available'
 import { materialize } from 'pbtsdb'
 import { newRecordId } from 'pbtsdb/core'
 import { useMemo, useRef } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { expiryFrom, parseExpiry, splitOverrides, toPocketBaseTime } from '../lib/overrides'
 import { messageOnlyRefusal } from '../lib/refusal'
 import type { OverrideValues } from '../lib/settings-schema'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useClockTick } from './useClockTick'
 
 export type GrantableUser = { id: string; name: string; email: string }
@@ -55,6 +56,7 @@ export function useCloseOverrides() {
         query: query =>
             query
                 .from({ override: overridesCollection })
+                .where(({ override }) => inBook(override.book, bookId))
                 .orderBy(({ override }) => override.expires_at, 'desc')
                 .select(({ override }) => ({
                     ...override,
@@ -71,7 +73,7 @@ export function useCloseOverrides() {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books', 'close-overrides'],
+        queryKey: bookKey(bookId, 'books', 'close-overrides'),
     })
 
     const grantableQuery = useLiveQuery({
@@ -79,7 +81,10 @@ export function useCloseOverrides() {
             query
                 .from({ access: accessCollection })
                 .where(({ access }) =>
-                    or(eq(access.level, 'bookkeeper'), eq(access.level, 'admin'))
+                    and(
+                        or(eq(access.level, 'bookkeeper'), eq(access.level, 'admin')),
+                        inBook(access.book, bookId)
+                    )
                 )
                 .select(({ access }) => ({
                     id: access.user,
@@ -90,7 +95,7 @@ export function useCloseOverrides() {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books', 'grantable-users'],
+        queryKey: bookKey(bookId, 'books', 'grantable-users'),
     })
 
     // The type system only resolves a materialized row after the query, so the names flatten here.

@@ -20,7 +20,7 @@ import { checkCsvLimits, parseCsv } from '../lib/csv'
 import type { CsvSource } from '../lib/csv-source'
 import { readCsvSource } from '../lib/read-csv-source'
 import type { BooksAccounts } from '../types'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 type Step = 1 | 2 | 3 | 4
 

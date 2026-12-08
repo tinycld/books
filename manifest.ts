@@ -33,6 +33,7 @@ const manifest = {
         { slug: 'numbering', label: 'Numbering', component: 'settings/numbering' },
         { slug: 'form-1099', label: '1099s', component: 'settings/form-1099' },
         { slug: 'access', label: 'Access', component: 'settings/access' },
+        { slug: 'books', label: 'Books', component: 'settings/books' },
     ],
     provider: { component: 'provider' },
     migrations: { directory: 'pb-migrations' },

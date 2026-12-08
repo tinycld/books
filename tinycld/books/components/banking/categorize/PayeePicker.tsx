@@ -1,7 +1,7 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { Text, View } from 'react-native'
 import type { PayeeRead } from '../../../hooks/useBankCategorize'
+import { useBookRecord } from '../../../hooks/useBookRecord'
 import { parsePartyOptionId } from '../../../lib/line-party-options'
 import { SearchPicker } from '../../SearchPicker'
 
@@ -15,8 +15,8 @@ function useChosenName(optionId: string) {
     const party = parsePartyOptionId(optionId)
     const customerId = party?.kind === 'customer' ? party.id : undefined
     const vendorId = party?.kind === 'vendor' ? party.id : undefined
-    const { record: customerRow } = useRecord(customersCollection, customerId)
-    const { record: vendorRow } = useRecord(vendorsCollection, vendorId)
+    const { record: customerRow } = useBookRecord(customersCollection, customerId)
+    const { record: vendorRow } = useBookRecord(vendorsCollection, vendorId)
     if (!party) return { label: NO_PAYEE, isPlaceholder: true }
     const name = customerId ? customerRow?.display_name : vendorRow?.display_name
     return { label: name ?? '', isPlaceholder: false }

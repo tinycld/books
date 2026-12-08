@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { type DocumentListRow, listDocumentHref } from '../lib/document-list'
 import { useApplyCreditStore } from '../stores/apply-credit-store'
+import { useBookHref } from './useBookHref'
 
 /**
  * The Apply row action of a credit's row (Apply to invoices of a credit memo, Apply to bills
@@ -10,9 +10,9 @@ import { useApplyCreditStore } from '../stores/apply-credit-store'
  * (`useApplyCreditStore`, drawn by the credit's read frame).
  */
 export function useOpenCreditWithApply(): (row: DocumentListRow) => void {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     return row => {
-        router.push(orgHref(listDocumentHref(row.kind, row.key)))
+        router.push(bookHref(listDocumentHref(row.kind, row.key)))
         // After the push, so the credit's read frame, which draws the dialog, finds it.
         useApplyCreditStore.getState().open(row.id)
     }

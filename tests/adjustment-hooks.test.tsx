@@ -7,6 +7,7 @@ import {
     type AdjustmentListFilters,
     useAdjustmentsQuery,
 } from '../tinycld/books/hooks/useAdjustmentsQuery'
+import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import {
     ADJUSTMENT_IDS,
     adjustmentOf,
@@ -15,6 +16,7 @@ import {
     INVENTORY_ITEMS,
 } from '../tinycld/books/lib/inventory-adjust-fixture'
 import { heldOnDemandStore, onDemandStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 // The inventory adjustment reads on the Books harness (inventory-adjust spec §3.5, §3.13):
@@ -51,7 +53,7 @@ function seedList(adjustments: ReturnType<typeof storedAdjustment>[]) {
 describe('useAdjustmentsQuery: the empty state', () => {
     it('is empty while the book has only adjustments Books made and Made by Books is off', async () => {
         seedList([storedAdjustment(ADJUSTMENT_IDS.opening)])
-        const hook = renderHook(() => useAdjustmentsQuery(NEWEST_FIRST))
+        const hook = renderHook(() => useAdjustmentsQuery(NEWEST_FIRST), { wrapper: InTestBook })
         await waitFor(() => expect(hook.result.current.isReady).toBe(true))
         expect(hook.result.current.rows).toEqual([])
         await waitFor(() => expect(hook.result.current.anyRecord).not.toBeUndefined())
@@ -61,7 +63,9 @@ describe('useAdjustmentsQuery: the empty state', () => {
 
     it('lists the adjustment Books made while Made by Books is on', async () => {
         seedList([storedAdjustment(ADJUSTMENT_IDS.opening)])
-        const hook = renderHook(() => useAdjustmentsQuery({ ...NEWEST_FIRST, madeByBooks: true }))
+        const hook = renderHook(() => useAdjustmentsQuery({ ...NEWEST_FIRST, madeByBooks: true }), {
+            wrapper: InTestBook,
+        })
         await waitFor(() =>
             expect(hook.result.current.rows.map(row => row.id)).toEqual([ADJUSTMENT_IDS.opening])
         )
@@ -69,7 +73,9 @@ describe('useAdjustmentsQuery: the empty state', () => {
 
     it('is no match, not empty, when a manual adjustment exists outside the chip', async () => {
         seedList([storedAdjustment(ADJUSTMENT_IDS.opening), storedAdjustment(ADJUSTMENT_IDS.draft)])
-        const hook = renderHook(() => useAdjustmentsQuery({ ...NEWEST_FIRST, chip: 'void' }))
+        const hook = renderHook(() => useAdjustmentsQuery({ ...NEWEST_FIRST, chip: 'void' }), {
+            wrapper: InTestBook,
+        })
         await waitFor(() => expect(hook.result.current.isReady).toBe(true))
         expect(hook.result.current.rows).toEqual([])
         await waitFor(() => expect(hook.result.current.anyRecord).not.toBeUndefined())
@@ -102,7 +108,7 @@ describe('useAdjustmentsQuery: the order', () => {
                 date: '2026-07-02',
             }),
         ])
-        const hook = renderHook(() => useAdjustmentsQuery(NEWEST_FIRST))
+        const hook = renderHook(() => useAdjustmentsQuery(NEWEST_FIRST), { wrapper: InTestBook })
         await waitFor(() =>
             expect(hook.result.current.rows.map(row => row.id)).toEqual([
                 'iadjlater000004',
@@ -130,7 +136,8 @@ function seedSourceDocuments(bills: { id: string; number: string }[] = []) {
     onDemandStore('books_bills', bills)
 }
 
-const LABELS = INVENTORY_ITEMS.find(item => item.id === INVENTORY_ITEM_IDS.labels)
+const LABELS_ITEM = INVENTORY_ITEMS.find(item => item.id === INVENTORY_ITEM_IDS.labels)
+const LABELS = LABELS_ITEM && { ...LABELS_ITEM, book: FIXTURE_BOOK_ID }
 
 describe('useAdjustmentRecord: the opening item', () => {
     it("reads the opening adjustment's item name with the header", async () => {
@@ -139,7 +146,9 @@ describe('useAdjustmentRecord: the opening item', () => {
         onDemandStore('books_inventory_adjustment_lines', [])
         onDemandStore('books_products', LABELS ? [LABELS] : [])
         onDemandStore('books_bins', [...BINS])
-        const hook = renderHook(() => useAdjustmentRecord(ADJUSTMENT_IDS.opening))
+        const hook = renderHook(() => useAdjustmentRecord(ADJUSTMENT_IDS.opening), {
+            wrapper: InTestBook,
+        })
         await waitFor(() => expect(hook.result.current.isReady).toBe(true))
         expect(hook.result.current.adjustment?.openingItemName).toBe(
             'Shipping labels, 4 x 6 in, roll of 500'
@@ -160,7 +169,9 @@ describe('useAdjustmentScreen: a failed read of a notice', () => {
             refuseFirstLoad: true,
         })
         expectLiveQueryError(products.id)
-        const hook = renderHook(() => useAdjustmentScreen(ADJUSTMENT_IDS.opening))
+        const hook = renderHook(() => useAdjustmentScreen(ADJUSTMENT_IDS.opening), {
+            wrapper: InTestBook,
+        })
         await waitFor(() => expect(hook.result.current.state).not.toBe('loading'))
         expect(hook.result.current.state).toBe('error')
         act(() => hook.result.current.retry())
@@ -176,11 +187,17 @@ describe('useAdjustmentScreen: a failed read of a notice', () => {
         onDemandStore('books_products', [])
         onDemandStore('books_bins', [...BINS])
         for (const name of SOURCE_DOCUMENTS) onDemandStore<{ id: string }>(name, [])
-        const bills = heldOnDemandStore('books_bills', [{ id: 'billstockmov318', number: '318' }], {
-            refuseFirstLoad: true,
-        })
+        const bills = heldOnDemandStore(
+            'books_bills',
+            [{ id: 'billstockmov318', number: '318', book: FIXTURE_BOOK_ID }],
+            {
+                refuseFirstLoad: true,
+            }
+        )
         expectLiveQueryError(bills.id)
-        const hook = renderHook(() => useAdjustmentScreen(ADJUSTMENT_IDS.recost))
+        const hook = renderHook(() => useAdjustmentScreen(ADJUSTMENT_IDS.recost), {
+            wrapper: InTestBook,
+        })
         await waitFor(() => expect(hook.result.current.state).not.toBe('loading'))
         expect(hook.result.current.state).toBe('error')
         act(() => hook.result.current.retry())
@@ -199,7 +216,9 @@ describe('useAdjustmentScreen: a failed bin read', () => {
         onDemandStore('books_products', [])
         const bins = heldOnDemandStore('books_bins', [...BINS], { refuseFirstLoad: true })
         expectLiveQueryError(bins.id)
-        const hook = renderHook(() => useAdjustmentScreen(ADJUSTMENT_IDS.posted))
+        const hook = renderHook(() => useAdjustmentScreen(ADJUSTMENT_IDS.posted), {
+            wrapper: InTestBook,
+        })
         await waitFor(() => expect(hook.result.current.state).not.toBe('loading'))
         expect(hook.result.current.state).toBe('error')
         act(() => hook.result.current.retry())

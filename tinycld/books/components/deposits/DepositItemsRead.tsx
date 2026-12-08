@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useContainerWidth } from '@tinycld/core/ui/forms/use-container-width'
 import { router } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { DepositItemRow } from '../../hooks/useDepositRecord'
 import { type DepositReadItem, depositReadItems } from '../../lib/deposit'
 import { DEPOSIT_ITEM_COLUMNS, depositItemsMinWidth } from '../../lib/deposit-columns'
@@ -18,8 +18,8 @@ type ReadItem = DepositReadItem
 
 // The Transaction link: it pushes the item's document (or entry) over the deposit.
 function ItemLink({ text, href, testID }: { text: string; href: string; testID: string }) {
-    const orgHref = useOrgHref()
-    const open = () => router.push(orgHref(href))
+    const bookHref = useBookHref()
+    const open = () => router.push(bookHref(href))
     return (
         <Pressable
             testID={testID}

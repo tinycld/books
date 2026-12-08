@@ -12,6 +12,7 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { OutstandingRow } from '../lib/payment-allocation'
 import {
@@ -22,6 +23,7 @@ import {
 } from '../lib/refundable-credits'
 import { VENDOR_REFUND_FLOW } from '../lib/vendor-refund-flow'
 import type { BooksVendorCredits } from '../types'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -36,13 +38,19 @@ function storedOfVendor(stored: readonly RefundStoredLine[], vendorId: string) {
 // read of a vendor pick both run it.
 function refundableCreditsQuery<K extends string | number, I extends object>(
     credits: Collection<BooksVendorCredits, K, UtilsRecord, never, I>,
-    vendorId: string
+    vendorId: string,
+    bookId: string
 ) {
     return (q: InitialQueryBuilder) =>
         q
             .from({ credit: credits })
             .where(({ credit }) =>
-                and(eq(credit.vendor, vendorId), eq(credit.status, 'posted'), gt(credit.balance, 0))
+                and(
+                    eq(credit.vendor, vendorId),
+                    eq(credit.status, 'posted'),
+                    gt(credit.balance, 0),
+                    inBook(credit.book, bookId)
+                )
             )
             .orderBy(({ credit }) => credit.date)
             .orderBy(({ credit }) => credit.number)
@@ -65,10 +73,12 @@ function refundableCreditsQuery<K extends string | number, I extends object>(
  * rule. A failed read recovers through `retry` or the screen's merged `recovery`.
  */
 export function useRefundableCredits(vendorId: string, storedLines: readonly RefundStoredLine[]) {
+    const bookId = useBookId()
     const [creditsCollection] = useStore('books_vendor_credits')
     const query = useLiveQuery({
-        query: q => (vendorId ? refundableCreditsQuery(creditsCollection, vendorId)(q) : undefined),
-        queryKey: ['books.vendorRefund.credits', vendorId],
+        query: q =>
+            vendorId ? refundableCreditsQuery(creditsCollection, vendorId, bookId)(q) : undefined,
+        queryKey: bookKey(bookId, 'books.vendorRefund.credits', vendorId),
     })
     const data = query.data
     const rows = useMemo(
@@ -95,10 +105,11 @@ export function useRefundableCredits(vendorId: string, storedLines: readonly Ref
  * pick that places a typed amount in the event, not in an effect. A failed read rejects.
  */
 export function useRefundableLoader(storedLines: readonly RefundStoredLine[]) {
+    const bookId = useBookId()
     const [creditsCollection] = useStore('books_vendor_credits')
     return async (vendorId: string): Promise<OutstandingRow[]> => {
         const open: RefundableCredit[] = await queryOnce({
-            query: refundableCreditsQuery(creditsCollection, vendorId),
+            query: refundableCreditsQuery(creditsCollection, vendorId, bookId),
         })
         return mergeRefundable(open, storedOfVendor(storedLines, vendorId))
     }

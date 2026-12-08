@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { nameOnDraftLine } from './journal-entries-helpers'
 import {
     accentOf,
@@ -277,7 +278,7 @@ test.describe('vendor-form: side panel', () => {
         await expect(page.getByTestId('vendor-title')).toHaveText('New vendor')
         await expect(panel).toBeVisible()
         await page.goBack()
-        await expect(page).toHaveURL(/\/books\/vendors$/)
+        await expect(page).toHaveURL(bookUrl('vendors$'))
         await expect(panel).toBeHidden()
 
         // Escape on a clean page leaves it.
@@ -285,7 +286,7 @@ test.describe('vendor-form: side panel', () => {
         await expect(field(page, 'display_name')).toHaveValue(nameA)
         await pressEscapeOutsideInputs(page)
         await expect(panel).toBeHidden()
-        await expect(page).toHaveURL(/\/books\/vendors$/)
+        await expect(page).toHaveURL(bookUrl('vendors$'))
 
         // A reload of a vendor's URL shows its page beside the list of names.
         await rowB.click()
@@ -405,7 +406,7 @@ test.describe('vendor-form: side panel', () => {
         await expect(page.getByTestId('vendor-save-bar')).toBeHidden()
         await pressEscapeOutsideInputs(page)
         await expect(panel).toBeHidden()
-        await expect(page).toHaveURL(/\/books\/vendors$/)
+        await expect(page).toHaveURL(bookUrl('vendors$'))
         await page.mouse.move(0, 0)
         await expect
             .poll(async () => (await backgroundOf(rowA)) === (await backgroundOf(rowB)))
@@ -520,7 +521,7 @@ test.describe('vendor-form: side panel', () => {
         await deleteConfirm.click()
         await expect(deleteDialog).toBeHidden()
         await expect(panel).toBeHidden()
-        await expect(page).toHaveURL(/\/books\/vendors$/)
+        await expect(page).toHaveURL(bookUrl('vendors$'))
         await expect(discardDialog(page).title).toBeHidden()
         await searchVendors(page, nameD)
         await expect(vendorEntry(page, nameD)).toHaveCount(0)
@@ -553,7 +554,7 @@ test.describe('vendor-form: side panel', () => {
         await held.release()
         expect((await deleted).ok()).toBe(true)
         await settle(page)
-        await expect(page).toHaveURL(/\/books\/dashboard$/)
+        await expect(page).toHaveURL(bookUrl('dashboard$'))
         await expect(page.getByTestId('dashboard-screen').filter({ visible: true })).toBeVisible()
     })
 })

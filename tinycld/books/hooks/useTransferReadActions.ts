@@ -1,9 +1,9 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { entryActions } from '../lib/entry-actions'
 import { entryNumberText } from '../lib/entry-display'
 import { entryEditHref } from '../lib/entry-route'
+import { useBookHref } from './useBookHref'
 import { useEntryDialogs } from './useEntryDialogs'
 import type { ReadyTransferDetail } from './useTransferDetail'
 
@@ -11,7 +11,7 @@ import type { ReadyTransferDetail } from './useTransferDetail'
 // optimistic void changes the entry under it, so a refusal stays visible in its dialog.
 export function useTransferReadActions(detail: ReadyTransferDetail) {
     const { entry, canWrite } = detail
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const [isVoidOpen, setVoidOpen] = useState(false)
     const onClose = () => setVoidOpen(false)
     const dialogs = useEntryDialogs(entry.id, { navigation: 'replace', onClose })
@@ -29,7 +29,7 @@ export function useTransferReadActions(detail: ReadyTransferDetail) {
         isVoiding: dialogs.isVoiding,
         voidError: dialogs.voidError,
         // Replace, not push: a pushed screen leaves this one mounted under it.
-        onEdit: () => router.replace(orgHref(entryEditHref(entry))),
+        onEdit: () => router.replace(bookHref(entryEditHref(entry))),
         onVoid: () => {
             dialogs.clearErrors()
             setVoidOpen(true)

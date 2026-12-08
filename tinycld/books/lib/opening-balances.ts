@@ -350,7 +350,7 @@ export function viewEntryHref(
     entryId: string
 ): string | null {
     const entries = sidebar.find(item => item.id === 'entries')
-    return entries?.available ? `books/entries/${entryId}` : null
+    return entries?.available ? `entries/${entryId}` : null
 }
 
 export type OpeningEntryRow = {

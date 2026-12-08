@@ -2,6 +2,7 @@ import { LoadingState } from '@tinycld/core/components/LoadingState'
 import { log } from '@tinycld/core/lib/logger'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
+import type { ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { useBooksAccess } from '../../hooks/useBooksAccess'
 import { useBooksSettings } from '../../hooks/useBooksSettings'
@@ -9,6 +10,7 @@ import { useLastDefined } from '../../hooks/useLastDefined'
 import { type LiveRecovery, mergeRecoveries } from '../../lib/live-recovery'
 import { keepsSectionBody, type SectionId, sectionPanelState } from '../../lib/settings-sections'
 import type { BooksSettings } from '../../types'
+import { BooksSection } from './BooksSection'
 import { SectionBody } from './SectionBody'
 
 function PanelLoading({ isVisible }: { isVisible: boolean }) {
@@ -59,14 +61,23 @@ function PanelBody({
     section,
     settings,
     isAdmin,
+    isBookAdmin,
 }: {
     isVisible: boolean
     section: SectionId
     settings: BooksSettings | undefined
     isAdmin: boolean
+    isBookAdmin: boolean
 }) {
     if (!isVisible || !settings) return null
-    return <SectionBody section={section} settings={settings} isAdmin={isAdmin} />
+    return (
+        <SectionBody
+            section={section}
+            settings={settings}
+            isAdmin={isAdmin}
+            isBookAdmin={isBookAdmin}
+        />
+    )
 }
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -77,7 +88,14 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * section has one implementation behind its two entry points. `alsoRecover` holds the
  * failed reads of a frame around the panel, so its Retry rebuilds them in the same call.
  */
-export function SectionPanel({
+export function SectionPanel(props: { section: SectionId; alsoRecover?: LiveRecovery }) {
+    // The Books section spans books: it reads neither this book's level nor its settings
+    // row, so it does not wait on them, and it gates itself.
+    if (props.section === 'books') return <BooksSection />
+    return <BookSectionPanel {...props} />
+}
+
+function BookSectionPanel({
     section,
     alsoRecover = NO_RECOVERY,
 }: {
@@ -91,6 +109,7 @@ export function SectionPanel({
         isAccessError: access.isError,
         canRead: access.canRead,
         isAdmin: access.isAdmin,
+        isBookAdmin: access.isBookAdmin,
         isSettingsReady: settings.isReady,
         isSettingsError: settings.hasLoadError,
         hasSettings: settings.settings !== undefined,
@@ -129,6 +148,7 @@ export function SectionPanel({
                 section={section}
                 settings={row}
                 isAdmin={access.isAdmin}
+                isBookAdmin={access.isBookAdmin}
             />
         </>
     )
@@ -140,12 +160,21 @@ export function SectionPanel({
  */
 export function SectionPanelScreen({ section }: { section: SectionId }) {
     return (
+        <PanelScroller>
+            <SectionPanel section={section} />
+        </PanelScroller>
+    )
+}
+
+// The scroller of a Books panel of core Settings.
+export function PanelScroller({ children }: { children: ReactNode }) {
+    return (
         <ScrollView
             testID="books-settings-panel"
             className="flex-1 bg-background"
             contentContainerClassName="gap-4 p-4"
         >
-            <SectionPanel section={section} />
+            {children}
         </ScrollView>
     )
 }

@@ -1,7 +1,8 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     allOf,
     chipClauses,
@@ -17,6 +18,7 @@ import {
 } from '../lib/document-list'
 import { searchPieces } from '../lib/list-search'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -30,6 +32,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * `undefined` and sends no request.
  */
 export function useSalesListQueries(input: ListQueryInput) {
+    const bookId = useBookId()
     const { tab, chip, party: customer, search, range, sort, today, n, queryKey } = input
     const [
         invoicesCollection,
@@ -73,13 +76,16 @@ export function useSalesListQueries(input: ListQueryInput) {
             return q
                 .from({ i: invoicesCollection })
                 .where(({ i }) =>
-                    allOf([
-                        listedClause(i),
-                        ...chipClauses(tab, chip, 'invoice', i, today),
-                        ...rangeClauses(i, range),
-                        ...(hasCustomer ? [eq(i.customer, customer)] : []),
-                        ...searchClauses(i, search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(i),
+                            ...chipClauses(tab, chip, 'invoice', i, today),
+                            ...rangeClauses(i, range),
+                            ...(hasCustomer ? [eq(i.customer, customer)] : []),
+                            ...searchClauses(i, search),
+                        ]),
+                        inBook(i.book, bookId)
+                    )
                 )
                 .orderBy(({ i }) => i[field], kindDirection(tab, 'invoice', sort))
                 .orderBy(({ i }) => i.created, 'desc')
@@ -89,18 +95,18 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, i.customer))
+                            .where(({ c }) => and(eq(c.id, i.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('invoice', runsInvoices),
+        queryKey: bookKey(bookId, ...queryKey('invoice', runsInvoices)),
     })
     const estimatesQuery = useLiveQuery({
         query: q => {
             if (!runsEstimates) return undefined
             const field = sortField('estimate', sort.key)
-            const from = q.from({ e: estimatesCollection })
+            const from = q.from({ e: estimatesCollection }).where(({ e }) => inBook(e.book, bookId))
             const filtered = hasEstimateWhere
                 ? from.where(({ e }) =>
                       allOf(
@@ -122,12 +128,12 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, e.customer))
+                            .where(({ c }) => and(eq(c.id, e.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('estimate', runsEstimates),
+        queryKey: bookKey(bookId, ...queryKey('estimate', runsEstimates)),
     })
     const receiptsQuery = useLiveQuery({
         query: q => {
@@ -136,13 +142,16 @@ export function useSalesListQueries(input: ListQueryInput) {
             return q
                 .from({ r: receiptsCollection })
                 .where(({ r }) =>
-                    allOf([
-                        listedClause(r),
-                        ...chipClauses(tab, chip, 'sales_receipt', r, today),
-                        ...rangeClauses(r, range),
-                        ...(hasCustomer ? [eq(r.customer, customer)] : []),
-                        ...searchClauses(r, search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(r),
+                            ...chipClauses(tab, chip, 'sales_receipt', r, today),
+                            ...rangeClauses(r, range),
+                            ...(hasCustomer ? [eq(r.customer, customer)] : []),
+                            ...searchClauses(r, search),
+                        ]),
+                        inBook(r.book, bookId)
+                    )
                 )
                 .orderBy(({ r }) => r[field], kindDirection(tab, 'sales_receipt', sort))
                 .orderBy(({ r }) => r.created, 'desc')
@@ -152,12 +161,12 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, r.customer))
+                            .where(({ c }) => and(eq(c.id, r.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('sales_receipt', runsReceipts),
+        queryKey: bookKey(bookId, ...queryKey('sales_receipt', runsReceipts)),
     })
     const paymentsQuery = useLiveQuery({
         query: q => {
@@ -166,13 +175,16 @@ export function useSalesListQueries(input: ListQueryInput) {
             return q
                 .from({ p: paymentsCollection })
                 .where(({ p }) =>
-                    allOf([
-                        listedClause(p),
-                        ...chipClauses(tab, chip, 'payment', p, today),
-                        ...rangeClauses(p, range),
-                        ...(hasCustomer ? [eq(p.customer, customer)] : []),
-                        ...searchClauses(p, search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(p),
+                            ...chipClauses(tab, chip, 'payment', p, today),
+                            ...rangeClauses(p, range),
+                            ...(hasCustomer ? [eq(p.customer, customer)] : []),
+                            ...searchClauses(p, search),
+                        ]),
+                        inBook(p.book, bookId)
+                    )
                 )
                 .orderBy(({ p }) => p[field], kindDirection(tab, 'payment', sort))
                 .orderBy(({ p }) => p.created, 'desc')
@@ -182,12 +194,12 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, p.customer))
+                            .where(({ c }) => and(eq(c.id, p.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('payment', runsPayments),
+        queryKey: bookKey(bookId, ...queryKey('payment', runsPayments)),
     })
     const creditMemosQuery = useLiveQuery({
         query: q => {
@@ -196,13 +208,16 @@ export function useSalesListQueries(input: ListQueryInput) {
             return q
                 .from({ m: creditMemosCollection })
                 .where(({ m }) =>
-                    allOf([
-                        listedClause(m),
-                        ...chipClauses(tab, chip, 'credit_memo', m, today),
-                        ...rangeClauses(m, range),
-                        ...(hasCustomer ? [eq(m.customer, customer)] : []),
-                        ...searchClauses(m, search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(m),
+                            ...chipClauses(tab, chip, 'credit_memo', m, today),
+                            ...rangeClauses(m, range),
+                            ...(hasCustomer ? [eq(m.customer, customer)] : []),
+                            ...searchClauses(m, search),
+                        ]),
+                        inBook(m.book, bookId)
+                    )
                 )
                 .orderBy(({ m }) => m[field], kindDirection(tab, 'credit_memo', sort))
                 .orderBy(({ m }) => m.created, 'desc')
@@ -212,12 +227,12 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, m.customer))
+                            .where(({ c }) => and(eq(c.id, m.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('credit_memo', runsCreditMemos),
+        queryKey: bookKey(bookId, ...queryKey('credit_memo', runsCreditMemos)),
     })
     const refundsQuery = useLiveQuery({
         query: q => {
@@ -226,13 +241,16 @@ export function useSalesListQueries(input: ListQueryInput) {
             return q
                 .from({ f: refundsCollection })
                 .where(({ f }) =>
-                    allOf([
-                        listedClause(f),
-                        ...chipClauses(tab, chip, 'refund_receipt', f, today),
-                        ...rangeClauses(f, range),
-                        ...(hasCustomer ? [eq(f.customer, customer)] : []),
-                        ...searchClauses(f, search),
-                    ])
+                    and(
+                        allOf([
+                            listedClause(f),
+                            ...chipClauses(tab, chip, 'refund_receipt', f, today),
+                            ...rangeClauses(f, range),
+                            ...(hasCustomer ? [eq(f.customer, customer)] : []),
+                            ...searchClauses(f, search),
+                        ]),
+                        inBook(f.book, bookId)
+                    )
                 )
                 .orderBy(({ f }) => f[field], kindDirection(tab, 'refund_receipt', sort))
                 .orderBy(({ f }) => f.created, 'desc')
@@ -242,18 +260,18 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, f.customer))
+                            .where(({ c }) => and(eq(c.id, f.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('refund_receipt', runsRefunds),
+        queryKey: bookKey(bookId, ...queryKey('refund_receipt', runsRefunds)),
     })
     const writeOffsQuery = useLiveQuery({
         query: q => {
             if (!runsWriteOffs) return undefined
             const field = sortField('write_off', sort.key)
-            const from = q.from({ w: writeOffsCollection })
+            const from = q.from({ w: writeOffsCollection }).where(({ w }) => inBook(w.book, bookId))
             const filtered = hasWriteOffWhere
                 ? from.where(({ w }) =>
                       allOf(
@@ -274,12 +292,12 @@ export function useSalesListQueries(input: ListQueryInput) {
                     customerRow: materialize(
                         q
                             .from({ c: customersCollection })
-                            .where(({ c }) => eq(c.id, w.customer))
+                            .where(({ c }) => and(eq(c.id, w.customer), inBook(c.book, bookId)))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: queryKey('write_off', runsWriteOffs),
+        queryKey: bookKey(bookId, ...queryKey('write_off', runsWriteOffs)),
     })
 
     // Every query reads the customers through `materialize`, so they are a source of each

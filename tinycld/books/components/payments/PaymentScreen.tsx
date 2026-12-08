@@ -104,7 +104,7 @@ function PaymentFormRoute({
 }
 
 /**
- * The receive-payment screen at `books/payments/new` and `books/payments/<id>`: the shared
+ * The receive-payment screen at `payments/new` and `payments/<id>`: the shared
  * payment surface under PAYMENT_FLOW, with the received payment's reads and form. A draft
  * opens in the form, a posted or void payment in the read view.
  */

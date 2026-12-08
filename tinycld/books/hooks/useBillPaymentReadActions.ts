@@ -23,7 +23,7 @@ export function useBillPaymentReadActions(
     )
     const target: PaymentReadTarget = {
         collection: 'books_bill_payments',
-        editHref: `books/pay-bills?replaces=${payment.id}`,
+        editHref: `pay-bills?replaces=${payment.id}`,
         voidBody: PAY_BILLS_MESSAGES.voidBody,
         confirmLabel: PAY_BILLS_MESSAGES.voidConfirm,
         entryNoun: 'bill payment',

@@ -92,10 +92,10 @@ export const TRANSACTION_DOC_KINDS: Record<
     invoice: INVOICE_KIND,
     estimate: ESTIMATE_KIND,
     sales_receipt: SALES_RECEIPT_KIND,
-    payment: { routeBase: 'books/payments' },
+    payment: { routeBase: 'payments' },
     credit_memo: CREDIT_MEMO_KIND,
     refund_receipt: REFUND_RECEIPT_KIND,
-    write_off: { routeBase: 'books/write-offs' },
+    write_off: { routeBase: 'write-offs' },
 }
 
 const TRANSACTION_KINDS: readonly TransactionKind[] = [

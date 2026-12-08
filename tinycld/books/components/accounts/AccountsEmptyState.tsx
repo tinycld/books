@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 
 interface AccountsEmptyStateProps {
     hasFilters: boolean
@@ -60,7 +60,7 @@ function WriterActions({
     showNew: boolean
     onNew: () => void
 }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (!isVisible) return null
     return (
         <View className="items-center gap-3">
@@ -68,7 +68,7 @@ function WriterActions({
             <Pressable
                 testID="account-empty-import"
                 accessibilityRole="link"
-                onPress={() => router.push(orgHref('books/accounts/import'))}
+                onPress={() => router.push(bookHref('accounts/import'))}
                 style={{ minHeight: 32, justifyContent: 'center' }}
             >
                 <Text className="text-sm text-primary">Import from CSV</Text>

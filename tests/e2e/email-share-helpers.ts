@@ -2,6 +2,7 @@ import { type Browser, expect, type Locator, type Page } from '@playwright/test'
 import { trackRealtimeClients } from '@tinycld/core/e2e-helpers'
 import { DOCUMENT_SEND_PATH } from '../../tinycld/books/lib/document-send'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { expectedHeading } from './books-report-helpers'
 import { createCustomer, customerPath, uniqueName } from './customer-form-helpers'
 import { uniqueMemo } from './invoice-helpers'
@@ -35,7 +36,7 @@ export async function postedInvoiceWithEmail(
     const id = await recordIdFromUrl(page, 'customers')
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${id}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${id}$`))
     const memo = uniqueMemo('Send invoice')
     await page.getByTestId('form-input-memo').fill(memo)
     await fillInvoice(page, { dueDate: await localDay(page, 30), rate: INVOICE_RATE })

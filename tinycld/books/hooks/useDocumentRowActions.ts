@@ -1,5 +1,4 @@
 import { useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useWritesAvailable } from '@tinycld/core/lib/use-writes-available'
 import { router } from 'expo-router'
 import { orderCloseBody } from '../lib/document-lifecycle'
@@ -25,6 +24,7 @@ import { isSendDocType } from '../lib/send-doc-types'
 import { type RowDialog, useDocumentListStore } from '../stores/document-list-store'
 import { useDocumentSendStore } from '../stores/document-send-store'
 import { useWriteOffStore } from '../stores/write-off-store'
+import { useBookHref } from './useBookHref'
 import { useDeleteDraftDocument } from './useDeleteDraftDocument'
 import { deleteDialogTexts } from './useDocumentDelete'
 import { useOpenCreditWithApply } from './useOpenCreditWithApply'
@@ -122,7 +122,7 @@ export function useDocumentRowActions({
     isAdmin,
     openRow,
 }: RowActionsInput) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const writes = useWritesAvailable()
     const openWriteOff = useWriteOffStore(state => state.open)
     const openSend = useDocumentSendStore(state => state.open)
@@ -211,7 +211,7 @@ export function useDocumentRowActions({
         }
         const href = listRowActionHref(row, action)
         if (href === null) return
-        router.push(orgHref(href))
+        router.push(bookHref(href))
     }
     // The menu rows that start a write (WRITING_ROW_ACTIONS) wait for writes to be available
     // and for a running write; Download PDF waits for its download.

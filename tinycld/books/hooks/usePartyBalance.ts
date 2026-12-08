@@ -3,10 +3,12 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { overdueCents, partyBalanceSources } from '../lib/party-balance'
 import type { PartyRef } from '../lib/party-page-tabs'
 import { todayIso } from '../lib/register-range'
+import { useBookId } from './useBook'
 import { useBooksSettings } from './useBooksSettings'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -24,6 +26,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * Open on an open page.
  */
 export function usePartyBalance({ party, id }: PartyRef) {
+    const bookId = useBookId()
     const [balancesCollection, invoicesCollection, billsCollection] = useStore(
         'books_party_balances',
         'books_invoices',
@@ -37,9 +40,9 @@ export function usePartyBalance({ party, id }: PartyRef) {
         query: q =>
             q
                 .from({ b: balancesCollection })
-                .where(({ b }) => eq(b[sources.balanceField], id))
+                .where(({ b }) => and(eq(b[sources.balanceField], id), inBook(b.book, bookId)))
                 .findOne(),
-        queryKey: [`books.${party}-page.balance`, id],
+        queryKey: bookKey(bookId, `books.${party}-page.balance`, id),
     })
     const invoicesQuery = useLiveQuery({
         query: q => {
@@ -53,12 +56,13 @@ export function usePartyBalance({ party, id }: PartyRef) {
                         eq(i[field], id),
                         eq(i.status, 'posted'),
                         lt(i.due_date, today),
-                        gt(i.balance, 0)
+                        gt(i.balance, 0),
+                        inBook(i.book, bookId)
                     )
                 )
                 .select(({ i }) => ({ balance: i.balance }))
         },
-        queryKey: [`books.${party}-page.overdue`, 'books_invoices', id, today],
+        queryKey: bookKey(bookId, `books.${party}-page.overdue`, 'books_invoices', id, today),
     })
     const billsQuery = useLiveQuery({
         query: q => {
@@ -72,12 +76,13 @@ export function usePartyBalance({ party, id }: PartyRef) {
                         eq(bill[field], id),
                         eq(bill.status, 'posted'),
                         lt(bill.due_date, today),
-                        gt(bill.balance, 0)
+                        gt(bill.balance, 0),
+                        inBook(bill.book, bookId)
                     )
                 )
                 .select(({ bill }) => ({ balance: bill.balance }))
         },
-        queryKey: [`books.${party}-page.overdue`, 'books_bills', id, today],
+        queryKey: bookKey(bookId, `books.${party}-page.overdue`, 'books_bills', id, today),
     })
     const settings = useBooksSettings()
 

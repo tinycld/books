@@ -1,0 +1,41 @@
+---
+title: Books for more than one company
+summary: Keep a separate set of books for each company, switch between them, and choose who can open each one.
+tags: [books, companies, switch, members, archive]
+order: 5
+---
+
+Each book is a separate set of accounts, customers, vendors, products and documents. Only the people are shared.
+
+## Switch between books
+
+If you can open more than one book, the book name shows at the top of the Books sidebar. To switch, choose it and then choose another book in Switch book. Books opens the Dashboard of that book. The web address shows the short name of the book (the slug). Archived books are in the Archived group. You can read them, but you cannot change them.
+
+A search result from another book opens in that book. A note, "Opened in" and the name of the book, tells you which book opened.
+
+## Create a book
+
+Only a Books admin can create a book.
+
+1. Open Settings, then Books.
+2. Choose New book.
+3. Enter a name. Books makes a short name for the web address (the slug) from it. You can type your own slug before you create the book.
+4. Choose the default access for people with no role in this book: No access, Read only or Bookkeeper.
+5. To start from another book, choose it in Copy from, then choose what to copy: the chart of accounts, products and services, tax rates. Customers and vendors are never copied.
+6. Choose Create. The setup of the new book opens. A copied chart skips the starter chart. See [Set up Books](help://books:setup-wizard).
+
+## Choose who can open a book
+
+Open the book, then Settings, then Access. Each person shows a level and where the level comes from, for example Organization role, Books admin, Role in this book or Book default. To give a person a role in this book only, choose it in Role in this book. Book default gives them the default access of the book.
+
+An admin of a book can change the roles in that book. A Books admin can change every book. In an archived book, a book admin keeps Access and the member roles, and the organization-wide level is off.
+
+## Rename, archive or delete a book
+
+In Settings, then Books, choose the action on the row of the book: Rename, Archive or Unarchive, Delete, or Members. Only a Books admin sees these actions. A book admin who is not a Books admin sets member roles in the Access section of the book. An archived book is read-only until you unarchive it. Books admins see the Books section also inside an archived book.
+
+To delete a book, type its name to confirm. You can delete only a book that has no records, and never the last book.
+
+## Settings that are per book
+
+The Company, Accounting, Sales, Purchases, Numbering and 1099s settings belong to one book. In the Books group of the app Settings, a Book picker shows when you can read two or more books. Choose the book there first. The logo is also per book. See [Settings](help://books:settings).

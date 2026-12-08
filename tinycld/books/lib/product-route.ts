@@ -8,7 +8,7 @@ import {
     recordPath,
 } from './record-route'
 
-export const PRODUCTS_PATH = 'books/products'
+export const PRODUCTS_PATH = 'products'
 
 export function productPath(id: string): RecordRoute {
     return recordPath(PRODUCTS_PATH, id)
@@ -25,7 +25,7 @@ export function openProductFromPath(pathname: string): OpenRecord {
 
 export const PRODUCT_DETAIL_SCREENS = RECORD_DETAIL_SCREENS
 
-// The list's Low stock chip is this route param (`books/products?low=1`; inventory-reports
+// The list's Low stock chip is this route param (`products?low=1`; inventory-reports
 // spec §3.6), so a link (the dashboard's Low stock widget) opens the list with it on.
 export const PRODUCTS_LOW_PARAM = 'low'
 export const PRODUCTS_LOW_ON = '1'

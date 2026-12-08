@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import { tabTo } from './keyboard-helpers'
 import { localDay, vendorWithBills } from './pay-bills-helpers'
 import { codeRouteKeys } from './record-key-helpers'
@@ -46,7 +47,7 @@ import {
 // balance and New transaction come in checkpoint 4. §3.10 (not found, loading) is unchanged
 // and stays covered by vendor-form-page.spec.ts.
 
-const LIST_URL = /\/books\/vendors$/
+const LIST_URL = bookUrl('vendors$')
 const BUSY = 'Books is busy. Try again.'
 const CHANGE_REFUSAL = 'Books cannot change this vendor right now.'
 
@@ -114,7 +115,7 @@ async function openDetailsFromRowMenu(page: Page, name: string) {
     await page.getByTestId(`vendor-menu-${id}`).click()
     await page.getByTestId('vendor-menu-edit').click()
     await expect(page).toHaveURL(
-        new RegExp(`/books/vendors/${await codeRouteKeys(page, 'vendors', id)}\\?tab=details$`)
+        bookUrl(`vendors/${await codeRouteKeys(page, 'vendors', id)}\\?tab=details$`)
     )
     await expect(page.getByTestId('vendor-tab-details')).toHaveAttribute('aria-selected', 'true')
     return id
@@ -161,7 +162,7 @@ test.describe('vendor-pages: vendor page', () => {
 
         // Save opens the new vendor's page.
         await expect(page).toHaveURL(
-            /\/books\/vendors\/(?!new(\?|$))([a-z0-9]{15}|[A-Z0-9][A-Z0-9-]{1,14})(\?.*)?$/
+            bookUrl('vendors/(?!new(\\?|$))([a-z0-9]{15}|[A-Z0-9][A-Z0-9-]{1,14})(\\?.*)?$')
         )
         await expect(title).toHaveText(name)
         const id = await openVendorId(page)
@@ -246,7 +247,7 @@ test.describe('vendor-pages: vendor page', () => {
 
         await page.keyboard.press('Alt+4')
         await expect(page).toHaveURL(
-            new RegExp(`/books/vendors/${await codeRouteKeys(page, 'vendors', id)}\\?tab=notes$`)
+            bookUrl(`vendors/${await codeRouteKeys(page, 'vendors', id)}\\?tab=notes$`)
         )
         await expect(notesInput).toBeFocused()
         await page.keyboard.type(note)
@@ -265,7 +266,7 @@ test.describe('vendor-pages: vendor page', () => {
         await page.keyboard.press('ControlOrMeta+s')
         await expect(saveBar).toBeHidden()
         await expect(page).toHaveURL(
-            new RegExp(`/books/vendors/${await codeRouteKeys(page, 'vendors', id)}\\?tab=details$`)
+            bookUrl(`vendors/${await codeRouteKeys(page, 'vendors', id)}\\?tab=details$`)
         )
 
         // The stored values, read again after a reload.
@@ -487,7 +488,7 @@ test.describe('vendor-pages: vendor page', () => {
 
         // Audit history opens this vendor's history; Back returns to the page.
         await chooseMore(page, 'vendor-more-history')
-        await expect(page).toHaveURL(new RegExp(`/books/history/books_vendors/${id}$`))
+        await expect(page).toHaveURL(bookUrl(`history/books_vendors/${id}$`))
         await expect(page.getByTestId('history-title')).toHaveText(name)
         await page.goBack()
         await expect(title).toHaveText(name)

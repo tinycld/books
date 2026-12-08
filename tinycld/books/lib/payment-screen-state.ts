@@ -20,7 +20,7 @@ export type PaymentScreenInput = {
     // One of those reads failed.
     isError: boolean
     canWrite: boolean
-    // The route is `books/payments/new`.
+    // The route is `payments/new`.
     isNew: boolean
     // The payment's status at an id; null when no row has the id (or at `new`).
     status: PaymentStatus | null

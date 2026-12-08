@@ -1,7 +1,7 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import type { Ref } from 'react'
 import { Pressable, Text, View, type ViewInstance } from 'react-native'
+import { useBookRecord } from '../../hooks/useBookRecord'
 import { amountText, balanceText, balanceTone } from '../../lib/money'
 import { lineStatusTone } from '../../lib/reconcile-status'
 import type { RegisterLine } from '../../lib/register'
@@ -42,7 +42,7 @@ function VoidLabel({ isVisible }: { isVisible: boolean }) {
 
 export function useAccountName(accountId: string | null) {
     const [accountsCollection] = useStore('books_accounts')
-    const { record } = useRecord(accountsCollection, accountId)
+    const { record } = useBookRecord(accountsCollection, accountId)
     return record?.name ?? ''
 }
 

@@ -5,6 +5,7 @@ import { useSettingsForm } from '../../hooks/useSettingsForm'
 import { rootErrorOnly } from '../../lib/root-errors'
 import { type CompanyValues, companySchema, companyValues } from '../../lib/settings-schema'
 import type { BooksSettings } from '../../types'
+import { BookLogoCard } from './BookLogoCard'
 import { DocumentPreviewCard } from './DocumentPreviewCard'
 import { FieldNote, ReadOnlyRow, SectionCard } from './SectionCard'
 
@@ -80,7 +81,7 @@ function CompanyForm({ settings }: { settings: BooksSettings }) {
                     testID="books-settings-company-website"
                 />
                 <CurrencyBlock />
-                <FieldNote text="Your logo and brand color are set in the organization settings" />
+                <FieldNote text="Your brand color is set in the organization settings" />
                 <FormErrorSummary
                     testID="books-settings-company-errors"
                     errors={rootErrorOnly(errors)}
@@ -117,6 +118,7 @@ export function CompanySection({
     return (
         <View className="gap-4">
             <CompanyDetails settings={settings} isAdmin={isAdmin} />
+            <BookLogoCard settings={settings} canEdit={isAdmin} />
             <DocumentPreviewCard />
         </View>
     )

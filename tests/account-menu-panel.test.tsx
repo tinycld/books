@@ -10,6 +10,7 @@ import { useAccountsPanelStore } from '../tinycld/books/stores/accounts-panel-st
 import { seedBooks } from './accounts-form-harness'
 import { byTestId, fixtureRows } from './accounts-test-rows'
 import { viewProps } from './accounts-view-props'
+import { InTestBook } from './book-fixture'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
     const { useStoreStub } = await import('./accounts-form-harness')
@@ -49,7 +50,8 @@ function renderScreen(isWide: boolean, over: Parameters<typeof viewProps>[0] = {
                     />
                 </PortalHost>
             </OverlayProvider>
-        </QueryClientProvider>
+        </QueryClientProvider>,
+        { wrapper: InTestBook }
     )
     return { ...view, menu }
 }

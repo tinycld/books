@@ -3,10 +3,12 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
 import { lowStockModel } from '../lib/dashboard-figures'
 import { ID_ORDER } from '../lib/list-search'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import type { LowStockModel } from '../lib/low-stock'
+import { useBookId } from './useBook'
 
 export type LowStockState = 'loading' | 'error' | 'hidden' | 'ready'
 
@@ -35,13 +37,18 @@ function lowStockState(inventory: QueryState, hasInventory: boolean, low: QueryS
  * Customize list and the widget. `retry` restarts the failed reads.
  */
 export function useLowStock(): LowStock {
+    const bookId = useBookId()
     const [productsCollection] = useStore('books_products')
     const low = useLiveQuery({
         query: q =>
             q
                 .from({ product: productsCollection })
                 .where(({ product }) =>
-                    and(eq(product.low_stock, true), eq(product.inactive, false))
+                    and(
+                        eq(product.low_stock, true),
+                        eq(product.inactive, false),
+                        inBook(product.book, bookId)
+                    )
                 )
                 .select(({ product }) => ({
                     id: product.id,
@@ -50,19 +57,23 @@ export function useLowStock(): LowStock {
                     reorder_point: product.reorder_point,
                     quantity_on_po: product.quantity_on_po,
                 })),
-        queryKey: ['books.dashboard.low-stock'],
+        queryKey: bookKey(bookId, 'books.dashboard.low-stock'),
     })
     const inventory = useLiveQuery({
         query: q =>
             q
                 .from({ product: productsCollection })
                 .where(({ product }) =>
-                    and(eq(product.type, 'inventory'), eq(product.inactive, false))
+                    and(
+                        eq(product.type, 'inventory'),
+                        eq(product.inactive, false),
+                        inBook(product.book, bookId)
+                    )
                 )
                 .orderBy(({ product }) => product.id, ID_ORDER)
                 .limit(1)
                 .select(({ product }) => ({ id: product.id })),
-        queryKey: ['books.dashboard.low-stock.inventory'],
+        queryKey: bookKey(bookId, 'books.dashboard.low-stock.inventory'),
     })
     const hasInventory = (inventory.data?.length ?? 0) > 0
     const state = lowStockState(inventory, hasInventory, low)

@@ -19,6 +19,7 @@ import {
     taxAgenciesStore,
     writeLog,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 import { chartWithoutLiability, seedChart, taxAccount } from './tax-accounts'
 
@@ -32,7 +33,11 @@ silenceLog()
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 
 type SeedOptions = Omit<NonNullable<Parameters<typeof seedBooks>[0]>, 'ledger'>

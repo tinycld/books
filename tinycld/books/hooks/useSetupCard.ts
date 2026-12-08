@@ -1,7 +1,7 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
+import { useBookHref } from './useBookHref'
 
 export function useSetupCard() {
-    const orgHref = useOrgHref()
-    return { open: () => router.push(orgHref('books/setup')) }
+    const bookHref = useBookHref()
+    return { open: () => router.push(bookHref('setup')) }
 }

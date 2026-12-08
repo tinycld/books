@@ -6,6 +6,7 @@ import {
     parseCodeKey,
     parseRecordKey,
 } from '../../tinycld/books/lib/record-key'
+import { bookUrl } from './book-path'
 import { authToken } from './estimate-public-link-helpers'
 
 // A Books record's URL holds its URL key (lib/record-key.ts): a document's number without
@@ -105,7 +106,7 @@ export async function recordIdOfKey(page: Page, route: string, key: string): Pro
 // The record id of the record the page's URL opens on `route`
 // (`…/books/invoices/1005` → the invoice's id). A URL by id gives the id itself.
 export async function recordIdFromUrl(page: Page, route: string): Promise<string> {
-    const match = new RegExp(`/books/${route}/([^/?#]+)/?$`).exec(new URL(page.url()).pathname)
+    const match = bookUrl(`${route}/([^/?#]+)/?$`).exec(new URL(page.url()).pathname)
     if (!match?.[1] || match[1] === 'new')
         throw new Error(`the URL ${page.url()} is no saved ${route} record`)
     return recordIdOfKey(page, route, match[1])
@@ -136,7 +137,7 @@ export async function urlKeyOf(page: Page, route: string, id: string): Promise<s
 }
 
 function isOnRecord(page: Page, route: string, key: string): boolean {
-    return new RegExp(`/books/${route}/${key}$`).test(page.url())
+    return bookUrl(`${route}/${key}$`).test(page.url())
 }
 
 // The record's number without its prefix, when it has one on `route` (an entry of the
@@ -203,7 +204,7 @@ export async function expectNotRecordUrl(page: Page, route: string, id: string):
 // code or by its id, with or without a query (`?tab=details`). A list, a save and a link
 // that knows the code open the code; a link that knows only the id opens the id.
 export async function codeRoutePath(page: Page, route: string, id: string): Promise<RegExp> {
-    return new RegExp(`/books/${route}/${await codeRouteKeys(page, route, id)}(\\?[^#]*)?$`)
+    return bookUrl(`${route}/${await codeRouteKeys(page, route, id)}(\\?[^#]*)?$`)
 }
 
 // The URL keys of the record `id` of a code route as a pattern part: its code or its id.

@@ -255,7 +255,8 @@ async function runQuery(
             balancesCollection,
             filesCollection,
             transactionsCollection,
-            reconciliationsCollection
+            reconciliationsCollection,
+            FIXTURE_BOOK_ID
         ),
         startSync: true,
     })

@@ -19,7 +19,7 @@ import {
 } from './sidebar-harness'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
-const url = vi.hoisted(() => ({ pathname: '/a/books/dashboard' }))
+const url = vi.hoisted(() => ({ pathname: '/a/books/fixture-books/dashboard' }))
 
 vi.mock('@tinycld/core/lib/use-url', () => ({
     useUrl: () => ({ pathname: url.pathname, params: {}, href: url.pathname }),
@@ -51,7 +51,7 @@ async function openRows(container: HTMLElement, count: number) {
 
 beforeEach(() => {
     useBooksUIStore.setState({ isNewOpen: false, isReportsOpen: true })
-    url.pathname = '/a/books/dashboard'
+    url.pathname = '/a/books/fixture-books/dashboard'
     vi.mocked(router.navigate).mockClear()
 })
 
@@ -100,7 +100,7 @@ describe('Reports section', () => {
         expect(byTestId(container, 'books-nav-reports')).toBeNull()
     })
 
-    it('opens a report on the Books route and All reports on the hub with the Books filter', async () => {
+    it('opens a report and All reports on the Books routes, never on core Reports', async () => {
         seedSidebar()
         const { container } = renderSidebar()
         await openRows(container, 2)
@@ -109,13 +109,13 @@ describe('Reports section', () => {
         fireEvent.click(byTestId(container, ALL) as HTMLElement)
 
         expect(vi.mocked(router.navigate).mock.calls.map(call => call[0])).toEqual([
-            { pathname: '/a/books/reports/[id]', params: { id: PROFIT_AND_LOSS.id } },
-            { pathname: '/a/reports', params: { package: 'books' } },
+            { pathname: '/a/books/fixture-books/reports/[id]', params: { id: PROFIT_AND_LOSS.id } },
+            '/a/books/fixture-books/reports',
         ])
     })
 
     it('marks the report that is open, and no other row', async () => {
-        url.pathname = `/a/books/reports/${BALANCE_SHEET.id}`
+        url.pathname = `/a/books/fixture-books/reports/${BALANCE_SHEET.id}`
         seedSidebar()
         const { container } = renderSidebar()
         await openRows(container, 2)

@@ -1,4 +1,4 @@
-import { eq, queryOnce } from '@tanstack/db'
+import { and, eq, queryOnce } from '@tanstack/db'
 import type { BuiltinFieldProps, TableCellContext } from '@tinycld/core/lib/forms/host-ui'
 import type { TableRow } from '@tinycld/core/lib/forms/values'
 import { log } from '@tinycld/core/lib/logger'
@@ -13,7 +13,9 @@ import {
 } from '../components/documents/document-form-context'
 import { ProductPicker } from '../components/products/ProductPicker'
 import { SearchPicker, useSearchPicker } from '../components/SearchPicker'
+import { useBookId } from '../hooks/useBook'
 import { useFormAccounts } from '../hooks/useFormAccounts'
+import { inBook } from '../lib/book-query'
 import { textOf } from '../lib/form-values'
 import { centsToText } from '../lib/money-text'
 import { PURCHASE_ITEM_TYPES } from '../lib/product-picker-types'
@@ -208,6 +210,7 @@ function purchasePickCells(product: PurchaseProduct, row: TableRow): Record<stri
  * meanwhile. A read that fails keeps the picked id and leaves the other cells.
  */
 function usePurchaseProductPick({ fieldKey, onChange, table }: BuiltinFieldProps) {
+    const bookId = useBookId()
     const [productsCollection] = useStore('books_products')
     const { kind } = useDocumentFormScope()
     const { getValues } = useFormContext()
@@ -226,7 +229,7 @@ function usePurchaseProductPick({ fieldKey, onChange, table }: BuiltinFieldProps
                     query: q =>
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, id))
+                            .where(({ p }) => and(eq(p.id, id), inBook(p.book, bookId)))
                             .findOne(),
                 }))
             if (!product) throw new Error(`product ${id} not found`)

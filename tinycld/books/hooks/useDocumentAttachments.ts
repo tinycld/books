@@ -3,8 +3,10 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { attachmentParentColumn, splitAttachmentRows } from '../lib/attachments'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { SalesDocumentKind } from '../lib/sales-document-kinds'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -25,6 +27,7 @@ interface DocumentAttachmentsInput {
  * document still shows.
  */
 export function useDocumentAttachments({ kind, recordId, replaces }: DocumentAttachmentsInput) {
+    const bookId = useBookId()
     const [attachmentsCollection, usersCollection] = useStore('books_attachments', 'users')
     const parentColumn = attachmentParentColumn(kind)
     const isEnabled = Boolean(recordId || replaces)
@@ -33,6 +36,7 @@ export function useDocumentAttachments({ kind, recordId, replaces }: DocumentAtt
             if (!isEnabled) return undefined
             return q
                 .from({ a: attachmentsCollection })
+                .where(({ a }) => inBook(a.book, bookId))
                 .where(({ a }) => {
                     if (recordId && replaces) {
                         return or(eq(a[parentColumn], recordId), eq(a[parentColumn], replaces))
@@ -51,7 +55,7 @@ export function useDocumentAttachments({ kind, recordId, replaces }: DocumentAtt
                     ),
                 }))
         },
-        queryKey: ['books', 'attachments', kind.testId, recordId, replaces],
+        queryKey: bookKey(bookId, 'books', 'attachments', kind.testId, recordId, replaces),
     })
     // materialize() gives the related row (or undefined), never a scalar, so the query
     // narrows the uploader to its name and the name is lifted to `uploaderName` here.

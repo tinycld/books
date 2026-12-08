@@ -4,6 +4,7 @@ import {
     navigateToPackage,
     pressToolbar,
     rowOf,
+    shownReport,
     waitForTableFit,
 } from '@tinycld/core/e2e-helpers'
 import {
@@ -31,9 +32,11 @@ import {
     reportSnapshotAtEnd,
     sectionTopKey,
     snapshotWhen,
+    windowForRows,
 } from './books-report-helpers'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import { uniqueName } from './record-form-helpers'
+import { shownTestId } from './shown-test-id'
 
 // The shipped Profit and Loss in core's report view (/a/reports/<id>), read by the e2e
 // user through the viewer share Books keeps (server/report_shares.go). Every test makes
@@ -82,7 +85,7 @@ async function startBooks(page: Page) {
 
 // The number of the posted entry open in its read view ("Journal entry JE-12" → "JE-12").
 async function postedNumber(page: Page): Promise<string> {
-    const title = (await page.getByTestId('entry-title').innerText()).trim()
+    const title = (await shownTestId(page, 'entry-title').innerText()).trim()
     const number = title.replace(/^Journal entry /, '')
     expect(number).toMatch(/^JE-\d+$/)
     return number
@@ -188,11 +191,11 @@ test.describe('profit-and-loss: report', () => {
             .locator('[data-testid^="report-param-"]')
             .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')))
         expect(chips).toEqual(['report-param-period', 'report-param-method', 'report-param-rows'])
-        await expect(page.getByTestId('report-param-period')).toContainText(
+        await expect(shownTestId(page, 'report-param-period')).toContainText(
             'This fiscal year to date'
         )
-        await expect(page.getByTestId('report-param-method')).toContainText('Accrual')
-        await expect(page.getByTestId('report-param-rows')).toContainText('Non-zero')
+        await expect(shownTestId(page, 'report-param-method')).toContainText('Accrual')
+        await expect(shownTestId(page, 'report-param-rows')).toContainText('Non-zero')
     })
 
     test('an income and an expense account show their amounts in their sections', async ({
@@ -298,13 +301,13 @@ test.describe('profit-and-loss: report', () => {
         expect(rowNamed(open, 'group', income)?.cells.pct).toBe(`${share}%`)
 
         await pressToolbar(page, 'report-customize-open', 'Customize')
-        await page.getByTestId('report-customize-section-columns').click()
-        await expect(page.getByTestId('report-option-column-pct')).toBeVisible()
-        await expect(page.getByTestId('report-option-column-sec')).toHaveCount(0)
-        await page.getByTestId('report-option-column-pct').click()
-        await expect(page.getByTestId('report-heading-pct')).toHaveCount(0)
+        await shownTestId(page, 'report-customize-section-columns').click()
+        await expect(shownTestId(page, 'report-option-column-pct')).toBeVisible()
+        await expect(shownTestId(page, 'report-option-column-sec')).toHaveCount(0)
+        await shownTestId(page, 'report-option-column-pct').click()
+        await expect(shownTestId(page, 'report-heading-pct')).toHaveCount(0)
         await expect(page.locator('[data-testid^="report-cell-pct-"]')).toHaveCount(0)
-        await expect(page.getByTestId('report-heading-amount')).toBeVisible()
+        await expect(shownTestId(page, 'report-heading-amount')).toBeVisible()
     })
 
     test('Rows: Non-zero hides an account that nets to zero, Active shows it at 0.00', async ({
@@ -457,8 +460,8 @@ test.describe('profit-and-loss: report', () => {
             )
             expect(amountOf(live, 'group', income)).toBe(6000)
             // The Profit and Loss stays live: it has no note and no Refresh.
-            await expect(page.getByTestId('report-manual-band')).toHaveCount(0)
-            await expect(page.getByTestId('report-refresh')).toHaveCount(0)
+            await expect(shownTestId(page, 'report-manual-band')).toHaveCount(0)
+            await expect(shownTestId(page, 'report-refresh')).toHaveCount(0)
             const notReloaded = await page.evaluate(
                 () => (window as unknown as { plNotReloaded?: boolean }).plNotReloaded
             )
@@ -563,12 +566,12 @@ test.describe('profit-and-loss: report', () => {
         const header = await reportSnapshot(page)
         expect(header.title).toBe(PROFIT_AND_LOSS_TITLE)
         expect(header.header.endsWith(dayWords(today))).toBe(true)
-        await expect(page.getByTestId('report-param-period')).toBeVisible()
-        await expect(page.getByTestId('report-param-period')).toContainText(
+        await expect(shownTestId(page, 'report-param-period')).toBeVisible()
+        await expect(shownTestId(page, 'report-param-period')).toContainText(
             'This fiscal year to date'
         )
-        await expect(page.getByTestId('report-param-rows')).toBeVisible()
-        await expect(page.getByTestId('report-param-rows')).toContainText('Non-zero')
+        await expect(shownTestId(page, 'report-param-rows')).toBeVisible()
+        await expect(shownTestId(page, 'report-param-rows')).toContainText('Non-zero')
 
         const s = await snapshotWhen(
             page,
@@ -617,21 +620,17 @@ test.describe('profit-and-loss: report', () => {
             })
     })
 
-    // Guards (green on checkpoint 3: the one line already holds at 1024 and 1280 without a
-    // display, and the by-month display shipped there). The report view has no Books
-    // sidebar, so the rows get the window less the rail: at both widths the one line
-    // holds (D5), and the by-month report draws the layout core chose.
-    for (const size of [
-        { width: 1280, height: 800 },
-        { width: 1024, height: 800 },
-    ]) {
+    // Guards (green on checkpoint 3: the one line already holds with rows of 960 and 1216 px
+    // without a display, and the by-month display shipped there). With both row widths the
+    // one line holds (D5), and the by-month report draws the layout core chose.
+    for (const size of [windowForRows(1216), windowForRows(960)]) {
         test(`at ${size.width} both reports fit: a long label narrows with an ellipsis, every figure stays whole inside the table`, async ({
             page,
         }) => {
             await startBooks(page)
             // 90 characters (under the 200 the name field allows), wider than the label
             // cell at both widths: padded with "W", the widest letter, since 90 plain
-            // characters take about 600 px and the label cell is about 950 px at 1280.
+            // characters take about 600 px and the label cell is about 950 px with 1216 px rows.
             // Named from sectionTopKey, it mounts at the top of Income.
             const income = `${uniqueName(`${sectionTopKey()} PL fit`)} `
                 .padEnd(90, 'W')
@@ -734,8 +733,8 @@ type FitGeometry = {
 // The geometry of row `id` and of the table around it, read in ONE page.evaluate. Null
 // when the row is not mounted.
 function fitGeometry(page: Page, id: string): Promise<FitGeometry | null> {
-    return page.evaluate(rowId => {
-        const table = document.querySelector('[data-testid="report-table"]') as HTMLElement | null
+    return shownReport(page).evaluate((root, rowId) => {
+        const table = root.querySelector('[data-testid="report-table"]') as HTMLElement | null
         const row = table?.querySelector(`[data-testid="${CSS.escape(`report-row-${rowId}`)}"]`)
         if (!table || !row) return null
         const box = (col: string, element: Element) => {

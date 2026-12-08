@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { createAccount, openChart } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { fillLine, type LineInput, openNewEntry, postOpenEntry } from './journal-entries-helpers'
 import { uniqueName } from './record-form-helpers'
@@ -183,7 +184,7 @@ export async function accountIdOf(page: Page, name: string): Promise<string> {
 
 // The id of the reconciliation the work screen shows, from the URL books/reconcile/<id>.
 export function reconciliationIdOf(page: Page): string {
-    const match = /\/books\/reconcile\/([a-z0-9]{15})\/?$/.exec(new URL(page.url()).pathname)
+    const match = bookUrl('reconcile/([a-z0-9]{15})/?$').exec(new URL(page.url()).pathname)
     if (!match) throw new Error(`not on a reconciliation: ${page.url()}`)
     return match[1]
 }
@@ -204,7 +205,7 @@ export async function startReconciliation(
     await dialog.getByTestId('reconcile-ending-date').fill(statement.date)
     await dialog.getByTestId('reconcile-start-submit').click()
     // The screen pushes the work screen only after the server stored the reconciliation.
-    await expect(page).toHaveURL(/\/books\/reconcile\/[a-z0-9]{15}\/?$/)
+    await expect(page).toHaveURL(bookUrl('reconcile/[a-z0-9]{15}/?$'))
     await visibleScreen(page, 'reconcile-screen')
     return reconciliationIdOf(page)
 }
@@ -224,7 +225,7 @@ export async function openWorkScreen(page: Page, accountName: string): Promise<L
         .or(page.getByTestId(`reconcile-view-${id}`))
         .filter({ visible: true })
         .click()
-    await expect(page).toHaveURL(/\/books\/reconcile\/[a-z0-9]{15}\/?$/)
+    await expect(page).toHaveURL(bookUrl('reconcile/[a-z0-9]{15}/?$'))
     return visibleScreen(page, 'reconcile-screen')
 }
 
@@ -308,7 +309,7 @@ export async function openFinishedSummary(page: Page, accountName: string): Prom
     await openReconcile(page)
     const id = await accountIdOf(page, accountName)
     await page.getByTestId(`reconcile-through-${id}`).filter({ visible: true }).click()
-    await expect(page).toHaveURL(/\/books\/reconcile\/[a-z0-9]{15}\/?$/)
+    await expect(page).toHaveURL(bookUrl('reconcile/[a-z0-9]{15}/?$'))
     const finished = page.getByTestId('reconcile-finished').filter({ visible: true })
     await expect(finished).toBeVisible()
     return finished

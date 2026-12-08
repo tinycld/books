@@ -4,9 +4,11 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { ID_ORDER, LIST_PAGE_SIZE } from '../lib/list-search'
 import type { LiveRecovery } from '../lib/live-recovery'
 import { type MoveChip, moveKindsOf } from '../lib/stock-move-chips'
+import { useBookId } from './useBook'
 
 /**
  * The stock moves of an Inventory item (inventory-adjust spec §3.6 "Movements"), newest
@@ -16,6 +18,7 @@ import { type MoveChip, moveKindsOf } from '../lib/stock-move-chips'
  * `recovery` is that read's part of a merged retry (the bin locations' read failed too).
  */
 export function useStockMoves(productId: string, chip: MoveChip) {
+    const bookId = useBookId()
     const [movesCollection, binsCollection] = useStore('books_stock_moves', 'books_bins')
     const kinds = moveKindsOf(chip)
     const query = useLiveInfiniteQuery(
@@ -23,9 +26,12 @@ export function useStockMoves(productId: string, chip: MoveChip) {
             q
                 .from({ move: movesCollection })
                 .where(({ move }) =>
-                    kinds === null
-                        ? eq(move.product, productId)
-                        : and(eq(move.product, productId), inArray(move.kind, [...kinds]))
+                    and(
+                        kinds === null
+                            ? eq(move.product, productId)
+                            : and(eq(move.product, productId), inArray(move.kind, [...kinds])),
+                        inBook(move.book, bookId)
+                    )
                 )
                 .orderBy(({ move }) => move.date, { direction: 'desc', stringSort: 'lexical' })
                 .orderBy(({ move }) => move.seq, { direction: 'desc' })
@@ -45,13 +51,13 @@ export function useStockMoves(productId: string, chip: MoveChip) {
                     binRow: materialize(
                         q
                             .from({ b: binsCollection })
-                            .where(({ b }) => eq(b.id, move.bin))
+                            .where(({ b }) => and(eq(b.id, move.bin), inBook(b.book, bookId)))
                             .select(({ b }) => ({ name: b.name, inactive: b.inactive }))
                             .findOne()
                     ),
                 })),
         {
-            queryKey: ['books.item.stock-moves', productId, chip],
+            queryKey: bookKey(bookId, 'books.item.stock-moves', productId, chip),
             pageSize: LIST_PAGE_SIZE,
         }
     )

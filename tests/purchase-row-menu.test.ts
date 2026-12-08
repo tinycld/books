@@ -352,13 +352,13 @@ describe('purchaseRowMenuItems of a purchase order', () => {
 
     it("opens the order by its number, Edit with ?edit=1 and Copy at the kind's new route", () => {
         const row = orderRow(IDS.open)
-        expect(purchaseRowActionHref(row, 'open')).toBe('books/purchase-orders/1004')
+        expect(purchaseRowActionHref(row, 'open')).toBe('purchase-orders/1004')
         expect(parts(purchaseRowActionHref(row, 'edit'))).toEqual({
-            path: 'books/purchase-orders/1004',
+            path: 'purchase-orders/1004',
             params: { edit: '1' },
         })
         expect(parts(purchaseRowActionHref(row, 'copy'))).toEqual({
-            path: 'books/purchase-orders/new',
+            path: 'purchase-orders/new',
             params: { copy: IDS.open },
         })
     })
@@ -374,22 +374,22 @@ function parts(href: string | null) {
 describe('purchaseRowActionHref', () => {
     it('pay_bill gives Pay Bills with the bill', () => {
         expect(parts(purchaseRowActionHref(row('bill', 'posted'), 'pay_bill'))).toEqual({
-            path: 'books/pay-bills',
+            path: 'pay-bills',
             params: { bill: ID },
         })
     })
 
     it("copy gives the kind's new route with copy, for a bill, an expense and a vendor credit", () => {
         expect(parts(purchaseRowActionHref(row('bill', 'posted'), 'copy'))).toEqual({
-            path: 'books/bills/new',
+            path: 'bills/new',
             params: { copy: ID },
         })
         expect(parts(purchaseRowActionHref(row('expense', 'void'), 'copy'))).toEqual({
-            path: 'books/expenses/new',
+            path: 'expenses/new',
             params: { copy: ID },
         })
         expect(parts(purchaseRowActionHref(row('vendor_credit', 'posted'), 'copy'))).toEqual({
-            path: 'books/vendor-credits/new',
+            path: 'vendor-credits/new',
             params: { copy: ID },
         })
     })
@@ -398,7 +398,7 @@ describe('purchaseRowActionHref', () => {
         expect(
             parts(purchaseRowActionHref(row('vendor_credit', 'posted'), 'record_refund'))
         ).toEqual({
-            path: 'books/vendor-refunds/new',
+            path: 'vendor-refunds/new',
             params: { vendor: VENDOR, credit: ID },
         })
     })
@@ -410,29 +410,27 @@ describe('purchaseRowActionHref', () => {
 
     it('entry gives the journal entry', () => {
         expect(purchaseRowActionHref(row('bill_payment', 'posted'), 'entry')).toBe(
-            `books/entries/${ENTRY}`
+            `entries/${ENTRY}`
         )
-        expect(purchaseRowActionHref(row('expense', 'posted'), 'entry')).toBe(
-            `books/entries/${ENTRY}`
-        )
+        expect(purchaseRowActionHref(row('expense', 'posted'), 'entry')).toBe(`entries/${ENTRY}`)
     })
 
     it("open gives the document's route for each kind, by its number", () => {
-        expect(purchaseRowActionHref(row('bill', 'posted'), 'open')).toBe('books/bills/1057')
-        expect(purchaseRowActionHref(row('expense', 'posted'), 'open')).toBe('books/expenses/1057')
+        expect(purchaseRowActionHref(row('bill', 'posted'), 'open')).toBe('bills/1057')
+        expect(purchaseRowActionHref(row('expense', 'posted'), 'open')).toBe('expenses/1057')
         expect(purchaseRowActionHref(row('bill_payment', 'posted'), 'open')).toBe(
-            'books/bill-payments/1057'
+            'bill-payments/1057'
         )
         expect(purchaseRowActionHref(row('vendor_credit', 'posted'), 'open')).toBe(
-            'books/vendor-credits/1057'
+            'vendor-credits/1057'
         )
         expect(purchaseRowActionHref(row('vendor_refund', 'posted'), 'open')).toBe(
-            'books/vendor-refunds/1057'
+            'vendor-refunds/1057'
         )
     })
 
     it("open gives a draft's route by its id", () => {
-        expect(purchaseRowActionHref(row('bill', 'draft'), 'open')).toBe(`books/bills/${ID}`)
+        expect(purchaseRowActionHref(row('bill', 'draft'), 'open')).toBe(`bills/${ID}`)
     })
 
     it('void and delete_draft give null', () => {

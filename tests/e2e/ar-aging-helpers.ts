@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test'
-import { hubRow } from '@tinycld/core/e2e-helpers'
+import { shownReport } from '@tinycld/core/e2e-helpers'
 import { AR_AGING_TITLE } from '~/tinycld/books/lib/ar-aging-fixture'
 import {
+    booksReportRow,
     expectTableFits,
     openBooksReports,
     type ReportSnapshot,
@@ -9,6 +10,7 @@ import {
     snapshotWhen,
 } from './books-report-helpers'
 import { centsOf } from './customer-balance-helpers'
+import { shownTestId } from './shown-test-id'
 import { fakeReadOnlyAccess } from './tax-rates-helpers'
 
 // Steps of the A/R Aging e2e (ar-aging plan): they import books-report-helpers.ts and
@@ -33,14 +35,14 @@ export const AR_DAY = {
 // Books keeps. It has an empty state, so the table or the empty text shows.
 export async function openArAging(page: Page): Promise<void> {
     await openBooksReports(page)
-    const row = hubRow(page, AR_AGING_TITLE).filter({
+    const row = booksReportRow(page, AR_AGING_TITLE).filter({
         has: page.getByText(AR_AGING_TITLE, { exact: true }),
     })
     await expect(row, `the Books hub lists ${AR_AGING_TITLE}`).toBeVisible()
     await row.click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await expect(shownTestId(page, 'report-screen')).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        shownTestId(page, 'report-table').or(shownTestId(page, 'report-empty'))
     ).toBeVisible()
 }
 
@@ -169,7 +171,7 @@ interface DrawnAgingRows {
 // Wide, `minWidth: "max-content"`). A row's box is the nearest element that holds its
 // label and all its cells.
 function readAgingRows(page: Page): Promise<DrawnAgingRows> {
-    return page.evaluate(() => {
+    return shownReport(page).evaluate(root => {
         const ONE_LINE_COLUMNS = ['due', 'current', 'd30', 'd60', 'd90', 'd91', 'total']
         const boxOf = (element: Element) => {
             const rect = element.getBoundingClientRect()
@@ -217,7 +219,7 @@ function readAgingRows(page: Page): Promise<DrawnAgingRows> {
             }
             return text
         }
-        const table = document.querySelector('[data-testid="report-table"]')
+        const table = root.querySelector('[data-testid="report-table"]')
         // Row ids hold quotes and brackets, so cells are keyed by id, not selected by it.
         const CELL = 'report-cell-'
         const cellsByRow = new Map<string, Map<string, Element>>()

@@ -11,6 +11,7 @@ import type {
     RunResult,
 } from '@tinycld/core/reports/lib/types'
 import type { BooksCustomers } from '../types'
+import { slugLessPath } from './book-routes'
 import { CUSTOMER_IDS, CUSTOMERS } from './customer-form-fixture'
 
 // "Today" for the reference captures: the As of param's default.
@@ -150,7 +151,7 @@ const invoice = (n: number, date: string, description: string, net: number): Lin
     doc: `Invoice ${n}`,
     description,
     net,
-    open: `books/invoices/cbinvoice0${String(n).padStart(5, '0')}`,
+    open: slugLessPath(`invoices/cbinvoice0${String(n).padStart(5, '0')}`),
 })
 
 const payment = (n: number, date: string, description: string, received: number): Line => ({
@@ -159,7 +160,7 @@ const payment = (n: number, date: string, description: string, received: number)
     doc: `Payment ${n}`,
     description,
     net: -received,
-    open: `books/payments/cbpayment0${String(n).padStart(5, '0')}`,
+    open: slugLessPath(`payments/cbpayment0${String(n).padStart(5, '0')}`),
 })
 
 const journal = (n: number, date: string, description: string, net: number): Line => ({
@@ -168,7 +169,7 @@ const journal = (n: number, date: string, description: string, net: number): Lin
     doc: `Journal entry JE-${n}`,
     description,
     net,
-    open: `books/entries/cbentry000${String(n).padStart(5, '0')}`,
+    open: slugLessPath(`entries/cbentry000${String(n).padStart(5, '0')}`),
 })
 
 // Posted Accounts receivable lines per customer, in date order then posting order.

@@ -10,6 +10,7 @@ import type {
     ResultRow,
     RunResult,
 } from '@tinycld/core/reports/lib/types'
+import { slugLessPath } from './book-routes'
 import { VENDOR_IDS, VENDORS, type VendorFixtureRecord } from './vendor-form-fixture'
 
 export const EXPENSES_BY_VENDOR_HEADING = 'Harbor Lane Design LLC'
@@ -254,7 +255,7 @@ function broughtBack(line: Line, billNumber: number, payment: BillPayment): Line
         doc: `Bill payment ${payment.number}`,
         description: `Bill ${billNumber} paid (cash basis)`,
         net: share,
-        open: `books/bill-payments/evpayment0${pad(payment.number)}`,
+        open: slugLessPath(`bill-payments/evpayment0${pad(payment.number)}`),
     }
 }
 
@@ -264,7 +265,7 @@ function bill(input: DocumentInput, payments: BillPayment[] = []): Line[] {
     const lines = ledgerLines(
         'evbil',
         `Bill ${input.number}`,
-        `books/bills/evbill0000${pad(input.number)}`,
+        slugLessPath(`bills/evbill0000${pad(input.number)}`),
         input,
         1
     )
@@ -286,7 +287,7 @@ function vendorCredit(input: DocumentInput): Line[] {
     const lines = ledgerLines(
         'evvcr',
         `Vendor credit ${input.number}`,
-        `books/vendor-credits/evcredit00${pad(input.number)}`,
+        slugLessPath(`vendor-credits/evcredit00${pad(input.number)}`),
         input,
         -1
     )
@@ -298,7 +299,7 @@ const expense = (input: DocumentInput): Line[] =>
     ledgerLines(
         'evexp',
         `Expense ${input.number}`,
-        `books/expenses/evexpense0${pad(input.number)}`,
+        slugLessPath(`expenses/evexpense0${pad(input.number)}`),
         input,
         1
     )
@@ -307,7 +308,7 @@ const journal = (input: DocumentInput): Line[] =>
     ledgerLines(
         'evjnl',
         `Journal entry JE-${input.number}`,
-        `books/entries/eventry000${pad(input.number)}`,
+        slugLessPath(`entries/eventry000${pad(input.number)}`),
         input,
         1
     )
@@ -318,7 +319,7 @@ function voidOf(input: DocumentInput): Line[] {
     const lines = ledgerLines(
         'evvoi',
         `Void reversal of ${input.number}`,
-        `books/entries/evreversal${pad(input.number)}`,
+        slugLessPath(`entries/evreversal${pad(input.number)}`),
         input,
         -1
     )
@@ -331,7 +332,7 @@ function writeOff(input: DocumentInput): Line[] {
     const lines = ledgerLines(
         'evwof',
         `Write-off ${input.number}`,
-        `books/write-offs/evwriteoff${pad(input.number)}`,
+        slugLessPath(`write-offs/evwriteoff${pad(input.number)}`),
         input,
         1
     )

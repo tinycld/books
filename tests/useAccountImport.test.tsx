@@ -20,6 +20,7 @@ import {
     seedBooks,
     storedAccounts,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 // Spies that call through, so a test can count calls and, for orderForInsert, swap one result.
@@ -51,7 +52,11 @@ vi.mock('@tinycld/core/lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } 
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 
 function existingFrom(rows: readonly ExistingAccount[]): ExistingAccount[] {

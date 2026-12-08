@@ -3,11 +3,11 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useBooksReportState } from '../tinycld/books/hooks/useBooksReportState'
 import {
-    BOOKS_HUB_PARAMS,
+    BOOKS_NEW_REPORT_ROUTE,
     BOOKS_REPORT_BASE,
     BOOKS_REPORT_ROUTE,
+    BOOKS_SOURCE_PREFIX,
     booksReportState,
-    REPORTS_HUB_ROUTE,
 } from '../tinycld/books/lib/books-report-route'
 import { hidesNewFab } from '../tinycld/books/lib/shell-nav'
 import { onDemandStore, seedBooks } from './accounts-form-harness'
@@ -29,16 +29,17 @@ function seedReports(rows: SeedReport[], refuseOnceFor?: string) {
 }
 
 describe('the Books report routes', () => {
-    it('are under books/reports, and the hub lists only Books reports', () => {
-        expect(BOOKS_REPORT_BASE).toBe('books/reports')
+    it('are under reports in the book, and only Books sources are Books reports', () => {
+        expect(BOOKS_REPORT_BASE).toBe('reports')
         expect(BOOKS_REPORT_ROUTE).toBe(`${BOOKS_REPORT_BASE}/[id]`)
-        expect(REPORTS_HUB_ROUTE).toBe('reports')
-        expect(BOOKS_HUB_PARAMS).toEqual({ package: 'books' })
+        expect(BOOKS_NEW_REPORT_ROUTE).toBe(`${BOOKS_REPORT_BASE}/new`)
+        expect(BOOKS_SOURCE_PREFIX).toBe('books.')
     })
 
     it('keep the round New button off a report and on no other reports path', () => {
-        expect(hidesNewFab('/a/books/reports/rptprofitloss01')).toBe(true)
-        expect(hidesNewFab('/a/books/reports')).toBe(false)
+        expect(hidesNewFab('/reports/rptprofitloss01')).toBe(true)
+        expect(hidesNewFab('/reports/new')).toBe(true)
+        expect(hidesNewFab('/reports')).toBe(false)
     })
 })
 

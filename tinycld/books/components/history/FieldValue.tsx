@@ -1,16 +1,18 @@
-import { eq, inArray } from '@tanstack/db'
+import { and, eq, inArray } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useId } from 'react'
 import { Text, View } from 'react-native'
+import { useBookId } from '../../hooks/useBook'
 import {
-    type AuditedCollection,
     type AuditField,
+    type BookAuditedCollection,
     fieldValueText,
-    isAuditedCollection,
+    isBookAuditedCollection,
     REMOVED_TEXT,
 } from '../../lib/audit-fields'
 import { recordTypeLabel } from '../../lib/audit-log'
+import { bookKey, inBook } from '../../lib/book-query'
 import { useReportHistoryRead } from '../../stores/history-reads-store'
 
 const VALUE_CLASS = 'text-sm text-foreground'
@@ -55,17 +57,6 @@ function relationIds(value: unknown): string[] {
     return list.filter((item): item is string => typeof item === 'string' && item !== '')
 }
 
-// A relation target the history can read: an audited Books collection or core's users.
-type RelationTarget = AuditedCollection | 'users'
-
-function isReadableTarget(target: string | undefined): target is RelationTarget {
-    return target === 'users' || (target !== undefined && isAuditedCollection(target))
-}
-
-// A store must be named on every render (hooks run in a fixed order); a value with no
-// readable target keeps its query disabled.
-const NO_TARGET_STORE = 'books_settings'
-
 // The stored ids in their stored order, each by its record's current name, or "Removed
 // record" for one the read did not return (gone, or not readable).
 function relationNames(target: string, ids: readonly string[], rows: Record<string, unknown>[]) {
@@ -85,41 +76,93 @@ interface FieldValueProps {
     history: string
 }
 
+// Core's users: the one relation target with no book.
+function useUserRows(ids: string[]) {
+    const [users] = useStore('users')
+    const [only] = ids
+    const read = useLiveQuery({
+        query: query => {
+            if (ids.length === 1 && only) {
+                return query.from({ u: users }).where(({ u }) => eq(u.id, only))
+            }
+            return query.from({ u: users }).where(({ u }) => inArray(u.id, ids))
+        },
+        queryKey: ['books.history.relation', 'users', ...ids],
+    })
+    return { ...read, source: users }
+}
+
+// The current book's rows of an audited Books collection.
+function useBookRows(target: BookAuditedCollection, ids: string[]) {
+    const bookId = useBookId()
+    const [records] = useStore(target)
+    const [only] = ids
+    const read = useLiveQuery({
+        query: query => {
+            if (ids.length === 1 && only) {
+                return query
+                    .from({ record: records })
+                    .where(({ record }) => and(eq(record.id, only), inBook(record.book, bookId)))
+            }
+            return query
+                .from({ record: records })
+                .where(({ record }) => and(inArray(record.id, ids), inBook(record.book, bookId)))
+        },
+        queryKey: bookKey(bookId, 'books.history.relation', target, ...ids),
+    })
+    return { ...read, source: records }
+}
+
+type RowsRead = ReturnType<typeof useUserRows> | ReturnType<typeof useBookRows>
+
+interface RelationTextProps extends FieldValueProps {
+    target: string
+    ids: readonly string[]
+    rows: RowsRead
+}
+
 // A relation's value: its target's current name, read through its own live query, or
 // "Removed record" once the read answers with no row (gone, or not readable) or fails. A
 // failed read is reported to the history, whose Retry recovers it.
-function RelationValue({ field, value, currency, history }: FieldValueProps) {
-    const target = field.target
-    const readable = isReadableTarget(target)
-    const ids = relationIds(value)
-    const [records] = useStore(readable && target ? target : NO_TARGET_STORE)
+function RelationText({ field, value, currency, history, target, ids, rows }: RelationTextProps) {
     const read = useId()
-    const { data, isReady, isError, collection } = useLiveQuery({
-        query: query => {
-            if (!readable || ids.length === 0) return undefined
-            const [only] = ids
-            if (ids.length === 1 && only) {
-                return query.from({ record: records }).where(({ record }) => eq(record.id, only))
-            }
-            return query.from({ record: records }).where(({ record }) => inArray(record.id, ids))
-        },
-        queryKey: ['books.history.relation', target ?? '', ...ids],
-    })
-    const failed = isError && collection ? { query: collection, source: records } : null
+    const { isReady, isError, collection, source } = rows
+    const failed = isError && collection ? { query: collection, source } : null
     useReportHistoryRead(history, read, failed)
-    const rows: Record<string, unknown>[] = data ?? []
-    const isLoading = readable && ids.length > 0 && !isReady && !isError
-    if (isLoading) return <View className="h-4 w-24 rounded bg-muted" />
-    const relationName = readable && !isError ? relationNames(target, ids, rows) : null
+    if (!isReady && !isError) return <View className="h-4 w-24 rounded bg-muted" />
+    const found: Record<string, unknown>[] = rows.data ?? []
+    const relationName = isError ? null : relationNames(target, ids, found)
     const text = fieldValueText(field, value, { currency, relationName })
     return <Text className={VALUE_CLASS}>{text}</Text>
+}
+
+function UserRelationValue(props: FieldValueProps) {
+    const ids = relationIds(props.value)
+    const rows = useUserRows(ids)
+    return <RelationText {...props} target="users" ids={ids} rows={rows} />
+}
+
+function BookRelationValue({
+    target,
+    ...props
+}: FieldValueProps & { target: BookAuditedCollection }) {
+    const ids = relationIds(props.value)
+    const rows = useBookRows(target, ids)
+    return <RelationText {...props} target={target} ids={ids} rows={rows} />
 }
 
 /** One value of an event's table in words (spec §3 Events). */
 export function FieldValue({ field, value, currency, history }: FieldValueProps) {
     const isRelation = field.kind === 'relation' && relationIds(value).length > 0
+    const props = { field, value, currency, history }
+    if (isRelation && field.target === 'users') return <UserRelationValue {...props} />
+    if (isRelation && field.target && isBookAuditedCollection(field.target)) {
+        return <BookRelationValue {...props} target={field.target} />
+    }
     if (isRelation) {
-        return <RelationValue field={field} value={value} currency={currency} history={history} />
+        // A target the history cannot read: the value names no record.
+        const text = fieldValueText(field, value, { currency, relationName: null })
+        return <Text className={VALUE_CLASS}>{text}</Text>
     }
     const text = fieldValueText(field, value, { currency })
     return <Text className={VALUE_CLASS}>{text}</Text>

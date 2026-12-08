@@ -3,8 +3,10 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { BooksReconciliations } from '../types'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -22,6 +24,7 @@ export function useReconcileLines(
         | Pick<BooksReconciliations, 'id' | 'account' | 'statement_date' | 'status'>
         | undefined
 ) {
+    const bookId = useBookId()
     const [linesCollection, clearedCollection] = useStore(
         'books_reconcile_lines',
         'books_reconciliation_lines'
@@ -39,7 +42,8 @@ export function useReconcileLines(
                     and(
                         eq(line.account, account),
                         lte(line.date, statementDate),
-                        or(eq(line.reconciliation, ''), eq(line.reconciliation, id))
+                        or(eq(line.reconciliation, ''), eq(line.reconciliation, id)),
+                        inBook(line.book, bookId)
                     )
                 )
                 .orderBy(({ line }) => line.date)
@@ -50,13 +54,13 @@ export function useReconcileLines(
                     cleared: materialize(
                         q
                             .from({ c: clearedCollection })
-                            .where(({ c }) => eq(c.line, line.id))
+                            .where(({ c }) => and(eq(c.line, line.id), inBook(c.book, bookId)))
                             .select(({ c }) => ({ id: c.id }))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.reconcile.lines', id, account, statementDate, isEnabled],
+        queryKey: bookKey(bookId, 'books.reconcile.lines', id, account, statementDate, isEnabled),
     })
     const rows = useMemo(
         () =>

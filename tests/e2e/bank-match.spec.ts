@@ -15,6 +15,7 @@ import {
     visibleTestId,
 } from './bank-match-helpers'
 import { bankCard, fakeReadOnlyAccess, openBanking } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { EXPENSE_URL } from './expense-helpers'
 import { openReviewTab } from './for-review-helpers'
 import { tabTo } from './keyboard-helpers'
@@ -132,7 +133,7 @@ test.describe
             )
             await expect(page.getByTestId(`bank-match-link-${lineId}`)).toHaveAttribute(
                 'href',
-                new RegExp(`books/transfers/${await urlKeyOf(page, 'transfers', transfer.id)}$`)
+                bookUrl(`transfers/${await urlKeyOf(page, 'transfers', transfer.id)}$`)
             )
 
             // After the match the drawer shows the next For review row.
@@ -360,7 +361,7 @@ test.describe('bank-match: seeded book', () => {
         const [lineId] = await matchOptionIds(page, 1)
         const link = page.getByTestId(`bank-match-link-${lineId}`)
         await expect(link).toBeVisible()
-        await expect(link).toHaveAttribute('href', /books\/expenses\/[^/?#]+$/)
+        await expect(link).toHaveAttribute('href', bookUrl('expenses/[^/?#]+$'))
         await expect(boxes(page)).toHaveCount(0)
         await expect(page.getByTestId('bank-match-submit')).toHaveCount(0)
         await expect(page.getByTestId('bank-match-find')).toHaveCount(0)

@@ -1,8 +1,10 @@
 import { and, eq, gt } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import { ID_ORDER } from '../lib/list-search'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -13,13 +15,20 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * query and source to the page's recovery.
  */
 export function useStockLayers(productId: string, isEnabled: boolean) {
+    const bookId = useBookId()
     const [layersCollection] = useStore('books_stock_layers')
     const query = useLiveQuery({
         query: q => {
             if (!isEnabled) return undefined
             return q
                 .from({ layer: layersCollection })
-                .where(({ layer }) => and(eq(layer.product, productId), gt(layer.quantity, 0)))
+                .where(({ layer }) =>
+                    and(
+                        eq(layer.product, productId),
+                        gt(layer.quantity, 0),
+                        inBook(layer.book, bookId)
+                    )
+                )
                 .orderBy(({ layer }) => layer.date, { direction: 'asc', stringSort: 'lexical' })
                 .orderBy(({ layer }) => layer.position)
                 .orderBy(({ layer }) => layer.id, ID_ORDER)
@@ -31,7 +40,7 @@ export function useStockLayers(productId: string, isEnabled: boolean) {
                     currency: layer.currency,
                 }))
         },
-        queryKey: ['books.item.stock-layers', productId, isEnabled],
+        queryKey: bookKey(bookId, 'books.item.stock-layers', productId, isEnabled),
     })
     const isError = isEnabled && query.isError
     const recovery: LiveRecovery = isError

@@ -2,7 +2,6 @@ import type { Transaction } from '@tanstack/react-db'
 import { planTableWrites, type TableWritePlan } from '@tinycld/core/lib/forms/table-rows'
 import { log } from '@tinycld/core/lib/logger'
 import { useMutation } from '@tinycld/core/lib/mutations'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { router } from 'expo-router'
 import { newRecordId } from 'pbtsdb/core'
@@ -24,7 +23,8 @@ import { tableWriteSteps } from '../lib/table-writes'
 import { useAdjustmentSaveStore } from '../stores/adjustment-save-store'
 import type { AdjustmentForm } from './useAdjustmentForm'
 import { useAdjustmentDelete } from './useAdjustmentReadActions'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
+import { useBookHref } from './useBookHref'
 import { useFormLeaveGuard } from './useFormLeaveGuard'
 import { useRecordNavigation } from './useRecordNavigation'
 import { usePopToRecordPageBelow } from './useStackScreens'
@@ -202,7 +202,7 @@ function useAdjustmentWrites() {
 export function useAdjustmentSave(input: AdjustmentSaveInput) {
     const { adjustmentForm, adjustmentId, storedLines, holdsHandOff, replaces = '' } = input
     const isCorrection = replaces !== ''
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const { leave: leaveToList } = useRecordNavigation(ADJUSTMENTS_PATH)
     const popToItemPage = usePopToRecordPageBelow(PRODUCTS_ROUTE)
     const { form } = adjustmentForm
@@ -294,7 +294,7 @@ export function useAdjustmentSave(input: AdjustmentSaveInput) {
         if (!popToItemPage()) leaveToList()
     }
 
-    const replaceWith = (route: RecordRoute) => router.replace(orgHref(route.path, route.params))
+    const replaceWith = (route: RecordRoute) => router.replace(bookHref(route.path, route.params))
     const afterSave = (mode: AdjustmentSaveMode) => {
         if (mode === 'post-new') {
             replaceWith(newAdjustmentPath({ fresh: newRecordId() }))

@@ -1,6 +1,6 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { View } from 'react-native'
 import { useAccountsQuery } from '../../hooks/useAccountsQuery'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useDashboardBalances } from '../../hooks/useDashboardBalances'
 import { useShippedReportHref } from '../../hooks/useShippedReportHref'
 import {
@@ -48,10 +48,10 @@ function ExpensesBody({
     money: Money
     canWrite: boolean
 }) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     if (model.isEmpty) {
         const text = `No expenses in ${periodLabel(model.period).toLowerCase()}.`
-        const createHref = orgHref('books/expenses/new')
+        const createHref = bookHref('expenses/new')
         return (
             <WidgetEmpty
                 widget="expenses"

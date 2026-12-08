@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-// The bare /a/books, before it moves on (an optional trailing slash, query or hash).
-const BOOKS_LANDING = /\/a\/books\/?(?:[?#].*)?$/
+// The bare /a/books or /a/books/<slug>, before it moves on (an optional trailing slash,
+// query or hash).
+const BOOKS_LANDING = /\/a\/books(\/[a-z0-9-]+)?\/?(?:[?#].*)?$/
 
 // The bare /a/books renders nothing: once focused it replaces its own entry with the
 // dashboard (screens/index.tsx, useLandOnRoute). The sidebar shows before that, and a press

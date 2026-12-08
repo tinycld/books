@@ -2,6 +2,7 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 import { waitForEmailTo } from '@tinycld/core/e2e-helpers'
 import { UNKNOWN_INVOICE_TOKEN } from '../../tinycld/books/lib/email-share-fixture'
 import { PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { DESKTOP, openBooks } from './customer-form-helpers'
 import {
     copyInvoiceLink,
@@ -36,8 +37,10 @@ import { writeOffOpenInvoice } from './write-off-helpers'
 // email and phone are shared settings: no test asserts their values, only what the page
 // shows of them against what it reads.
 //
-// Not driven here: the org logo with a logo set (the e2e deployment has none), native,
-// light and dark (gate 2), the loading state (gate 2 holds the view read).
+// Not driven here: a logo on the invoice page (the e2e deployment has no org logo; the
+// book's logo on a customer page is driven in books-settings.spec.ts, on an estimate page,
+// which draws it with the same component), native, light and dark (gate 2), the loading
+// state (gate 2 holds the view read).
 
 const VIEW_READ = '**/api/collections/books_invoice_public/records*'
 
@@ -219,7 +222,7 @@ test.describe('email-share: public invoice page', () => {
 
         // Edit the posted invoice and post the correction (it keeps the number).
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?replaces=${oldId}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?replaces=${oldId}$`))
         const rowId = await lineRowId(page, 0)
         await page.getByTestId(lineCellTestId(rowId, 'quantity')).fill('2')
         await page.getByTestId('invoice-post').click()

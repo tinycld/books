@@ -38,7 +38,7 @@ describe('newMenuForAccess', () => {
         expect(ids.indexOf('statement')).toBe(ids.indexOf('refund_receipt') + 1)
         expect(customers?.actions.find(action => action.id === 'statement')).toMatchObject({
             label: 'Statement',
-            href: 'books/statements/new',
+            href: 'statements/new',
             takesCustomer: true,
         })
 
@@ -89,7 +89,7 @@ describe('NewMenu', () => {
         expect(vendor.compareDocumentPosition(bill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         fireEvent.click(bill)
         expect(onSelect).toHaveBeenCalledWith(
-            expect.objectContaining({ id: 'bill', href: 'books/bills/new' })
+            expect.objectContaining({ id: 'bill', href: 'bills/new' })
         )
     })
 
@@ -111,7 +111,7 @@ describe('NewMenu', () => {
         expect(order.compareDocumentPosition(bill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         fireEvent.click(order)
         expect(onSelect).toHaveBeenCalledWith(
-            expect.objectContaining({ id: 'purchase_order', href: 'books/purchase-orders/new' })
+            expect.objectContaining({ id: 'purchase_order', href: 'purchase-orders/new' })
         )
     })
 
@@ -135,7 +135,7 @@ describe('NewMenu', () => {
         ).toBeTruthy()
         fireEvent.click(expense)
         expect(onSelect).toHaveBeenCalledWith(
-            expect.objectContaining({ id: 'expense', href: 'books/expenses/new' })
+            expect.objectContaining({ id: 'expense', href: 'expenses/new' })
         )
     })
 
@@ -154,7 +154,7 @@ describe('NewMenu', () => {
         ).toBeTruthy()
         fireEvent.click(credit)
         expect(onSelect).toHaveBeenCalledWith(
-            expect.objectContaining({ id: 'vendor_credit', href: 'books/vendor-credits/new' })
+            expect.objectContaining({ id: 'vendor_credit', href: 'vendor-credits/new' })
         )
     })
 
@@ -173,7 +173,7 @@ describe('NewMenu', () => {
         ).toBeTruthy()
         fireEvent.click(refund)
         expect(onSelect).toHaveBeenCalledWith(
-            expect.objectContaining({ id: 'vendor_refund', href: 'books/vendor-refunds/new' })
+            expect.objectContaining({ id: 'vendor_refund', href: 'vendor-refunds/new' })
         )
     })
 
@@ -192,7 +192,7 @@ describe('NewMenu', () => {
         ).toBeTruthy()
         fireEvent.click(payment)
         expect(onSelect).toHaveBeenCalledWith(
-            expect.objectContaining({ id: 'receive_payment', href: 'books/payments/new' })
+            expect.objectContaining({ id: 'receive_payment', href: 'payments/new' })
         )
     })
 
@@ -211,7 +211,7 @@ describe('NewMenu', () => {
         ).toBeTruthy()
         fireEvent.click(creditMemo)
         expect(onSelect).toHaveBeenCalledWith(
-            expect.objectContaining({ id: 'credit_memo', href: 'books/credit-memos/new' })
+            expect.objectContaining({ id: 'credit_memo', href: 'credit-memos/new' })
         )
     })
 
@@ -239,7 +239,7 @@ describe('NewMenu', () => {
             expect.objectContaining({
                 id: 'refund_receipt',
                 label: 'Refund receipt',
-                href: 'books/refund-receipts/new',
+                href: 'refund-receipts/new',
             })
         )
     })
@@ -268,7 +268,7 @@ describe('NewMenu', () => {
             expect.objectContaining({
                 id: 'deposit',
                 label: 'Bank deposit',
-                href: 'books/deposits/new',
+                href: 'deposits/new',
             })
         )
     })
@@ -297,7 +297,7 @@ describe('NewMenu', () => {
             expect.objectContaining({
                 id: 'inventory_adjustment',
                 label: 'Inventory adjustment',
-                href: 'books/inventory-adjustments/new',
+                href: 'inventory-adjustments/new',
             })
         )
     })

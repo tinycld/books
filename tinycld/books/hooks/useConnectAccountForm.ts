@@ -13,7 +13,7 @@ import {
 } from '../lib/bank-connections'
 import { messageOnlyRefusal } from '../lib/refusal'
 import type { BankConnectionRow } from './useBankConnections'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 
 // Core's handler sets field errors only and toasts anything else, so a refusal with no
 // field data would never reach the dialog's summary: it goes to the form root by hand.

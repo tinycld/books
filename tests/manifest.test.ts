@@ -65,7 +65,11 @@ describe('books manifest', () => {
     // `./screens/*` wildcard (package.json does not change).
     it('resolves the vendor refund screens through package.json exports', () => {
         const exportsMap: Record<string, string> = pkg.exports
-        for (const screen of ['screens/vendor-refunds/new', 'screens/vendor-refunds/[id]']) {
+        const screens = [
+            'screens/[bookSlug]/vendor-refunds/new',
+            'screens/[bookSlug]/vendor-refunds/[id]',
+        ]
+        for (const screen of screens) {
             const subpath = `./${screen}`
             const key = Object.keys(exportsMap).find(
                 k => k.endsWith('/*') && subpath.startsWith(k.slice(0, -1))
@@ -82,10 +86,10 @@ describe('books manifest', () => {
     it('resolves the refund receipt screens through package.json exports', () => {
         const exportsMap: Record<string, string> = pkg.exports
         const screens = [
-            'screens/refund-receipts/new',
-            'screens/refund-receipts/[id]',
-            'screens/refund-receipts/_layout',
-            'screens/refund-receipts/index',
+            'screens/[bookSlug]/refund-receipts/new',
+            'screens/[bookSlug]/refund-receipts/[id]',
+            'screens/[bookSlug]/refund-receipts/_layout',
+            'screens/[bookSlug]/refund-receipts/index',
         ]
         for (const screen of screens) {
             const subpath = `./${screen}`

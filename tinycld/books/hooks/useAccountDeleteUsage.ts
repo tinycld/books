@@ -1,10 +1,12 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { useAccountUsage } from './useAccountUsage'
+import { useBookId } from './useBook'
 
 /**
  * What stops an account from being deleted, as checkAccountDelete in server/accounts.go
@@ -13,6 +15,7 @@ import { useAccountUsage } from './useAccountUsage'
  * expenses whose Paid from is the account), then journal lines and sub-accounts.
  */
 export function useAccountDeleteUsage(accountId: string) {
+    const bookId = useBookId()
     const [billLinesCollection, expenseLinesCollection, expensesCollection] = useStore(
         'books_bill_lines',
         'books_expense_lines',
@@ -20,29 +23,31 @@ export function useAccountDeleteUsage(accountId: string) {
     )
     const usage = useAccountUsage(accountId)
     const billUsage = useLiveQuery({
-        queryKey: ['books-account-bill-usage', accountId],
+        queryKey: bookKey(bookId, 'books-account-bill-usage', accountId),
         query: query =>
             query
                 .from({ line: billLinesCollection })
-                .where(({ line }) => eq(line.account, accountId))
+                .where(({ line }) => and(eq(line.account, accountId), inBook(line.book, bookId)))
                 .groupBy(({ line }) => line.bill)
                 .select(({ line }) => ({ bill: line.bill })),
     })
     const expenseLineUsage = useLiveQuery({
-        queryKey: ['books-account-expense-line-usage', accountId],
+        queryKey: bookKey(bookId, 'books-account-expense-line-usage', accountId),
         query: query =>
             query
                 .from({ line: expenseLinesCollection })
-                .where(({ line }) => eq(line.account, accountId))
+                .where(({ line }) => and(eq(line.account, accountId), inBook(line.book, bookId)))
                 .groupBy(({ line }) => line.expense)
                 .select(({ line }) => ({ expense: line.expense })),
     })
     const paidUsage = useLiveQuery({
-        queryKey: ['books-account-paid-usage', accountId],
+        queryKey: bookKey(bookId, 'books-account-paid-usage', accountId),
         query: query =>
             query
                 .from({ expense: expensesCollection })
-                .where(({ expense }) => eq(expense.paid_from, accountId))
+                .where(({ expense }) =>
+                    and(eq(expense.paid_from, accountId), inBook(expense.book, bookId))
+                )
                 .select(({ expense }) => ({ id: expense.id })),
     })
 

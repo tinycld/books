@@ -1,5 +1,4 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { entriesFilterActive, entriesViewState } from '../lib/entries-query'
 import { type EntryActionId, entryActions, voidsFromDocument } from '../lib/entry-actions'
@@ -8,6 +7,7 @@ import { entryEditHref, entryHref } from '../lib/entry-route'
 import { newEntryVisible } from '../lib/register-state'
 import { isNewActionAvailable } from '../lib/shell-nav'
 import { useEntriesUiStore } from '../stores/entries-ui-store'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useClockTick } from './useClockTick'
 import { useEntriesQuery } from './useEntriesQuery'
@@ -25,7 +25,7 @@ export function useEntriesScreen() {
     const openDialog = useEntriesUiStore(s => s.openDialog)
     const breakpoint = useBreakpoint()
     const access = useBooksAccess()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const filters = { status, search, range }
     const query = useEntriesQuery(filters, rowLimit)
     const entries = query.entries ?? []
@@ -48,7 +48,7 @@ export function useEntriesScreen() {
     // journal entry screen, which shows an entry of any type.
     const onOpenEntry = (entryId: string) =>
         router.push(
-            orgHref(
+            bookHref(
                 entryHref(
                     entriesById.get(entryId) ?? {
                         id: entryId,
@@ -65,7 +65,7 @@ export function useEntriesScreen() {
     // entry instead, whose own Edit reads them.
     const onEditEntry = (entryId: string) => {
         const entry = entriesById.get(entryId)
-        if (entry) router.push(orgHref(entryEditHref(entry)))
+        if (entry) router.push(bookHref(entryEditHref(entry)))
         else onOpenEntry(entryId)
     }
 
@@ -104,7 +104,7 @@ export function useEntriesScreen() {
             canWrite: access.canWrite,
             isAvailable: isNewActionAvailable(NEW_ENTRY_ACTION),
         }),
-        onNew: () => router.push(orgHref('books/entries/new')),
+        onNew: () => router.push(bookHref('entries/new')),
         filters,
         entries,
         currency: query.currency,

@@ -16,6 +16,7 @@ import {
     visibleTestId,
 } from './bank-match-helpers'
 import { BANKING_PHONE, bankCard, fakeReadOnlyAccess, openBanking } from './banking-helpers'
+import { bookUrl } from './book-path'
 import { openReviewTab } from './for-review-helpers'
 import { urlKeyOf } from './record-key-helpers'
 import { openTransferFromList, uniqueMemo } from './transfer-helpers'
@@ -138,7 +139,7 @@ test.describe
             await expect(inBooks).toHaveText(`Matched · Transfer ${transfer.number}`)
             await expect(inBooks).toHaveAttribute(
                 'href',
-                new RegExp(`books/transfers/${await urlKeyOf(page, 'transfers', transfer.id)}$`)
+                bookUrl(`transfers/${await urlKeyOf(page, 'transfers', transfer.id)}$`)
             )
             await expect.poll(() => sidewaysScrollers(page)).toEqual([])
 
@@ -150,7 +151,7 @@ test.describe
             await expect(matchedLinks(page)).toHaveCount(1)
             await expect(matchedLinks(page)).toHaveAttribute(
                 'href',
-                new RegExp(`books/transfers/${await urlKeyOf(page, 'transfers', transfer.id)}$`)
+                bookUrl(`transfers/${await urlKeyOf(page, 'transfers', transfer.id)}$`)
             )
             await expect(page.getByTestId('bank-matched-by')).toHaveText(
                 `Matched ${todayText()} by ${TEST_USER_NAME}`

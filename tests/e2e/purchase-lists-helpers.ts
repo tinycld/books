@@ -9,6 +9,7 @@ import {
     pickLineAccount,
     postBill,
 } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { BILL_EXPENSE_ACCOUNT, historyIndex, localDay, returnTo } from './pay-bills-helpers'
 
@@ -16,7 +17,7 @@ import { BILL_EXPENSE_ACCOUNT, historyIndex, localDay, returnTo } from './pay-bi
 // seeded row is found by its test id after the list is narrowed to its vendor (vendor
 // picker) or its memo (search field), never by its position in the shared list.
 
-// The URL of an Expenses tab, e.g. `/books/bills` for `bills`, `/books/purchases` for `all`.
+// The URL of an Expenses tab, e.g. `…/books/main/bills` for `bills`, `…/books/main/purchases` for `all`.
 export function purchaseTabUrl(tabKey: string): RegExp {
     return new RegExp(`/${purchaseTabOf(tabKey).path}$`)
 }
@@ -111,7 +112,7 @@ export async function draftBillFor(page: Page, vendorName: string, memo: string)
     await openNewBill(page)
     await fillNewBill(page, vendorName, memo)
     await page.getByTestId('bill-save-draft').click()
-    await expect(page).toHaveURL(/\/books\/bills\/(?!new(?:[?#]|$))[^/?#]+$/)
+    await expect(page).toHaveURL(bookUrl('bills/(?!new(?:[?#]|$))[^/?#]+$'))
     await expect(page.getByTestId('bill-title')).toHaveText('Draft bill')
     const id = await billIdFromUrl(page)
     await returnTo(page, start)

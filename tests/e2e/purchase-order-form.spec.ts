@@ -4,6 +4,7 @@ import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services
 import { VENDOR_IDS, VENDORS } from '../../tinycld/books/lib/vendor-form-fixture'
 import { DESKTOP, PHONE } from './account-register-helpers'
 import { billCellTestId } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { refuseBatchWrite } from './document-batch-helpers'
 import { uniqueMemo } from './invoice-helpers'
 import { settleFrames } from './journal-entries-helpers'
@@ -175,7 +176,7 @@ test.describe('purchase-orders: form and read view', () => {
         // too: no read files the row. The list stays covered by the order at this width,
         // and the order's Retry cleans the orders' source (recoverLiveQueries), so the
         // screens the later steps open load their own reads.
-        await expect(page).toHaveURL(new RegExp(`/books/purchase-orders/${number}$`))
+        await expect(page).toHaveURL(bookUrl(`purchase-orders/${number}$`))
         await page.route('**/api/collections/books_purchase_orders/records*', route =>
             route.fulfill({
                 status: 400,

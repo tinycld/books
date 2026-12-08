@@ -39,8 +39,9 @@ import { uniqueMemo } from './invoice-helpers'
 // no test asserts their values, only what the page shows of them against what it reads.
 //
 // The public page runs the same code at every width, so its only phone run is the Books
-// phone bar, where Copy customer link is a More row. Not driven here: the org logo with a
-// logo set (the e2e deployment has none), native, light and dark (gate 2).
+// phone bar, where Copy customer link is a More row. Not driven here: a logo (the e2e
+// deployment has no org logo; books-settings.spec.ts drives the book's logo on this page),
+// native, light and dark (gate 2).
 
 const MONEY = /-?\$[\d,]+\.\d{2}/
 const PUBLIC_PDF = /^\/api\/books\/public\/estimates\/([^/]+)\/pdf$/

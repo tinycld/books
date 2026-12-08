@@ -1,6 +1,7 @@
 import { eq } from '@tanstack/db'
 import { useLiveInfiniteQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { bookKey, inBook } from '../lib/book-query'
 import {
     hasListFilter,
     ID_ORDER,
@@ -9,6 +10,7 @@ import {
     listFilter,
     SORT_KEY_ORDER,
 } from '../lib/list-search'
+import { useBookId } from './useBook'
 import { usePagedListSource } from './useRecordList'
 
 /**
@@ -18,10 +20,11 @@ import { usePagedListSource } from './useRecordList'
  * sides (SORT_KEY_ORDER and SQLite's BINARY).
  */
 export function useBinsQuery(filters: ListFilters) {
+    const bookId = useBookId()
     const [binsCollection] = useStore('books_bins')
     const query = useLiveInfiniteQuery(
         q => {
-            const all = q.from({ bin: binsCollection })
+            const all = q.from({ bin: binsCollection }).where(({ bin }) => inBook(bin.book, bookId))
             const shown = hasListFilter(filters)
                 ? all.where(({ bin }) =>
                       listFilter({ isActive: eq(bin.inactive, false), text: [bin.name] }, filters)
@@ -32,7 +35,7 @@ export function useBinsQuery(filters: ListFilters) {
                 .orderBy(({ bin }) => bin.id, ID_ORDER)
         },
         {
-            queryKey: ['books.bins.list', filters.search, filters.showInactive],
+            queryKey: bookKey(bookId, 'books.bins.list', filters.search, filters.showInactive),
             pageSize: LIST_PAGE_SIZE,
         }
     )
@@ -41,6 +44,7 @@ export function useBinsQuery(filters: ListFilters) {
         oneRow: q =>
             q
                 .from({ bin: binsCollection })
+                .where(({ bin }) => inBook(bin.book, bookId))
                 .orderBy(({ bin }) => bin.id, ID_ORDER)
                 .limit(1),
     })

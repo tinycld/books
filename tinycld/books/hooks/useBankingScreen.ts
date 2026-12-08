@@ -1,6 +1,5 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
@@ -15,6 +14,7 @@ import { useBankCategorize } from './useBankCategorize'
 import { useBankConnections } from './useBankConnections'
 import { useBankFiles } from './useBankFiles'
 import { useBankMatch } from './useBankMatch'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { useBooksSettings } from './useBooksSettings'
 import { useMatchSuggestions } from './useMatchSuggestions'
@@ -45,7 +45,7 @@ export function useBankingScreen() {
     const connections = useBankConnections()
     const selectedId = selectedConnectionId(connections.rows, account)
     const files = useBankFiles(selectedId)
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const isWide = useBreakpoint() !== 'mobile'
     const isPanelMenuOpen = useBankingUIStore(s => s.isPanelMenuOpen)
     const setPanelMenuOpen = useBankingUIStore(s => s.setPanelMenuOpen)
@@ -157,7 +157,7 @@ export function useBankingScreen() {
 
     const onViewRegister = () => {
         if (!selected) return
-        router.push(orgHref(`books/accounts/${selected.account}`))
+        router.push(bookHref(`accounts/${selected.account}`))
     }
     // The More menu's Reconcile follows the register's rule (reconcileButtonVisible), from the
     // selected connection's own row (bankConnectionsQuery).
@@ -169,7 +169,7 @@ export function useBankingScreen() {
     })
     const onReconcile = () => {
         if (!selected) return
-        router.push(orgHref(`books/reconcile?account=${encodeURIComponent(selected.account)}`))
+        router.push(bookHref(`reconcile?account=${encodeURIComponent(selected.account)}`))
     }
     const onEditDetails = () => {
         if (selectedId) openDialog({ kind: 'edit', connectionId: selectedId })

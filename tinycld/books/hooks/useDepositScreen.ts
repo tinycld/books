@@ -4,10 +4,12 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo, useRef } from 'react'
 import { accountsWithBalances } from '../lib/accounts-query'
+import { bookKey } from '../lib/book-query'
 import { type DepositScreenState, depositScreenState } from '../lib/deposit-screen-state'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { transferAccountBalance } from '../lib/transfer'
 import { useDepositSaveStore } from '../stores/deposit-save-store'
+import { useBookId } from './useBook'
 import { useBooksAccess } from './useBooksAccess'
 import { useBooksSettings } from './useBooksSettings'
 import { type DepositRecordHeader, useDepositRecord } from './useDepositRecord'
@@ -29,13 +31,14 @@ function useHeldDeposit(
 // The chart with each account's posted balance: Deposit to's options (bank accounts), the
 // balance under it, and the accounts an other funds line may name (the schema's context).
 function useDepositChart() {
+    const bookId = useBookId()
     const [accountsCollection, balancesCollection] = useStore(
         'books_accounts',
         'books_account_balances'
     )
     const query = useLiveQuery({
-        query: accountsWithBalances(accountsCollection, balancesCollection),
-        queryKey: ['books.deposit.accounts'],
+        query: accountsWithBalances(accountsCollection, balancesCollection, bookId),
+        queryKey: bookKey(bookId, 'books.deposit.accounts'),
     })
     const rows = query.data
     const balances = useMemo(
@@ -70,7 +73,7 @@ function useCorrectionFormKept(state: DepositScreenState, original: string): Dep
  * correction edits: `?replaces` of a new form, or the `replaces` of a stored correction
  * draft (a correction whose post was refused after its draft was written). Returns which
  * surface to show (depositScreenState), the correction's `replaces` ('' for none) and one
- * Retry over every failed read (merged recoveries). `id` is null at `books/deposits/new`.
+ * Retry over every failed read (merged recoveries). `id` is null at `deposits/new`.
  * While the save store holds a deposit (`holding !== null`), a post's optimistic status
  * keeps the form.
  */

@@ -10,6 +10,7 @@ import type {
     BooksBankTransactions,
 } from '../tinycld/books/types'
 import { bankTransactionsStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -104,7 +105,7 @@ function seed(opts: { readFailsOnce?: boolean } = {}) {
 }
 
 function renderDetail(txnId: string) {
-    return renderHook(() => useBankTxnDetail(txnId, ACCOUNT))
+    return renderHook(() => useBankTxnDetail(txnId, ACCOUNT), { wrapper: InTestBook })
 }
 
 describe('useBankTxnDetail', () => {

@@ -1,11 +1,11 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import type { ScopeOwner } from '@tinycld/core/lib/shortcuts'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { SelectInput } from '@tinycld/core/ui/form'
 import { useCallback, useMemo, useState } from 'react'
 import type { FieldErrors } from 'react-hook-form'
 import { Platform } from 'react-native'
+import { useBookRecord } from '../../hooks/useBookRecord'
 import {
     type OutstandingInvoice,
     useOutstandingInvoices,
@@ -93,7 +93,7 @@ export function PaymentForm({
     const outstanding = useOutstandingInvoices(party, storedInvoices, extraOpen)
     const loadOutstanding = useOutstandingLoader(storedInvoices, extraOpen)
     const [customersCollection] = useStore('books_customers')
-    const customerRow = useRecord(customersCollection, party || null)
+    const customerRow = useBookRecord(customersCollection, party || null)
     const partyName = customerRow.record?.display_name ?? ''
     const paymentForm = usePaymentForm({
         flow: FLOW,

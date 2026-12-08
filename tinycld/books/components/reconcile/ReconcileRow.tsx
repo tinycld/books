@@ -1,10 +1,10 @@
 import { rowFocusStyle } from '@tinycld/core/components/focusable-row'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Button, ButtonSpinner } from '@tinycld/core/ui/button'
 import { Link } from 'expo-router'
 import { Check, Landmark } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import type { ReconcileLineRow } from '../../hooks/useReconcileLines'
 import type { ReconcileScreenModel } from '../../hooks/useReconcileScreen'
 import { postedLineHref } from '../../lib/entry-route'
@@ -70,8 +70,8 @@ export function MatchedMark({ isVisible }: { isVisible: boolean }) {
 // "Expense 12" as a real link to the entry (entryHref), so the web gets an href. The link
 // is its own Pressable, so pressing it does not clear the row.
 export function LineLink({ row }: { row: ReconcileLineRow }) {
-    const orgHref = useOrgHref()
-    const href = orgHref(postedLineHref(row))
+    const bookHref = useBookHref()
+    const href = bookHref(postedLineHref(row))
     const text = lineTypeNumber(row)
     return (
         <Link href={href} asChild>

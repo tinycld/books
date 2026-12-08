@@ -4,7 +4,7 @@ import { useDocumentPreview } from '../../hooks/useDocumentPreview'
 import { FieldNote, SectionCard } from './SectionCard'
 
 const NOTE =
-    'See how invoices and other documents print, with your saved company details and the logo and brand color from the organization settings.'
+    "See how invoices and other documents print, with your saved company details, this book's logo (or the organization logo), and the brand color from the organization settings."
 
 export function DocumentPreviewCard() {
     const { preview, isPending, label } = useDocumentPreview()

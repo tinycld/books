@@ -5,6 +5,7 @@ import {
     navigateToPackage,
     pressToolbar,
     rowOf,
+    shownReport,
     waitForTableFit,
 } from '@tinycld/core/e2e-helpers'
 import { TRANSACTION_DETAIL_TITLE } from '~/tinycld/books/lib/report-drill-down-fixture'
@@ -41,6 +42,7 @@ import {
     pressFigure,
     refreshReport,
     sectionTopKey,
+    shownTestId,
     snapshotWhen,
     type TdRow,
     type TdSnapshot,
@@ -148,7 +150,7 @@ function accountName(prefix: string): string {
     return uniqueName(`${sectionTopKey()} ${prefix}`)
 }
 
-// The entry open in its read view: its id from the URL (`/books/entries/<id>`).
+// The entry open in its read view: its id from the URL (`…/books/main/entries/<id>`).
 async function entryIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'entries')
 }
@@ -185,7 +187,7 @@ function lineWith(snapshot: TdSnapshot, section: string, memo: string): TdRow | 
 
 // Presses a line's label (the link) and checks it is a link named "Open: <label>".
 async function pressLineLabel(page: Page, row: TdRow): Promise<void> {
-    const label = page.getByTestId(`report-row-${row.id}`)
+    const label = shownTestId(page, `report-row-${row.id}`)
     await expect(label).toHaveRole('link')
     await expect(label).toHaveAccessibleName(`Open: ${row.label}`)
     await label.click()
@@ -195,7 +197,7 @@ async function pressLineLabel(page: Page, row: TdRow): Promise<void> {
 // the list's top, under core's stuck copy of it (`report-sticky-row-<id>`, StickyGroup),
 // which folds the section on a press as the row does; elsewhere the row itself.
 async function pressHeading(page: Page, id: string): Promise<void> {
-    const row = page.getByTestId(`report-row-${id}`)
+    const row = shownTestId(page, `report-row-${id}`)
     const stickyId = `report-sticky-row-${id}`
     const isCovered = await row.evaluate((element, copyId) => {
         const box = element.getBoundingClientRect()
@@ -205,7 +207,7 @@ async function pressHeading(page: Page, id: string): Promise<void> {
             copyId
         )
     }, stickyId)
-    if (isCovered) await page.getByTestId(stickyId).click()
+    if (isCovered) await shownTestId(page, stickyId).click()
     else await row.click()
 }
 
@@ -264,15 +266,15 @@ async function expectPressStays(page: Page, target: Locator, title: string): Pro
     const until = Date.now() + PRESS_WATCH_MS
     do {
         expect(page.url(), `the URL after the press on ${title}`).toBe(reportUrl)
-        await expect(page.getByTestId('report-title')).toHaveText(title)
-        await expect(page.getByTestId('report-drill-panel')).toHaveCount(0)
+        await expect(shownTestId(page, 'report-title')).toHaveText(title)
+        await expect(shownTestId(page, 'report-drill-panel')).toHaveCount(0)
     } while (Date.now() < until)
 }
 
 // Checks the screen is Transaction Detail by Account, opened as a separate screen.
 async function expectTransactionDetailScreen(page: Page): Promise<void> {
-    await expect(page.getByTestId('report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
-    await expect(page.getByTestId('report-drill-panel')).toHaveCount(0)
+    await expect(shownTestId(page, 'report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
+    await expect(shownTestId(page, 'report-drill-panel')).toHaveCount(0)
 }
 
 test.describe('report-drill-down: screen', () => {
@@ -304,12 +306,12 @@ test.describe('report-drill-down: screen', () => {
         const entryId = await entryIdFromUrl(page)
 
         await openTransactionDetail(page, { accounts: [expense, bank] })
-        const header = page.getByTestId('report-document-header')
+        const header = shownTestId(page, 'report-document-header')
         await expect(header).toContainText(TRANSACTION_DETAIL_TITLE)
         await expect(header).toContainText(monthToDateWords(today))
         await expect
             .poll(async () => {
-                const shown = (await page.getByTestId('report-business-name').innerText()).trim()
+                const shown = (await shownTestId(page, 'report-business-name').innerText()).trim()
                 const expected = await expectedHeading(page)
                 return { matches: shown === expected && expected !== '', shown, expected }
             })
@@ -326,7 +328,7 @@ test.describe('report-drill-down: screen', () => {
         await pressLineLabel(page, entryLine)
         await expectRecordUrl(page, 'entries', entryId)
         await page.goBack()
-        await expect(page.getByTestId('report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
+        await expect(shownTestId(page, 'report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
         const back = await snapshotWhen(
             page,
             tdSnapshot,
@@ -345,8 +347,8 @@ test.describe('report-drill-down: screen', () => {
         const total = tdSubtotalOf(sections, expense)
         const heading = groupOf(sections, expense)
         if (!total || !heading) throw new Error(`no heading or total for ${expense}`)
-        await expect(page.getByTestId(`report-row-${total.id}`)).not.toHaveRole('link')
-        const headingLabel = page.getByTestId(`report-row-${heading.id}`)
+        await expect(shownTestId(page, `report-row-${total.id}`)).not.toHaveRole('link')
+        const headingLabel = shownTestId(page, `report-row-${heading.id}`)
         await expect(headingLabel).toHaveAttribute('aria-expanded', 'true')
         const reportUrl = page.url()
         await headingLabel.click()
@@ -376,8 +378,8 @@ test.describe('report-drill-down: screen', () => {
         await openNewBill(page)
         await pickBillVendor(page, SUMMIT)
         const line = await pickLineAccount(page, 0, expense)
-        await page.getByTestId(billCellTestId('account_lines', line, 'amount')).fill('40.00')
-        await page.getByTestId('form-input-memo').fill(uniqueName('TD6 bill'))
+        await shownTestId(page, billCellTestId('account_lines', line, 'amount')).fill('40.00')
+        await shownTestId(page, 'form-input-memo').fill(uniqueName('TD6 bill'))
         await postBill(page)
 
         await openTransactionDetail(page, { accounts: [expense, toBank] })
@@ -391,10 +393,10 @@ test.describe('report-drill-down: screen', () => {
         // A press anywhere on the row opens it: here its Amount, not its label.
         const transferLine = tdLinesOf(before, toBank)[0]
         expect(transferLine.cells.type).toBe('Transfer')
-        await page.getByTestId(`report-cell-amount-${transferLine.id}`).click()
+        await shownTestId(page, `report-cell-amount-${transferLine.id}`).click()
         await expect(page).toHaveURL(TRANSFER_URL)
         await page.goBack()
-        await expect(page.getByTestId('report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
+        await expect(shownTestId(page, 'report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
 
         const again = await snapshotWhen(
             page,
@@ -407,7 +409,7 @@ test.describe('report-drill-down: screen', () => {
         await pressLineLabel(page, billLine)
         await expect(page).toHaveURL(BILL_URL)
         await page.goBack()
-        await expect(page.getByTestId('report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
+        await expect(shownTestId(page, 'report-title')).toHaveText(TRANSACTION_DETAIL_TITLE)
     })
 
     test('a General Ledger line and a Journal line open the entry that posted them', async ({
@@ -442,9 +444,9 @@ test.describe('report-drill-down: screen', () => {
         if (!ledgerLine) throw new Error(`no General Ledger line ${memo}`)
         await pressLineLabel(page, ledgerLine)
         await expectRecordUrl(page, 'entries', entryId)
-        await expect(page.getByTestId('entry-detail-memo')).toContainText(memo)
+        await expect(shownTestId(page, 'entry-detail-memo')).toContainText(memo)
         await page.goBack()
-        await expect(page.getByTestId('report-title')).toHaveText('General Ledger')
+        await expect(shownTestId(page, 'report-title')).toHaveText('General Ledger')
 
         // Narrowed to the entry's day, the Journal holds only this test's block, so its
         // heading and lines are mounted with no scroll.
@@ -461,7 +463,7 @@ test.describe('report-drill-down: screen', () => {
         )
         const block = groupOf(journal, headingText)
         if (!block) throw new Error(`no Journal block ${headingText}`)
-        const heading = page.getByTestId(`report-row-${block.id}`)
+        const heading = shownTestId(page, `report-row-${block.id}`)
         await expect(heading).toHaveAttribute('aria-expanded', 'true')
         const reportUrl = page.url()
         await pressHeading(page, block.id)
@@ -474,7 +476,7 @@ test.describe('report-drill-down: screen', () => {
         if (!journalLine) throw new Error(`no Journal line ${memo}`)
         await pressLineLabel(page, journalLine)
         await expectRecordUrl(page, 'entries', entryId)
-        await expect(page.getByTestId('entry-detail-memo')).toContainText(memo)
+        await expect(shownTestId(page, 'entry-detail-memo')).toContainText(memo)
     })
 
     test('the report fits at 1280 and 1024, with Date, No. and Amount whole', async ({ page }) => {
@@ -504,9 +506,9 @@ test.describe('report-drill-down: screen', () => {
         )
         const id = tdLinesOf(snapshot, expense)[0].id
         const wholeTexts = () =>
-            page.evaluate(rowId => {
+            shownReport(page).evaluate((root, rowId) => {
                 const isCut = (testId: string) => {
-                    const element = document.querySelector(`[data-testid="${testId}"]`)
+                    const element = root.querySelector(`[data-testid="${testId}"]`)
                     if (!element) return true
                     return [element, ...element.querySelectorAll('*')].some(
                         e => e instanceof HTMLElement && e.scrollWidth > e.clientWidth
@@ -539,18 +541,18 @@ test.describe('report-drill-down: screen', () => {
         const today = await browserToday(page)
 
         await openTransactionDetailFromHub(page)
-        await expect(page.getByTestId('report-param-period')).toBeVisible()
+        await expect(shownTestId(page, 'report-param-period')).toBeVisible()
         // With no account chosen Accounts is no chip: it is the Add filter entry (D8),
         // which filterToAccounts presses in the menu opened here.
-        await expect(page.getByTestId('report-param-accounts')).toHaveCount(0)
-        await page.getByTestId('report-add-filter').click()
-        await expect(page.getByTestId('report-add-filter-accounts')).toBeVisible()
+        await expect(shownTestId(page, 'report-param-accounts')).toHaveCount(0)
+        await shownTestId(page, 'report-add-filter').click()
+        await expect(shownTestId(page, 'report-add-filter-accounts')).toBeVisible()
         await filterToAccounts(page, [expense])
-        await expect(page.getByTestId('report-param-accounts')).toContainText(expense)
-        await expect(page.getByTestId('report-empty-message')).toHaveText(
+        await expect(shownTestId(page, 'report-param-accounts')).toContainText(expense)
+        await expect(shownTestId(page, 'report-empty-message')).toHaveText(
             `No rows for ${monthToDateWords(today)}`
         )
-        await expect(page.getByTestId('report-empty-action')).toHaveText('Clear filters')
+        await expect(shownTestId(page, 'report-empty-action')).toHaveText('Clear filters')
 
         // Page B is a second browser context signed in as the same user: its own session
         // and its own realtime connection, so the post reaches page A through the server.
@@ -600,10 +602,10 @@ test.describe('report-drill-down: screen', () => {
 
         const layout = await waitForTableFit(page)
         if (layout === 'one-line') {
-            await page.getByTestId('report-sort-amount').click()
+            await shownTestId(page, 'report-sort-amount').click()
         } else {
-            await page.getByTestId('report-sort-menu').click()
-            await page.getByTestId('report-sort-choice-amount-asc').click()
+            await shownTestId(page, 'report-sort-menu').click()
+            await shownTestId(page, 'report-sort-choice-amount-asc').click()
         }
         const sorted = await snapshotWhen(
             page,
@@ -716,19 +718,19 @@ test.describe('report-drill-down: screen', () => {
             await page.keyboard.press('Tab')
         }
         expect(await focusedTestId(page), `${expense}'s Total focused within 4 Tabs`).toBe(figureId)
-        const focused = page.getByTestId(figureId)
+        const focused = shownTestId(page, figureId)
         await expect(focused).toHaveRole('link')
         await expect(focused).toHaveAccessibleName(`Show transactions: ${expense}, Total, ${shown}`)
         await page.keyboard.press('Enter')
 
         await expectTransactionDetailScreen(page)
         expect(urlPeriod(page)).toBe(`${firstOfMonth(today)}..${today}`)
-        await expect(page.getByTestId('report-param-period')).toHaveText(source.chips.period ?? '')
-        const back = page.getByTestId('report-back')
+        await expect(shownTestId(page, 'report-param-period')).toHaveText(source.chips.period ?? '')
+        const back = shownTestId(page, 'report-back')
         await expect(back).toHaveText('Profit and Loss')
         await back.click()
-        await expect(page.getByTestId('report-title')).toHaveText('Profit and Loss')
-        await expect(page.getByTestId('report-param-period')).toHaveText(source.chips.period ?? '')
+        await expect(shownTestId(page, 'report-title')).toHaveText('Profit and Loss')
+        await expect(shownTestId(page, 'report-param-period')).toHaveText(source.chips.period ?? '')
         expect(urlPeriod(page)).toBe(`${firstOfMonth(today)}..${today}`)
     })
 
@@ -758,7 +760,7 @@ test.describe('report-drill-down: screen', () => {
 
         await pressFigure(page, 'amount', TOTAL_EXPENSES)
         await expectTransactionDetailScreen(page)
-        await expect(page.getByTestId('report-param-accounts')).toContainText(
+        await expect(shownTestId(page, 'report-param-accounts')).toContainText(
             'All Expense accounts'
         )
         // Named from accountName, the account's section opens the report; the report Total
@@ -808,11 +810,13 @@ test.describe('report-drill-down: screen', () => {
         await pressFigure(page, thisMonth, expense)
         await expectTransactionDetailScreen(page)
         expect(urlPeriod(page)).toBe(`${firstOfMonth(today)}..${today}`)
-        await expect(page.getByTestId('report-document-period')).toHaveText(monthToDateWords(today))
-        await expect(page.getByTestId('report-param-period')).toHaveText(
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(
+            monthToDateWords(today)
+        )
+        await expect(shownTestId(page, 'report-param-period')).toHaveText(
             customPeriodChip(firstOfMonth(today), today)
         )
-        await expect(page.getByTestId('report-param-accounts')).toContainText(expense)
+        await expect(shownTestId(page, 'report-param-accounts')).toContainText(expense)
         const detail = await snapshotWhen(
             page,
             tdSnapshot,
@@ -856,11 +860,13 @@ test.describe('report-drill-down: screen', () => {
         await expectTransactionDetailScreen(page)
         // The account's first line is of today: the period starts on the 1st of this month.
         expect(urlPeriod(page)).toBe(`${firstOfMonth(today)}..${today}`)
-        await expect(page.getByTestId('report-document-period')).toHaveText(monthToDateWords(today))
-        await expect(page.getByTestId('report-param-period')).toHaveText(
+        await expect(shownTestId(page, 'report-document-period')).toHaveText(
+            monthToDateWords(today)
+        )
+        await expect(shownTestId(page, 'report-param-period')).toHaveText(
             customPeriodChip(firstOfMonth(today), today)
         )
-        await expect(page.getByTestId('report-param-accounts')).toContainText(bank)
+        await expect(shownTestId(page, 'report-param-accounts')).toContainText(bank)
         const fromBalance = await snapshotWhen(
             page,
             tdSnapshot,
@@ -868,10 +874,10 @@ test.describe('report-drill-down: screen', () => {
             `${bank}'s total from the Balance Sheet`
         )
         expect(figureDigits(tdSubtotalOf(fromBalance, bank)?.cells.amount)).toBe('325.00')
-        const back = page.getByTestId('report-back')
+        const back = shownTestId(page, 'report-back')
         await expect(back).toHaveText('Balance Sheet')
         await back.click()
-        await expect(page.getByTestId('report-title')).toHaveText('Balance Sheet')
+        await expect(shownTestId(page, 'report-title')).toHaveText('Balance Sheet')
     })
 
     // Its own accounts and one entry: the Balance Sheet test's second entry is read only
@@ -907,7 +913,7 @@ test.describe('report-drill-down: screen', () => {
         await expect(blankCredit).not.toHaveRole('link')
         await pressFigure(page, 'debit', bank)
         await expectTransactionDetailScreen(page)
-        await expect(page.getByTestId('report-param-accounts')).toContainText(bank)
+        await expect(shownTestId(page, 'report-param-accounts')).toContainText(bank)
         const fromTrial = await snapshotWhen(
             page,
             tdSnapshot,
@@ -915,8 +921,8 @@ test.describe('report-drill-down: screen', () => {
             `${bank}'s total from the Trial Balance`
         )
         expect(figureDigits(tdSubtotalOf(fromTrial, bank)?.cells.amount)).toBe(figureDigits(debit))
-        await page.getByTestId('report-back').click()
-        await expect(page.getByTestId('report-title')).toHaveText('Trial Balance')
+        await shownTestId(page, 'report-back').click()
+        await expect(shownTestId(page, 'report-title')).toHaveText('Trial Balance')
 
         await chooseRows(page, 'all')
         for (const column of ['debit', 'credit']) {

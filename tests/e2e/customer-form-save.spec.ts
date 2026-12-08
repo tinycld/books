@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     afterNextFrames,
     createCustomer,
@@ -145,7 +146,7 @@ test.describe('customer-form: save and discard', () => {
             await expect(field(page, 'display_name')).toHaveValue('')
             await expect(field(page, 'company')).toHaveValue('')
             await expect(field(page, 'email')).toHaveValue('')
-            await expect(page).toHaveURL(/\/books\/customers\/new$/)
+            await expect(page).toHaveURL(bookUrl('customers/new$'))
             await expect(title).toHaveText('New customer')
 
             // The saved customer has what was typed; the shipping address is the billing one.
@@ -168,7 +169,7 @@ test.describe('customer-form: save and discard', () => {
 
             // Save and new on a new sub-customer keeps its parent (`?parent`).
             const parentPicker = page.getByTestId('customer-parent')
-            await navigateInApp(page, `${customersBase(page)}/new?parent=${id}`)
+            await navigateInApp(page, `${customersBase()}/new?parent=${id}`)
             await expect(customerSurface(page)).toBeVisible()
             await expect(title).toHaveText('New sub-customer')
             await expect(parentPicker).toContainText(name)
@@ -239,7 +240,7 @@ test.describe('customer-form: save and discard', () => {
             await page.getByTestId('customer-back').click()
             await expect(dialog.title).toBeVisible()
             await dialog.discard.click()
-            await expect(page).toHaveURL(/\/books\/customers$/)
+            await expect(page).toHaveURL(bookUrl('customers$'))
             await expectListShown(page)
         })
 
@@ -344,7 +345,7 @@ test.describe('customer-form: save and discard', () => {
             await save.click()
             await expect.poll(() => patches.urls.length).toBe(2)
             await page.goBack()
-            await expect(page).toHaveURL(/\/books\/customers$/)
+            await expect(page).toHaveURL(bookUrl('customers$'))
             await expectListShown(page)
             patches.release()
             const toast = refusalToast(page)
@@ -518,7 +519,7 @@ test.describe('customer-form: save and discard', () => {
             // The route also passes the list's own record loads on; wait for any still running.
             await page.unrouteAll({ behavior: 'wait' })
             await returnToBooks(page)
-            await expect(page).toHaveURL(/\/books\/customers\/new$/)
+            await expect(page).toHaveURL(bookUrl('customers/new$'))
             await expect(title).toHaveText('New customer')
             await expect(field(page, 'display_name')).toHaveValue('')
             await back.click()

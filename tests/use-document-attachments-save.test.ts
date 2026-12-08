@@ -47,6 +47,7 @@ import {
     seedBooks,
     seedFormRecords,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 import {
     liftUploadRefusals,
@@ -229,7 +230,7 @@ function mount(
                 createElement(Probe, { documentKind, start, record: shown, lines, seen })
             )
         )
-    const view = render(tree(record))
+    const view = render(tree(record), { wrapper: InTestBook })
     return {
         current: () => {
             if (!seen.current) throw new Error('the probe has not rendered')
@@ -243,7 +244,13 @@ let bills: ReturnType<typeof guardedStore<BooksBills>>
 let attachments: ReturnType<typeof guardedStore<BooksAttachments>>
 
 async function openNewBill(): Promise<Probe> {
-    const probe = mount(BILL_DOCUMENT, BILL_START, undefined, [], '/a/books/bills/new')
+    const probe = mount(
+        BILL_DOCUMENT,
+        BILL_START,
+        undefined,
+        [],
+        '/a/books/fixture-books/bills/new'
+    )
     await waitFor(() => expect(probe.current().isReady).toBe(true))
     act(() => {
         const { form } = probe.current()
@@ -335,7 +342,7 @@ async function openStoredBill(storedRevision = DRAFT_ROW.revision): Promise<Prob
         BILL_START,
         billRecordOf(DRAFT_ROW),
         lines,
-        `/a/books/bills/${DRAFT_ROW.id}`
+        `/a/books/fixture-books/bills/${DRAFT_ROW.id}`
     )
     await waitFor(() => {
         expect(probe.current().isReady).toBe(true)
@@ -495,7 +502,7 @@ describe('useDocumentSave attachments step: a new bill', () => {
         expect(writesAtNavigation).toEqual([[id, LINE.id, id]])
         expect(uploadsAtNavigation).toEqual([1])
         expect(String(vi.mocked(router.replace).mock.calls[0][0])).toMatch(
-            /\/books\/bills\/new\?fresh=[^&]+$/
+            /\/books\/fixture-books\/bills\/new\?fresh=[^&]+$/
         )
         expect(bills.get(id)?.status).toBe('posted')
         expect(session().drafts).toEqual([])
@@ -746,7 +753,13 @@ describe('useDocumentSave attachments step: an expense', () => {
     it('two refused uploads give the expense save notice for 2 attachments', async () => {
         const expenses = guardedStore<BooksExpenses>('books_expenses', [])
         guardedStore<BooksExpenseLines>('books_expense_lines', [])
-        const probe = mount(EXPENSE_DOCUMENT, EXPENSE_START, undefined, [], '/a/books/expenses/new')
+        const probe = mount(
+            EXPENSE_DOCUMENT,
+            EXPENSE_START,
+            undefined,
+            [],
+            '/a/books/fixture-books/expenses/new'
+        )
         await waitFor(() => expect(probe.current().isReady).toBe(true))
         const line = accountLine('expattline00001')
         act(() => {

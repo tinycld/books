@@ -2,7 +2,9 @@ import { and, eq, gt } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -15,6 +17,7 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * hands its `recovery` to the screen's one Retry.
  */
 export function useUnappliedCreditMemos(customerId: string) {
+    const bookId = useBookId()
     const [memosCollection] = useStore('books_credit_memos')
     const isEnabled = customerId !== ''
     const query = useLiveQuery({
@@ -23,7 +26,12 @@ export function useUnappliedCreditMemos(customerId: string) {
             return q
                 .from({ m: memosCollection })
                 .where(({ m }) =>
-                    and(eq(m.customer, customerId), eq(m.status, 'posted'), gt(m.balance, 0))
+                    and(
+                        eq(m.customer, customerId),
+                        eq(m.status, 'posted'),
+                        gt(m.balance, 0),
+                        inBook(m.book, bookId)
+                    )
                 )
                 .orderBy(({ m }) => m.date)
                 .orderBy(({ m }) => m.sequence)
@@ -37,7 +45,7 @@ export function useUnappliedCreditMemos(customerId: string) {
                     currency: m.currency,
                 }))
         },
-        queryKey: ['books.unappliedCreditMemos', customerId],
+        queryKey: bookKey(bookId, 'books.unappliedCreditMemos', customerId),
     })
     const data = isEnabled ? query.data : undefined
     const credits = useMemo(

@@ -95,7 +95,8 @@ describe('the topics that point at the sidebar', () => {
         const back = paragraphWith(body, /^To go back, press Reports at the top/) ?? ''
         expect(back).toMatch(/returns to the screen that you opened the report from/)
         expect(back).toMatch(/from a link, it shows the list of the Books reports/)
-        expect(back).toMatch(/press All reports in the Books sidebar, then press Show all reports/)
+        expect(body).toContain('live only in Books')
+        expect(body).toContain('Press New report there')
     })
 
     it('settings names both places the sections open from', () => {

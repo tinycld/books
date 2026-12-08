@@ -10,6 +10,7 @@ import type { PayBillsRow } from '../tinycld/books/lib/pay-bills-rows'
 import type { PayBillsFormValues } from '../tinycld/books/lib/pay-bills-values'
 import { usePayBillsStore } from '../tinycld/books/stores/pay-bills-store'
 import { enteredWrites, holdWrites, messageRefusal, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -58,7 +59,7 @@ const VALUES: PayBillsFormValues = {
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return createElement(QueryClientProvider, { client }, children)
+    return createElement(QueryClientProvider, { client }, createElement(InTestBook, null, children))
 }
 
 beforeEach(() => {

@@ -1,5 +1,10 @@
 import { expect, type Page, test } from '@playwright/test'
-import { inStatement, navigateToPackage, waitForTableFit } from '@tinycld/core/e2e-helpers'
+import {
+    inStatement,
+    navigateToPackage,
+    shownReport,
+    waitForTableFit,
+} from '@tinycld/core/e2e-helpers'
 import { rangeWords } from '@tinycld/core/reports/lib/dates'
 import { AP_AGING_TITLE } from '~/tinycld/books/lib/ap-aging-fixture'
 import { EXPENSES_BY_VENDOR_TITLE } from '~/tinycld/books/lib/expenses-by-vendor-fixture'
@@ -15,6 +20,7 @@ import { DESKTOP, PHONE } from './account-register-helpers'
 import { payPartOfBill } from './ap-aging-helpers'
 import { freshPageWithReports } from './ar-aging-helpers'
 import { fakeReadOnlyAccess } from './banking-helpers'
+import { bookUrl } from './book-path'
 import {
     browserToday,
     choosePeriod,
@@ -54,6 +60,7 @@ import {
     vendorRows,
 } from './report-1099-helpers'
 import { expectSalesPhoneLines } from './sales-reports-helpers'
+import { shownTestId } from './shown-test-id'
 import {
     createExpenseAccount,
     createTrackedVendor,
@@ -97,9 +104,9 @@ async function openFor(
 
 // The report's empty state: no vendor of the filter is under this Show choice.
 async function expectNoRows(page: Page): Promise<void> {
-    await expect(page.getByTestId('report-empty')).toBeVisible()
+    await expect(shownTestId(page, 'report-empty')).toBeVisible()
     await expect(
-        page.locator('[data-testid^="report-row-g:"], [data-testid^="report-row-d:"]')
+        shownReport(page).locator('[data-testid^="report-row-g:"], [data-testid^="report-row-d:"]')
     ).toHaveCount(0)
 }
 
@@ -131,16 +138,15 @@ test.describe('report-1099: report', () => {
         expect((await reportSnapshot(page)).header).toBe(
             rangeWords(`${year}-01-01`, `${year}-12-31`)
         )
-        await expect(page.getByTestId('report-header-param-show')).toHaveText(
+        await expect(shownTestId(page, 'report-header-param-show')).toHaveText(
             'Vendors: At or above the threshold'
         )
-        await expect(page.getByTestId('report-header-param-form')).toHaveText('Form: NEC and MISC')
-        await expect(page.getByTestId('report-header-param-header-0')).toHaveText(
+        await expect(shownTestId(page, 'report-header-param-form')).toHaveText('Form: NEC and MISC')
+        await expect(shownTestId(page, 'report-header-param-header-0')).toHaveText(
             /^1099 threshold: /
         )
 
-        const chips = await page
-            .getByTestId('report-controls')
+        const chips = await shownTestId(page, 'report-controls')
             .locator('[data-testid^="report-param-"]')
             .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')))
         expect(chips).toEqual([
@@ -149,19 +155,21 @@ test.describe('report-1099: report', () => {
             'report-param-form',
             'report-param-order',
         ])
-        await expect(page.getByTestId('report-param-period')).toContainText('This calendar year')
+        await expect(shownTestId(page, 'report-param-period')).toContainText('This calendar year')
         // Vendor has no default, so core lists it under Add filter, not as a chip.
-        await page.getByTestId('report-add-filter').click()
-        await expect(page.getByTestId('report-add-filter-vendors')).toHaveText('Vendor')
+        await shownTestId(page, 'report-add-filter').click()
+        await expect(shownTestId(page, 'report-add-filter-vendors')).toHaveText('Vendor')
         await page.keyboard.press('Escape')
 
         await chooseDays(page, '2020-01-01', '2020-01-31')
-        await expect(page.getByTestId('report-empty-message')).toHaveText(
+        await expect(shownTestId(page, 'report-empty-message')).toHaveText(
             `No rows for ${rangeWords('2020-01-01', '2020-01-31')}`
         )
-        await expect(page.getByTestId('report-empty-action')).toHaveText('Show this calendar year')
+        await expect(shownTestId(page, 'report-empty-action')).toHaveText('Show this calendar year')
         await expect(
-            page.locator('[data-testid^="report-row-g:"], [data-testid^="report-row-d:"]')
+            shownReport(page).locator(
+                '[data-testid^="report-row-g:"], [data-testid^="report-row-d:"]'
+            )
         ).toHaveCount(0)
     })
 
@@ -300,7 +308,7 @@ test.describe('report-1099: report', () => {
         )
 
         await chooseForm(page, 'nec')
-        await expect(page.getByTestId('report-header-param-form')).toHaveText('Form: 1099-NEC')
+        await expect(shownTestId(page, 'report-header-param-form')).toHaveText('Form: 1099-NEC')
         const necOnly = await snapshotWhen(
             page,
             reportSnapshot,
@@ -315,7 +323,7 @@ test.describe('report-1099: report', () => {
         expect(boxRows(necOnly, vendor).map(r => r.label)).toEqual([NEC_1])
 
         await chooseForm(page, 'misc')
-        await expect(page.getByTestId('report-header-param-form')).toHaveText('Form: 1099-MISC')
+        await expect(shownTestId(page, 'report-header-param-form')).toHaveText('Form: 1099-MISC')
         const miscOnly = await snapshotWhen(
             page,
             reportSnapshot,
@@ -344,7 +352,7 @@ test.describe('report-1099: report', () => {
         expect(vendorRows(shown).map(r => r.label)).toEqual([vendor])
 
         await chooseForm(page, 'misc')
-        await expect(page.getByTestId('report-header-param-form')).toHaveText('Form: 1099-MISC')
+        await expect(shownTestId(page, 'report-header-param-form')).toHaveText('Form: 1099-MISC')
         await expectNoRows(page)
     })
 
@@ -489,19 +497,19 @@ test.describe('report-1099: payments', () => {
         if (!line) throw new Error(`no payment row of Expense ${expenseNo}`)
 
         // As report-drill-down.spec.ts presses a line: its label is a link named "Open: …".
-        const label = page.getByTestId('report-table').getByTestId(`report-row-${line.id}`)
+        const label = shownTestId(page, 'report-table').getByTestId(`report-row-${line.id}`)
         await expect(label).toHaveRole('link')
         await expect(label).toHaveAccessibleName(`Open: ${line.label}`)
         await label.click()
         await expect(page).toHaveURL(EXPENSE_URL)
-        await expect(page.getByTestId('expense-read-only').filter({ visible: true })).toBeVisible()
-        await expect(page.getByTestId('expense-title').filter({ visible: true })).toHaveText(
+        await expect(shownTestId(page, 'expense-read-only').filter({ visible: true })).toBeVisible()
+        await expect(shownTestId(page, 'expense-title').filter({ visible: true })).toHaveText(
             `Expense ${expenseNo}`
         )
 
         await page.goBack()
         await expect(
-            page.getByTestId('report-document-title').filter({ visible: true })
+            shownTestId(page, 'report-document-title').filter({ visible: true })
         ).toHaveText(REPORT_1099_TITLE)
         const back = await snapshotWhen(
             page,
@@ -616,7 +624,7 @@ const FORM_1099_NARROW_LINES = [['reportable', 'excluded'], ['all']] as const
 // Waits until core has fitted the report table to the width its rows have now, and asserts
 // that width: the viewport less the 15 px stable gutter of the classic scrollbars.
 async function expectRowWidth(page: Page, width: number): Promise<void> {
-    await expect(page.getByTestId('toolbar-more-button')).toBeVisible()
+    await expect(shownTestId(page, 'toolbar-more-button')).toBeVisible()
     await waitForTableFit(page)
     await expect(inStatement(page, 'report-table')).toHaveAttribute('data-fit-width', String(width))
 }
@@ -660,12 +668,12 @@ test.describe('report-1099: entry points and phone rows', () => {
         await openBooks(page, DESKTOP)
         await openVendorsList(page)
         // A reader page: the header shows the Reports menu and no New vendor button.
-        const reports = page.getByTestId('vendors-reports')
+        const reports = shownTestId(page, 'vendors-reports')
         await expect(reports).toBeVisible()
-        await expect(page.getByTestId('vendor-new-header')).toHaveCount(0)
+        await expect(shownTestId(page, 'vendor-new-header')).toHaveCount(0)
         await reports.click()
         await expect(
-            page.getByTestId('vendors-reports-expenses').filter({ visible: true })
+            shownTestId(page, 'vendors-reports-expenses').filter({ visible: true })
         ).toHaveText('Expenses by Vendor')
         await expect
             .poll(() => reportsMenuItems(page), {
@@ -679,13 +687,13 @@ test.describe('report-1099: entry points and phone rows', () => {
                 'vendors-reports-1099',
                 'vendors-reports-purchase-orders',
             ])
-        const form1099 = page.getByTestId('vendors-reports-1099').filter({ visible: true })
+        const form1099 = shownTestId(page, 'vendors-reports-1099').filter({ visible: true })
         await expect(form1099).toHaveText(REPORT_1099_TITLE)
         await form1099.click()
-        await expect(page.getByTestId('report-screen')).toBeVisible()
-        await expect(page).toHaveURL(/\/a\/books\/reports\//)
+        await expect(shownTestId(page, 'report-screen')).toBeVisible()
+        await expect(page).toHaveURL(bookUrl('reports/'))
         await expect(
-            page.getByTestId('report-document-title').filter({ visible: true })
+            shownTestId(page, 'report-document-title').filter({ visible: true })
         ).toHaveText(REPORT_1099_TITLE)
 
         // Core reopens Books at its last route, and the report is now on the Books route: a
@@ -730,14 +738,14 @@ test.describe('report-1099: entry points and phone rows', () => {
         await expect(visible(page, 'books-1099-section')).toBeVisible()
         // A reader page: the threshold shows as a value, with no input.
         await expect(visible(page, 'books-1099-threshold-value')).toBeVisible()
-        await expect(page.getByTestId('books-1099-threshold')).toHaveCount(0)
+        await expect(shownTestId(page, 'books-1099-threshold')).toHaveCount(0)
         const open = visible(page, 'books-1099-open-report')
         await expect(open).toContainText('Open the 1099 report')
         await open.click()
-        await expect(page.getByTestId('report-screen')).toBeVisible()
-        await expect(page).toHaveURL(/\/a\/books\/reports\//)
+        await expect(shownTestId(page, 'report-screen')).toBeVisible()
+        await expect(page).toHaveURL(bookUrl('reports/'))
         await expect(
-            page.getByTestId('report-document-title').filter({ visible: true })
+            shownTestId(page, 'report-document-title').filter({ visible: true })
         ).toHaveText(REPORT_1099_TITLE)
 
         // Core reopens Books at its last route, and the report is now on the Books route: a

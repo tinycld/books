@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
@@ -7,6 +7,7 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useForm, zodResolver } from '@tinycld/core/ui/form'
 import { newRecordId } from 'pbtsdb/core'
+import { bookKey, inBook } from '../lib/book-query'
 import { liabilityAccountOptions, newSalesTaxAccount } from '../lib/liability-accounts'
 import { recordRefusalHandler } from '../lib/record-refusals'
 import { writeRefusalText } from '../lib/refusal'
@@ -14,7 +15,7 @@ import { type AgencyValues, agencySchema } from '../lib/tax-schemas'
 import { agencyFormDefaults, agencyPatch } from '../lib/tax-writes'
 import { useTaxesStore } from '../stores/taxes-store'
 import type { BooksTaxAgencies } from '../types'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useFormAccounts } from './useFormAccounts'
 
 // The agency a save changes: null for an add.
@@ -35,10 +36,10 @@ export function useAgencyDialog(id: string | null) {
             id
                 ? q
                       .from({ agency: agenciesCollection })
-                      .where(({ agency }) => eq(agency.id, id))
+                      .where(({ agency }) => and(eq(agency.id, id), inBook(agency.book, bookId)))
                       .findOne()
                 : null,
-        queryKey: ['books.taxes.dialog.agency', id ?? ''],
+        queryKey: bookKey(bookId, 'books.taxes.dialog.agency', id ?? ''),
     })
     const stored = storedQuery.data
     const chart = useFormAccounts()

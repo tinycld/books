@@ -1,6 +1,8 @@
-import { eq, inArray, queryOnce } from '@tanstack/db'
+import { and, eq, inArray, queryOnce } from '@tanstack/db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { inBook } from '../lib/book-query'
 import type { BundleItemFill } from '../lib/document-fills'
+import { useBookId } from './useBook'
 
 export type { BundleItemFill } from '../lib/document-fills'
 
@@ -15,6 +17,7 @@ export type { BundleItemFill } from '../lib/document-fills'
  * under the cell.
  */
 export function useBundleLines() {
+    const bookId = useBookId()
     const [bundleItemsCollection, productsCollection] = useStore(
         'books_bundle_items',
         'books_products'
@@ -24,7 +27,7 @@ export function useBundleLines() {
             query: q =>
                 q
                     .from({ item: bundleItemsCollection })
-                    .where(({ item }) => eq(item.bundle, bundleId))
+                    .where(({ item }) => and(eq(item.bundle, bundleId), inBook(item.book, bookId)))
                     .orderBy(({ item }) => item.position, 'asc')
                     .select(({ item }) => ({ product: item.product, quantity: item.quantity })),
         })
@@ -34,7 +37,7 @@ export function useBundleLines() {
             query: q =>
                 q
                     .from({ p: productsCollection })
-                    .where(({ p }) => inArray(p.id, ids))
+                    .where(({ p }) => and(inArray(p.id, ids), inBook(p.book, bookId)))
                     .select(({ p }) => ({
                         id: p.id,
                         inactive: p.inactive,

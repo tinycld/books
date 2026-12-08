@@ -110,7 +110,7 @@ describe('afterPayTarget', () => {
     it('otherwise replaces the screen with the first payment’s read view', () => {
         expect(afterPayTarget(false, 'billpayfirst001')).toEqual({
             kind: 'replace',
-            href: 'books/bill-payments/billpayfirst001',
+            href: 'bill-payments/billpayfirst001',
         })
     })
 })

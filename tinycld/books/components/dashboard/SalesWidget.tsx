@@ -1,6 +1,6 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useDashboardBalances } from '../../hooks/useDashboardBalances'
 import { useShippedReportHref } from '../../hooks/useShippedReportHref'
 import {
@@ -96,11 +96,11 @@ interface BodyProps {
 // The picked column is local to the body, which the widget keys on the period, so a
 // period change starts with no pick and the line shows the latest month again.
 function SalesBody({ model, money, canWrite, today, isOneColumn }: BodyProps) {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const [pickedMonth, setPickedMonth] = useState<string | null>(null)
     if (model.isEmpty) {
         const text = `No sales in ${periodLabel(model.period).toLowerCase()}.`
-        const createHref = orgHref('books/invoices/new')
+        const createHref = bookHref('invoices/new')
         return (
             <WidgetEmpty
                 widget="sales"

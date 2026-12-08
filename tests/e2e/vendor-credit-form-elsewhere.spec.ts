@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { searchToBill } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { localToday, uniqueMemo } from './invoice-helpers'
 import { openEntriesList, searchEntries } from './journal-entries-helpers'
 import {
@@ -373,7 +374,7 @@ test.describe('vendor-credit-form: corrections and the ledger', () => {
 
         // E: a correction below the $30.00 applied is refused, and the form keeps its values.
         await page.keyboard.press('e')
-        const editUrl = new RegExp(`/books/vendor-credits/new\\?replaces=${credit.id}$`)
+        const editUrl = bookUrl(`vendor-credits/new\\?replaces=${credit.id}$`)
         await expect(page).toHaveURL(editUrl)
         await expect(shown(page, 'vendor-credit-title')).toHaveText(`Edit ${credit.number}`)
         const line = await creditLineRowId(page, 'account_lines', 0)
@@ -415,7 +416,7 @@ test.describe('vendor-credit-form: corrections and the ledger', () => {
 
         // J: the entry names the vendor on every line.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         await expect(page.getByTestId('entry-read-only')).toBeVisible()
         const entryId = await entryIdFromUrl(page)
         await expect

@@ -34,7 +34,7 @@ To start a transaction, open New in the sidebar and pick an action. A line separ
 
 To open a Books report, open Reports in the sidebar and press the report. The reports that come with Books are listed first, in groups with a line between them: overview, sales, expenses and accounting. Then come the Books reports that you saved or that are shared with you. The report opens inside Books, so the sidebar stays beside it. A report that you open from a figure of another report, and the copy that Save as makes, also open inside Books. When you open a Books report from a link and press its back link, Books shows the list of the Books reports.
 
-To search the reports, to make a new one or to share one, press All reports at the end of the part. It opens Reports with only Books reports shown. See [Reports](help://books:reports).
+To search the reports, to make a new one or to share one, press All reports at the end of the part. It opens the Books reports screen, which has New report. Books reports live only in Books, not in the Reports hub of the app. See [Reports](help://books:reports).
 
 ## The fixed screens
 

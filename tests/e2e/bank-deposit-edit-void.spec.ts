@@ -13,6 +13,7 @@ import {
     tickDepositItem,
     uniqueReference,
 } from './bank-deposit-helpers'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import { searchEntries, shownEntries } from './journal-entries-helpers'
 import { tabTo } from './keyboard-helpers'
@@ -32,7 +33,7 @@ import { expectRecordUrl } from './record-key-helpers'
 const ROWS = '[data-testid^="entries-row-"]:not([data-testid^="entries-row-menu-"])'
 const VOID_TEXT =
     'A reversing entry is posted in the original period. The number is kept. The items it deposited wait in Undeposited funds again.'
-const CORRECTION_URL = /\/books\/deposits\/new\?replaces=[^/?#&]+$/
+const CORRECTION_URL = bookUrl('deposits/new\\?replaces=[^/?#&]+$')
 
 function money(cents: number) {
     return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`

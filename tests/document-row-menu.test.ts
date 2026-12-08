@@ -384,11 +384,9 @@ describe('documentRowMenuItems, refund receipt', () => {
     })
 
     it('open and copy give the refund receipt routes', () => {
-        expect(rowActionHref(row('refund_receipt', 'posted'), 'open')).toBe(
-            'books/refund-receipts/1004'
-        )
+        expect(rowActionHref(row('refund_receipt', 'posted'), 'open')).toBe('refund-receipts/1004')
         expect(parts(rowActionHref(row('refund_receipt', 'posted'), 'copy'))).toEqual({
-            path: 'books/refund-receipts/new',
+            path: 'refund-receipts/new',
             params: { copy: ID },
         })
     })
@@ -515,7 +513,7 @@ describe('documentRowMenuItems, write off', () => {
     })
 
     it("a write-off row's Open gives the write-off page", () => {
-        expect(rowActionHref(row('write_off', 'posted'), 'open')).toBe('books/write-offs/1004')
+        expect(rowActionHref(row('write_off', 'posted'), 'open')).toBe('write-offs/1004')
     })
 })
 
@@ -530,59 +528,57 @@ describe('rowActionHref', () => {
     const posted = row('invoice', 'posted', { balance: 150 })
 
     it("open gives the document's route by its number", () => {
-        expect(rowActionHref(posted, 'open')).toBe('books/invoices/1004')
-        expect(rowActionHref(row('payment', 'posted'), 'open')).toBe('books/payments/1004')
-        expect(rowActionHref(row('estimate', 'pending'), 'open')).toBe('books/estimates/1004')
-        expect(rowActionHref(row('sales_receipt', 'posted'), 'open')).toBe(
-            'books/sales-receipts/1004'
-        )
-        expect(rowActionHref(row('credit_memo', 'posted'), 'open')).toBe('books/credit-memos/1004')
+        expect(rowActionHref(posted, 'open')).toBe('invoices/1004')
+        expect(rowActionHref(row('payment', 'posted'), 'open')).toBe('payments/1004')
+        expect(rowActionHref(row('estimate', 'pending'), 'open')).toBe('estimates/1004')
+        expect(rowActionHref(row('sales_receipt', 'posted'), 'open')).toBe('sales-receipts/1004')
+        expect(rowActionHref(row('credit_memo', 'posted'), 'open')).toBe('credit-memos/1004')
     })
 
     it("open gives a draft's route by its id", () => {
-        expect(rowActionHref(row('invoice', 'draft'), 'open')).toBe(`books/invoices/${ID}`)
+        expect(rowActionHref(row('invoice', 'draft'), 'open')).toBe(`invoices/${ID}`)
     })
 
     it('receive_payment gives the new payment with the customer and the invoice', () => {
         expect(parts(rowActionHref(posted, 'receive_payment'))).toEqual({
-            path: 'books/payments/new',
+            path: 'payments/new',
             params: { customer: CUSTOMER, invoice: ID },
         })
     })
 
     it("copy gives the kind's new route with copy", () => {
         expect(parts(rowActionHref(posted, 'copy'))).toEqual({
-            path: 'books/invoices/new',
+            path: 'invoices/new',
             params: { copy: ID },
         })
         expect(parts(rowActionHref(row('estimate', 'pending'), 'copy'))).toEqual({
-            path: 'books/estimates/new',
+            path: 'estimates/new',
             params: { copy: ID },
         })
         expect(parts(rowActionHref(row('sales_receipt', 'void'), 'copy'))).toEqual({
-            path: 'books/sales-receipts/new',
+            path: 'sales-receipts/new',
             params: { copy: ID },
         })
         expect(parts(rowActionHref(row('credit_memo', 'posted'), 'copy'))).toEqual({
-            path: 'books/credit-memos/new',
+            path: 'credit-memos/new',
             params: { copy: ID },
         })
     })
 
     it('credit_memo gives the new credit memo with the invoice', () => {
         expect(parts(rowActionHref(posted, 'credit_memo'))).toEqual({
-            path: 'books/credit-memos/new',
+            path: 'credit-memos/new',
             params: { invoice: ID },
         })
     })
 
     it('entry gives the journal entry', () => {
-        expect(rowActionHref(posted, 'entry')).toBe(`books/entries/${ENTRY}`)
+        expect(rowActionHref(posted, 'entry')).toBe(`entries/${ENTRY}`)
     })
 
     it('invoice gives the converted invoice', () => {
         const closed = row('estimate', 'closed', { convertedInvoice: CONVERTED })
-        expect(rowActionHref(closed, 'invoice')).toBe(`books/invoices/${CONVERTED}`)
+        expect(rowActionHref(closed, 'invoice')).toBe(`invoices/${CONVERTED}`)
     })
 
     it('pdf, void and delete_draft give null', () => {

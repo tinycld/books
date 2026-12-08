@@ -1,7 +1,6 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { type Shortcut, useRegisterShortcuts, useShortcutScope } from '@tinycld/core/lib/shortcuts'
@@ -11,6 +10,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { materialize } from 'pbtsdb'
 import { type RefObject, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { accountLabel } from '../lib/account-options'
+import { bookKey, inBook } from '../lib/book-query'
 import { releaseDomFocus } from '../lib/dom-focus'
 import { movedFocus } from '../lib/list-shortcuts'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
@@ -28,6 +28,8 @@ import {
 } from '../lib/reconcile-history'
 import { RECONCILIATION_REPORT_SHIPPED_KEY } from '../lib/shipped-reports'
 import { useReconcileStore } from '../stores/reconcile-store'
+import { useBookId } from './useBook'
+import { useBookHref } from './useBookHref'
 import { useBooksAccess } from './useBooksAccess'
 import { noMenuLayerOpen } from './useReconcileAccounts'
 import { shippedReportHref, useShippedReportId } from './useShippedReportHref'
@@ -48,7 +50,7 @@ function relayTo(
 }
 
 /**
- * The History tab of Reconcile, `books/reconcile/history` (reconciliation report spec §3
+ * The History tab of Reconcile, `reconcile/history` (reconciliation report spec §3
  * "The history", §4 "Reads"). Two live queries: every finished reconciliation (key
  * `books.reconcile.history`) with its account through `materialize()` (a row whose account
  * is missing is dropped after the query), and the reconciliations in progress (key
@@ -66,6 +68,7 @@ function relayTo(
  * writes, `undoHint` is core's reason, which the row menus show under the disabled item.
  */
 export function useReconcileHistory() {
+    const bookId = useBookId()
     const [reconciliationsCollection, accountsCollection, accessCollection] = useStore(
         'books_reconciliations',
         'books_accounts',
@@ -73,7 +76,7 @@ export function useReconcileHistory() {
     )
     const access = useBooksAccess()
     const writes = useServerActionState()
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const owner = useShortcutScope('list')
     const instance = useId()
     const historyAccount = useReconcileStore(s => s.historyAccount)
@@ -85,14 +88,14 @@ export function useReconcileHistory() {
         query: q =>
             q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => eq(r.status, 'finished'))
+                .where(({ r }) => and(eq(r.status, 'finished'), inBook(r.book, bookId)))
                 .orderBy(({ r }) => r.statement_date, 'desc')
                 .select(({ r }) => ({
                     ...r,
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, r.account))
+                            .where(({ a }) => and(eq(a.id, r.account), inBook(a.book, bookId)))
                             .select(({ a }) => ({
                                 id: a.id,
                                 name: a.name,
@@ -104,19 +107,19 @@ export function useReconcileHistory() {
                             .findOne()
                     ),
                 })),
-        queryKey: ['books.reconcile.history'],
+        queryKey: bookKey(bookId, 'books.reconcile.history'),
     })
     const openQuery = useLiveQuery({
         query: q =>
             q
                 .from({ r: reconciliationsCollection })
-                .where(({ r }) => eq(r.status, 'in_progress'))
+                .where(({ r }) => and(eq(r.status, 'in_progress'), inBook(r.book, bookId)))
                 .select(({ r }) => ({
                     id: r.id,
                     account: r.account,
                     statement_date: r.statement_date,
                 })),
-        queryKey: ['books.reconcile.history.open'],
+        queryKey: bookKey(bookId, 'books.reconcile.history.open'),
     })
 
     const isHistoryReady = historyQuery.isReady && !historyQuery.isError
@@ -189,11 +192,16 @@ export function useReconcileHistory() {
             if (!needsAccountRead) return undefined
             return q
                 .from({ a: accountsCollection })
-                .where(({ a }) => eq(a.id, historyAccount))
+                .where(({ a }) => and(eq(a.id, historyAccount), inBook(a.book, bookId)))
                 .select(({ a }) => ({ id: a.id, name: a.name, number: a.number }))
                 .findOne()
         },
-        queryKey: ['books.reconcile.history.account', historyAccount, needsAccountRead],
+        queryKey: bookKey(
+            bookId,
+            'books.reconcile.history.account',
+            historyAccount,
+            needsAccountRead
+        ),
     })
     const isAccountError = needsAccountRead && accountQuery.isError
     const readAccount = needsAccountRead && !isAccountError ? accountQuery.data : undefined
@@ -265,14 +273,14 @@ export function useReconcileHistory() {
     // The Reconciliation Report's id, read once; while it is null no View report is drawn.
     const reportId = useShippedReportId(RECONCILIATION_REPORT_SHIPPED_KEY)
     const hasReport = reportId !== null
-    const onOpenRow = (id: string) => router.push(orgHref(`books/reconcile/${id}`))
+    const onOpenRow = (id: string) => router.push(bookHref(`reconcile/${id}`))
     const onOpenReport = (id: string) => {
-        if (reportId) router.push(shippedReportHref(orgHref, reportId, { statement: id }))
+        if (reportId) router.push(shippedReportHref(bookHref, reportId, { statement: id }))
     }
     const onClearFilter = () => setHistoryAccount('')
     const onPickAccount = (accountId: string) => setHistoryAccount(accountId)
     const onSort = toggleHistorySort
-    const onGoToAccounts = () => router.replace(orgHref('books/reconcile'))
+    const onGoToAccounts = () => router.replace(bookHref('reconcile'))
     // Undo reconciliation (spec §3 "Undo"): a Books admin, on the latest row of an account;
     // the item is disabled while an undo is sent or the server takes no writes.
     const isAdmin = access.isAdmin

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { bookUrl } from './book-path'
 import {
     afterNextFrames,
     customerHelpers,
@@ -22,7 +23,7 @@ import {
 // tax-rate-options.test.ts), and the server's refusal of a missing or inactive default
 // tax (Go tests).
 
-const NEW_URL = /\/books\/customers\/new$/
+const NEW_URL = bookUrl('customers/new$')
 const REASON_REQUIRED = 'Choose an exemption reason.'
 const CERTIFICATE = 'CO-98-01234-0000'
 // The client's words and the server's for a certificate number over 100 characters.

@@ -29,7 +29,7 @@ export type AdjustmentScreenInput = {
     // One of those reads failed.
     isError: boolean
     canWrite: boolean
-    // The route is `books/inventory-adjustments/new`.
+    // The route is `inventory-adjustments/new`.
     isNew: boolean
     // The adjustment's status at an id; null when no row has the id (or at `new`).
     status: AdjustmentStatus | null

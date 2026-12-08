@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { DESKTOP, openRegister, revealRegisterItem } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     lineCellTestId,
     localToday,
@@ -208,7 +209,7 @@ test.describe('sales-receipt-form: form and read view', () => {
 
         // The entry names no customer on any line.
         await page.getByTestId('sales-receipt-read-entry').click()
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entry = page.getByTestId('entry-read-only')
         await expect(entry.getByTestId('entry-detail-type')).toContainText('Sales receipt')
         const names = entry.locator('[data-testid^="entry-line-party-"]')
@@ -240,7 +241,7 @@ test.describe('sales-receipt-form: form and read view', () => {
         await expect(page.getByTestId('invoice-customer-exempt')).toHaveText('Tax exempt')
         await page.getByTestId('invoice-cancel').click()
         await page.getByTestId('discard-confirm').click()
-        await expect(page).not.toHaveURL(/\/books\/invoices\/new/)
+        await expect(page).not.toHaveURL(bookUrl('invoices/new'))
 
         // Last, as it leaves the Chart of Accounts pushed over Journal Entries: the register
         // of the account the receipt was deposited to. Its entry drawer names no customer on
@@ -395,7 +396,7 @@ test.describe('sales-receipt-form: form and read view', () => {
         await page.getByTestId('sales-receipt-read-more').click()
         await expect(page.getByTestId('sales-receipt-read-void')).toHaveCount(0)
         await page.getByTestId('sales-receipt-read-copy').click()
-        await expect(page).toHaveURL(new RegExp(`/books/sales-receipts/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copy=${id}$`))
         await expect(page.getByTestId('sales-receipt-title')).toHaveText('New sales receipt')
         await expect(page.getByTestId('form-input-customer')).toContainText(HARBORVIEW)
         const rowId = await receiptLineRowId(page, 0)

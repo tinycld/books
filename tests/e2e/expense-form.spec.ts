@@ -11,6 +11,7 @@ import {
     PHONE,
 } from './account-register-helpers'
 import { openPurchasesSettings, SETTINGS_ROW_PATH, setPurchaseLines } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { batchAnswered, refuseBatchWrite } from './document-batch-helpers'
 import {
@@ -441,7 +442,7 @@ test.describe('expense-form: keyboard', () => {
         // Post & new: a fresh new form, with no vendor (this form was not opened with one).
         await vendor.focus()
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
-        await expect(page).toHaveURL(/\/books\/expenses\/new\?fresh=[^&#]+$/)
+        await expect(page).toHaveURL(bookUrl('expenses/new\\?fresh=[^&#]+$'))
         await expect(page.getByTestId('expense-title')).toHaveText('New expense')
         await expect(vendor).toBeFocused()
         await expect(vendor).toContainText('No vendor')
@@ -781,7 +782,7 @@ test.describe('expense-form: form', () => {
 
         // E: a correction that keeps the number and the Ref no.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/expenses/new\\?replaces=${originalId}$`))
+        await expect(page).toHaveURL(bookUrl(`expenses/new\\?replaces=${originalId}$`))
         await expect(page.getByTestId('expense-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('expense-replace-note')).toBeVisible()
         await expect(page.getByTestId('form-input-vendor')).toBeFocused()
@@ -799,7 +800,7 @@ test.describe('expense-form: form', () => {
 
         // C: a copy of the correction, dated today with an empty Ref no.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/books/expenses/new\\?copy=${correctionId}$`))
+        await expect(page).toHaveURL(bookUrl(`expenses/new\\?copy=${correctionId}$`))
         const vendor = page.getByTestId('form-input-vendor')
         await expect(vendor).toBeFocused()
         await expect(vendor).toContainText(SUMMIT)
@@ -1066,7 +1067,7 @@ test.describe('expense-form: across Books', () => {
         // J: the entry, typed Expense with the expense's number; it debits 6200 and credits
         // 1000 Business Checking, each line naming the vendor.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entryId = await entryIdFromUrl(page)
         const entry = page.getByTestId('entry-read-only')
         await expect(entry).toBeVisible()
@@ -1108,7 +1109,7 @@ test.describe('expense-form: across Books', () => {
         await openEntriesList(page)
         await searchEntries(page, memo)
         await page.getByTestId(`entries-row-menu-${entryId}`).click()
-        const editUrl = new RegExp(`/books/expenses/new\\?replaces=${id}$`)
+        const editUrl = bookUrl(`expenses/new\\?replaces=${id}$`)
         await page.getByTestId('entries-menu-edit').click()
         await expect(page).toHaveURL(editUrl)
         await expect(page.getByTestId('expense-title')).toHaveText(`Edit ${number}`)
@@ -1170,7 +1171,7 @@ test.describe('expense-form: across Books', () => {
         // The void reversal of this expense's entry names its number and links back to the expense.
         const expenseId = await recordIdFromUrl(page, 'expenses')
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\//)
+        await expect(page).toHaveURL(bookUrl('entries/'))
         await page.getByTestId('entry-link-reversed-by').click()
         await expect(page.getByTestId('entry-detail-type')).toContainText('Void reversal')
         const reverses = page.getByTestId('entry-link-reverses')
@@ -1336,7 +1337,7 @@ test.describe('expense-form: purchase lines setting', () => {
 
         // E: the correction still shows the product table with its line.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/expenses/new\\?replaces=${originalId}$`))
+        await expect(page).toHaveURL(bookUrl(`expenses/new\\?replaces=${originalId}$`))
         await expect(page.getByTestId('expense-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('expense-item-lines-heading')).toHaveText(ITEM_HEADING)
         await expect(expenseItemLineRows(page)).toHaveCount(1)

@@ -27,7 +27,7 @@ function PayBillsSurface({ screen, scopeOwner }: PayBillsSurfaceProps) {
 }
 
 /**
- * Pay Bills at `books/pay-bills` (spec §2, §3): the shared document chrome reads
+ * Pay Bills at `pay-bills` (spec §2, §3): the shared document chrome reads
  * PAY_BILLS_CHROME, and the screen's `compose` scope holds the form's keys. `?vendor`
  * sets the Vendor filter; `?bill` pays that bill and filters to its vendor.
  */

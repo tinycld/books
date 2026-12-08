@@ -20,7 +20,7 @@ import type { DocumentReadFrameProps } from './document-kinds'
 import { type PaymentsLineOpeners, UnappliedPaymentsLine } from './UnappliedPaymentsLine'
 
 const LOG_CONTEXT = 'books.invoiceApply'
-const PAYMENT_ROUTE = { routeBase: 'books/payments' }
+const PAYMENT_ROUTE = { routeBase: 'payments' }
 const NOTICE_ID = 'invoice-apply-notice'
 // Its own prefix, not the notice's: a locator of the notice must not match the banner's ids.
 const CREDITS_LOAD_ID = 'invoice-credits-load'

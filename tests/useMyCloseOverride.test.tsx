@@ -6,6 +6,7 @@ import { useMyCloseOverride } from '../tinycld/books/hooks/useMyCloseOverride'
 import { FIXTURE_BOOK_ID } from '../tinycld/books/lib/fixture-book'
 import type { BooksCloseOverrides } from '../tinycld/books/types'
 import { ME, overridesStore, seedBooks } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { expectLiveQueryError } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -36,7 +37,7 @@ function override(id: string, user: string, expiresMs: number): BooksCloseOverri
 
 async function renderMine(rows: BooksCloseOverrides[]) {
     seedBooks({ level: 'bookkeeper', overrides: rows })
-    const rendered = renderHook(() => useMyCloseOverride())
+    const rendered = renderHook(() => useMyCloseOverride(), { wrapper: InTestBook })
     await waitFor(() => expect(rendered.result.current.isReady).toBe(true))
     return rendered
 }
@@ -97,7 +98,7 @@ describe('useMyCloseOverride load error', () => {
         const mine = override('mine', ME, Date.now() + 2 * DAY)
         seedBooks({ level: 'bookkeeper', overridesFailsOnce: true, overrides: [mine] })
         expectLiveQueryError(overridesStore().id)
-        const { result } = renderHook(() => useMyCloseOverride())
+        const { result } = renderHook(() => useMyCloseOverride(), { wrapper: InTestBook })
 
         await waitFor(() => expect(result.current.isError).toBe(true))
         expect(result.current.override).toBeUndefined()
@@ -110,7 +111,7 @@ describe('useMyCloseOverride load error', () => {
         const mine = override('mine', ME, Date.now() + 2 * DAY)
         seedBooks({ level: 'bookkeeper', overridesFailsOnce: true, overrides: [mine] })
         expectLiveQueryError(overridesStore().id)
-        const { result } = renderHook(() => useMyCloseOverride())
+        const { result } = renderHook(() => useMyCloseOverride(), { wrapper: InTestBook })
         await waitFor(() => expect(result.current.isError).toBe(true))
 
         const onError = vi.fn()
@@ -147,11 +148,14 @@ describe('useMyCloseOverride render-time clock', () => {
         const real = Date.now()
         seedBooks({ level: 'bookkeeper', overrides: [] })
         const seen: (string | undefined)[] = []
-        const rendered = renderHook(() => {
-            const value = useMyCloseOverride()
-            seen.push(value.override?.reason)
-            return value
-        })
+        const rendered = renderHook(
+            () => {
+                const value = useMyCloseOverride()
+                seen.push(value.override?.reason)
+                return value
+            },
+            { wrapper: InTestBook }
+        )
         await waitFor(() => expect(rendered.result.current.isReady).toBe(true))
         const before = seen.length
 

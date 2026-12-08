@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { invoiceIdFromUrl, localToday, openInvoiceBySearch } from './invoice-helpers'
 import { localDay, PAYMENT_URL, rowAmount } from './receive-payment-helpers'
 import { expectRecordUrl } from './record-key-helpers'
@@ -215,7 +216,7 @@ test.describe('write-off: dialog', () => {
         await expect(shown(page, 'invoice-badge')).toHaveText('Written off')
 
         // Edit: the correction's Post is refused into the form's error summary.
-        const editUrl = new RegExp(`/books/invoices/new\\?replaces=${id}$`)
+        const editUrl = bookUrl(`invoices/new\\?replaces=${id}$`)
         await shown(page, 'invoice-read-edit').click()
         await expect(page).toHaveURL(editUrl)
         await expect(page.getByTestId('invoice-title')).toHaveText(`Edit ${number}`)

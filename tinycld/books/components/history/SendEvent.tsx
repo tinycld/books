@@ -1,10 +1,12 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useId } from 'react'
 import { Text, View } from 'react-native'
+import { useBookId } from '../../hooks/useBook'
 import { eventWords, snapshotFieldRows } from '../../lib/audit-fields'
 import type { AuditLogRow } from '../../lib/audit-log'
+import { bookKey, inBook } from '../../lib/book-query'
 import { useReportHistoryRead } from '../../stores/history-reads-store'
 import { FieldChanges } from './FieldChanges'
 
@@ -13,14 +15,15 @@ const TITLE_CLASS = 'text-sm font-semibold text-foreground'
 
 // The send row of a history event, by the event's `record_id`.
 function useSendRow(recordId: string) {
+    const bookId = useBookId()
     const [sends] = useStore(SENDS)
     const read = useLiveQuery({
         query: query =>
             query
                 .from({ send: sends })
-                .where(({ send }) => eq(send.id, recordId))
+                .where(({ send }) => and(eq(send.id, recordId), inBook(send.book, bookId)))
                 .findOne(),
-        queryKey: ['books.history.send', recordId],
+        queryKey: bookKey(bookId, 'books.history.send', recordId),
     })
     return { ...read, sends }
 }

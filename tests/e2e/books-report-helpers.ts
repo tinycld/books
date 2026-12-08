@@ -5,11 +5,11 @@ import {
     cellOf,
     chooseParamOption,
     downloadReport,
-    hubRow,
     inStatement,
     navigateToPackage,
     type ReportExportFormat,
     rowOf,
+    shownReport,
 } from '@tinycld/core/e2e-helpers'
 import { bucketWords, rangeWords } from '@tinycld/core/reports/lib/dates'
 import {
@@ -23,13 +23,17 @@ import {
     SALES_TAX_LIABILITY_TO,
 } from '~/tinycld/books/lib/sales-tax-liability-fixture'
 import { isPhone, swipeFromLeftEdge } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { fillLine, type LineInput, openNewEntry, postOpenEntry } from './journal-entries-helpers'
+import { shownTestId } from './shown-test-id'
 
-// Books' reports run in core's report view: on the Books route (/a/books/reports/<id>) when
-// a Books link or the Books sidebar opens one, on core's route (/a/reports/<id>) when the
-// Reports hub does. These helpers drive the view through core's test ids
-// (core/reports/components) and read it in one snapshot.
+export { shownTestId }
+
+// Books' reports run in core's report view on the Books route (/a/books/<book>/reports/<id>):
+// core's Reports hub lists none of them, and a core report URL of one moves to the Books
+// route. These helpers drive the view through core's test ids (core/reports/components) and
+// read it in one snapshot.
 
 export type AsOfPreset = 'today' | 'endOfLastMonth' | 'endOfLastQuarter' | 'endOfLastFiscalYear'
 
@@ -142,7 +146,7 @@ export { swipeFromLeftEdge }
 export async function openBooksMenu(page: Page): Promise<void> {
     // ActivePkgSync closes the drawer on every route change, so the swipe waits for
     // the Books index redirect to settle and for the drawer's mount.
-    await expect(page).toHaveURL(/\/a\/books\/\w/)
+    await expect(page).toHaveURL(bookUrl('\\w'))
     const panel = page.getByTestId('mobile-drawer-panel')
     await panel.waitFor({ state: 'attached' })
     await swipeFromLeftEdge(page)
@@ -168,10 +172,10 @@ export async function openReportsSection(page: Page): Promise<void> {
     }).toPass({ timeout: OPEN_FOLD_TIMEOUT_MS })
 }
 
-// Core's Reports hub filtered to Books, reached the way a user does: All reports in the
-// Reports section of the Books sidebar (on a phone, in the Books menu, the drawer). On a
-// phone, Books is opened by its tab or the More drawer (openBooksOnPhone), because
-// navigateToPackage clicks the desktop rail, which a phone does not draw.
+// The Books reports screen (…/books/<book>/reports), reached the way a user does: All
+// reports in the Reports section of the Books sidebar (on a phone, in the Books menu, the
+// drawer). On a phone, Books is opened by its tab or the More drawer (openBooksOnPhone),
+// because navigateToPackage clicks the desktop rail, which a phone does not draw.
 export async function openBooksReports(page: Page): Promise<void> {
     const width = page.viewportSize()?.width ?? Number.POSITIVE_INFINITY
     if (width <= MOBILE_MAX_WIDTH) {
@@ -182,8 +186,32 @@ export async function openBooksReports(page: Page): Promise<void> {
     }
     await openReportsSection(page)
     await page.getByTestId('books-sidebar-reports-all').filter({ visible: true }).click()
-    await expect(page).toHaveURL(/\/a\/reports\?package=books/)
-    await page.getByTestId('reports-hub').waitFor()
+    await expect(page).toHaveURL(bookUrl('reports(\\?|$)'))
+    await booksReportsScreen(page).waitFor()
+}
+
+// A report run. A Books run names its book in the query (`?book=`), so a glob that ends
+// at the path does not match it.
+export const REPORT_RUN_URL = /\/api\/reports\/run(\?|$)/
+
+// The window that gives a Books report `rows` px for its rows. The report sits right of
+// the 64 px rail and the 260 px Books sidebar (its width from a 1024 px window), so a
+// check of a layout that is chosen by the row width sets the window from the rows.
+export function windowForRows(rows: number): { width: number; height: number } {
+    return { width: rows + 64 + 260, height: 800 }
+}
+
+function booksReportsScreen(page: Page): Locator {
+    return shownTestId(page, 'books-reports-screen')
+}
+
+// A report's row on the Books reports screen (openBooksReports) whose title holds `title`
+// (case-blind). Narrow it with getByText(title, { exact: true }) when a longer title holds
+// the title.
+export function booksReportRow(page: Page, title: string): Locator {
+    return booksReportsScreen(page)
+        .locator('[data-testid^="books-reports-row-"]')
+        .filter({ hasText: title })
 }
 
 // Books on a phone, from wherever the page is. navigateToPackage clicks the desktop rail,
@@ -201,13 +229,13 @@ async function openBooksOnPhone(page: Page): Promise<void> {
 
 // The e2e user is not the first admin, who owns the shipped reports (core shipped.go
 // firstAdmin), so the Trial Balance reaches it through the viewer share Books keeps. The
-// Books hub has no tabs: it lists every Books report the reader can open (D2).
+// Books reports screen lists every Books report the reader can open (D2).
 export async function openTrialBalance(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, 'Trial Balance').click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await booksReportRow(page, 'Trial Balance').click()
+    await expect(shownReport(page)).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        inStatement(page, 'report-table').or(inStatement(page, 'report-empty'))
     ).toBeVisible()
 }
 
@@ -250,7 +278,7 @@ export async function chooseAsOf(
     page: Page,
     choice: { preset: AsOfPreset } | { day: string }
 ): Promise<void> {
-    await page.getByTestId('report-param-asOf').click()
+    await inStatement(page, 'report-param-asOf').click()
     const popover = page.getByTestId('report-period-popover')
     await expect(popover).toBeVisible()
     const today = await browserToday(page)
@@ -268,7 +296,7 @@ export async function chooseAsOf(
         await page.keyboard.press('Escape')
     }
     await expect(popover).toHaveCount(0)
-    await expect(page.getByTestId('report-document-period')).toHaveText(
+    await expect(inStatement(page, 'report-document-period')).toHaveText(
         `As of ${dayWords(await day)}`
     )
 }
@@ -301,7 +329,7 @@ function runAccountIds(response: Response): string[] | null {
 // are still on screen; a caller that needs the new figures waits for them itself.
 export async function filterToAccounts(page: Page, names: readonly string[]): Promise<string[]> {
     const entry = page.getByTestId('report-add-filter-accounts')
-    if (!(await entry.isVisible())) await page.getByTestId('report-add-filter').click()
+    if (!(await entry.isVisible())) await inStatement(page, 'report-add-filter').click()
     await entry.click()
     const picker = page.getByTestId('report-filter-picker')
     await expect(picker).toBeVisible()
@@ -335,8 +363,8 @@ export async function filterToAccounts(page: Page, names: readonly string[]): Pr
     } finally {
         page.off('response', watch)
     }
-    await expect(page.getByTestId('report-updating')).toHaveCount(0)
-    const chip = page.getByTestId('report-param-accounts')
+    await expect(inStatement(page, 'report-updating')).toHaveCount(0)
+    const chip = inStatement(page, 'report-param-accounts')
     await expect(chip).toBeVisible()
     const chipNamesPicks = names.length <= CHIP_NAMED_CHOICES
     if (chipNamesPicks) for (const name of names) await expect(chip).toContainText(name)
@@ -350,8 +378,8 @@ export async function filterToAccounts(page: Page, names: readonly string[]): Pr
 // that is not mounted reads as an empty label (a test asserts `total.label` first, as its
 // precondition).
 export function tbSnapshot(page: Page): Promise<TbSnapshot> {
-    return page.evaluate(() => {
-        const table = document.querySelector('[data-testid="report-table"]')
+    return shownReport(page).evaluate(root => {
+        const table = root.querySelector('[data-testid="report-table"]')
         const cells = new Map<string, string>()
         for (const cell of table?.querySelectorAll('[data-testid^="report-cell-"]') ?? []) {
             cells.set(
@@ -456,28 +484,28 @@ export type GlSnapshot = {
     }[]
 }
 
-// The shipped General Ledger from the Books hub, reached as openTrialBalance reaches the
+// The shipped General Ledger from the Books reports screen, reached as openTrialBalance reaches the
 // Trial Balance: through the viewer share Books keeps, with no tab press.
 export async function openGeneralLedger(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, 'General Ledger').click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await booksReportRow(page, 'General Ledger').click()
+    await expect(shownReport(page)).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        inStatement(page, 'report-table').or(inStatement(page, 'report-empty'))
     ).toBeVisible()
 }
 
-// The shipped Journal from the Books hub, reached as openGeneralLedger reaches the General
-// Ledger. core's hubRow matches any row whose text holds the title (case-blind), so the row
+// The shipped Journal from the Books reports screen, reached as openGeneralLedger reaches the General
+// Ledger. booksReportRow matches any row whose text holds the title (case-blind), so the row
 // is narrowed to the one whose title reads "Journal" exactly.
 export async function openJournal(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, 'Journal')
+    await booksReportRow(page, 'Journal')
         .filter({ has: page.getByText('Journal', { exact: true }) })
         .click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await expect(shownReport(page)).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        inStatement(page, 'report-table').or(inStatement(page, 'report-empty'))
     ).toBeVisible()
 }
 
@@ -513,7 +541,7 @@ export async function choosePeriod(
     page: Page,
     choice: { preset: 'thisMonthToDate' | 'allDates' } | { from: string; to: string }
 ): Promise<void> {
-    await page.getByTestId('report-param-period').click()
+    await inStatement(page, 'report-param-period').click()
     const popover = page.getByTestId('report-period-popover')
     await expect(popover).toBeVisible()
     if ('preset' in choice) {
@@ -543,9 +571,9 @@ export async function choosePeriod(
 // period, read in ONE pass so no re-render lands between two reads. The row kind comes from
 // core's row id: g: a section, opening: its beginning balance, d: a line, s: its total.
 export function glSnapshot(page: Page): Promise<GlSnapshot> {
-    return page.evaluate(() => {
-        const table = document.querySelector('[data-testid="report-table"]')
-        const period = document.querySelector('[data-testid="report-document-period"]')
+    return shownReport(page).evaluate(root => {
+        const table = root.querySelector('[data-testid="report-table"]')
+        const period = root.querySelector('[data-testid="report-document-period"]')
         const cells = new Map<string, Record<string, string>>()
         for (const cell of table?.querySelectorAll('[data-testid^="report-cell-"]') ?? []) {
             const rest = (cell.getAttribute('data-testid') ?? '').slice('report-cell-'.length)
@@ -600,14 +628,14 @@ export type ReportSnapshot = {
     }[]
 }
 
-// The shipped Balance Sheet from the Books hub, reached as openTrialBalance reaches the
+// The shipped Balance Sheet from the Books reports screen, reached as openTrialBalance reaches the
 // Trial Balance: through the viewer share Books keeps. A layout report has no empty state,
 // so the table always shows.
 export async function openBalanceSheet(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, 'Balance Sheet').click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
-    await expect(page.getByTestId('report-table')).toBeVisible()
+    await booksReportRow(page, 'Balance Sheet').click()
+    await expect(shownReport(page)).toBeVisible()
+    await expect(inStatement(page, 'report-table')).toBeVisible()
 }
 
 // `all` is the Trial Balance's own choice (server/report_trial_balance.go): every account,
@@ -630,7 +658,7 @@ export async function chooseRows(page: Page, choice: keyof typeof ROWS_LABELS): 
         .poll(() => new URL(page.url()).searchParams.get('p-rows') ?? 'nonzero')
         .toBe(choice)
     await landed
-    await expect(page.getByTestId('report-param-rows')).toContainText(ROWS_LABELS[choice])
+    await expect(inStatement(page, 'report-param-rows')).toContainText(ROWS_LABELS[choice])
 }
 
 // The document header, every column heading and every mounted row of the report table, top
@@ -767,8 +795,7 @@ export function isInGroup(snapshot: ReportSnapshot, group: string, label: string
 // Scrolls the report list, its own scroller (the rows' nearest overflow-y: auto ancestor):
 // to its top, to its end, or so the mounted row `rowId` stands at the list's top edge.
 function scrollReportList(page: Page, to: { at: 'top' | 'end' } | { rowId: string }) {
-    return page
-        .getByTestId('report-table')
+    return inStatement(page, 'report-table')
         .locator('[data-testid^="report-row-"]')
         .first()
         .evaluate((first, target) => {
@@ -932,38 +959,38 @@ export function csvRecords(bytes: Buffer): string[][] {
     return parseCsv(bytes.subarray(3).toString('utf8'))
 }
 
-// The shipped Profit and Loss from the Books hub, reached as openJournal reaches the
+// The shipped Profit and Loss from the Books reports screen, reached as openJournal reaches the
 // Journal. "Profit and Loss by Month" holds "Profit and Loss", so the row is narrowed to
 // the one whose title reads "Profit and Loss" exactly.
 export async function openProfitAndLoss(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, PROFIT_AND_LOSS_TITLE)
+    await booksReportRow(page, PROFIT_AND_LOSS_TITLE)
         .filter({ has: page.getByText(PROFIT_AND_LOSS_TITLE, { exact: true }) })
         .click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
-    await expect(page.getByTestId('report-table')).toBeVisible()
+    await expect(shownReport(page)).toBeVisible()
+    await expect(inStatement(page, 'report-table')).toBeVisible()
 }
 
-// The shipped Profit and Loss by Month from the Books hub, the row whose title reads
+// The shipped Profit and Loss by Month from the Books reports screen, the row whose title reads
 // "Profit and Loss by Month" exactly.
 export async function openProfitAndLossByMonth(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, PROFIT_AND_LOSS_BY_MONTH_TITLE)
+    await booksReportRow(page, PROFIT_AND_LOSS_BY_MONTH_TITLE)
         .filter({ has: page.getByText(PROFIT_AND_LOSS_BY_MONTH_TITLE, { exact: true }) })
         .click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
-    await expect(page.getByTestId('report-table')).toBeVisible()
+    await expect(shownReport(page)).toBeVisible()
+    await expect(inStatement(page, 'report-table')).toBeVisible()
 }
 
-// The shipped Sales Tax Liability from the Books hub, reached as openBalanceSheet reaches
+// The shipped Sales Tax Liability from the Books reports screen, reached as openBalanceSheet reaches
 // the Balance Sheet: through the viewer share Books keeps. It has an empty state, so the
 // table or the empty text shows.
 export async function openSalesTaxLiability(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, SALES_TAX_LIABILITY_TITLE).click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await booksReportRow(page, SALES_TAX_LIABILITY_TITLE).click()
+    await expect(shownReport(page)).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        inStatement(page, 'report-table').or(inStatement(page, 'report-empty'))
     ).toBeVisible()
 }
 
@@ -974,7 +1001,7 @@ export async function openSalesTaxLiability(page: Page): Promise<void> {
 // show October only once October's rows show.
 export async function chooseOctober(page: Page): Promise<void> {
     await choosePeriod(page, { from: SALES_TAX_LIABILITY_FROM, to: SALES_TAX_LIABILITY_TO })
-    await expect(page.getByTestId('report-document-period')).toHaveText(
+    await expect(inStatement(page, 'report-document-period')).toHaveText(
         rangeWords(SALES_TAX_LIABILITY_FROM, SALES_TAX_LIABILITY_TO)
     )
 }
@@ -985,7 +1012,7 @@ export async function chooseOctober(page: Page): Promise<void> {
 // agencies and the rows show only those agencies' group rows: a wait on the rows, not on a
 // run response (React Query answers a body it has cached with no request).
 export async function chooseAgencies(page: Page, names: readonly string[]): Promise<void> {
-    const chip = page.getByTestId('report-param-agencies')
+    const chip = inStatement(page, 'report-param-agencies')
     const from = (await chip.isVisible()) ? 'chip' : 'add-filter'
     await chooseParamOption(page, 'agencies', {
         from,
@@ -1023,15 +1050,15 @@ type PhoneLinesRead = {
 // Reads the row `rowId`'s label and figure cells, and the report table's widths, in ONE
 // pass. A cell is cut when it, or any element inside it, is wider than its box.
 function readPhoneLines(page: Page, rowId: string): Promise<PhoneLinesRead> {
-    return page.evaluate(
-        ({ id, columns }) => {
+    return shownReport(page).evaluate(
+        (root, { id, columns }) => {
             const rectOf = (element: Element): PhoneRect => {
                 const box = element.getBoundingClientRect()
                 return { top: box.top, bottom: box.bottom, left: box.left, right: box.right }
             }
             // A row id holds quotes and brackets (g:["…","…"]), so elements are matched by
             // their test id's value, not through a selector.
-            const marked = [...document.querySelectorAll('[data-testid^="report-"]')]
+            const marked = [...root.querySelectorAll('[data-testid^="report-"]')]
             const byTestId = (testId: string) =>
                 marked.find(element => element.getAttribute('data-testid') === testId) ?? null
             const label = byTestId(`report-row-${id}`)
@@ -1051,7 +1078,7 @@ function readPhoneLines(page: Page, rowId: string): Promise<PhoneLinesRead> {
                     isCut,
                 }
             }
-            const table = document.querySelector('[data-testid="report-table"]')
+            const table = root.querySelector('[data-testid="report-table"]')
             return {
                 label: label ? rectOf(label) : null,
                 cells,
@@ -1164,17 +1191,17 @@ export async function expectPressOpensNothing(page: Page, label: string): Promis
 
 // --- Transaction Detail by Account (report drill-down). ---
 
-// The shipped Transaction Detail by Account from the Books hub, reached as
+// The shipped Transaction Detail by Account from the Books reports screen, reached as
 // openTrialBalance reaches the Trial Balance, with no account chosen: Accounts is
 // under Add filter until set (D8). The period stays This month to date.
 export async function openTransactionDetailFromHub(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, TRANSACTION_DETAIL_TITLE)
+    await booksReportRow(page, TRANSACTION_DETAIL_TITLE)
         .filter({ has: page.getByText(TRANSACTION_DETAIL_TITLE, { exact: true }) })
         .click()
-    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await expect(shownReport(page)).toBeVisible()
     await expect(
-        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+        inStatement(page, 'report-table').or(inStatement(page, 'report-empty'))
     ).toBeVisible()
 }
 
@@ -1210,7 +1237,7 @@ export type TdSnapshot = {
 // `scope` it reads the statement on the page and leaves out the drill panel; with the
 // panel (`report-drill-panel`) as scope it reads only the panel.
 export function tdSnapshot(page: Page, scope?: Locator): Promise<TdSnapshot> {
-    const root = scope ?? page.locator('body')
+    const root = scope ?? shownReport(page)
     return root.evaluate((element, excludePanel) => {
         const PANEL = '[data-testid="report-drill-panel"]'
         const all = (selector: string) =>
@@ -1326,7 +1353,7 @@ export async function figureText(page: Page, columnId: string, rowLabel: string)
 // Core's side panel beside the statement (core ReportDrillPanel): every locator that
 // reads or drives the opened report passes it as its scope.
 export function drillPanel(page: Page): Locator {
-    return page.getByTestId('report-drill-panel')
+    return page.getByTestId('report-drill-panel').filter({ visible: true })
 }
 
 // --- A report that is not live (the six that read every journal line). ---
@@ -1366,7 +1393,7 @@ export async function holdReportRuns(
     const held = new Promise<void>(resolve => {
         release = resolve
     })
-    await page.route('**/api/reports/run', async route => {
+    await page.route(REPORT_RUN_URL, async route => {
         if (isHeld(route.request())) await held
         await route.continue()
     })
@@ -1401,7 +1428,7 @@ export function wrappedLineFit(
     rowId: string,
     scope?: Locator
 ): Promise<{ wraps: boolean; date: boolean; number: boolean; amount: boolean }> {
-    const root = scope ?? page.locator('body')
+    const root = scope ?? shownReport(page)
     return root.evaluate((element, id) => {
         const find = (testId: string) => element.querySelector(`[data-testid="${testId}"]`)
         const isUncut = (node: Element) =>
@@ -1443,7 +1470,7 @@ export function wrappedLineFit(
 // ends inside the table's right edge, and nothing in the table scrolls sideways. With no
 // `scope` it measures the statement; with the panel as scope, the panel's table.
 export async function expectTableFits(page: Page, scope?: Locator): Promise<void> {
-    const root = scope ?? page.locator('body')
+    const root = scope ?? shownReport(page)
     await expect
         .poll(
             () =>

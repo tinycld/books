@@ -12,6 +12,7 @@ import { useAccountsPanelStore } from '../tinycld/books/stores/accounts-panel-st
 import { seedBooks } from './accounts-form-harness'
 import { byTestId, classOf, fixtureRows } from './accounts-test-rows'
 import { viewProps } from './accounts-view-props'
+import { InTestBook } from './book-fixture'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
     const { useStoreStub } = await import('./accounts-form-harness')
@@ -39,7 +40,8 @@ function renderView(
             tree={tree}
             {...viewProps()}
             {...handlers}
-        />
+        />,
+        { wrapper: InTestBook }
     )
     return { ...view, ...handlers }
 }
@@ -72,7 +74,7 @@ describe('AccountsScreenView', () => {
     it('shows the back link All lists that goes to books/lists', () => {
         const { getByText } = renderView()
         fireEvent.click(getByText('All lists'))
-        expect(router.push).toHaveBeenCalledWith('/a/books/lists')
+        expect(router.push).toHaveBeenCalledWith('/a/books/fixture-books/lists')
     })
 
     it('shows the title Chart of Accounts', () => {
@@ -183,7 +185,8 @@ describe('AccountsScreenView selected row', () => {
                         />
                     </PortalHost>
                 </OverlayProvider>
-            </QueryClientProvider>
+            </QueryClientProvider>,
+            { wrapper: InTestBook }
         )
     }
 

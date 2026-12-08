@@ -17,6 +17,7 @@ import type {
     BooksJournalEntries,
     BooksJournalLines,
 } from '../types'
+import { slugLessPath } from './book-routes'
 import { BOX_1099_KEYS, type Box1099Key, box1099Label } from './form-1099'
 import { SETTINGS_1099, VENDORS_1099, type Vendor1099Row } from './vendor-1099-fixture'
 
@@ -224,7 +225,7 @@ const expense = (
     description,
     net,
     card: paid === 'card',
-    open: `books/expenses/f9expense0${pad(number)}`,
+    open: slugLessPath(`expenses/f9expense0${pad(number)}`),
 })
 
 // The share of a bill's line that a bill payment paid, on the payment's date
@@ -244,7 +245,7 @@ const billPaid = (
     description: `Bill ${bill} paid (cash basis)`,
     net,
     card: paid === 'card',
-    open: `books/bill-payments/f9payment0${pad(number)}`,
+    open: slugLessPath(`bill-payments/f9payment0${pad(number)}`),
 })
 
 // The share of a vendor credit's line that a vendor refund paid back, below zero, on the
@@ -264,7 +265,7 @@ const refunded = (
     description: `Vendor credit ${credit} refunded (cash basis)`,
     net: -net,
     card: false,
-    open: `books/vendor-refunds/f9refund00${pad(number)}`,
+    open: slugLessPath(`vendor-refunds/f9refund00${pad(number)}`),
 })
 
 // A journal entry line that names a vendor counts on the entry's date and is never a card
@@ -283,7 +284,7 @@ const journal = (
     description,
     net,
     card: false,
-    open: `books/entries/f9entry000${pad(number)}`,
+    open: slugLessPath(`entries/f9entry000${pad(number)}`),
 })
 
 const WILLAMETTE = 'Willamette Valley Commercial Cleaning and Janitorial Services Cooperative'

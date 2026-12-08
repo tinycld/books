@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { formatDay } from '../../tinycld/books/lib/register-range'
 import { openMoreMenu } from './audit-log-helpers'
+import { bookUrl } from './book-path'
 import {
     billPaymentIdFromUrl,
     CHECKING,
@@ -102,7 +103,7 @@ test.describe('pay-bills: read view, void and journal', () => {
 
         // J: the payment's entry, typed Bill payment, the vendor named on both lines.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entry = page.getByTestId('entry-read-only')
         await expect(entry.getByTestId('entry-detail-type')).toContainText('Bill payment')
         const names = entry.locator('[data-testid^="entry-line-party-"]')

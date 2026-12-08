@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { waitForEmailTo } from '@tinycld/core/e2e-helpers'
 import { openHistoryFromMore, openMoreMenu } from './audit-log-helpers'
+import { bookUrl } from './book-path'
 import {
     afterNextFrames,
     createCustomer,
@@ -68,7 +69,7 @@ async function postedSalesReceiptWithEmail(
     const number = /^Sales receipt (\d+)$/.exec(await title.innerText())?.[1]
     if (!number) throw new Error('the read view title has no number')
     await page.goBack()
-    await expect(page).not.toHaveURL(/\/books\/sales-receipts\//)
+    await expect(page).not.toHaveURL(bookUrl('sales-receipts/'))
     return { memo, number, email }
 }
 

@@ -8,6 +8,7 @@ import {
     pickLineAccount,
     postBill,
 } from './bill-helpers'
+import { bookUrl } from './book-path'
 import { openEntriesList } from './journal-entries-helpers'
 import { openNewAction } from './new-menu-helpers'
 import { localDay } from './receive-payment-helpers'
@@ -22,8 +23,8 @@ import { createVendor, uniqueName, vendorHelpers } from './vendor-form-helpers'
 export { DESKTOP, PHONE } from './account-register-helpers'
 export { localDay }
 
-// Pay Bills: `books/pay-bills`, with or without a query.
-export const PAY_BILLS_URL = /\/books\/pay-bills(?:\?.*)?$/
+// Pay Bills: `…/books/main/pay-bills`, with or without a query.
+export const PAY_BILLS_URL = bookUrl('pay-bills(?:\\?.*)?$')
 
 // A seeded expense account a bill's line may charge.
 export const BILL_EXPENSE_ACCOUNT = '6200 Software Subscriptions'
@@ -92,7 +93,7 @@ export async function vendorWithBills(
 
 // The current entry's index in the session history (the browser's Navigation API,
 // Chromium). Only the index, not the URL: the Books landing `/a/books` replaces its own
-// entry with `/a/books/dashboard` (`screens/index.tsx`, `StackActions.replace`), which keeps
+// entry with `…/books/main/dashboard` (`screens/index.tsx`, `StackActions.replace`), which keeps
 // the index but changes the URL, so a URL read at the start races that replace.
 export function historyIndex(page: Page): Promise<number> {
     return page.evaluate(
@@ -190,16 +191,16 @@ export function moneyCents(text: string): number {
     return match[1] ? -cents : cents
 }
 
-// A bill payment's read view: `books/bill-payments/<id>`.
-export const BILL_PAYMENT_URL = /\/books\/bill-payments\/[^/?#]+$/
+// A bill payment's read view: `…/books/main/bill-payments/<id>`.
+export const BILL_PAYMENT_URL = bookUrl('bill-payments/[^/?#]+$')
 
 export async function billPaymentIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'bill-payments')
 }
 
-// Pay Bills editing a posted bill payment: `books/pay-bills?replaces=<id>`.
+// Pay Bills editing a posted bill payment: `…/books/main/pay-bills?replaces=<id>`.
 export function replacesUrl(paymentId: string): RegExp {
-    return new RegExp(`/books/pay-bills\\?replaces=${paymentId}$`)
+    return bookUrl(`pay-bills\\?replaces=${paymentId}$`)
 }
 
 // A screen opened over another keeps the one below mounted and hidden, with the same test

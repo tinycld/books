@@ -1,11 +1,11 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router, useNavigation } from 'expo-router'
 import { StackActions } from 'expo-router/react-navigation'
 import { useKindStack } from '../components/lists/kind-stack-context'
 import { targetModeFor } from '../lib/record-route'
+import { useBookHref } from './useBookHref'
 
 /**
- * How the read view of record `recordId` opens `href` (a path under the org). In a kind's
+ * How the read view of record `recordId` opens `href` (a book-relative path). In a kind's
  * child stack, a route of the kind's own stack (`<kind>/new?replaces=`, `?copy=`) replaces
  * the read view, so Back returns to the list; any other route (Pay Bills, a screen of the
  * Books root stack) is pushed over the kind route, which a replace from the child stack
@@ -13,15 +13,15 @@ import { targetModeFor } from '../lib/record-route'
  * itself, so a pushed screen does not stay mounted under the new one.
  */
 export function useOpenFromReadView(recordId: string): (href: string) => void {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const kindStack = useKindStack()
     return href => {
         const mode =
             kindStack === null
                 ? 'replace'
-                : targetModeFor({ kind: 'id', id: recordId }, `books/${kindStack.kindRoute}`, href)
-        if (mode === 'push') router.push(orgHref(href))
-        else router.replace(orgHref(href))
+                : targetModeFor({ kind: 'id', id: recordId }, kindStack.kindRoute, href)
+        if (mode === 'push') router.push(bookHref(href))
+        else router.replace(bookHref(href))
     }
 }
 
@@ -36,7 +36,7 @@ export function useOpenFromReadView(recordId: string): (href: string) => void {
  * has no state and replaces itself.
  */
 export function useOpenInPlaceOfReadView(): (href: string) => void {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const kindStack = useKindStack()
     const navigation = useNavigation()
     return href => {
@@ -44,9 +44,9 @@ export function useOpenInPlaceOfReadView(): (href: string) => void {
         const hasListBelow = kindStack !== null && state !== undefined && state.index > 0
         if (hasListBelow) {
             navigation.dispatch(StackActions.pop())
-            router.push(orgHref(href))
+            router.push(bookHref(href))
             return
         }
-        router.replace(orgHref(href))
+        router.replace(bookHref(href))
     }
 }

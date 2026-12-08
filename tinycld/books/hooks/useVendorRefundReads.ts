@@ -1,9 +1,11 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
+import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { StartDocument } from '../lib/payment-start'
+import { useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import type { PaymentScreenReads } from './usePaymentScreen'
 import { useRefundAccounts } from './useRefundAccounts'
 import { useVendorRefundRecord } from './useVendorRefundRecord'
@@ -14,16 +16,17 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 // the shared start helpers read it (a credit falls due on no day; `ref` is the vendor's
 // credit no.).
 function useStartCredit(creditId: string) {
+    const bookId = useBookId()
     const [creditsCollection] = useStore('books_vendor_credits')
     const query = useLiveQuery({
         query: q => {
             if (!creditId) return undefined
             return q
                 .from({ credit: creditsCollection })
-                .where(({ credit }) => eq(credit.id, creditId))
+                .where(({ credit }) => and(eq(credit.id, creditId), inBook(credit.book, bookId)))
                 .findOne()
         },
-        queryKey: ['books.vendorRefund.startCredit', creditId],
+        queryKey: bookKey(bookId, 'books.vendorRefund.startCredit', creditId),
     })
     const isError = !!creditId && query.isError
     const credit = creditId ? (query.data ?? null) : null
@@ -52,7 +55,7 @@ function useStartCredit(creditId: string) {
 // The vendor's display name; '' while it loads or with no vendor.
 function useVendorName(vendorId: string) {
     const [vendorsCollection] = useStore('books_vendors')
-    const vendor = useRecord(vendorsCollection, vendorId)
+    const vendor = useBookRecord(vendorsCollection, vendorId)
     return { name: vendor.record?.display_name ?? '', isLoading: vendor.isLoading }
 }
 

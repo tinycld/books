@@ -1,5 +1,4 @@
 import { useBreakpoint } from '@tinycld/core/components/workspace/useBreakpoint'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import {
     formatHint,
     type ScopeOwner,
@@ -11,6 +10,7 @@ import { ShortcutButton } from '@tinycld/core/ui/shortcut-button'
 import { router } from 'expo-router'
 import { useId, useMemo, useRef } from 'react'
 import { View } from 'react-native'
+import { useBookHref } from '../../hooks/useBookHref'
 import { useOpenDocument } from '../../hooks/useOpenDocument'
 import { INVOICE_KIND } from '../../lib/sales-document-kinds'
 import {
@@ -47,7 +47,7 @@ function useBarItems({
     isVoidPending,
     onVoid,
 }: Omit<WriteOffReadActionsProps, 'scopeOwner'>): BarItem[] {
-    const orgHref = useOrgHref()
+    const bookHref = useBookHref()
     const writesAvailable = useWritesAvailable().available
     const isVoidDisabled = writeOffVoidDisabled({ writesAvailable, isPending: isVoidPending })
     // Pops to the invoice when this page was opened from it (lesson 12), else pushes it.
@@ -55,7 +55,7 @@ function useBarItems({
     const run: Record<WriteOffAction, () => void> = {
         void: onVoid,
         invoice: openInvoice,
-        entry: () => router.push(orgHref(`books/entries/${writeOff.entry}`)),
+        entry: () => router.push(bookHref(`entries/${writeOff.entry}`)),
     }
     const disabled: Record<WriteOffAction, boolean> = {
         void: isVoidDisabled,

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import { chooseTaxIdType, trackSwitch } from './vendor-1099-helpers'
 import {
     DESKTOP,
@@ -124,7 +125,7 @@ test.describe('vendor-1099: vendor form', () => {
         await page.getByTestId('vendor-save').click()
         await expect(cell(page, 'tax_id')).toContainText(REFUSAL_DIGITS)
         await expect(vendorSurface(page)).toBeVisible()
-        await expect(page).toHaveURL(/\/books\/vendors\/new$/)
+        await expect(page).toHaveURL(bookUrl('vendors/new$'))
 
         await field(page, 'tax_id').fill('123456789')
         await page.getByTestId('vendor-save').click()
@@ -143,7 +144,7 @@ test.describe('vendor-1099: vendor form', () => {
             REFUSAL_DIGITS
         )
         await expect(vendorSurface(page)).toBeVisible()
-        await expect(page).toHaveURL(/\/books\/vendors\/new$/)
+        await expect(page).toHaveURL(bookUrl('vendors/new$'))
 
         await trackSwitch(page).click()
         await expectDetailsShown(page)

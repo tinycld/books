@@ -1,14 +1,20 @@
 import { expect, type Page, test } from '@playwright/test'
-import { chooseParamOption, hubRow, inStatement, waitForTableFit } from '@tinycld/core/e2e-helpers'
 import {
-    CUSTOMER_BALANCE_DESCRIPTION,
+    chooseParamOption,
+    inStatement,
+    shownReport,
+    waitForTableFit,
+} from '@tinycld/core/e2e-helpers'
+import {
     CUSTOMER_BALANCE_SEED,
     CUSTOMER_BALANCE_TITLE,
 } from '~/tinycld/books/lib/customer-balance-fixture'
 import { CUSTOMER_IDS, CUSTOMERS } from '~/tinycld/books/lib/customer-form-fixture'
 import { CUSTOMER_BALANCE_SHIPPED_KEY } from '~/tinycld/books/lib/shipped-reports'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
+    booksReportRow,
     browserToday,
     chooseAsOf,
     dayWords,
@@ -69,7 +75,7 @@ import { fakeReadOnlyAccess } from './tax-rates-helpers'
 async function startInvoice(page: Page, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
 }
 
 function openCustomerId(page: Page): Promise<string> {
@@ -175,17 +181,16 @@ async function expectPhoneFamilyFits(page: Page, size: { width: number; height: 
 }
 
 test.describe('customer-balance: report', () => {
-    test('opens from the Books hub as of today, and a day before every line is empty', async ({
+    test('opens from the Books reports screen as of today, and a day before every line is empty', async ({
         page,
     }) => {
         await openBooks(page, DESKTOP)
         await openBooksReports(page)
         const title = CUSTOMER_BALANCE_TITLE
-        const row = hubRow(page, title).filter({
+        const row = booksReportRow(page, title).filter({
             has: page.getByText(title, { exact: true }),
         })
         await expect(row).toBeVisible()
-        await expect(row).toContainText(CUSTOMER_BALANCE_DESCRIPTION)
         await row.click()
         await expect(page.getByTestId('report-screen')).toBeVisible()
 
@@ -216,7 +221,7 @@ test.describe('customer-balance: report', () => {
         await expect(page.getByTestId('report-empty')).toContainText(
             `No rows as of ${dayWords('2020-01-01')}`
         )
-        await expect(page.locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
+        await expect(shownReport(page).locator('[data-testid^="report-row-g:"]')).toHaveCount(0)
     })
 
     test("a new customer's balance is its page's Open figure, on one row", async ({ page }) => {
@@ -426,9 +431,7 @@ test.describe('customer-balance: report', () => {
         await expect(page).toHaveURL(await customerPath(page, second.customerId))
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(
-            new RegExp(`/books/invoices/new\\?customer=${second.customerId}$`)
-        )
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${second.customerId}$`))
         await fillInvoice(page, { dueDate, rate: '600.00' })
         await postInvoice(page)
 

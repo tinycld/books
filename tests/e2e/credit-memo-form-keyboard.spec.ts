@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
+import { bookUrl } from './book-path'
 import {
     CREDIT_MEMO_URL,
     creditMemoIdFromUrl,
@@ -164,7 +165,7 @@ test.describe('credit-memo-form: keyboard', () => {
 
         // ⌘⇧↵ posts and opens a fresh form with Customer focused.
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
-        await expect(page).toHaveURL(/\/books\/credit-memos\/new\?fresh=[^&]+$/)
+        await expect(page).toHaveURL(bookUrl('credit-memos/new\\?fresh=[^&]+$'))
         const params = new URL(page.url()).searchParams
         expect(params.has('customer')).toBe(false)
         expect(params.has('invoice')).toBe(false)

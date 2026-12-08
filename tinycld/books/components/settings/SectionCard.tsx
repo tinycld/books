@@ -42,6 +42,10 @@ export function ReadOnlyRow({ label, value, multiline, testID }: ReadOnlyRowProp
     )
 }
 
-export function FieldNote({ text }: { text: string }) {
-    return <Text className="text-xs text-muted-foreground">{text}</Text>
+export function FieldNote({ text, testID }: { text: string; testID?: string }) {
+    return (
+        <Text testID={testID} className="text-xs text-muted-foreground">
+            {text}
+        </Text>
+    )
 }

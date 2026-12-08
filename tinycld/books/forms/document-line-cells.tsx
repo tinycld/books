@@ -1,10 +1,9 @@
-import { eq, queryOnce } from '@tanstack/db'
+import { and, eq, queryOnce } from '@tanstack/db'
 import type { BuiltinFieldProps, TableCellContext } from '@tinycld/core/lib/forms/host-ui'
 import type { TableRow } from '@tinycld/core/lib/forms/values'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { iosInputCenteringStyle } from '@tinycld/core/ui/form/ios-input-style'
 import { TABLE_INPUT_TEXT_INSET } from '@tinycld/core/ui/forms/fields/table-layout'
 import { Switch } from '@tinycld/core/ui/switch'
@@ -26,8 +25,11 @@ import {
 } from '../components/documents/document-form-context'
 import { ProductPicker } from '../components/products/ProductPicker'
 import { customerPartyOf } from '../hooks/document-data'
+import { useBookId } from '../hooks/useBook'
+import { useBookRecord } from '../hooks/useBookRecord'
 import { useBundleLines } from '../hooks/useBundleLines'
 import { useSelectAllOnFocus } from '../hooks/useSelectAllOnFocus'
+import { inBook } from '../lib/book-query'
 import {
     type BundleItemFill,
     bundleLines,
@@ -176,6 +178,7 @@ function useBundlePick(fieldKey: string, noteBundle: NoteBundle) {
  * holds, read from the server, fills the line and leaves the focus where it is.
  */
 function useProductPick(props: BuiltinFieldProps, noteBundle: NoteBundle) {
+    const bookId = useBookId()
     const [productsCollection] = useStore('books_products')
     const { party, currency, kind } = useDocumentFormScope()
     const { getValues } = useFormContext()
@@ -199,7 +202,7 @@ function useProductPick(props: BuiltinFieldProps, noteBundle: NoteBundle) {
                     query: q =>
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, id))
+                            .where(({ p }) => and(eq(p.id, id), inBook(p.book, bookId)))
                             .findOne(),
                 }))
             if (!product) throw new Error(`product ${id} not found`)
@@ -245,7 +248,7 @@ function StockWarning({
     const [productsCollection] = useStore('books_products')
     const { kind, replacesPosted } = useDocumentFormScope()
     const sells = STOCK_WARNING_KINDS.includes(kind.key) && table?.rowKind === 'item'
-    const { record } = useRecord(productsCollection, sells ? productId : '')
+    const { record } = useBookRecord(productsCollection, sells ? productId : '')
     const rows: unknown = useWatch({ name: fieldKey })
     // The lines the form opened with: on a correction, what the replaced document took.
     const { defaultValues } = useFormState()

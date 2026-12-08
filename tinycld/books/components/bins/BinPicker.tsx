@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
@@ -6,24 +6,27 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
 import type { PressableInstance } from 'react-native'
 import { useActiveBins } from '../../hooks/useActiveBins'
+import { useBookId } from '../../hooks/useBook'
 import { pickerOptionsMatching } from '../../lib/bank-categorize'
+import { bookKey, inBook } from '../../lib/book-query'
 import { NO_BIN, NO_BIN_LABEL } from '../../lib/inventory-texts'
 import { SearchPicker, useSearchPicker } from '../SearchPicker'
 
 // The chosen bin by id, inactive ones too, with its load error (useRecord has none): the
 // trigger names a stored bin that became inactive, with " (inactive)", until it is changed.
 function useChosenBin(id: string) {
+    const bookId = useBookId()
     const [binsCollection] = useStore('books_bins')
     const query = useLiveQuery({
         query: q =>
             id
                 ? q
                       .from({ bin: binsCollection })
-                      .where(({ bin }) => eq(bin.id, id))
+                      .where(({ bin }) => and(eq(bin.id, id), inBook(bin.book, bookId)))
                       .select(({ bin }) => ({ name: bin.name, inactive: bin.inactive }))
                       .findOne()
                 : null,
-        queryKey: ['books.bins.chosen', id],
+        queryKey: bookKey(bookId, 'books.bins.chosen', id),
     })
     const retry = () => {
         void recoverLiveQueries({

@@ -18,13 +18,13 @@ const IDS: LinkedDocumentsIds = {
     link: id => `invoice-write-offs-open-${id}`,
 }
 
-const WRITE_OFF_ROUTE = { routeBase: 'books/write-offs' }
+const WRITE_OFF_ROUTE = { routeBase: 'write-offs' }
 const POSTED = { label: 'Posted', tone: 'success' } as const
 
 /**
  * The invoice read view's "Write-offs" section (write-off spec §3.4), under its Credit
  * memos: each write-off that names the invoice, with its number (a link to
- * `books/write-offs/<id>`), date, amount and status (Posted / Void), through
+ * `write-offs/<id>`), date, amount and status (Posted / Void), through
  * LinkedDocumentsSection (a grid at 428 px and wider, cards below). Nothing while the read
  * loads or when no write-off names the invoice; a failed read shows the section's notice
  * with Retry.

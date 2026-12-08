@@ -1,10 +1,12 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { type ReactNode, useEffect } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { useBookId } from '../../hooks/useBook'
 import type { useEntriesQuery } from '../../hooks/useEntriesQuery'
+import { bookKey, inBook } from '../../lib/book-query'
 import {
     entryNumberText,
     entryTotalText,
@@ -57,16 +59,17 @@ export function OverdueMark({ entryId, isVisible }: { entryId: string; isVisible
 // A reversal names the entry it reverses; that entry is read from the store, one per visible row.
 // useRecord cannot tell a missing record from one not loaded yet, so this reads isReady itself.
 export function ReversesNumber({ entryId, className }: { entryId: string; className: string }) {
+    const bookId = useBookId()
     const [entriesCollection] = useStore('books_journal_entries')
     const { data: reversed, isReady } = useLiveQuery({
         // An explicit key: this runs once per visible row, so rebuilding the IR identity on
         // every render adds up.
-        queryKey: ['books.entries.reverses', entryId],
+        queryKey: bookKey(bookId, 'books.entries.reverses', entryId),
         query: q =>
             entryId
                 ? q
                       .from({ r: entriesCollection })
-                      .where(({ r }) => eq(r.id, entryId))
+                      .where(({ r }) => and(eq(r.id, entryId), inBook(r.book, bookId)))
                       .findOne()
                 : null,
     })

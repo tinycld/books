@@ -18,6 +18,7 @@ import {
     refuseNthWrite,
     seedBooks,
 } from './accounts-form-harness'
+import { InTestBook } from './book-fixture'
 import { silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
@@ -94,7 +95,11 @@ function lineRow(id: string, entry: string, position: number): BooksJournalLines
 
 function wrapper({ children }: { children: ReactNode }) {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+        <QueryClientProvider client={client}>
+            <InTestBook>{children}</InTestBook>
+        </QueryClientProvider>
+    )
 }
 
 function seed(extra: Parameters<typeof seedBooks>[0] = {}) {

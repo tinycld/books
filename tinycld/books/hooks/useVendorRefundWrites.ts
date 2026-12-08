@@ -1,5 +1,5 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { requireBookId, useBookId } from './useBookId'
+import { requireBookId, useBookId } from './useBook'
 import { useDeleteDraftDocument } from './useDeleteDraftDocument'
 import type { PaymentHeaderWrite, PaymentWrites } from './usePaymentWrites'
 

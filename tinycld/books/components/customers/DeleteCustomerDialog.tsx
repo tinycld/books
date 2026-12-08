@@ -1,8 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
+import { useBookId } from '../../hooks/useBook'
 import type { useCustomerActions } from '../../hooks/useCustomerActions'
 import type { CustomerRecord } from '../../hooks/useCustomersQuery'
+import { bookKey, inBook } from '../../lib/book-query'
 import { type DeleteDecision, deleteDecision } from '../../lib/customer-actions'
 import {
     HAS_SUB_CUSTOMERS_TITLE,
@@ -43,14 +45,15 @@ export function DeleteCustomerDialog({ customer, ...props }: DeleteCustomerDialo
 
 // Every sub-customer, active or not: the server refuses a delete while any exist.
 function useSubCustomers(customerId: string) {
+    const bookId = useBookId()
     const [customersCollection] = useStore('books_customers')
     const subs = useLiveQuery({
         query: query =>
             query
                 .from({ sub: customersCollection })
-                .where(({ sub }) => eq(sub.parent, customerId))
+                .where(({ sub }) => and(eq(sub.parent, customerId), inBook(sub.book, bookId)))
                 .select(({ sub }) => ({ id: sub.id, inactive: sub.inactive })),
-        queryKey: ['books.customers.delete-subs', customerId],
+        queryKey: bookKey(bookId, 'books.customers.delete-subs', customerId),
     })
     return { subs: subs.data ?? [], isReady: subs.isReady, isError: subs.isError }
 }

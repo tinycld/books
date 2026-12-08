@@ -1,5 +1,6 @@
 import { expect, type Page, type Route, test } from '@playwright/test'
 import { readEmailLog, waitForEmailTo } from '@tinycld/core/e2e-helpers'
+import { bookUrl } from './book-path'
 import {
     createCustomer,
     customerPath,
@@ -75,7 +76,7 @@ async function postFromCustomer(
 ): Promise<{ id: string; number: string }> {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
     await page.getByTestId('form-input-memo').fill(memo)
     if (email !== undefined) {
         await page.getByTestId('invoice-edit-address').click()
@@ -95,7 +96,7 @@ async function postFromCustomer(
 async function draftFromCustomer(page: Page, customerId: string, memo: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
     await page.getByTestId('form-input-memo').fill(memo)
     await pickLineProduct(page, 0, nonTaxableService())
     await page.getByTestId('invoice-save-draft').click()

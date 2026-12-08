@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { uniqueMemo } from './invoice-helpers'
 import { shiftTabTo, tabTo } from './keyboard-helpers'
 import {
@@ -130,7 +131,7 @@ test.describe('receive-payment: keyboard', () => {
 
         // J opens the payment's journal entry.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/(?!new(?:[?#]|$))[a-z0-9]{15}$/)
+        await expect(page).toHaveURL(bookUrl('entries/(?!new(?:[?#]|$))[a-z0-9]{15}$'))
     })
 
     test('a draft payment is edited, saved and deleted from the keyboard only', async ({
@@ -155,7 +156,7 @@ test.describe('receive-payment: keyboard', () => {
         await expect(page).toHaveURL(PAYMENT_URL)
         await expect(page.getByTestId('payment-title')).toHaveText('Draft payment')
         await page.getByTestId('payment-cancel').click()
-        await expect(page).not.toHaveURL(/\/books\/payments\//)
+        await expect(page).not.toHaveURL(bookUrl('payments/'))
 
         // From here keyboard only.
         await searchByKeys(page, memo, DRAFT_OPTION)
@@ -193,7 +194,7 @@ test.describe('receive-payment: keyboard', () => {
         // Esc with no edits leaves at once.
         await page.keyboard.press('Escape')
         await expect(page.getByTestId('discard-dialog')).toHaveCount(0)
-        await expect(page).not.toHaveURL(/\/books\/payments\//)
+        await expect(page).not.toHaveURL(bookUrl('payments/'))
 
         // Reopened: the saved rows and amount.
         await searchByKeys(page, memo, DRAFT_OPTION)
@@ -222,7 +223,7 @@ test.describe('receive-payment: keyboard', () => {
         await page.keyboard.press('ControlOrMeta+Backspace')
         await expect(deleteDialog).toBeVisible()
         await page.keyboard.press('ControlOrMeta+Enter')
-        await expect(page).not.toHaveURL(/\/books\/payments\//)
+        await expect(page).not.toHaveURL(bookUrl('payments/'))
         await expect(page.getByTestId('payment-form')).toHaveCount(0)
 
         // The search palette no longer finds the memo.

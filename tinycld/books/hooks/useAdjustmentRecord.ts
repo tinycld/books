@@ -1,8 +1,10 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
+import { bookKey, inBook } from '../lib/book-query'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -28,6 +30,7 @@ function headerOf<T extends { kind: string; documentProductName: string | undefi
  * merged recovery.
  */
 export function useAdjustmentRecord(id: string) {
+    const bookId = useBookId()
     const [
         adjustmentsCollection,
         linesCollection,
@@ -48,7 +51,9 @@ export function useAdjustmentRecord(id: string) {
             if (!id) return undefined
             return q
                 .from({ adjustment: adjustmentsCollection })
-                .where(({ adjustment }) => eq(adjustment.id, id))
+                .where(({ adjustment }) =>
+                    and(eq(adjustment.id, id), inBook(adjustment.book, bookId))
+                )
                 .select(({ adjustment }) => ({
                     id: adjustment.id,
                     status: adjustment.status,
@@ -70,7 +75,9 @@ export function useAdjustmentRecord(id: string) {
                     accountRow: materialize(
                         q
                             .from({ a: accountsCollection })
-                            .where(({ a }) => eq(a.id, adjustment.account))
+                            .where(({ a }) =>
+                                and(eq(a.id, adjustment.account), inBook(a.book, bookId))
+                            )
                             .select(({ a }) => ({ number: a.number, name: a.name }))
                             .findOne()
                     ),
@@ -91,28 +98,32 @@ export function useAdjustmentRecord(id: string) {
                     replacement: materialize(
                         q
                             .from({ r: adjustmentsCollection })
-                            .where(({ r }) => eq(r.id, adjustment.replaced_by))
+                            .where(({ r }) =>
+                                and(eq(r.id, adjustment.replaced_by), inBook(r.book, bookId))
+                            )
                             .select(({ r }) => ({ id: r.id, number: r.number }))
                             .findOne()
                     ),
                     documentProductName: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, adjustment.document))
+                            .where(({ p }) =>
+                                and(eq(p.id, adjustment.document), inBook(p.book, bookId))
+                            )
                             .select(({ p }) => p.name)
                             .findOne()
                     ),
                 }))
                 .findOne()
         },
-        queryKey: ['books.inventory-adjustment.record', id],
+        queryKey: bookKey(bookId, 'books.inventory-adjustment.record', id),
     })
     const linesQuery = useLiveQuery({
         query: q => {
             if (!id) return undefined
             return q
                 .from({ line: linesCollection })
-                .where(({ line }) => eq(line.adjustment, id))
+                .where(({ line }) => and(eq(line.adjustment, id), inBook(line.book, bookId)))
                 .orderBy(({ line }) => line.position)
                 .select(({ line }) => ({
                     id: line.id,
@@ -126,20 +137,20 @@ export function useAdjustmentRecord(id: string) {
                     productName: materialize(
                         q
                             .from({ p: productsCollection })
-                            .where(({ p }) => eq(p.id, line.product))
+                            .where(({ p }) => and(eq(p.id, line.product), inBook(p.book, bookId)))
                             .select(({ p }) => p.name)
                             .findOne()
                     ),
                     binRow: materialize(
                         q
                             .from({ b: binsCollection })
-                            .where(({ b }) => eq(b.id, line.bin))
+                            .where(({ b }) => and(eq(b.id, line.bin), inBook(b.book, bookId)))
                             .select(({ b }) => ({ name: b.name, inactive: b.inactive }))
                             .findOne()
                     ),
                 }))
         },
-        queryKey: ['books.inventory-adjustment.lines', id],
+        queryKey: bookKey(bookId, 'books.inventory-adjustment.lines', id),
     })
     const adjustment = id ? headerOf(adjustmentQuery.data) : null
     const lines = linesQuery.data ?? []

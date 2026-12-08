@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { createIncomeAccount, openChart } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import {
     INVOICE_URL,
@@ -116,7 +117,7 @@ test.describe('invoice-form: post and read', () => {
         await expect(memoDetail.getByText(memo, { exact: true })).toBeVisible()
 
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[^/?#]+$/)
+        await expect(page).toHaveURL(bookUrl('entries/[^/?#]+$'))
         const entryId = await entryIdFromUrl(page)
         const entry = page.getByTestId('entry-read-only')
         await expect(entry.getByTestId('entry-detail-type')).toContainText('Invoice')
@@ -125,7 +126,7 @@ test.describe('invoice-form: post and read', () => {
         await expect.poll(() => names.count()).toBeGreaterThanOrEqual(2)
         await expect.poll(async () => [...new Set(await names.allInnerTexts())]).toEqual([customer])
 
-        const editUrl = new RegExp(`/books/invoices/new\\?replaces=${id}$`)
+        const editUrl = bookUrl(`invoices/new\\?replaces=${id}$`)
         await page.getByTestId('entry-edit').click()
         await expect(page).toHaveURL(editUrl)
         await expect(page.getByTestId('invoice-title')).toHaveText(`Edit ${number}`)
@@ -213,7 +214,7 @@ test.describe('invoice-form: post and read', () => {
         await expect(page.getByTestId('invoice-read-copy')).toHaveCount(0)
 
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?copy=${id}$`))
         await expect(page.getByTestId('invoice-title')).toHaveText('New invoice')
         await expect(page.getByTestId('form-input-customer')).toContainText(customer)
         const rowId = await lineRowId(page, 0)
@@ -234,7 +235,7 @@ test.describe('invoice-form: post and read', () => {
         const number = await invoiceNumber(page)
 
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(new RegExp(`/books/invoices/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?replaces=${id}$`))
         await expect(page.getByTestId('invoice-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('invoice-replace-note')).toBeVisible()
         await expect(page.getByTestId('form-input-customer')).toBeFocused()
@@ -321,7 +322,7 @@ test.describe('invoice-form: post and read', () => {
         await pickLineProduct(page, 1, ACCESS_POINT)
         await page.getByTestId('invoice-title').click()
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
-        await expect(page).toHaveURL(/\/books\/invoices\/new\?fresh=[^&]+$/)
+        await expect(page).toHaveURL(bookUrl('invoices/new\\?fresh=[^&]+$'))
         expect(new URL(page.url()).searchParams.has('customer')).toBe(false)
         await expect(page.getByTestId('invoice-title')).toHaveText('New invoice')
         await expect(lineRows(page)).toHaveCount(1)

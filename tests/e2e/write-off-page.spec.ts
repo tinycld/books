@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP } from './account-register-helpers'
 import { openAuditLog, openHistoryFromRow } from './audit-log-helpers'
+import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { invoiceIdFromUrl, uniqueMemo } from './invoice-helpers'
 import { searchEntries } from './journal-entries-helpers'
@@ -144,8 +145,8 @@ test.describe('write-off: page', () => {
 
         // J: the write-off's own entry.
         await page.keyboard.press('j')
-        await expect(page).toHaveURL(/\/books\/entries\/[a-z0-9]{15}$/)
-        const entryId = /\/books\/entries\/([a-z0-9]{15})$/.exec(page.url())?.[1] ?? ''
+        await expect(page).toHaveURL(bookUrl('entries/[a-z0-9]{15}$'))
+        const entryId = bookUrl('entries/([a-z0-9]{15})$').exec(page.url())?.[1] ?? ''
         const entry = page.getByTestId('entry-read-only').filter({ visible: true })
         await expect(entry).toBeVisible()
         await expect(entry.getByTestId('entry-detail-type')).toContainText('Write-off')
@@ -246,7 +247,7 @@ test.describe('write-off: page', () => {
         // Audit Log: the write-off's row opens its history, whose Open leads to the page.
         await openAuditLog(page)
         await openHistoryFromRow(page, { record: `Write-off ${number}`, event: 'Added' })
-        await expect(page).toHaveURL(new RegExp(`/books/history/books_write_offs/${id}$`))
+        await expect(page).toHaveURL(bookUrl(`history/books_write_offs/${id}$`))
         await shown(page, 'history-open').click()
         await expect(page).toHaveURL(WRITE_OFF_URL)
         await expectRecordUrl(page, 'write-offs', id)

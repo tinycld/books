@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type Request, test } from '@playwright
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { ENTRIES_SEED } from '../../tinycld/books/lib/journal-entries-fixture'
 import { openRegister } from './account-register-helpers'
+import { booksPath, bookUrl } from './book-path'
 import {
     ACCOUNT_LABELS,
     createDraftEntry,
@@ -68,7 +69,7 @@ async function makePosted(page: Page, memo: string) {
 
 // The id of the entry the page is on, or '' off a saved entry (the list, a new form).
 async function entryIdOf(page: Page) {
-    if (!/\/books\/entries\/(?!new$)[^/]+$/.test(new URL(page.url()).pathname)) return ''
+    if (!bookUrl('entries/(?!new$)[^/]+$').test(new URL(page.url()).pathname)) return ''
     return recordIdFromUrl(page, 'entries')
 }
 
@@ -128,11 +129,6 @@ async function hopTo(page: Page, path: string) {
         window.history.pushState({}, '', url)
         window.dispatchEvent(new PopStateEvent('popstate'))
     }, path)
-}
-
-function booksPath(page: Page, rest: string) {
-    const pathname = new URL(page.url()).pathname
-    return `${pathname.slice(0, pathname.indexOf('/entries'))}/${rest}`
 }
 
 async function backToList(page: Page) {
@@ -497,7 +493,7 @@ test.describe('journal-entries: edit, reverse, void (desktop)', () => {
         await page.getByTestId('reverse-confirm').click()
         await held.firstHeld
 
-        await hopTo(page, booksPath(page, 'entries'))
+        await hopTo(page, booksPath('entries'))
         await expect(page.getByTestId('entries-screen')).toBeVisible()
         held.release()
         await searchList(page, `Reversal of ${number}`)
@@ -505,7 +501,7 @@ test.describe('journal-entries: edit, reverse, void (desktop)', () => {
         await expect(reversal.locator('[data-testid^="entries-status-"]')).toHaveText('Posted')
         await settleFrames(page)
         await expect(page.getByTestId('entries-screen')).toBeVisible()
-        expect(new URL(page.url()).pathname).toBe(booksPath(page, 'entries'))
+        expect(new URL(page.url()).pathname).toBe(booksPath('entries'))
         expect(new URL(page.url()).pathname).not.toBe(entryPath)
     })
 
@@ -577,9 +573,9 @@ test.describe('journal-entries: edit, reverse, void (desktop)', () => {
         await expect(page.getByTestId('entry-read-only')).toBeVisible()
 
         // Opening the edit route again, in-app, for an original that is now void.
-        await hopTo(other, booksPath(other, 'entries'))
+        await hopTo(other, booksPath('entries'))
         await expect(other.getByTestId('entries-screen')).toBeVisible()
-        await hopTo(other, booksPath(other, `entries/new?replaces=${originalId}`))
+        await hopTo(other, booksPath(`entries/new?replaces=${originalId}`))
         await expect(other).toHaveURL(new RegExp(`replaces=${originalId}`))
         await expect(other.getByTestId('entry-not-found')).toBeVisible()
         await other.close()

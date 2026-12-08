@@ -27,57 +27,57 @@ const ON_EXPENSE = { id: ID, bill: '', expense: 'bkexpense001001', vendor_credit
 const ON_VENDOR_CREDIT = { id: ID, bill: '', expense: '', vendor_credit: 'vcrd1001pacpw01' }
 
 const DOCUMENTS = [
-    { collection: 'books_invoices', kind: INVOICE_KIND, path: 'books/invoices' },
-    { collection: 'books_sales_receipts', kind: SALES_RECEIPT_KIND, path: 'books/sales-receipts' },
-    { collection: 'books_credit_memos', kind: CREDIT_MEMO_KIND, path: 'books/credit-memos' },
+    { collection: 'books_invoices', kind: INVOICE_KIND, path: 'invoices' },
+    { collection: 'books_sales_receipts', kind: SALES_RECEIPT_KIND, path: 'sales-receipts' },
+    { collection: 'books_credit_memos', kind: CREDIT_MEMO_KIND, path: 'credit-memos' },
     {
         collection: 'books_refund_receipts',
         kind: REFUND_RECEIPT_KIND,
-        path: 'books/refund-receipts',
+        path: 'refund-receipts',
     },
-    { collection: 'books_estimates', kind: ESTIMATE_KIND, path: 'books/estimates' },
-    { collection: 'books_bills', kind: BILL_KIND, path: 'books/bills' },
-    { collection: 'books_expenses', kind: EXPENSE_KIND, path: 'books/expenses' },
-    { collection: 'books_vendor_credits', kind: VENDOR_CREDIT_KIND, path: 'books/vendor-credits' },
+    { collection: 'books_estimates', kind: ESTIMATE_KIND, path: 'estimates' },
+    { collection: 'books_bills', kind: BILL_KIND, path: 'bills' },
+    { collection: 'books_expenses', kind: EXPENSE_KIND, path: 'expenses' },
+    { collection: 'books_vendor_credits', kind: VENDOR_CREDIT_KIND, path: 'vendor-credits' },
     // Purchase order spec §3.14: an order's history (and its lines', filed under it) opens
     // the order's read view.
     {
         collection: 'books_purchase_orders',
         kind: PURCHASE_ORDER_KIND,
-        path: 'books/purchase-orders',
+        path: 'purchase-orders',
     },
 ]
 
 // Records with a screen of their own: the filled path, never the `[id]` route pattern.
 const RECORDS = [
-    { collection: 'books_customers', path: `books/customers/${ID}` },
-    { collection: 'books_vendors', path: `books/vendors/${ID}` },
-    { collection: 'books_products', path: `books/products/${ID}` },
-    { collection: 'books_accounts', path: `books/accounts/${ID}` },
-    { collection: 'books_payments', path: `books/payments/${ID}` },
+    { collection: 'books_customers', path: `customers/${ID}` },
+    { collection: 'books_vendors', path: `vendors/${ID}` },
+    { collection: 'books_products', path: `products/${ID}` },
+    { collection: 'books_accounts', path: `accounts/${ID}` },
+    { collection: 'books_payments', path: `payments/${ID}` },
     // Pay bills (cp 4 item D2): a bill payment's history opens its read view.
-    { collection: 'books_bill_payments', path: `books/bill-payments/${ID}` },
+    { collection: 'books_bill_payments', path: `bill-payments/${ID}` },
     // Write-off spec §3.6: a write-off's history opens its page.
-    { collection: 'books_write_offs', path: `books/write-offs/${ID}` },
+    { collection: 'books_write_offs', path: `write-offs/${ID}` },
     // Reconcile spec §2: a reconciliation's history opens its work screen or summary.
-    { collection: 'books_reconciliations', path: `books/reconcile/${ID}` },
+    { collection: 'books_reconciliations', path: `reconcile/${ID}` },
 ]
 
 // Records shown on a screen that holds a group of them.
 const GROUPS = [
-    { collection: 'books_tax_agencies', path: 'books/taxes', label: 'Open taxes' },
-    { collection: 'books_tax_rates', path: 'books/taxes', label: 'Open taxes' },
-    { collection: 'books_settings', path: 'books/settings', label: 'Open settings' },
-    { collection: 'books_doc_sequences', path: 'books/settings', label: 'Open settings' },
-    { collection: 'books_close_overrides', path: 'books/settings', label: 'Open settings' },
-    { collection: 'books_admins', path: 'books/settings', label: 'Open settings' },
-    { collection: 'books_bank_connections', path: 'books/banking', label: 'Open banking' },
-    { collection: 'books_bank_files', path: 'books/banking', label: 'Open banking' },
-    { collection: 'books_bank_imports', path: 'books/banking', label: 'Open banking' },
-    { collection: 'books_bank_transactions', path: 'books/banking', label: 'Open banking' },
-    { collection: 'books_bank_matches', path: 'books/banking', label: 'Open banking' },
+    { collection: 'books_tax_agencies', path: 'taxes', label: 'Open taxes' },
+    { collection: 'books_tax_rates', path: 'taxes', label: 'Open taxes' },
+    { collection: 'books_settings', path: 'settings', label: 'Open settings' },
+    { collection: 'books_doc_sequences', path: 'settings', label: 'Open settings' },
+    { collection: 'books_close_overrides', path: 'settings', label: 'Open settings' },
+    { collection: 'books_admins', path: 'settings', label: 'Open settings' },
+    { collection: 'books_bank_connections', path: 'banking', label: 'Open banking' },
+    { collection: 'books_bank_files', path: 'banking', label: 'Open banking' },
+    { collection: 'books_bank_imports', path: 'banking', label: 'Open banking' },
+    { collection: 'books_bank_transactions', path: 'banking', label: 'Open banking' },
+    { collection: 'books_bank_matches', path: 'banking', label: 'Open banking' },
     // Bank-categorize spec §4: a categorization's history opens Banking, as a match's.
-    { collection: 'books_bank_categorizations', path: 'books/banking', label: 'Open banking' },
+    { collection: 'books_bank_categorizations', path: 'banking', label: 'Open banking' },
 ]
 
 describe('auditRecordHref', () => {
@@ -95,9 +95,7 @@ describe('auditRecordHref', () => {
     // books_credit_memos, parent_id the memo id: migration 2100000024), so the history of a
     // line is the memo's, and its Open is the memo's read view.
     it('a credit memo record, and the memo id a line’s history is filed under, open books/credit-memos/<id>', () => {
-        expect(auditRecordHref('books_credit_memos', ID, { id: ID })).toBe(
-            `books/credit-memos/${ID}`
-        )
+        expect(auditRecordHref('books_credit_memos', ID, { id: ID })).toBe(`credit-memos/${ID}`)
     })
 
     // Refund receipt spec §3.13: a refund receipt line's audit rows are filed under its
@@ -108,7 +106,7 @@ describe('auditRecordHref', () => {
         const refund = 'rfrp1001every01'
         // A line reaches the client already filed under its parent (the server's audit view files it; Go tests cover that), so the record call is the line's too, not coverage of a client line route.
         expect(auditRecordHref('books_refund_receipts', refund, { id: refund })).toBe(
-            `books/refund-receipts/${refund}`
+            `refund-receipts/${refund}`
         )
         expect(auditOpenLabel('books_refund_receipts')).toBe('Open refund receipt')
         const posted = {
@@ -118,10 +116,10 @@ describe('auditRecordHref', () => {
             document: refund,
         } as const
         expect(auditRecordHref('books_journal_entries', ID, posted)).toBe(
-            `books/refund-receipts/${refund}`
+            `refund-receipts/${refund}`
         )
         const reversal = { ...posted, origin: 'void_reversal', document: '' } as const
-        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`books/entries/${ID}`)
+        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`entries/${ID}`)
     })
 
     // A vendor credit's lines and applications are filed under their credit (parent_type
@@ -131,7 +129,7 @@ describe('auditRecordHref', () => {
     it('a vendor credit record, and the credit id a line’s or an application’s history is filed under, open books/vendor-credits/<id>', () => {
         const credit = 'vcrd1002ironc01'
         expect(auditRecordHref('books_vendor_credits', credit, { id: credit })).toBe(
-            `books/vendor-credits/${credit}`
+            `vendor-credits/${credit}`
         )
         expect(auditOpenLabel('books_vendor_credits')).toBe('Open vendor credit')
     })
@@ -145,7 +143,7 @@ describe('auditRecordHref', () => {
             documentPath(CREDIT_MEMO_KIND, memo)
         )
         expect(auditRecordHref('books_credit_memo_applications', ID, live)).toBe(
-            `books/credit-memos/${memo}`
+            `credit-memos/${memo}`
         )
         expect(auditRecordOpenLabel('books_credit_memo_applications', live)).toBe(
             'Open credit memo'
@@ -160,7 +158,7 @@ describe('auditRecordHref', () => {
     it('a vendor refund record, the refund id a line’s history is filed under, and its entry open books/vendor-refunds/<id>', () => {
         const refund = 'vrfd1001cascf01'
         expect(auditRecordHref('books_vendor_refunds', refund, { id: refund })).toBe(
-            `books/vendor-refunds/${refund}`
+            `vendor-refunds/${refund}`
         )
         expect(auditOpenLabel('books_vendor_refunds')).toBe('Open vendor refund')
         const posted = {
@@ -170,10 +168,10 @@ describe('auditRecordHref', () => {
             document: refund,
         } as const
         expect(auditRecordHref('books_journal_entries', ID, posted)).toBe(
-            `books/vendor-refunds/${refund}`
+            `vendor-refunds/${refund}`
         )
         const reversal = { ...posted, origin: 'void_reversal', document: '' } as const
-        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`books/entries/${ID}`)
+        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`entries/${ID}`)
     })
 
     // Bank deposit spec §3.7: a deposit's history opens the deposit; an item's or an other
@@ -182,14 +180,12 @@ describe('auditRecordHref', () => {
     it('a deposit record, an item or line of it, and its entry open books/deposits/<id>', () => {
         const deposit = 'dpst1001frida01'
         expect(auditRecordHref('books_deposits', deposit, { id: deposit })).toBe(
-            `books/deposits/${deposit}`
+            `deposits/${deposit}`
         )
         expect(auditOpenLabel('books_deposits')).toBe('Open deposit')
         for (const collection of ['books_deposit_items', 'books_deposit_lines']) {
             const live = { id: ID, deposit }
-            expect(auditRecordHref(collection, ID, live), collection).toBe(
-                `books/deposits/${deposit}`
-            )
+            expect(auditRecordHref(collection, ID, live), collection).toBe(`deposits/${deposit}`)
             expect(auditRecordOpenLabel(collection, live), collection).toBe('Open deposit')
             expect(auditRecordHref(collection, ID, undefined), collection).toBeNull()
         }
@@ -199,11 +195,9 @@ describe('auditRecordHref', () => {
             origin: 'document',
             document: deposit,
         } as const
-        expect(auditRecordHref('books_journal_entries', ID, posted)).toBe(
-            `books/deposits/${deposit}`
-        )
+        expect(auditRecordHref('books_journal_entries', ID, posted)).toBe(`deposits/${deposit}`)
         const reversal = { ...posted, origin: 'void_reversal', document: '' } as const
-        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`books/entries/${ID}`)
+        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`entries/${ID}`)
     })
 
     // Email-share plan decision 2: a sent email's history is filed under its document, so
@@ -212,16 +206,14 @@ describe('auditRecordHref', () => {
         const invoice = 'invc1001harbr01'
         const estimate = 'estm1001harbr01'
         const invoiceSend = { id: ID, doc_type: 'invoice', document: invoice }
-        expect(auditRecordHref('books_document_sends', ID, invoiceSend)).toBe(
-            `books/invoices/${invoice}`
-        )
+        expect(auditRecordHref('books_document_sends', ID, invoiceSend)).toBe(`invoices/${invoice}`)
         expect(
             auditRecordHref('books_document_sends', ID, {
                 id: ID,
                 doc_type: 'estimate',
                 document: estimate,
             })
-        ).toBe(`books/estimates/${estimate}`)
+        ).toBe(`estimates/${estimate}`)
         expect(
             auditRecordHref('books_document_sends', ID, {
                 id: ID,
@@ -250,10 +242,10 @@ describe('auditRecordHref', () => {
             ...unnumbered,
         } as const
         expect(auditRecordHref('books_journal_entries', ID, manual)).toBe(entryHref(manual))
-        expect(auditRecordHref('books_journal_entries', ID, manual)).toBe(`books/entries/${ID}`)
+        expect(auditRecordHref('books_journal_entries', ID, manual)).toBe(`entries/${ID}`)
 
         const transfer = { id: ID, doc_type: 'transfer', origin: 'manual', document: '' } as const
-        expect(auditRecordHref('books_journal_entries', ID, transfer)).toBe(`books/transfers/${ID}`)
+        expect(auditRecordHref('books_journal_entries', ID, transfer)).toBe(`transfers/${ID}`)
 
         const posted = {
             id: ID,
@@ -271,7 +263,7 @@ describe('auditRecordHref', () => {
             document: 'bkpayment001001',
         } as const
         expect(auditRecordHref('books_journal_entries', ID, payment)).toBe(
-            'books/payments/bkpayment001001'
+            'payments/bkpayment001001'
         )
     })
 
@@ -285,10 +277,10 @@ describe('auditRecordHref', () => {
             document: 'vcrd1001pacpw01',
         } as const
         expect(auditRecordHref('books_journal_entries', ID, posted)).toBe(
-            'books/vendor-credits/vcrd1001pacpw01'
+            'vendor-credits/vcrd1001pacpw01'
         )
         const reversal = { ...posted, origin: 'void_reversal', document: '' } as const
-        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`books/entries/${ID}`)
+        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`entries/${ID}`)
     })
 
     // Write-off spec §3.6: a write-off's entry opens on its write-off, and its void
@@ -301,20 +293,20 @@ describe('auditRecordHref', () => {
             document: 'wofx1001delta01',
         } as const
         expect(auditRecordHref('books_journal_entries', ID, posted)).toBe(
-            'books/write-offs/wofx1001delta01'
+            'write-offs/wofx1001delta01'
         )
         expect(auditOpenLabel('books_write_offs')).toBe('Open write-off')
         const reversal = { ...posted, origin: 'void_reversal', document: '' } as const
-        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`books/entries/${ID}`)
+        expect(auditRecordHref('books_journal_entries', ID, reversal)).toBe(`entries/${ID}`)
     })
 
     it('opens an attachment’s bill, expense or vendor credit', () => {
-        expect(auditRecordHref('books_attachments', ID, ON_BILL)).toBe('books/bills/bkbill00001001')
+        expect(auditRecordHref('books_attachments', ID, ON_BILL)).toBe('bills/bkbill00001001')
         expect(auditRecordHref('books_attachments', ID, ON_EXPENSE)).toBe(
-            'books/expenses/bkexpense001001'
+            'expenses/bkexpense001001'
         )
         expect(auditRecordHref('books_attachments', ID, ON_VENDOR_CREDIT)).toBe(
-            'books/vendor-credits/vcrd1001pacpw01'
+            'vendor-credits/vcrd1001pacpw01'
         )
         expect(auditRecordHref('books_attachments', ID, undefined)).toBeNull()
     })
@@ -326,14 +318,14 @@ describe('auditRecordHref', () => {
     it('opens a party contact’s customer or vendor', () => {
         expect(
             auditRecordHref('books_party_contacts', ID, { id: ID, customer: 'bkcust000northw' })
-        ).toBe('books/customers/bkcust000northw')
+        ).toBe('customers/bkcust000northw')
         expect(
             auditRecordHref('books_party_contacts', ID, {
                 id: ID,
                 customer: '',
                 vendor: 'bkvendcascade01',
             })
-        ).toBe('books/vendors/bkvendcascade01')
+        ).toBe('vendors/bkvendcascade01')
     })
 
     it.each(GROUPS)('$collection opens $path', ({ collection, path }) => {
@@ -373,7 +365,7 @@ describe('auditOpenLabel', () => {
         expect(recordTypeLabel('books_purchase_order_lines')).toBe('Purchase order line')
         expect(auditOpenLabel('books_purchase_orders')).toBe('Open purchase order')
         expect(auditRecordHref('books_purchase_orders', ID, { id: ID })).toBe(
-            `books/purchase-orders/${ID}`
+            `purchase-orders/${ID}`
         )
     })
 

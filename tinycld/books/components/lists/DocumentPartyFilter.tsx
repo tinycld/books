@@ -1,8 +1,10 @@
-import { eq, ilike, or } from '@tanstack/db'
+import { and, eq, ilike, or } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { useBookId } from '../../hooks/useBook'
+import { bookKey, inBook } from '../../lib/book-query'
 import { PICKER_LIMIT } from '../../lib/customer-tree'
 import { allOf } from '../../lib/document-list'
 import type { ListArea } from '../../lib/list-areas'
@@ -14,19 +16,20 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
 type Party = ListArea['party']
 
-// Every row of the area's party collection (customers: sub-customers and inactive ones
-// included; vendors: inactive ones included; no `where` on either), by display name; each
+// Every row of the book's party collection (customers: sub-customers and inactive ones
+// included; vendors: inactive ones included), by display name; each
 // typed piece must be in the name or the code (`searchPieces`: a piece holds no wildcard, so the
 // server matches it as plain text). It runs only while the picker is open. With no search
 // typed it lists the first PICKER_LIMIT names; a search lists every match, as the other
 // Books pickers do.
 function usePartyOptions(area: ListArea, term: string, isOpen: boolean) {
+    const bookId = useBookId()
     const [partyCollection] = useStore(area.party.collection)
     const pieces = searchPieces(term)
     const query = useLiveQuery({
         query: q => {
             if (!isOpen) return undefined
-            const from = q.from({ p: partyCollection })
+            const from = q.from({ p: partyCollection }).where(({ p }) => inBook(p.book, bookId))
             const [firstPiece, ...otherPieces] = pieces
             if (firstPiece === undefined) {
                 return from.orderBy(({ p }) => p.display_name).limit(PICKER_LIMIT)
@@ -39,7 +42,12 @@ function usePartyOptions(area: ListArea, term: string, isOpen: boolean) {
                 })
                 .orderBy(({ p }) => p.display_name)
         },
-        queryKey: [`${area.logContext}.${area.party.noun}-filter`, isOpen, ...pieces],
+        queryKey: bookKey(
+            bookId,
+            `${area.logContext}.${area.party.noun}-filter`,
+            isOpen,
+            ...pieces
+        ),
     })
     const options = (query.data ?? []).map(p => ({ id: p.id, label: p.display_name }))
     const isError = isOpen && query.isError
@@ -57,6 +65,7 @@ function usePartyOptions(area: ListArea, term: string, isOpen: boolean) {
 // the picker is closed. A party that is gone (deleted while chosen) is named so; the
 // "All …" item then removes the filter.
 function useChosenLabel(area: ListArea, partyId: string) {
+    const bookId = useBookId()
     const [partyCollection] = useStore(area.party.collection)
     const hasParty = partyId !== ''
     const query = useLiveQuery({
@@ -64,10 +73,10 @@ function useChosenLabel(area: ListArea, partyId: string) {
             if (!hasParty) return undefined
             return q
                 .from({ p: partyCollection })
-                .where(({ p }) => eq(p.id, partyId))
+                .where(({ p }) => and(eq(p.id, partyId), inBook(p.book, bookId)))
                 .findOne()
         },
-        queryKey: [`${area.logContext}.${area.party.noun}-filter-label`, partyId],
+        queryKey: bookKey(bookId, `${area.logContext}.${area.party.noun}-filter-label`, partyId),
     })
     const isError = hasParty && query.isError
     const recovery: LiveRecovery = isError

@@ -53,7 +53,9 @@ test.describe('pdf-preview:', () => {
 
     test('a refused download says why and leaves the button ready', async ({ page }) => {
         await openCompanySettings(page)
-        await page.route('**/api/books/pdf/sample', route =>
+        // The sample route names its book in the query (samplePdfPath), and a glob must match
+        // the whole URL, query included.
+        await page.route(/\/api\/books\/pdf\/sample(\?|$)/, route =>
             route.fulfill({
                 status: 403,
                 contentType: 'application/json',

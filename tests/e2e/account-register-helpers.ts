@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { booksPath } from './book-path'
 import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
 
 // Shared by the account-register e2e specs.
@@ -145,7 +146,7 @@ export async function openChart(page: Page) {
             await page.evaluate(url => {
                 window.history.pushState({}, '', url)
                 window.dispatchEvent(new PopStateEvent('popstate'))
-            }, '/a/books/lists')
+            }, booksPath('lists'))
             await landing.waitFor({ state: 'visible' })
         }
     }

@@ -1,5 +1,3 @@
-import { OrgLogo } from '@tinycld/core/components/OrgLogo'
-import { useOrgInfo } from '@tinycld/core/lib/use-org-info'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { useRouter } from 'expo-router'
 import { Text, View } from 'react-native'
@@ -18,6 +16,7 @@ import {
 import { formatMoney } from '../../lib/money'
 import { todayIso } from '../../lib/register-range'
 import type { BooksInvoicePublic } from '../../types'
+import { PublicBookLogo } from '../public/PublicBookLogo'
 import { PublicCardSurface } from '../public/PublicFrame'
 
 const TAP = { minHeight: 44 }
@@ -26,19 +25,6 @@ export type InvoicePublicView = {
     row: BooksInvoicePublic
     state: InvoicePublicState
     business: string
-}
-
-// Core OrgLogo draws an initials avatar when the deployment has no logo; the page shows
-// a logo only when one is set.
-function CardLogo() {
-    const { org } = useOrgInfo()
-    const logoUrl = org?.logoUrl ?? ''
-    if (logoUrl === '') return null
-    return (
-        <View className="items-center">
-            <OrgLogo org={org} size={48} />
-        </View>
-    )
 }
 
 function BusinessName({ name }: { name: string }) {
@@ -167,7 +153,7 @@ function OpenCard({ view, isVisible }: { view: InvoicePublicView; isVisible: boo
     const isZeroBalance = state === 'paid' || state === 'settled'
     return (
         <PublicCardSurface testID="invoice-public">
-            <CardLogo />
+            <PublicBookLogo kind="invoice" token={row.token} />
             <BusinessName name={business} />
             <View className="items-center gap-1">
                 <Text
@@ -210,7 +196,7 @@ function VoidCard({ view, isVisible }: { view: InvoicePublicView; isVisible: boo
     const testID = isReplaced ? 'invoice-public-replaced' : 'invoice-public-void'
     return (
         <PublicCardSurface testID={testID}>
-            <CardLogo />
+            <PublicBookLogo kind="invoice" token={row.token} />
             <BusinessName name={business} />
             <Text className="text-center text-base text-foreground">{text}</Text>
             <ReplacementButton row={row} isVisible={isReplaced} />

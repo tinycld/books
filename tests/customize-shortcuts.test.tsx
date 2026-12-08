@@ -19,8 +19,13 @@ import {
     seedSidebar,
 } from './sidebar-harness'
 
+// The sidebar draws only once the URL names a book: the fixture book's slug.
 vi.mock('@tinycld/core/lib/use-url', () => ({
-    useUrl: () => ({ pathname: '/a/books/customers', params: {}, href: '/a/books/customers' }),
+    useUrl: () => ({
+        pathname: '/a/books/fixture-books/customers',
+        params: {},
+        href: '/a/books/fixture-books/customers',
+    }),
 }))
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
     const { useStoreStub } = await import('./accounts-form-harness')

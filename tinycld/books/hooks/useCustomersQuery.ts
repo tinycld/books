@@ -1,8 +1,9 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveInfiniteQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
+import { bookKey, inBook } from '../lib/book-query'
 import { customerTreeRows } from '../lib/customer-tree'
 import {
     hasListFilter,
@@ -12,6 +13,7 @@ import {
     listFilter,
     SORT_KEY_ORDER,
 } from '../lib/list-search'
+import { useBookId } from './useBook'
 import { usePagedListSource } from './useRecordList'
 
 // One page of customers at a time, filtered and ordered by the server. sort_key orders
@@ -20,10 +22,13 @@ import { usePagedListSource } from './useRecordList'
 // materialized, so a matching sub-customer shows under its parent even when the parent
 // did not match.
 export function useCustomersQuery(filters: ListFilters) {
+    const bookId = useBookId()
     const [customersCollection] = useStore('books_customers')
     const query = useLiveInfiniteQuery(
         q => {
-            const all = q.from({ customer: customersCollection })
+            const all = q
+                .from({ customer: customersCollection })
+                .where(({ customer }) => inBook(customer.book, bookId))
             const shown = hasListFilter(filters)
                 ? all.where(({ customer }) =>
                       listFilter(
@@ -49,13 +54,15 @@ export function useCustomersQuery(filters: ListFilters) {
                     parentRow: materialize(
                         q
                             .from({ parent: customersCollection })
-                            .where(({ parent }) => eq(parent.id, customer.parent))
+                            .where(({ parent }) =>
+                                and(eq(parent.id, customer.parent), inBook(parent.book, bookId))
+                            )
                             .findOne()
                     ),
                 }))
         },
         {
-            queryKey: ['books.customers.list', filters.search, filters.showInactive],
+            queryKey: bookKey(bookId, 'books.customers.list', filters.search, filters.showInactive),
             pageSize: LIST_PAGE_SIZE,
         }
     )
@@ -66,6 +73,7 @@ export function useCustomersQuery(filters: ListFilters) {
         oneRow: q =>
             q
                 .from({ customer: customersCollection })
+                .where(({ customer }) => inBook(customer.book, bookId))
                 .orderBy(({ customer }) => customer.id, ID_ORDER)
                 .limit(1),
     })

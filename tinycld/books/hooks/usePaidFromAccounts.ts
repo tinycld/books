@@ -3,9 +3,11 @@ import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useMemo } from 'react'
 import { accountLabel } from '../lib/account-options'
 import { accountsWithBalances } from '../lib/accounts-query'
+import { bookKey } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import { isPaidFromAccount, paidFromOptions } from '../lib/paid-from'
 import { transferAccountBalance } from '../lib/transfer'
+import { useBookId } from './useBook'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -18,13 +20,14 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * rows.
  */
 export function usePaidFromAccounts() {
+    const bookId = useBookId()
     const [accountsCollection, balancesCollection] = useStore(
         'books_accounts',
         'books_account_balances'
     )
     const query = useLiveQuery({
-        query: accountsWithBalances(accountsCollection, balancesCollection),
-        queryKey: ['books.form.paymentAccounts'],
+        query: accountsWithBalances(accountsCollection, balancesCollection, bookId),
+        queryKey: bookKey(bookId, 'books.form.paymentAccounts'),
     })
     const rows = query.data
     // Kept between renders while the rows do not change: a copy's values (new line ids)

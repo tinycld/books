@@ -6,12 +6,20 @@ import { pb } from '@tinycld/core/lib/pocketbase'
 import { saveFile } from '@tinycld/core/lib/save-file'
 import { serverFetch } from '@tinycld/core/lib/server-fetch'
 import { authHeaders } from '../lib/auth-headers'
-import { isExpectedRefusal, PdfRefusalError, pdfDownloadName, pdfPath } from '../lib/pdf-download'
+import {
+    isExpectedRefusal,
+    PdfRefusalError,
+    pdfDownloadName,
+    pdfPath,
+    samplePdfPath,
+} from '../lib/pdf-download'
 
 export interface PdfDownloadInput {
     kind: string
     /** The record printed; omitted for a kind printed from no record (the sample). */
     id?: string
+    /** The book a kind printed from no record prints with; a record names its own. */
+    book?: string
     /**
      * Names the saved file (".pdf" is added) only when the response has no
      * usable Content-Disposition: the server names the file.
@@ -24,8 +32,12 @@ export interface PdfDownloadInput {
  * A refusal throws a PdfRefusalError with the server's message. The body is read as
  * bytes; text would corrupt a PDF.
  */
-export async function fetchPdf(kind: string, id?: string) {
-    const response = await serverFetch(pb.buildURL(pdfPath(kind, id)), {
+export function fetchPdf(kind: string, id?: string) {
+    return fetchPdfAt(pdfPath(kind, id))
+}
+
+async function fetchPdfAt(path: string) {
+    const response = await serverFetch(pb.buildURL(path), {
         method: 'GET',
         headers: authHeaders(),
     })
@@ -53,8 +65,9 @@ export function usePdfDownload() {
         mutationKey: ['books', 'pdf'],
         // Offline is a failure to show now, not a request to hold.
         networkMode: 'always',
-        mutationFn: async ({ kind, id, fallbackName }: PdfDownloadInput) => {
-            const { bytes, disposition } = await fetchPdf(kind, id)
+        mutationFn: async ({ kind, id, book, fallbackName }: PdfDownloadInput) => {
+            const path = book === undefined ? pdfPath(kind, id) : samplePdfPath(kind, book)
+            const { bytes, disposition } = await fetchPdfAt(path)
             await saveFile({
                 bytes,
                 fileName: pdfDownloadName(disposition, fallbackName),

@@ -18,7 +18,11 @@ import {
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/use-url', () => ({
-    useUrl: () => ({ pathname: '/a/books/customers', params: {}, href: '/a/books/customers' }),
+    useUrl: () => ({
+        pathname: '/a/books/fixture-books/customers',
+        params: {},
+        href: '/a/books/fixture-books/customers',
+    }),
 }))
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
     const { useStoreStub } = await import('./accounts-form-harness')
@@ -83,8 +87,8 @@ describe('Shortcuts section', () => {
         )
 
         expect(vi.mocked(router.navigate).mock.calls.map(call => call[0])).toEqual([
-            '/a/books/vendors',
-            { pathname: '/a/books/reports/[id]', params: { id: BALANCE_SHEET.id } },
+            '/a/books/fixture-books/vendors',
+            { pathname: '/a/books/fixture-books/reports/[id]', params: { id: BALANCE_SHEET.id } },
         ])
     })
 

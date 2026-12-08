@@ -43,6 +43,7 @@ import type {
     BooksBankMatchSuggestions,
     BooksBankTransactions,
     BooksBillLines,
+    BooksBookMembers,
     BooksBooks,
     BooksCloseOverrides,
     BooksCustomers,
@@ -256,6 +257,10 @@ export function useStoreStub(...names: string[]) {
     state.requested.push(...names)
     return names.map(name => state.registry[name])
 }
+
+// The `pb` of a signed-out client, for a mocked pocketbase module whose screen reads a file
+// token (the Company section's logo): the token query stays off and no file URL is built.
+export const signedOutPb = { authStore: { isValid: false, token: '' } }
 
 let counter = 0
 const indexed = { autoIndex: 'eager' as const, defaultIndexType: BasicIndex }
@@ -612,10 +617,15 @@ function erroredCollection<T extends { id: string }>() {
         id: `errored-${counter}`,
         getKey: (row: T) => row.id,
         ...indexed,
+        // On demand, as every pbtsdb collection is. TanStack DB pools a query of an eager
+        // source whose filter is only equalities (one book's rows), and that pooled path
+        // gives the query no source error report, which no app query ever takes.
+        syncMode: 'on-demand',
         sync: {
             // Fails after the subscription is set up, as a failed fetch would.
             sync: ({ collection }) => {
                 queueMicrotask(() => collection._lifecycle.markError(new Error('load failed')))
+                return { loadSubset: () => Promise.resolve() }
             },
         },
     })
@@ -1060,6 +1070,8 @@ export function seedBooks(
         coreAccess?: OrgPkgAccess[]
         // The books_admins rows to seed; none by default.
         bookAdmins?: BooksAdmins[]
+        // The books_book_members rows to seed; none by default.
+        bookMembers?: BooksBookMembers[]
         // Lets the first `after` org_pkg_access / books_admins writes through and refuses each later one.
         refuseAccess?: { after: number; error: unknown }
         // The org_pkg_access read never finishes loading.
@@ -1154,6 +1166,7 @@ export function seedBooks(
     state.afterBatch = null
     state.registry = recordCleanups({
         books_books: local<BooksBooks>('books_books', opts.books ?? [FIXTURE_BOOK]),
+        books_book_members: local<BooksBookMembers>('books_book_members', opts.bookMembers ?? []),
         books_accounts: accountsCollectionFor(opts),
         books_account_balances: balancesCollectionFor(opts, opts.ledger?.balances ?? BALANCES),
         books_journal_lines: linesCollectionFor(opts, opts.ledger?.lines ?? lines),
