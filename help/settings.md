@@ -83,6 +83,6 @@ Each person's row shows where the level comes from: Organization role, Core acce
 
 ## Books
 
-To make, rename, archive or delete a book, open Settings and choose Books. Press New book to create one. Each row has Rename, Archive or Unarchive, Delete and Members. To delete a book, it must have no records, and you type its name to confirm. An archived book is read-only. Books admins see this section also inside an archived book. See [Books for more than one company](help://books:books-and-companies).
+To make, rename, archive or delete a book, open Settings and choose Books. Press New book to create one. Each row has Rename, Archive or Unarchive, Delete and Members. To delete a book, it must have no records and must not be the last book, and you type its name to confirm. An archived book is read-only. Books admins see this section also inside an archived book. See [Books for more than one company](help://books:books-and-companies).
 
 To work with accounts, see [Chart of Accounts](help://books:chart-of-accounts).
