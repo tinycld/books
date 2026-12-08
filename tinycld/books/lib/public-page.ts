@@ -1,5 +1,15 @@
 // The pure rules the customer's pages share (the estimate page and the invoice page):
-// whose name the page shows, and the business contact under its card.
+// whose name the page shows, its logo, and the business contact under its card.
+
+const PUBLIC_LOGO_COLLECTIONS = { estimate: 'estimates', invoice: 'invoices' } as const
+
+export type PublicPageKind = keyof typeof PUBLIC_LOGO_COLLECTIONS
+
+// The signed-out route of the logo the document's book prints: the book's own, else the
+// organization's; 404 when neither is set (server/pdf_routes.go writeBookLogo).
+export function publicLogoPath(kind: PublicPageKind, token: string): string {
+    return `/api/books/public/${PUBLIC_LOGO_COLLECTIONS[kind]}/${encodeURIComponent(token)}/logo`
+}
 
 export function businessNameOf(row: { business_name: string }, deploymentName: string): string {
     const name = row.business_name.trim()

@@ -18,7 +18,7 @@ import {
 } from '../lib/attachments'
 import { writeRefusalText } from '../lib/refusal'
 import type { SalesDocumentKind } from '../lib/sales-document-kinds'
-import { uploadErrorText } from '../lib/upload-errors'
+import { PICK_FAILED_TEXT, uploadErrorText } from '../lib/upload-errors'
 import {
     type AttachmentDraft,
     type AttachmentSession,
@@ -26,7 +26,6 @@ import {
     readSessionKey,
     useAttachmentsStore,
 } from '../stores/attachments-store'
-import { PICK_FAILED_TEXT } from './useCsvPicker'
 
 const EMPTY_SESSION: AttachmentSession = { drafts: [], removals: [], refusal: null }
 const PENDING: AttachmentUploadState = { kind: 'pending' }

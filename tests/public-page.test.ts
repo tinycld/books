@@ -5,7 +5,15 @@ import {
     contactLeadOf,
     contactOf,
     contactUrlsOf,
+    publicLogoPath,
 } from '../tinycld/books/lib/public-page'
+
+describe('publicLogoPath', () => {
+    it('names the token logo route of each kind, with the token encoded', () => {
+        expect(publicLogoPath('estimate', 'abc')).toBe('/api/books/public/estimates/abc/logo')
+        expect(publicLogoPath('invoice', 'a/b')).toBe('/api/books/public/invoices/a%2Fb/logo')
+    })
+})
 
 // The pure rules the customer's pages share (the estimate page and the invoice page).
 const BUSINESS = 'Hartwell Supply Co.'

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
     login,
     test as memberTest,
@@ -11,6 +11,7 @@ import {
     TEST_USER_NAME,
 } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
+import { ESTIMATE_IDS } from '../../tinycld/books/lib/estimate-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '../../tinycld/books/lib/products-services-fixture'
 import { bookUrl } from './book-path'
 import {
@@ -25,6 +26,12 @@ import {
     userIdOf,
 } from './books-access-helpers'
 import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
+import {
+    openPublicPage,
+    publicCard,
+    publicLinkOf,
+    seededEstimateToken,
+} from './estimate-public-link-helpers'
 import { openNewInvoice, pickInvoiceCustomer, pickLineProduct } from './invoice-helpers'
 import { openOtherBooksPage } from './journal-entries-helpers'
 import { openOpeningBalances } from './opening-balances-helpers'
@@ -64,6 +71,41 @@ const PIXEL_PNG = Buffer.from(
 // A screen that is covered in the navigation stack stays mounted but hidden, so only the visible match counts.
 function id(page: Page, testId: string) {
     return page.locator(`[data-testid="${testId}"]:visible`)
+}
+
+// Opens the customer's page of a seeded estimate of the default book, as a customer who never
+// signed in, and checks whether it draws a logo. With no logo it first waits until the page
+// has had the logo route's answer, so a page that draws none is not read before it could
+// have drawn one.
+async function expectPublicEstimateLogo(page: Page, browser: Browser, isShown: boolean) {
+    const token = await seededEstimateToken(page, ESTIMATE_IDS.pending)
+    const logoPath = `/api/books/public/estimates/${token}/logo`
+    const customer = await openPublicPage(browser, publicLinkOf(page, token))
+    try {
+        const q = customer.page
+        const answer = await q.request.get(logoPath)
+        expect(answer.status()).toBe(isShown ? 200 : 404)
+        await expect(publicCard(q)).toBeVisible()
+        const logo = q.getByTestId('estimate-public-logo')
+        if (isShown) {
+            await expect(logo).toBeVisible()
+            return
+        }
+        await expect
+            .poll(() =>
+                q.evaluate(
+                    path =>
+                        performance
+                            .getEntriesByType('resource')
+                            .some(entry => entry.name.endsWith(path)),
+                    logoPath
+                )
+            )
+            .toBe(true)
+        await expect(logo).toHaveCount(0)
+    } finally {
+        await customer.close()
+    }
 }
 
 async function openSettings(page: Page) {
@@ -232,11 +274,22 @@ test.describe('books-settings: Settings screens', () => {
     // test removes the logo in `finally` too, so a failure never leaves it for them.
     test('Company: book logo setting: a book logo can be uploaded and removed', async ({
         page,
+        browser,
     }) => {
         await openSettings(page)
         const image = id(page, 'books-settings-logo-image')
         const fallback = id(page, 'books-settings-logo-fallback')
         const remove = id(page, 'books-settings-logo-remove')
+        // Once the PATCH is sent the logo may land at any time, so `finally` waits for its
+        // answer before it removes the logo; a check of the screen alone could run too early.
+        const isUpload = (method: string, url: string) =>
+            method === 'PATCH' && url.includes('/api/collections/books_settings/records/')
+        let uploadAnswer: Promise<unknown> | undefined
+        page.on('request', request => {
+            if (!uploadAnswer && isUpload(request.method(), request.url())) {
+                uploadAnswer = request.response()
+            }
+        })
         try {
             const chooser = page.waitForEvent('filechooser')
             await id(page, 'books-settings-logo-upload').click()
@@ -248,13 +301,26 @@ test.describe('books-settings: Settings screens', () => {
             await expect(image).toBeVisible()
             await expect(fallback).toHaveCount(0)
 
+            // The customer's page of an estimate in this book draws the book's logo.
+            await expectPublicEstimateLogo(page, browser, true)
+
+            const removed = page.waitForResponse(response =>
+                isUpload(response.request().method(), response.url())
+            )
             await remove.click()
             await expect(image).toHaveCount(0)
             await expect(fallback).toHaveText('PDFs and emails use the organization logo.')
+            await removed
+            // With no book logo and no organization logo (the e2e deployment has none), the
+            // route answers 404 and the page draws no logo.
+            await expectPublicEstimateLogo(page, browser, false)
         } finally {
-            if (await remove.isVisible()) {
-                await remove.click()
-                await expect(image).toHaveCount(0)
+            if (uploadAnswer) {
+                await uploadAnswer
+                if (await remove.isVisible()) {
+                    await remove.click()
+                    await expect(image).toHaveCount(0)
+                }
             }
         }
     })

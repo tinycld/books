@@ -37,8 +37,10 @@ import { writeOffOpenInvoice } from './write-off-helpers'
 // email and phone are shared settings: no test asserts their values, only what the page
 // shows of them against what it reads.
 //
-// Not driven here: the org logo with a logo set (the e2e deployment has none), native,
-// light and dark (gate 2), the loading state (gate 2 holds the view read).
+// Not driven here: a logo on the invoice page (the e2e deployment has no org logo; the
+// book's logo on a customer page is driven in books-settings.spec.ts, on an estimate page,
+// which draws it with the same component), native, light and dark (gate 2), the loading
+// state (gate 2 holds the view read).
 
 const VIEW_READ = '**/api/collections/books_invoice_public/records*'
 

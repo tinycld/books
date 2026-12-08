@@ -3,8 +3,8 @@ import { useRef, useState } from 'react'
 import { Platform } from 'react-native'
 import type { CsvSource } from '../lib/csv-source'
 import { pickCsvFile } from '../lib/pick-csv-file'
+import { PICK_FAILED_TEXT } from '../lib/upload-errors'
 
-export const PICK_FAILED_TEXT = 'The file picker could not open. Try again.'
 const ONE_FILE = 'Drop one file'
 const ONLY_CSV = 'Only comma-separated (CSV) files are supported'
 const CSV_TYPES = ['text/csv', 'application/vnd.ms-excel']

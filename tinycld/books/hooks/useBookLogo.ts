@@ -7,13 +7,14 @@ import { useMutation } from '@tinycld/core/lib/mutations'
 import { pb, useStore } from '@tinycld/core/lib/pocketbase'
 import { acceptServerRow } from '@tinycld/core/lib/server-rows'
 import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
-import { uploadErrorText } from '../lib/upload-errors'
+import { PICK_FAILED_TEXT, uploadErrorText } from '../lib/upload-errors'
 import type { BooksSettings } from '../types'
-import { PICK_FAILED_TEXT } from './useCsvPicker'
 
 // The types the logo field takes (2100000060), so the picker offers only those.
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
+// A record answer of the books_settings PATCH: the server sends the whole row, so the few
+// fields this checks are enough to tell it from an answer that is no record.
 function isSettingsRow(value: unknown): value is BooksSettings {
     return (
         typeof value === 'object' &&
@@ -38,13 +39,15 @@ function showFailure(error: unknown, text: string) {
 }
 
 // The logo is a protected file: the URL waits for the file token, or the image is refused.
+// No thumb: the field declares no thumb sizes, so PocketBase serves the original anyway.
 function useLogoUrl(settings: BooksSettings) {
     const { token, isWaiting } = useReadyFileToken()
     if (!settings.logo || isWaiting) return null
-    return pb.files.getURL({ collectionId: 'books_settings', id: settings.id }, settings.logo, {
-        thumb: '0x80',
-        ...(token ? { token } : {}),
-    })
+    return pb.files.getURL(
+        { collectionId: 'books_settings', id: settings.id },
+        settings.logo,
+        token ? { token } : undefined
+    )
 }
 
 /**
