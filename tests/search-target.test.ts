@@ -278,19 +278,26 @@ describe('shownKeyFor', () => {
 })
 
 describe('crossBookNotice', () => {
-    it('says which book a hit from another book opened in', () => {
-        const second = { id: 'b2', name: 'Second Co' }
-        expect(crossBookNotice({ openedFromSearch: true, previousId: 'b1', book: second })).toBe(
-            'Opened in Second Co'
-        )
+    const second = { id: 'b2', slug: 'second', name: 'Second Books' }
+    it('names the book a hit opened', () => {
         expect(
-            crossBookNotice({ openedFromSearch: true, previousId: 'b2', book: second })
+            crossBookNotice({ searchTargetSlug: 'second', previousId: 'b1', book: second })
+        ).toBe('Opened in Second Books')
+    })
+    it('says nothing for a book the hit did not name (the hit found no book)', () => {
+        expect(
+            crossBookNotice({ searchTargetSlug: 'gone', previousId: 'b1', book: second })
+        ).toBeNull()
+    })
+    it('says nothing without a hit, without a previous book, or in the same book', () => {
+        expect(
+            crossBookNotice({ searchTargetSlug: null, previousId: 'b1', book: second })
         ).toBeNull()
         expect(
-            crossBookNotice({ openedFromSearch: false, previousId: 'b1', book: second })
+            crossBookNotice({ searchTargetSlug: 'second', previousId: null, book: second })
         ).toBeNull()
         expect(
-            crossBookNotice({ openedFromSearch: true, previousId: null, book: second })
+            crossBookNotice({ searchTargetSlug: 'second', previousId: 'b2', book: second })
         ).toBeNull()
     })
 })

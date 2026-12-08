@@ -35,7 +35,7 @@ export function useSearchActions() {
                 openInLandingBook(row.id)
                 return
             }
-            if (target.slug !== currentSlug) useBookStore.getState().markOpenedFromSearch()
+            if (target.slug !== currentSlug) useBookStore.getState().markSearchTarget(target.slug)
             const href = orgHref(bookPath(target.slug, target.path), {
                 id: shownKeyFor(target, pathname),
             })

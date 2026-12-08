@@ -7,7 +7,6 @@ import { useEffect } from 'react'
 import { Text, View } from 'react-native'
 import { useReadableBooks } from '../../hooks/useReadableBooks'
 import { slugLessPath } from '../../lib/book-routes'
-import { useBookStore } from '../../stores/book-store'
 
 export function BookLoading({ isVisible }: { isVisible: boolean }) {
     if (!isVisible) return null
@@ -93,12 +92,6 @@ export function BookMissing({ isVisible }: { isVisible: boolean }) {
 
 function BookMissingFrame() {
     const orgHref = useOrgHref()
-    // A search hit into a book the person cannot open enters no book, so the hit's flag is
-    // cleared here; else the next real switch would say "Opened in …". An effect, because it
-    // writes an external store.
-    useEffect(() => {
-        useBookStore.setState({ openedFromSearch: false })
-    }, [])
     const openBooks = () => router.replace(orgHref(slugLessPath('')))
     return (
         <View testID="books-book-missing" className="flex-1 items-center justify-center gap-4 p-8">

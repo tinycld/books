@@ -23,14 +23,14 @@ describe('book store', () => {
         expect(persisted).toEqual({ lastSlugByUser: {} })
     })
 
-    it('clears the search flag when a book is entered', () => {
-        useBookStore.getState().markOpenedFromSearch()
+    it('clears the search target when a book is entered', () => {
+        useBookStore.getState().markSearchTarget('x')
         useBookStore.getState().enter('u1', { id: 'b1', slug: 'main' })
-        expect(useBookStore.getState().openedFromSearch).toBe(false)
+        expect(useBookStore.getState().searchTargetSlug).toBeNull()
     })
 
-    it('does not persist the search flag', () => {
-        useBookStore.getState().markOpenedFromSearch()
+    it('does not persist the search target', () => {
+        useBookStore.getState().markSearchTarget('x')
         const persisted = useBookStore.persist.getOptions().partialize?.(useBookStore.getState())
         expect(persisted).toEqual({ lastSlugByUser: {} })
     })

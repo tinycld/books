@@ -68,14 +68,15 @@ export function searchTarget(
 }
 
 // The notice a book entered from a search hit shows, when the hit took the person out of
-// the book they were in: the palette lists hits of every book they can read.
+// the book they were in: the palette lists hits of every book they can read. Only the book
+// the hit named shows it.
 export function crossBookNotice(input: {
-    openedFromSearch: boolean
+    searchTargetSlug: string | null
     previousId: string | null
-    book: { id: string; name: string }
+    book: { id: string; slug: string; name: string }
 }): string | null {
-    const { openedFromSearch, previousId, book } = input
-    if (!openedFromSearch || !previousId || previousId === book.id) return null
+    const { searchTargetSlug, previousId, book } = input
+    if (searchTargetSlug !== book.slug || !previousId || previousId === book.id) return null
     return `Opened in ${book.name}`
 }
 

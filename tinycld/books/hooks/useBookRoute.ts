@@ -65,17 +65,17 @@ export function useEnterBook(book: CurrentBook | null) {
     const bookName = book?.name
     useEffect(() => {
         if (!hasHydrated || !isFocused || !bookId || !bookSlug || bookName === undefined) return
-        const { current, openedFromSearch } = useBookStore.getState()
+        const { current, searchTargetSlug } = useBookStore.getState()
         // Another user's entry on this device (core's sign-out keeps Zustand) is no previous
         // book of this user, but its book-scoped state must still go.
         const previousId = current?.userId === user.id ? current.id : null
         // A hit opened from outside Books may land in the book already entered; entering it
-        // again clears the search flag, so a later switch does not show a stale notice.
-        if (previousId === bookId && !openedFromSearch) return
+        // again clears the search target.
+        if (previousId === bookId && searchTargetSlug === null) return
         const notice = crossBookNotice({
-            openedFromSearch,
+            searchTargetSlug,
             previousId,
-            book: { id: bookId, name: bookName },
+            book: { id: bookId, slug: bookSlug, name: bookName },
         })
         if (notice) {
             useToastStore.getState().addToast({ title: notice, variant: 'info', duration: 3000 })
