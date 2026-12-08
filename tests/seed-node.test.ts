@@ -62,6 +62,7 @@ import {
     SALES_RECEIPT_LINES,
     SALES_RECEIPT_SEED_IDS,
 } from '../tinycld/books/lib/sales-receipt-form-fixture'
+import { SECOND_BOOK, SECOND_BOOK_CUSTOMER } from '../tinycld/books/lib/second-book-fixture'
 import { SEED_ACCOUNTS } from '../tinycld/books/lib/seed-accounts'
 import { STATEMENT_SEED } from '../tinycld/books/lib/statements-fixture'
 import { ACCOUNT_BOXES } from '../tinycld/books/lib/vendor-1099-fixture'
@@ -2928,5 +2929,115 @@ describe('withoutFixtureBook', () => {
         expect(sent).toBe(form)
         expect(form.has('book')).toBe(false)
         expect(form.get('name')).toBe('receipt.pdf')
+    })
+})
+
+// The server makes a book's settings row in the same create as the book (phase 2); this
+// stand-in does that too, and answers a `book = "<id>"` read and a sorted page of books.
+function bookAwarePb() {
+    const { pb, writes } = recordingPb()
+    const books: Record<string, unknown>[] = []
+    const settings: Record<string, unknown>[] = []
+    const addBook = (row: Record<string, unknown>) => {
+        books.push(row)
+        settings.push({ id: `settings${String(settings.length).padStart(7, '0')}`, book: row.id })
+    }
+    const collection = (name: string) => {
+        const base = pb.collection(name)
+        if (name === 'books_books') {
+            return {
+                ...base,
+                create: async (data: Record<string, unknown>) => {
+                    const row = await base.create(data)
+                    addBook({ created: `2026-12-0${books.length + 1}`, ...row })
+                    return row
+                },
+                getList: async (_page: number, perPage: number, options: { sort?: string }) => {
+                    expect(options.sort).toBe('created')
+                    const sorted = [...books].sort((a, b) =>
+                        String(a.created).localeCompare(String(b.created))
+                    )
+                    return { items: sorted.slice(0, perPage) }
+                },
+            }
+        }
+        if (name === 'books_settings') {
+            return {
+                ...base,
+                getFirstListItem: async (filter: string) => {
+                    const book = /^book = "([a-z0-9]+)"$/.exec(filter)?.[1]
+                    const row = settings.find(s => s.book === book)
+                    if (!row) throw new Error(`bookAwarePb: no settings row for ${filter}`)
+                    return row
+                },
+            }
+        }
+        return base
+    }
+    const filter = (raw: string, params: Record<string, string>) =>
+        raw.replace(/\{:(\w+)\}/g, (_, key: string) => `"${params[key]}"`)
+    return { pb: { collection, filter }, writes, addBook }
+}
+
+describe('seedSecondBook', () => {
+    it('is the last call of seed(), after seedBook', () => {
+        const source = readFileSync(seedPath, 'utf8')
+        const start = source.indexOf('export default async function seed(')
+        const body = source.slice(start, source.indexOf('\n}\n', start))
+        const calls = [...body.matchAll(/\bseed[A-Z]\w*\(/g)].map(match => match[0])
+        expect(calls).toEqual(['seedBook(', 'seedSecondBook('])
+    })
+
+    it('seeds the second book in test mode, and files its rows under it', async () => {
+        const seedSecondBook = (seedModule as Record<string, unknown>).seedSecondBook
+        expect(typeof seedSecondBook).toBe('function')
+        if (typeof seedSecondBook !== 'function') return
+        const { pb, writes, addBook } = bookAwarePb()
+        addBook({ id: 'mainbook0000001', created: '2026-01-01' })
+        await seedSecondBook(pb, { user: USER, mode: 'test' })
+        expect(writes.map(w => [w.op, w.collection])).toEqual([
+            ['create', 'books_books'],
+            ['update', 'books_settings'],
+            ['create', 'books_customers'],
+        ])
+        expect(writes[0].data).toEqual({
+            id: SECOND_BOOK.id,
+            slug: SECOND_BOOK.slug,
+            name: SECOND_BOOK.name,
+            default_level: 'none',
+            archived: false,
+            sort: 1,
+        })
+        expect(writes[1].id).toBe('settings0000001')
+        expect(writes[1].data).toEqual({
+            business_name: SECOND_BOOK.business_name,
+            setup_started: true,
+            setup_completed: true,
+        })
+        expect(writes[2].data).toEqual({ ...SECOND_BOOK_CUSTOMER, book: SECOND_BOOK.id })
+        // The seed drops only the fixture book, so the customer keeps the second book.
+        expect(seedModule.withoutFixtureBook(writes[2].data)).toEqual(writes[2].data)
+    })
+
+    it('seeds no book in demo mode', async () => {
+        const seedSecondBook = (seedModule as Record<string, unknown>).seedSecondBook
+        expect(typeof seedSecondBook).toBe('function')
+        if (typeof seedSecondBook !== 'function') return
+        const { pb, writes } = bookAwarePb()
+        await seedSecondBook(pb, { user: USER, mode: 'demo' })
+        expect(writes).toEqual([])
+    })
+})
+
+describe('firstBookSettingsId', () => {
+    it('finds the first book settings row by its book, not by bookssettings01', async () => {
+        const firstBookSettingsId = (seedModule as Record<string, unknown>).firstBookSettingsId
+        expect(typeof firstBookSettingsId).toBe('function')
+        if (typeof firstBookSettingsId !== 'function') return
+        const { pb, addBook } = bookAwarePb()
+        addBook({ id: 'laterbook000001', created: '2026-06-01' })
+        addBook({ id: 'mainbook0000001', created: '2026-01-01' })
+        expect(await firstBookSettingsId(pb)).toBe('settings0000001')
+        expect(readFileSync(seedPath, 'utf8')).not.toContain('bookssettings01')
     })
 })

@@ -116,6 +116,7 @@ import {
     type SalesDocumentFixture,
     salesTaxLiabilitySeedMemo,
 } from './lib/sales-tax-liability-fixture'
+import { SECOND_BOOK, SECOND_BOOK_CUSTOMER } from './lib/second-book-fixture'
 import { SEED_ACCOUNTS } from './lib/seed-accounts'
 import { STATEMENT_SEED } from './lib/statements-fixture'
 import {
@@ -164,8 +165,6 @@ interface SeedContext {
     mode?: 'test' | 'demo'
 }
 
-// The one settings row, made by migration 2100000001.
-const SETTINGS_ROW_ID = 'bookssettings01'
 const SEED_BUSINESS_NAME = 'Hartwell Supply Co.'
 // The Company address, which a new purchase order's Ship to starts with (purchase order
 // spec §3.3) after the business name, as the purchase orders fixture's DEFAULT_SHIP_TO.
@@ -323,20 +322,63 @@ export default async function seed(pb: PocketBase, ctx: SeedContext): Promise<vo
     const restore = dropFixtureBook(pb)
     try {
         await seedBook(pb, ctx)
+        await seedSecondBook(pb, ctx)
     } finally {
         restore()
     }
 }
 
+// The settings row of a book, which the server makes in the same create as the book.
+async function bookSettingsId(pb: PocketBase, book: string): Promise<string> {
+    const row = await pb
+        .collection('books_settings')
+        .getFirstListItem<{ id: string }>(pb.filter('book = {:b}', { b: book }))
+    return row.id
+}
+
+// The settings row of the oldest book: the e2e and demo book that the migration makes.
+export async function firstBookSettingsId(pb: PocketBase): Promise<string> {
+    const { items } = await pb
+        .collection('books_books')
+        .getList<{ id: string }>(1, 1, { sort: 'created' })
+    const first = items[0]
+    if (!first) throw new Error('seed: the install has no book')
+    return bookSettingsId(pb, first.id)
+}
+
+// Last, because a row sent with no book is filed under the install's one book
+// (server/book_scope.go): every earlier create must see one book only. Test mode only,
+// because the demo shows one business, and the e2e specs need a second book to check
+// the switcher and that two books stay separate.
+export async function seedSecondBook(pb: PocketBase, ctx: SeedContext): Promise<void> {
+    if (ctx.mode === 'demo') return
+    await pb.collection('books_books').create({
+        id: SECOND_BOOK.id,
+        slug: SECOND_BOOK.slug,
+        name: SECOND_BOOK.name,
+        default_level: 'none',
+        archived: false,
+        sort: 1,
+    })
+    // Setup is complete, so the second book opens on its dashboard, not on its setup.
+    await pb.collection('books_settings').update(await bookSettingsId(pb, SECOND_BOOK.id), {
+        business_name: SECOND_BOOK.business_name,
+        setup_started: true,
+        setup_completed: true,
+    })
+    await pb.collection('books_customers').create({ ...SECOND_BOOK_CUSTOMER, book: SECOND_BOOK.id })
+}
+
 async function seedBook(pb: PocketBase, ctx: SeedContext): Promise<void> {
     await acceptSeedTerms(pb, ctx.user.id)
+    const settingsId = await firstBookSettingsId(pb)
     // The settings row is not seeded from the fixture: it holds fake user ids and
     // setup_completed: true, which would hide the setup card the setup e2e opens.
     // The settings row keeps setup_started and setup_completed false, so the seeded book (which already has accounts) shows the wizard's populated-book path.
     // The business name is required to save the Company form, and reports and the customer
     // pages print it. It is seeded so no e2e has to write it: specs on parallel workers read it.
     // The address is seeded for the same reason: a new purchase order's Ship to reads it.
-    await pb.collection('books_settings').update(SETTINGS_ROW_ID, {
+    await pb.collection('books_settings').update(settingsId, {
         business_name: SEED_BUSINESS_NAME,
         address: SEED_BUSINESS_ADDRESS,
     })
@@ -486,7 +528,7 @@ async function seedBook(pb: PocketBase, ctx: SeedContext): Promise<void> {
     if (ctx.mode === 'demo') {
         await pb
             .collection('books_settings')
-            .update(SETTINGS_ROW_ID, { setup_started: true, setup_completed: true })
+            .update(settingsId, { setup_started: true, setup_completed: true })
     }
 }
 
