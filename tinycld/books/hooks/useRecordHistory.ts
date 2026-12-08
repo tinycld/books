@@ -174,7 +174,10 @@ export function useRecordHistory(collection: string, id: string) {
             ? { queries: [newestOwnQuery.collection], sources: [auditLog] }
             : NO_RECOVERY,
         recordQuery.isError && recordQuery.collection
-            ? { queries: [recordQuery.collection], sources: [bookAudited ? bookRecords : orgRecords] }
+            ? {
+                  queries: [recordQuery.collection],
+                  sources: [bookAudited ? bookRecords : orgRecords],
+              }
             : NO_RECOVERY,
         settings.recovery,
     ])

@@ -80,7 +80,10 @@ export function holdLeavingBook<B extends { slug: string }>(
     return lastBook.slug === slug ? { kind: 'ready', book: lastBook } : route
 }
 
-export type ScopedBookState<B> = { kind: 'waiting' } | { kind: 'error' } | { kind: 'ready'; book: B }
+export type ScopedBookState<B> =
+    | { kind: 'waiting' }
+    | { kind: 'error' }
+    | { kind: 'ready'; book: B }
 
 // The book of a Books surface outside the book routes (sidebar, core Settings panels, the
 // setup step). It waits for the persisted last book, so the choice never starts on the

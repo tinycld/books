@@ -1,9 +1,9 @@
 import { SelectInput } from '@tinycld/core/ui/form'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
-import { BooksLoadError } from '../book/BookFrames'
 import { BookProvider, useOptionalBook } from '../../hooks/useBook'
 import { useBookPanelScope } from '../../hooks/useBookPanelScope'
+import { BooksLoadError } from '../book/BookFrames'
 
 type PanelScope = ReturnType<typeof useBookPanelScope>
 
