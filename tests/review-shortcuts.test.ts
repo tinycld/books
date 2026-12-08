@@ -292,8 +292,8 @@ describe('offeredReviewKeys', () => {
         expect(offered({ ...WRITER, rowCount: 0 })).toContain('search')
     })
 
-    it('(i) offers no movement or choosing with no rows', () => {
-        expect(offered({ ...WRITER, rowCount: 0 })).toEqual(sorted([...TABS, 'search']))
+    it('(i) keeps movement but offers no choosing with no rows', () => {
+        expect(offered({ ...WRITER, rowCount: 0 })).toEqual(sorted([...TABS, ...MOVE, 'search']))
     })
 
     it('(j) offers nothing while a menu is open', () => {

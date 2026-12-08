@@ -102,7 +102,8 @@ function canActOnChosen(state: ReviewKeyState): boolean {
 
 // The tab keys always on a transaction tab; search while nothing is chosen (the selection
 // bar takes the toolbar's place, search field included, while rows are chosen); movement
-// with rows; open with a focused row; choosing for a writer on For review or Excluded
+// always, a no-op with no rows: offered only with rows, its keys were bound again only
+// after the first row painted, and a J pressed then was lost; open with a focused row; choosing for a writer on For review or Excluded
 // while no batch runs; Exclude on For review and Move to For review on Excluded, for
 // writers while the server takes writes; Match the chosen rows (M) on For review for a
 // writer with rows chosen and the drawer closed, while no batch runs and the server takes
@@ -112,10 +113,9 @@ function canActOnChosen(state: ReviewKeyState): boolean {
 // tab (the keys are not registered there) or while a menu is open.
 export function offeredReviewKeys(state: ReviewKeyState): ReviewKeyAction[] {
     if (state.isMenuOpen || state.tab === 'files') return []
-    const offered: ReviewKeyAction[] = [...TAB_ACTIONS]
+    const offered: ReviewKeyAction[] = [...TAB_ACTIONS, 'next', 'previous']
     if (state.chosenCount === 0) offered.push('search')
     const hasRows = state.rowCount > 0
-    if (hasRows) offered.push('next', 'previous')
     if (state.hasFocusedRow) offered.push('open')
     if (state.canChoose && hasRows && !state.isBatchPending) offered.push('toggle', 'toggleAll')
     if (state.tab === 'review' && canMove(state, 'exclude')) offered.push('exclude')

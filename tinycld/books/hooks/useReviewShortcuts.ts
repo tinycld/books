@@ -93,9 +93,11 @@ export function useReviewShortcuts(input: ReviewShortcutsInput): void {
     const stateRef = useRef(state)
     stateRef.current = state
     const moveFocus = (step: 1 | -1) => {
-        releaseDomFocus()
+        // With no rows the key does nothing, also to the focus.
         const id = steppedRow(input.rows, input.focusedIndex, step)
-        if (id) setFocusedTxn(id)
+        if (!id) return
+        releaseDomFocus()
+        setFocusedTxn(id)
     }
     const withFocused = (act: (id: string) => void) => {
         if (input.focusedTxnId) act(input.focusedTxnId)
