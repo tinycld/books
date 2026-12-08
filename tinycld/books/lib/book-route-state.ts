@@ -1,4 +1,4 @@
-import { landingSlug, legacyRedirect } from './book-routes'
+import { landingSlug, legacyRedirect, scopeBook } from './book-routes'
 import { RESERVED_BOOK_SLUGS } from './book-slug'
 
 type RouteBook = {
@@ -83,4 +83,24 @@ export function holdLeavingBook<B extends { slug: string }>(
     const { slug, lastBook, leavingSlug } = input
     if (route.kind !== 'missing' || !lastBook || leavingSlug !== slug) return route
     return lastBook.slug === slug ? { kind: 'ready', book: lastBook } : route
+}
+
+export type ScopedBookState<B> = { kind: 'waiting' } | { kind: 'error' } | { kind: 'ready'; book: B }
+
+// The book of a Books surface outside the book routes (sidebar, core Settings panels, the
+// setup step). It waits for the persisted last book, so the choice never starts on the
+// default book and then switches. A failed read with no book to show is an error, so the
+// surface offers a Retry instead of staying blank.
+export function scopedBookState<B extends { slug: string; archived: boolean }>(input: {
+    books: readonly B[]
+    isError: boolean
+    hasHydrated: boolean
+    lastSlug: string | undefined
+    slug?: string | null
+    pick: 'current' | 'first'
+}): ScopedBookState<B> {
+    const { books, slug, lastSlug, pick } = input
+    const book = input.hasHydrated ? scopeBook(books, { slug, lastSlug, pick }) : null
+    if (book) return { kind: 'ready', book }
+    return input.isError ? { kind: 'error' } : { kind: 'waiting' }
 }

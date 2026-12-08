@@ -1,6 +1,7 @@
 import { SelectInput } from '@tinycld/core/ui/form'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
+import { BooksLoadError } from '../book/BookFrames'
 import { BookProvider, useOptionalBook } from '../../hooks/useBook'
 import { useBookPanelScope } from '../../hooks/useBookPanelScope'
 
@@ -23,7 +24,7 @@ function BookPicker({ scope }: { scope: PanelScope }) {
 
 function PickedBookPanel({ children }: { children: ReactNode }) {
     const scope = useBookPanelScope()
-    if (!scope.book) return null
+    if (!scope.book) return <BooksLoadError isVisible={scope.isError} />
     // Keyed by book so a pick remounts the panel instead of leaving one book's form state
     // under another book's id.
     return (

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { BookProvider, useOptionalBook } from '../../hooks/useBook'
 import { useScopedBook } from '../../hooks/useScopedBook'
+import { BooksLoadError } from './BookFrames'
 
 type BookPick = 'current' | 'first'
 
@@ -34,8 +35,8 @@ function ResolvedBookScope({
     slug?: string | null
     children: ReactNode
 }) {
-    const { book } = useScopedBook({ slug, pick })
-    if (!book) return null
+    const { book, isError } = useScopedBook({ slug, pick })
+    if (!book) return <BooksLoadError isVisible={isError} />
     // Keyed by book so a switch (storage arriving, the URL's book changing) remounts the
     // children instead of leaving one book's form and query state under another book's id.
     return (

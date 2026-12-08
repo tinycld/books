@@ -1,16 +1,16 @@
 import { useAuth } from '@tinycld/core/lib/auth'
-import { scopeBook } from '../lib/book-routes'
+import { scopedBookState } from '../lib/book-route-state'
 import { useBookStore } from '../stores/book-store'
 import { useReadableBooks } from './useReadableBooks'
 
-// The book a surface outside the book routes works in, and the books it can choose among.
-// No book until the persisted last book is read, so the choice never starts on the oldest
-// book and then switches.
+// The book a surface outside the book routes works in (lib/book-route-state.ts
+// scopedBookState), and the books it can choose among.
 export function useScopedBook(input: { slug?: string | null; pick: 'current' | 'first' }) {
-    const { books } = useReadableBooks()
+    const { books, isError } = useReadableBooks()
     const { user } = useAuth()
     const hasHydrated = useBookStore(s => s.hasHydrated)
     const lastSlug = useBookStore(s => s.lastSlugByUser[user.id])
-    const book = hasHydrated ? scopeBook(books, { ...input, lastSlug }) : null
-    return { book, books }
+    const state = scopedBookState({ ...input, books, isError, hasHydrated, lastSlug })
+    const book = state.kind === 'ready' ? state.book : null
+    return { book, books, isError: state.kind === 'error' }
 }

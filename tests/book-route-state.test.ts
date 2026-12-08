@@ -3,6 +3,7 @@ import {
     holdLeavingBook,
     landingState,
     resolveBookRoute,
+    scopedBookState,
 } from '~/tinycld/books/lib/book-route-state'
 
 const MAIN = {
@@ -134,5 +135,34 @@ describe('holdLeavingBook', () => {
                 leavingSlug: 'main',
             })
         ).toEqual(ready)
+    })
+})
+
+describe('scopedBookState', () => {
+    const scope = {
+        books,
+        isError: false,
+        hasHydrated: true,
+        lastSlug: undefined,
+        pick: 'current' as const,
+    }
+    it('gives the chosen book', () => {
+        expect(scopedBookState({ ...scope, lastSlug: 'side' })).toEqual({
+            kind: 'ready',
+            book: SIDE,
+        })
+    })
+    it('waits for the stored last book and for the books', () => {
+        expect(scopedBookState({ ...scope, hasHydrated: false })).toEqual({ kind: 'waiting' })
+        expect(scopedBookState({ ...scope, books: [] })).toEqual({ kind: 'waiting' })
+    })
+    it('is an error when the read failed and no book can be shown', () => {
+        expect(scopedBookState({ ...scope, books: [], isError: true })).toEqual({ kind: 'error' })
+        expect(scopedBookState({ ...scope, hasHydrated: false, isError: true })).toEqual({
+            kind: 'error',
+        })
+    })
+    it('keeps a book it can still show under a failed read', () => {
+        expect(scopedBookState({ ...scope, isError: true })).toEqual({ kind: 'ready', book: MAIN })
     })
 })

@@ -9,7 +9,7 @@ function bookLabel(book: ReadableBook) {
 // The book a Books panel in core Settings shows, and the picker that changes it. The pick is
 // local to the panel: it never moves the user's current book.
 export function useBookPanelScope() {
-    const { book: current, books } = useScopedBook({ pick: 'current' })
+    const { book: current, books, isError } = useScopedBook({ pick: 'current' })
     // No zod schema, on purpose: nothing is submitted or validated. The select only chooses
     // which book the panel below shows. keepDirtyValues keeps a pick when the default arrives.
     const { control } = useForm<{ slug: string }>({
@@ -19,5 +19,5 @@ export function useBookPanelScope() {
     const slug = useWatch({ control, name: 'slug' })
     const book = books.find(candidate => candidate.slug === slug) ?? current
     const options = books.map(candidate => ({ value: candidate.slug, label: bookLabel(candidate) }))
-    return { book, control, options, showsPicker: books.length >= 2 }
+    return { book, isError, control, options, showsPicker: books.length >= 2 }
 }
