@@ -99,6 +99,62 @@ export function levelPlan(input: {
     return writes
 }
 
+export type MemberRole = 'read_only' | 'bookkeeper' | 'admin'
+export type DefaultLevel = 'none' | 'read_only' | 'bookkeeper'
+export type LevelSource = 'org-role' | 'core-access' | 'books-admin' | 'book-role' | 'book-default'
+
+type LevelInput = {
+    orgRole: OrgRole
+    coreAccess: CoreAccess | undefined
+    isBooksAdmin: boolean
+    memberRole: MemberRole | undefined
+    defaultLevel: DefaultLevel
+}
+
+const SOURCE_LABELS: Record<LevelSource, string> = {
+    'org-role': 'Organization role',
+    'core-access': 'Core access',
+    'books-admin': 'Books admin',
+    'book-role': 'Role in this book',
+    'book-default': 'Book default',
+}
+
+// The order of the books_access view (migrations 2100000056 and 2100000061). An absent core row
+// resolves to the view's default.
+export function levelSource(input: LevelInput): LevelSource {
+    const { orgRole, coreAccess, isBooksAdmin, memberRole } = input
+    const core = coreAccess ?? (orgRole === 'guest' ? 'none' : 'full')
+    if (orgRole === 'owner' || orgRole === 'admin') return 'org-role'
+    if (core !== 'full') return 'core-access'
+    if (isBooksAdmin) return 'books-admin'
+    if (memberRole) return 'book-role'
+    return 'book-default'
+}
+
+export function sourceLabel(source: LevelSource): string {
+    return SOURCE_LABELS[source]
+}
+
+// The level the books_access view gives, so a role change can tell whether its reload brought
+// the new level back. An archived book caps every level above read_only.
+export function resolvedLevel(input: LevelInput & { archived: boolean }): BooksLevel {
+    const source = levelSource(input)
+    const grant = input.memberRole ?? input.defaultLevel
+    const level = uncappedLevel(source, input.coreAccess, grant)
+    if (input.archived && (level === 'bookkeeper' || level === 'admin')) return 'read_only'
+    return level
+}
+
+function uncappedLevel(
+    source: LevelSource,
+    coreAccess: CoreAccess | undefined,
+    grant: MemberRole | DefaultLevel
+): BooksLevel {
+    if (source === 'org-role' || source === 'books-admin') return 'admin'
+    if (source !== 'core-access') return grant
+    return coreAccess === 'readonly' && grant !== 'none' ? 'read_only' : 'none'
+}
+
 export function filterPeople<T extends { name: string; email: string }>(
     people: readonly T[],
     text: string

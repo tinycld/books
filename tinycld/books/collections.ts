@@ -343,8 +343,9 @@ export function registerCollections(
     })
 
     // A book's members, which the Books settings section opens per book (Members goes to
-    // that book's Access section). The record history reads a membership by its audit
-    // record type.
+    // that book's Access section). Written by the Access section's "Role in this book"
+    // select (useMemberRoleMutation): a row sets the person's role, no row gives the book's
+    // default level. The record history reads a membership by its audit record type.
     const books_book_members = newCollection('books_book_members', {
         omitOnInsert: ['created', 'updated'] as const,
         ...onDemand,

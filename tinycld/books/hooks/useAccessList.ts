@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useAuth } from '@tinycld/core/lib/auth'
 import { log } from '@tinycld/core/lib/logger'
@@ -14,13 +14,15 @@ import { useBookId } from './useBook'
 export type AccessPerson = NonNullable<ReturnType<typeof useAccessList>['people']>[number]
 
 export function useAccessList() {
-    const [accessCollection, usersCollection] = useStore('books_access', 'users')
+    const [accessCollection, usersCollection, membersCollection, coreCollection, adminsCollection] =
+        useStore('books_access', 'users', 'books_book_members', 'org_pkg_access', 'books_admins')
     const { user } = useAuth()
 
     const bookId = useBookId()
 
     // books_access holds one row per (user, book) and its id joins the two, so a person
-    // is the row of this book and is keyed by the user.
+    // is the row of this book and is keyed by the user. The rows the level is resolved from
+    // come along, so each row can say where its level comes from.
     const accessQuery = useLiveQuery({
         query: query =>
             query
@@ -34,6 +36,26 @@ export function useAccessList() {
                         query
                             .from({ u: usersCollection })
                             .where(({ u }) => eq(u.id, access.user))
+                            .findOne()
+                    ),
+                    member: materialize(
+                        query
+                            .from({ m: membersCollection })
+                            .where(({ m }) => and(eq(m.user, access.user), inBook(m.book, bookId)))
+                            .findOne()
+                    ),
+                    core: materialize(
+                        query
+                            .from({ core: coreCollection })
+                            .where(({ core }) =>
+                                and(eq(core.user, access.user), eq(core.pkg, 'books'))
+                            )
+                            .findOne()
+                    ),
+                    booksAdmin: materialize(
+                        query
+                            .from({ admin: adminsCollection })
+                            .where(({ admin }) => eq(admin.user, access.user))
                             .findOne()
                     ),
                 })),
@@ -53,11 +75,11 @@ export function useAccessList() {
     })
     const role = viewerQuery.data?.role
 
-    // The type system only resolves a materialized row after the query, so the user fields flatten here.
+    // The type system only resolves a materialized row after the query, so the related fields flatten here.
     const people = useMemo(
         () =>
             accessQuery.data
-                ?.map(({ id, accessId, level, person }) => ({
+                ?.map(({ id, accessId, level, person, member, core, booksAdmin }) => ({
                     id,
                     accessId,
                     name: person?.name ?? '',
@@ -65,6 +87,10 @@ export function useAccessList() {
                     avatar: person?.avatar,
                     orgRole: (person?.role ?? 'guest') as OrgRole,
                     level: level as BooksLevel,
+                    memberId: member?.id,
+                    memberRole: member?.role,
+                    coreAccess: core?.access,
+                    isBooksAdmin: booksAdmin !== undefined,
                 }))
                 .sort((a, b) => a.name.localeCompare(b.name)),
         [accessQuery.data]
@@ -73,7 +99,13 @@ export function useAccessList() {
     const retryLoad = () => {
         void recoverLiveQueries({
             queries: [viewerQuery.collection, accessQuery.collection],
-            sources: [accessCollection, usersCollection],
+            sources: [
+                accessCollection,
+                usersCollection,
+                membersCollection,
+                coreCollection,
+                adminsCollection,
+            ],
             onError: error => log.error('books.access', error),
         })
     }

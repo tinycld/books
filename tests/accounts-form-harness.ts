@@ -43,6 +43,7 @@ import type {
     BooksBankMatchSuggestions,
     BooksBankTransactions,
     BooksBillLines,
+    BooksBookMembers,
     BooksBooks,
     BooksCloseOverrides,
     BooksCustomers,
@@ -1065,6 +1066,8 @@ export function seedBooks(
         coreAccess?: OrgPkgAccess[]
         // The books_admins rows to seed; none by default.
         bookAdmins?: BooksAdmins[]
+        // The books_book_members rows to seed; none by default.
+        bookMembers?: BooksBookMembers[]
         // Lets the first `after` org_pkg_access / books_admins writes through and refuses each later one.
         refuseAccess?: { after: number; error: unknown }
         // The org_pkg_access read never finishes loading.
@@ -1159,6 +1162,7 @@ export function seedBooks(
     state.afterBatch = null
     state.registry = recordCleanups({
         books_books: local<BooksBooks>('books_books', opts.books ?? [FIXTURE_BOOK]),
+        books_book_members: local<BooksBookMembers>('books_book_members', opts.bookMembers ?? []),
         books_accounts: accountsCollectionFor(opts),
         books_account_balances: balancesCollectionFor(opts, opts.ledger?.balances ?? BALANCES),
         books_journal_lines: linesCollectionFor(opts, opts.ledger?.lines ?? lines),

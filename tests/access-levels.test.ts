@@ -4,7 +4,10 @@ import {
     accessRowControl,
     filterPeople,
     levelPlan,
+    levelSource,
     levelWrites,
+    resolvedLevel,
+    sourceLabel,
 } from '../tinycld/books/lib/access-levels'
 
 describe('ACCESS_LEVELS', () => {
@@ -150,4 +153,71 @@ describe('filterPeople', () => {
         expect(filterPeople(people, '')).toEqual(people)
         expect(filterPeople(people, '   ')).toEqual(people)
     })
+})
+
+describe('levelSource', () => {
+    const base = {
+        orgRole: 'member',
+        coreAccess: 'full',
+        isBooksAdmin: false,
+        memberRole: undefined,
+        defaultLevel: 'bookkeeper',
+    } as const
+    it.each([
+        [{ orgRole: 'owner' }, 'org-role'],
+        [{ coreAccess: 'none' }, 'core-access'],
+        [{ coreAccess: 'readonly' }, 'core-access'],
+        [{ isBooksAdmin: true }, 'books-admin'],
+        [{ memberRole: 'read_only' }, 'book-role'],
+        [{}, 'book-default'],
+    ] as const)('%o → %s', (change, source) =>
+        expect(levelSource({ ...base, ...change })).toBe(source))
+
+    it('reads an absent core row as none for a guest and full for others', () => {
+        expect(levelSource({ ...base, orgRole: 'guest', coreAccess: undefined })).toBe(
+            'core-access'
+        )
+        expect(levelSource({ ...base, coreAccess: undefined })).toBe('book-default')
+    })
+
+    it('labels each source', () => {
+        const sources = [
+            'org-role',
+            'core-access',
+            'books-admin',
+            'book-role',
+            'book-default',
+        ] as const
+        expect(sources.map(sourceLabel)).toEqual([
+            'Organization role',
+            'Core access',
+            'Books admin',
+            'Role in this book',
+            'Book default',
+        ])
+    })
+})
+
+describe('resolvedLevel', () => {
+    const base = {
+        orgRole: 'member',
+        coreAccess: 'full',
+        isBooksAdmin: false,
+        memberRole: undefined,
+        defaultLevel: 'bookkeeper',
+        archived: false,
+    } as const
+    it.each([
+        [{ orgRole: 'admin' }, 'admin'],
+        [{ coreAccess: 'none', memberRole: 'admin' }, 'none'],
+        [{ coreAccess: 'readonly', memberRole: 'admin' }, 'read_only'],
+        [{ coreAccess: 'readonly', defaultLevel: 'none' }, 'none'],
+        [{ isBooksAdmin: true, memberRole: 'read_only' }, 'admin'],
+        [{ memberRole: 'read_only' }, 'read_only'],
+        [{ defaultLevel: 'none' }, 'none'],
+        [{}, 'bookkeeper'],
+        [{ archived: true, memberRole: 'admin' }, 'read_only'],
+        [{ archived: true, defaultLevel: 'none' }, 'none'],
+    ] as const)('%o → %s', (change, level) =>
+        expect(resolvedLevel({ ...base, ...change })).toBe(level))
 })

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import {
     login,
+    test as memberTest,
     navigateToPackage,
     signInAsCollaborator,
     TEST_COLLABORATOR_EMAIL,
@@ -787,6 +788,57 @@ test.describe('books-settings: Settings screens', () => {
         await expect(settings).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
         await expect(lists).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     })
+})
+
+// A role in the book is a books_book_members row of the shared e2e book. The test takes
+// core's `freshMember`, a member of its own whom no other test reads, so it runs on the
+// normal parallel workers and changes no level that another test sees.
+memberTest.describe('books-settings: Access role in this book', () => {
+    memberTest(
+        'Access: the owner sets a role in this book and puts back the book default',
+        async ({ page, freshMember }) => {
+            await openSettings(page)
+            await openRailSection(page, 'access')
+            const row = accessRow(page, freshMember.user.email)
+            await expect(row).toBeVisible()
+            const userId = await userIdOf(row)
+            const source = id(page, `books-settings-access-source-${userId}`)
+            const role = id(page, `books-settings-access-book-role-${userId}`)
+            // The e2e book's default level is Bookkeeper (migration 2100000053).
+            await expect(source).toHaveText('Book default')
+            await expect(chipOf(page, userId)).toHaveText(LABELS.bookkeeper)
+            await expect(role).toContainText('Book default (Bookkeeper)')
+
+            await role.click()
+            await id(page, `books-settings-access-book-role-${userId}-read_only`).click()
+            await expect(chipOf(page, userId)).toHaveText(LABELS.read_only)
+            await expect(source).toHaveText('Role in this book')
+            // The trigger is a div, which toBeEnabled does not read aria-disabled of.
+            await expect(role).not.toHaveAttribute('aria-disabled', 'true')
+
+            await role.click()
+            await id(page, `books-settings-access-book-role-${userId}-default`).click()
+            await expect(chipOf(page, userId)).toHaveText(LABELS.bookkeeper)
+            await expect(source).toHaveText('Book default')
+        }
+    )
+
+    memberTest(
+        'Access: the role select is off for a person whose level is the org role',
+        async ({ page }) => {
+            await openSettings(page)
+            await openRailSection(page, 'access')
+            const owner = accessRow(page, TEST_USER_EMAIL)
+            const userId = await userIdOf(owner)
+            await expect(id(page, `books-settings-access-source-${userId}`)).toHaveText(
+                'Organization role'
+            )
+            await expect(id(page, `books-settings-access-book-role-${userId}`)).toHaveAttribute(
+                'aria-disabled',
+                'true'
+            )
+        }
+    )
 })
 
 const SETTINGS_ROW_ID = 'bookssettings01'

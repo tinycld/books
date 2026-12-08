@@ -4,6 +4,9 @@ import { useForm } from 'react-hook-form'
 import { Text, View } from 'react-native'
 import type { AccessPerson } from '../../hooks/useAccessList'
 import { useAccessMutation } from '../../hooks/useAccessMutation'
+import { useBook } from '../../hooks/useBook'
+import { useBooksAccess } from '../../hooks/useBooksAccess'
+import { type RoleChoice, useMemberRoleMutation } from '../../hooks/useMemberRoleMutation'
 import type { BooksLevel } from '../../lib/access'
 import {
     ACCESS_LEVELS,
@@ -11,13 +14,23 @@ import {
     asBooksLevel,
     levelDescription,
     levelLabel,
+    levelSource,
     type OrgRole,
+    sourceLabel,
 } from '../../lib/access-levels'
 
 interface AccessRowProps {
     person: AccessPerson
     viewerOrgRole: OrgRole
     viewerId: string
+}
+
+type RoleOption = { value: RoleChoice; label: string }
+
+const ROLE_CHOICES: RoleChoice[] = ['default', 'read_only', 'bookkeeper', 'admin']
+
+function asRoleChoice(value: string): RoleChoice | undefined {
+    return ROLE_CHOICES.find(choice => choice === value)
 }
 
 function LevelChip({ level, userId }: { level: BooksLevel; userId: string }) {
@@ -72,6 +85,81 @@ function LevelSelect({
     )
 }
 
+// The person's role in this book (their books_book_members row), or the book's default level,
+// and where their level comes from.
+function useRoleRow(person: AccessPerson, viewerId: string) {
+    const book = useBook()
+    const { isAdmin } = useBooksAccess()
+    const role = useMemberRoleMutation(person)
+    const source = levelSource({ ...person, defaultLevel: book.default_level })
+    // The org role and a Books admin grant come before the member row, so the row would not change the level.
+    const isOverridden = source === 'org-role' || source === 'books-admin'
+    const options: RoleOption[] = ROLE_CHOICES.map(choice => ({
+        value: choice,
+        label:
+            choice === 'default'
+                ? `Book default (${levelLabel(book.default_level)})`
+                : levelLabel(choice),
+    }))
+    return {
+        ...role,
+        sourceText: sourceLabel(source),
+        options,
+        isVisible: isAdmin,
+        isDisabled: isOverridden || person.id === viewerId || role.isPending,
+    }
+}
+
+function RoleSelect({
+    person,
+    shownChoice,
+    options,
+    isDisabled,
+    onChoose,
+}: {
+    person: AccessPerson
+    shownChoice: RoleChoice
+    options: RoleOption[]
+    isDisabled: boolean
+    onChoose: (choice: RoleChoice) => void
+}) {
+    // The live role feeds the form, so a refused write puts the old role back.
+    const { control } = useForm({ values: { role: shownChoice } })
+    const choose = (value: string) => {
+        const choice = asRoleChoice(value)
+        if (choice) onChoose(choice)
+    }
+    return (
+        <View className="w-56">
+            <SelectInput
+                control={control}
+                name="role"
+                label={`Role in this book for ${person.name}`}
+                hideLabel
+                options={options}
+                disabled={isDisabled}
+                onValueChange={choose}
+                testID={`books-settings-access-book-role-${person.id}`}
+            />
+        </View>
+    )
+}
+
+function RoleSlot({
+    isVisible,
+    ...props
+}: {
+    isVisible: boolean
+    person: AccessPerson
+    shownChoice: RoleChoice
+    options: RoleOption[]
+    isDisabled: boolean
+    onChoose: (choice: RoleChoice) => void
+}) {
+    if (!isVisible) return null
+    return <RoleSelect {...props} />
+}
+
 function RowError({ message, isVisible }: { message: string | null; isVisible: boolean }) {
     if (!isVisible) return null
     return (
@@ -97,6 +185,7 @@ function ReadError({ userId, isVisible }: { userId: string; isVisible: boolean }
 export function AccessRow({ person, viewerOrgRole, viewerId }: AccessRowProps) {
     const { setLevel, shownLevel, error, isReady, isPending, readFailed } =
         useAccessMutation(person)
+    const role = useRoleRow(person, viewerId)
     const control = accessRowControl({
         viewerOrgRole,
         viewerIsSelf: person.id === viewerId,
@@ -105,6 +194,7 @@ export function AccessRow({ person, viewerOrgRole, viewerId }: AccessRowProps) {
     })
     const isLocked = control.lockedText !== null
     const note = control.lockedText ?? control.disabledText ?? levelDescription(shownLevel)
+    const rowError = error ?? role.error
     return (
         <View
             className="flex-row flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-3"
@@ -125,20 +215,36 @@ export function AccessRow({ person, viewerOrgRole, viewerId }: AccessRowProps) {
                     >
                         {note}
                     </Text>
-                    <RowError message={error} isVisible={error !== null} />
+                    <Text
+                        className="text-xs text-muted-foreground"
+                        testID={`books-settings-access-source-${person.id}`}
+                    >
+                        {role.sourceText}
+                    </Text>
+                    <RowError message={rowError} isVisible={rowError !== null} />
                     <ReadError userId={person.id} isVisible={readFailed} />
                 </View>
             </View>
-            <View className="flex-row items-center gap-2 pl-12 sm:pl-0">
-                <SelectSlot
-                    isVisible={!isLocked}
+            <View className="gap-2 pl-12 sm:pl-0">
+                <View className="flex-row items-center gap-2">
+                    <SelectSlot
+                        isVisible={!isLocked}
+                        person={person}
+                        shownLevel={shownLevel}
+                        options={control.options}
+                        isDisabled={control.disabledText !== null || !isReady || isPending}
+                        onChoose={setLevel}
+                    />
+                    <LevelChip level={shownLevel} userId={person.id} />
+                </View>
+                <RoleSlot
+                    isVisible={role.isVisible}
                     person={person}
-                    shownLevel={shownLevel}
-                    options={control.options}
-                    isDisabled={control.disabledText !== null || !isReady || isPending}
-                    onChoose={setLevel}
+                    shownChoice={role.shownChoice}
+                    options={role.options}
+                    isDisabled={role.isDisabled}
+                    onChoose={role.choose}
                 />
-                <LevelChip level={shownLevel} userId={person.id} />
             </View>
         </View>
     )
