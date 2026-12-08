@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { login, navigateToPackage, test } from '@tinycld/core/e2e-helpers'
 import { COMPANY_SETTINGS } from '../../tinycld/books/lib/books-settings-fixture'
 import { SECOND_BOOK } from '../../tinycld/books/lib/second-book-fixture'
@@ -301,6 +301,62 @@ test('deleting the book on screen moves to another book', async ({ page }) => {
     }
 })
 
+// Presses Delete in the dialog with the DELETE request held: it returns once the request is
+// held. Reads pass. `release` sends it on; `deleted` is its response.
+async function submitHeldDelete(page: Page, dialog: Locator) {
+    let release = () => {}
+    const gate = new Promise<void>(resolve => {
+        release = resolve
+    })
+    let held = () => {}
+    const isHeld = new Promise<void>(resolve => {
+        held = resolve
+    })
+    await page.route('**/api/collections/books_books/records/*', async route => {
+        if (route.request().method() !== 'DELETE') return route.fallback()
+        held()
+        await gate
+        await route.fallback()
+    })
+    const deleted = page.waitForResponse(
+        r => r.request().method() === 'DELETE' && r.url().includes('/books_books/records/')
+    )
+    await dialog.getByTestId('books-book-delete-submit').click()
+    await isHeld
+    return { release, deleted }
+}
+
+// The person goes Back inside the book while its delete is sent: the dialog's screen is no
+// longer focused, so the dialog does not move, but the book's layout is still shown. When
+// the delete is done, the layout goes to another book.
+test('Back inside the book while its delete is in flight lands on another book', async ({
+    page,
+}) => {
+    const stamp = runStamp()
+    const made: MadeBook[] = []
+    await openBooks(page)
+    try {
+        const book: MadeBook = { name: `Back ${stamp}`, slug: '' }
+        book.slug = await createBookThroughUi(page, { name: book.name })
+        made.push(book)
+        await openBooksSection(page)
+        const dialog = await startBookDelete(page, book)
+        const { release, deleted } = await submitHeldDelete(page, dialog)
+
+        // On a wide window the section replaced Settings, so Back shows the book's setup.
+        await page.goBack()
+        await expect(page).toHaveURL(new RegExp(`/a/books/${book.slug}/setup$`))
+        release()
+        expect((await deleted).ok()).toBe(true)
+        made.splice(0)
+        await expect(dialog).toHaveCount(0)
+        await expectBooksLeftDeletedBook(page, book.slug)
+    } finally {
+        await page.unrouteAll({ behavior: 'wait' })
+        await removeBooks(page, made)
+    }
+})
+
 // D6 and N11: the person leaves Books while the delete of the book on screen is sent. The
 // delete still goes through, the person stays where they went, and Books holds no screen of
 // the deleted book when they come back. The pending dialog covers the rail, so the person
@@ -322,26 +378,8 @@ test('leaving Books while a delete is in flight does not hold the deleted book',
         await expect(page).toHaveURL(new RegExp(`/a/books/${book.slug}/settings/books$`))
         const dialog = await startBookDelete(page, book)
 
-        // The DELETE is held until the person is on core Settings. Reads pass.
-        let release = () => {}
-        const gate = new Promise<void>(resolve => {
-            release = resolve
-        })
-        let held = () => {}
-        const isHeld = new Promise<void>(resolve => {
-            held = resolve
-        })
-        await page.route('**/api/collections/books_books/records/*', async route => {
-            if (route.request().method() !== 'DELETE') return route.fallback()
-            held()
-            await gate
-            await route.fallback()
-        })
-        const deleted = page.waitForResponse(
-            r => r.request().method() === 'DELETE' && r.url().includes('/books_books/records/')
-        )
-        await dialog.getByTestId('books-book-delete-submit').click()
-        await isHeld
+        // The DELETE is held until the person is on core Settings.
+        const { release, deleted } = await submitHeldDelete(page, dialog)
 
         await page.goBack()
         await expect(page).toHaveURL(/\/a\/settings$/)

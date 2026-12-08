@@ -66,7 +66,8 @@ export function useBookRoute(slug: string): BookRoute {
 
 // The book a layout of a book deleted on this device moves to (deletedBookTarget), or null.
 export function useDeletedBookTarget(slug: string, route: BookRoute): string | null {
-    const isDeleted = useBookStore(s => s.deletedSlugs.includes(slug))
+    const { user } = useAuth()
+    const isDeleted = useBookStore(s => s.deletedSlugsByUser[user.id]?.includes(slug) === true)
     const landing = useLandingSlug()
     return deletedBookTarget({ route, isDeleted, landing })
 }

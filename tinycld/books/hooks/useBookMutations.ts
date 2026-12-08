@@ -1,3 +1,4 @@
+import { useAuth } from '@tinycld/core/lib/auth'
 import { handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { useMutation } from '@tinycld/core/lib/mutations'
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
@@ -75,10 +76,12 @@ export function useArchiveBook(form: FormErrors<Record<string, never>>) {
 
 // Deleting the book the URL shows then moves to another book, so the person is never
 // left on a book that is gone. Off Books (core Settings) the URL names no book, and the
-// panel's book scope picks another book on its own. The move runs only while the dialog's
+// panel's book scope picks another book on its own. The dialog's move runs only while its
 // screen is still focused: a person who left Books while the delete was sent stays where
-// they went (N11). Either way the book is marked deleted, so a layout of it that Books'
-// stack still holds goes to another book when it is shown (deletedBookTarget).
+// they went (N11). Either way the book is marked deleted, and when the dialog does not move
+// it drops the leaving mark. The book's layout then resolves the book as missing and, when
+// it is shown (now, after a Back inside the book, or when the person comes back to Books),
+// goes to another book itself (deletedBookTarget).
 //
 // Not optimistic: most books hold records, so the server usually refuses, and a row that
 // left at once would take the book's screens, this dialog and its refusal with it. While
@@ -88,6 +91,7 @@ export function useArchiveBook(form: FormErrors<Record<string, never>>) {
 export function useDeleteBook(form: FormErrors<{ confirm: string }>) {
     const [booksCollection] = useStore('books_books')
     const { books } = useReadableBooks()
+    const { user } = useAuth()
     const urlSlug = bookSlugFromPathname(useUrl().pathname)
     const navigation = useNavigation()
     const switchBook = useSwitchBook()
@@ -100,10 +104,13 @@ export function useDeleteBook(form: FormErrors<{ confirm: string }>) {
             yield booksCollection.delete(id, { optimistic: false })
         },
         onSuccess: (_data, { id, slug }) => {
-            markDeleted(slug)
-            if (slug !== urlSlug || !navigation.isFocused()) return
+            markDeleted(user.id, slug)
             const next = defaultBook(books.filter(book => book.id !== id))
-            if (next) switchBook(next.slug)
+            if (slug === urlSlug && navigation.isFocused() && next) {
+                switchBook(next.slug)
+                return
+            }
+            if (useBookStore.getState().leavingSlug === slug) markLeaving(null)
         },
         onError: error => {
             markLeaving(null)

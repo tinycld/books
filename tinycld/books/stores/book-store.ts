@@ -24,11 +24,13 @@ interface BookState {
     // losing focus (hooks/useReleaseLeavingBook.ts), clears it.
     leavingSlug: string | null
     markLeaving: (slug: string | null) => void
-    // The books deleted on this device in this session. A layout of one of them, still on
-    // Books' outer stack or brought back by Back, goes to another book instead of showing
-    // the "cannot be opened" frame (lib/book-route-state.ts deletedBookTarget).
-    deletedSlugs: readonly string[]
-    markDeleted: (slug: string) => void
+    // The books each user deleted on this device in this session. A layout of one of them,
+    // still on Books' outer stack or brought back by Back, goes to another book instead of
+    // showing the "cannot be opened" frame (lib/book-route-state.ts deletedBookTarget). Keyed
+    // by user: core's sign-out keeps Zustand, and another user's link to a new book that
+    // reuses the slug must still show that frame.
+    deletedSlugsByUser: Record<string, readonly string[]>
+    markDeleted: (userId: string, slug: string) => void
     enter: (userId: string, book: { id: string; slug: string }) => void
 }
 
@@ -42,8 +44,14 @@ export const useBookStore = create<BookState>()(
             markSearchTarget: slug => set({ searchTargetSlug: slug }),
             leavingSlug: null,
             markLeaving: slug => set({ leavingSlug: slug }),
-            deletedSlugs: [],
-            markDeleted: slug => set(state => ({ deletedSlugs: [...state.deletedSlugs, slug] })),
+            deletedSlugsByUser: {},
+            markDeleted: (userId, slug) =>
+                set(state => ({
+                    deletedSlugsByUser: {
+                        ...state.deletedSlugsByUser,
+                        [userId]: [...(state.deletedSlugsByUser[userId] ?? []), slug],
+                    },
+                })),
             enter: (userId, book) =>
                 set(state => ({
                     current: { id: book.id, slug: book.slug, userId },

@@ -171,7 +171,7 @@ test.describe('two books', () => {
 
         // Back from Access leaves Access and still holds one copy of each book.
         await page.goBack()
-        await expect(page).not.toHaveURL(bookUrl('settings/access$'))
+        await expect(page).toHaveURL(bookUrl('dashboard$'))
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
         await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
     })
