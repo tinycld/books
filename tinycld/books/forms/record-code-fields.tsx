@@ -1,10 +1,12 @@
-import { like, queryOnce } from '@tanstack/db'
+import { and, like, queryOnce } from '@tanstack/db'
 import type { BuiltinFieldProps } from '@tinycld/core/lib/forms/host-ui'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRef } from 'react'
 import { useFormContext } from 'react-hook-form'
 import { ContactInput } from '../components/forms/ContactInput'
+import { useBookId } from '../hooks/useBook'
+import { inBook } from '../lib/book-query'
 import {
     type CodedCollectionName,
     codeStem,
@@ -34,6 +36,7 @@ const toUpper = (text: string) => text.toUpperCase()
 // The codes that start with the stem of a name's base: what its suggestion skips. Read
 // once per name change, from the store and the server.
 function useTakenCodesReader(host: CodeHost) {
+    const bookId = useBookId()
     const [collection] = useStore(host.collection)
     return async (name: string) => {
         const stem = codeStem(suggestedBase(name, host.kind))
@@ -41,7 +44,7 @@ function useTakenCodesReader(host: CodeHost) {
             query: q =>
                 q
                     .from({ row: collection })
-                    .where(({ row }) => like(row.code, `${stem}%`))
+                    .where(({ row }) => and(like(row.code, `${stem}%`), inBook(row.book, bookId)))
                     .select(({ row }) => ({ code: row.code })),
         })
         return new Set(rows.map(row => row.code))

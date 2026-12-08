@@ -5,6 +5,7 @@ import {
     NO_MATCH_SEARCH,
     type VendorFixtureRecord,
 } from '../../tinycld/books/lib/vendor-form-fixture'
+import { inReadBook } from './book-path'
 import {
     CLASSIC_SCROLLBARS,
     DESKTOP,
@@ -59,8 +60,8 @@ function asRecord({ expense_account_number: _number, ...row }: VendorFixtureReco
 }
 
 // Only inactive vendors: the list has vendors, but none to show by default.
-const ALL_INACTIVE_LIST = JSON.stringify({
-    items: ALL_INACTIVE_VENDORS.map(asRecord),
+const allInactiveList = (url: string) => ({
+    items: inReadBook(url, ALL_INACTIVE_VENDORS.map(asRecord)),
     page: 1,
     perPage: 30,
     totalItems: 2,
@@ -153,11 +154,7 @@ async function showListStates(first: Page, size: ViewportSize) {
     const quiet = await openBooksPage(first, size, async fresh => {
         await fresh.route(REALTIME, route => route.abort())
         await fresh.route(VENDORS_RECORDS, route =>
-            route.fulfill({
-                status: 200,
-                contentType: 'application/json',
-                body: ALL_INACTIVE_LIST,
-            })
+            route.fulfill({ json: allInactiveList(route.request().url()) })
         )
     })
     await openVendorsList(quiet)

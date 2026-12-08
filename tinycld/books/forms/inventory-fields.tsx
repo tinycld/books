@@ -1,4 +1,4 @@
-import { eq } from '@tanstack/db'
+import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { BuiltinFieldProps } from '@tinycld/core/lib/forms/host-ui'
 import { log } from '@tinycld/core/lib/logger'
@@ -8,7 +8,9 @@ import { Text, View } from 'react-native'
 import { BinPicker } from '../components/bins/BinPicker'
 import { HostQuantityInput } from '../components/forms/HostQuantityInput'
 import { SearchPicker, useSearchPicker } from '../components/SearchPicker'
+import { useBookId } from '../hooks/useBook'
 import { useFormAccounts } from '../hooks/useFormAccounts'
+import { bookKey, inBook } from '../lib/book-query'
 import { textOf } from '../lib/form-values'
 import {
     assetAccountOptions,
@@ -27,17 +29,18 @@ import { DayField, useVendorOptions, vendorPickerProps } from './document-fields
 // The server refuses a change of the asset account once a stock move names the item
 // (server/product_stock.go). A new item (no recordId) has none.
 function useItemHasStockMoves(productId: string | undefined) {
+    const bookId = useBookId()
     const [movesCollection] = useStore('books_stock_moves')
     const { data } = useLiveQuery({
         query: q =>
             productId
                 ? q
                       .from({ m: movesCollection })
-                      .where(({ m }) => eq(m.product, productId))
+                      .where(({ m }) => and(eq(m.product, productId), inBook(m.book, bookId)))
                       .select(({ m }) => ({ id: m.id }))
                       .findOne()
                 : null,
-        queryKey: ['books.products.has-stock-moves', productId ?? ''],
+        queryKey: bookKey(bookId, 'books.products.has-stock-moves', productId ?? ''),
     })
     return productId !== undefined && data !== undefined
 }
@@ -115,13 +118,14 @@ function InventoryAccountSelect({
 // The chosen vendor by id, with its load error (useRecord has none): the trigger names
 // it, an inactive one too, whether or not the picker's options hold it.
 function useChosenVendor(id: string) {
+    const bookId = useBookId()
     const [vendorsCollection] = useStore('books_vendors')
     const query = useLiveQuery({
         query: q =>
             id
                 ? q
                       .from({ v: vendorsCollection })
-                      .where(({ v }) => eq(v.id, id))
+                      .where(({ v }) => and(eq(v.id, id), inBook(v.book, bookId)))
                       .select(({ v }) => ({
                           id: v.id,
                           display_name: v.display_name,
@@ -129,7 +133,7 @@ function useChosenVendor(id: string) {
                       }))
                       .findOne()
                 : null,
-        queryKey: ['books.products.preferred-vendor', id],
+        queryKey: bookKey(bookId, 'books.products.preferred-vendor', id),
     })
     // A failed live query does not recover on a reload: clean it up and load it again.
     const retry = () => {

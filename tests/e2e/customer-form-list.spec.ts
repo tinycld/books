@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { NO_MATCH_SEARCH } from '../../tinycld/books/lib/customer-form-fixture'
+import { inReadBook } from './book-path'
 import {
     CLASSIC_SCROLLBARS,
     customerEntry,
@@ -68,11 +69,11 @@ function inactiveRecord(id: string, displayName: string) {
 
 // Only inactive customers: the list has customers, but none to show by default.
 const QUIET_NAMES = ['Quietwater Feed Store', 'Shuttered Lantern Press'] as const
-const ALL_INACTIVE_LIST = JSON.stringify({
-    items: [
+const allInactiveList = (url: string) => ({
+    items: inReadBook(url, [
         inactiveRecord('inactiveonly001', QUIET_NAMES[0]),
         inactiveRecord('inactiveonly002', QUIET_NAMES[1]),
-    ],
+    ]),
     page: 1,
     perPage: 30,
     totalItems: 2,
@@ -128,11 +129,7 @@ test.describe('customer-form: customers list', () => {
             const quiet = await openBooksPage(first, size, async fresh => {
                 await fresh.route(REALTIME, route => route.abort())
                 await fresh.route(CUSTOMERS_RECORDS, route =>
-                    route.fulfill({
-                        status: 200,
-                        contentType: 'application/json',
-                        body: ALL_INACTIVE_LIST,
-                    })
+                    route.fulfill({ json: allInactiveList(route.request().url()) })
                 )
             })
             await openCustomersList(quiet)

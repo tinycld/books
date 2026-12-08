@@ -55,27 +55,6 @@ const DYNAMIC_STORES: Record<string, { reason: string; readsBook: boolean }> = {
     },
 }
 
-// Files not yet converted (Task 9 lists them, Task 10 empties the list and deletes it).
-const PENDING: ReadonlySet<string> = new Set([
-    'components/banking/categorize/AddedResultLine.tsx',
-    'components/bins/BinPicker.tsx',
-    'components/customers/CustomerPicker.tsx',
-    'components/customers/DeleteCustomerDialog.tsx',
-    'components/entries/EntryRow.tsx',
-    'components/history/FieldValue.tsx',
-    'components/history/HistoryEvent.tsx',
-    'components/history/SendEvent.tsx',
-    'components/party/page/ContactPersonDialog.tsx',
-    'components/products/ProductPicker.tsx',
-    'forms/customer-fields.tsx',
-    'forms/document-fields.tsx',
-    'forms/document-line-cells.tsx',
-    'forms/inventory-fields.tsx',
-    'forms/purchase-line-cells.tsx',
-    'forms/record-code-fields.tsx',
-    'screens/[bookSlug]/entries/new.tsx',
-])
-
 const CALL = /\b(useLiveQuery|useMyLiveQuery|useLiveInfiniteQuery|queryOnce)\s*\(/g
 const KEYED_CALLS = new Set(['useLiveQuery', 'useMyLiveQuery', 'useLiveInfiniteQuery'])
 // A from or a join of one aliased source: `.from({ row: rowsCollection })`, `{ review }`.
@@ -234,15 +213,8 @@ describe('Books queries', () => {
         return { file, found: [...offenders(file, source), ...builders] }
     })
     it('name their book in the filter and the key', () => {
-        const bad = all
-            .filter(f => !CROSS_BOOK_READS[f.file] && !PENDING.has(f.file))
-            .flatMap(f => f.found)
+        const bad = all.filter(f => !CROSS_BOOK_READS[f.file]).flatMap(f => f.found)
         expect(bad).toEqual([])
-    })
-    it('list no converted file as pending', () => {
-        expect(
-            all.filter(f => PENDING.has(f.file) && f.found.length === 0).map(f => f.file)
-        ).toEqual([])
     })
     it('finds the per-book collections', () => {
         expect(isPerBook('books_vendors')).toBe(true)

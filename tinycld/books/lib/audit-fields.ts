@@ -1078,6 +1078,18 @@ export function isAuditedCollection(collection: string): collection is AuditedCo
     return Object.keys(AUDIT_FIELD_MAPS).includes(collection)
 }
 
+// The audited collections that span books: their rows carry no `book`.
+const ORG_AUDITED = ['books_books', 'books_admins'] as const
+
+/** An audited collection whose rows carry `book`. */
+export type BookAuditedCollection = Exclude<AuditedCollection, (typeof ORG_AUDITED)[number]>
+
+export function isBookAuditedCollection(collection: string): collection is BookAuditedCollection {
+    return (
+        !(ORG_AUDITED as readonly string[]).includes(collection) && isAuditedCollection(collection)
+    )
+}
+
 export function auditFieldsOf(collection: string): AuditFieldMap {
     return AUDIT_FIELDS[collection] ?? {}
 }

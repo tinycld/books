@@ -1,4 +1,4 @@
-import { eq, inArray, or, queryOnce } from '@tanstack/db'
+import { and, eq, inArray, or, queryOnce } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { BuiltinFieldProps } from '@tinycld/core/lib/forms/host-ui'
 import type { FormValues } from '@tinycld/core/lib/forms/logic'
@@ -25,9 +25,11 @@ import { NO_ORDER_LINKS, useDocumentFormScope } from '../components/documents/do
 import { AddressField } from '../components/forms/AddressField'
 import { SearchPicker, useSearchPicker } from '../components/SearchPicker'
 import { customerPartyOf } from '../hooks/document-data'
+import { useBookId } from '../hooks/useBook'
 import { useBookHref } from '../hooks/useBookHref'
 import { useDocumentCustomerOptions } from '../hooks/useDocumentCustomerOptions'
 import { type CustomerAddress, formatAddressLines } from '../lib/address'
+import { bookKey, inBook } from '../lib/book-query'
 import { PICKER_LIMIT } from '../lib/customer-tree'
 import { dueDateFor } from '../lib/document-dates'
 import {
@@ -74,13 +76,17 @@ function productIdsOf(rows: readonly TableRow[]): string[] {
 }
 
 function useCustomerPick(value: string, onChange: (value: unknown) => void) {
+    const bookId = useBookId()
     const [customersCollection, productsCollection] = useStore('books_customers', 'books_products')
     // Each line's product's `taxable`, read once for a pick that resets the flags.
     const productTaxableOf = async (rows: readonly TableRow[]) => {
         const ids = productIdsOf(rows)
         if (ids.length === 0) return new Map<string, boolean>()
         const products = await queryOnce({
-            query: q => q.from({ p: productsCollection }).where(({ p }) => inArray(p.id, ids)),
+            query: q =>
+                q
+                    .from({ p: productsCollection })
+                    .where(({ p }) => and(inArray(p.id, ids), inBook(p.book, bookId))),
         })
         return new Map(products.map(product => [product.id, product.taxable]))
     }
@@ -109,7 +115,7 @@ function useCustomerPick(value: string, onChange: (value: unknown) => void) {
                 query: q =>
                     q
                         .from({ c: customersCollection })
-                        .where(({ c }) => eq(c.id, id))
+                        .where(({ c }) => and(eq(c.id, id), inBook(c.book, bookId)))
                         .findOne(),
             })
             if (!customer) throw new Error(`customer ${id} not found`)
@@ -366,6 +372,7 @@ function CustomerPickerField({ value, onChange, disabled, label }: BuiltinFieldP
  * vendor refund's Vendor picker reads the same options (with no stored vendor).
  */
 export function useVendorOptions(term: string, isOpen: boolean, storedId: string) {
+    const bookId = useBookId()
     const [vendorsCollection] = useStore('books_vendors')
     const isSearching = term.trim() !== ''
     const query = useLiveQuery({
@@ -373,7 +380,9 @@ export function useVendorOptions(term: string, isOpen: boolean, storedId: string
             if (!isOpen) return null
             const base = q
                 .from({ v: vendorsCollection })
-                .where(({ v }) => or(eq(v.inactive, false), eq(v.id, storedId)))
+                .where(({ v }) =>
+                    and(or(eq(v.inactive, false), eq(v.id, storedId)), inBook(v.book, bookId))
+                )
                 .orderBy(({ v }) => v.display_name)
                 .select(({ v }) => ({
                     id: v.id,
@@ -383,7 +392,7 @@ export function useVendorOptions(term: string, isOpen: boolean, storedId: string
                 }))
             return isSearching ? base : base.limit(PICKER_LIMIT)
         },
-        queryKey: ['books.document.vendors', isOpen, isSearching, storedId],
+        queryKey: bookKey(bookId, 'books.document.vendors', isOpen, isSearching, storedId),
     })
     const loadFailed = query.isError
     const isLoading = isOpen && !loadFailed && query.isLoading
@@ -408,6 +417,7 @@ export function useVendorOptions(term: string, isOpen: boolean, storedId: string
  * it was and shows the load error with Retry under the picker.
  */
 function useVendorPick(value: string, onChange: (value: unknown) => void) {
+    const bookId = useBookId()
     const [vendorsCollection, accountsCollection] = useStore('books_vendors', 'books_accounts')
     const { getValues, setValue } = useFormContext<FormValues>()
     const { kind, partyFills } = useDocumentFormScope()
@@ -420,7 +430,7 @@ function useVendorPick(value: string, onChange: (value: unknown) => void) {
             query: q =>
                 q
                     .from({ a: accountsCollection })
-                    .where(({ a }) => eq(a.id, id))
+                    .where(({ a }) => and(eq(a.id, id), inBook(a.book, bookId)))
                     .findOne(),
         })
         return isPurchaseAccountListed(account)
@@ -437,7 +447,7 @@ function useVendorPick(value: string, onChange: (value: unknown) => void) {
                 query: q =>
                     q
                         .from({ v: vendorsCollection })
-                        .where(({ v }) => eq(v.id, id))
+                        .where(({ v }) => and(eq(v.id, id), inBook(v.book, bookId)))
                         .findOne(),
             })
             if (!vendor) throw new Error(`vendor ${id} not found`)

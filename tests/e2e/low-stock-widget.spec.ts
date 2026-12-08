@@ -11,7 +11,7 @@ import {
     STOCK_STATUS_TITLE,
 } from '~/tinycld/books/lib/inventory-reports-fixture'
 import { DESKTOP, PHONE } from './account-register-helpers'
-import { bookUrl } from './book-path'
+import { bookUrl, inReadBook } from './book-path'
 import {
     DEFAULT_ORDER,
     editRow,
@@ -131,7 +131,13 @@ const FAILURE = {
 
 function listBody(url: string, items: readonly object[]) {
     const perPage = Number(new URL(url).searchParams.get('perPage') ?? 500)
-    return { page: 1, perPage, totalItems: items.length, totalPages: 1, items }
+    return {
+        page: 1,
+        perPage,
+        totalItems: items.length,
+        totalPages: 1,
+        items: inReadBook(url, items),
+    }
 }
 
 /**

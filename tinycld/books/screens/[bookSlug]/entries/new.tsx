@@ -1,6 +1,4 @@
-import { useLiveQuery } from '@tanstack/react-db'
 import { LoadingState } from '@tinycld/core/components/LoadingState'
-import { useStore } from '@tinycld/core/lib/pocketbase'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { EntryForm } from '../../../components/entries/EntryForm'
@@ -12,6 +10,7 @@ import { ReplaceHeader } from '../../../components/entries/ReplaceHeader'
 import { useBackToEntries } from '../../../hooks/useBackToEntries'
 import { useBookHref } from '../../../hooks/useBookHref'
 import { useBooksAccess } from '../../../hooks/useBooksAccess'
+import { useBooksSettings } from '../../../hooks/useBooksSettings'
 import { useEntryDetail } from '../../../hooks/useEntryDetail'
 import type { SaveOutcome } from '../../../hooks/useEntrySubmit'
 import { useStoredEntryKey } from '../../../hooks/useRouteRecordId'
@@ -41,12 +40,7 @@ function useAfterSave() {
 function NewEntryScreen() {
     const onSaved = useAfterSave()
     const { onBack } = useBackToEntries()
-    const [settingsCollection] = useStore('books_settings')
-    const { data, isReady } = useLiveQuery({
-        query: query => query.from({ settings: settingsCollection }),
-        queryKey: ['books.entry-form.settings'],
-    })
-    const settings = data?.[0]
+    const { settings, isReady } = useBooksSettings()
     if (!isReady) return <LoadingState />
     if (!settings) warnOnce('settings-missing', 'books.entries', 'settings row missing', {})
     const currency = settings?.currency ?? 'USD'

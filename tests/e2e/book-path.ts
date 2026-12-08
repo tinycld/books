@@ -12,3 +12,20 @@ export function booksPath(rest: string): string {
 export function bookUrl(restPattern: string, flags?: string): RegExp {
     return new RegExp(`/a/books/${BOOK_SLUG}/${restPattern}`, flags)
 }
+
+// The book a Books records read names in its filter (`book = "<id>"`, as pbtsdb writes
+// the client's inBook term). The e2e book's id is made by its migration, so no spec knows
+// it ahead.
+function bookOfRead(url: string): string {
+    const filter = new URL(url).searchParams.get('filter') ?? ''
+    const book = /\bbook = "([a-z0-9]+)"/.exec(filter)?.[1]
+    if (!book) throw new Error(`the read names no book: ${filter}`)
+    return book
+}
+
+// Faked rows filed under the book the read names: the client keeps only the current
+// book's rows of an answer.
+export function inReadBook<T extends object>(url: string, rows: readonly T[]) {
+    const book = bookOfRead(url)
+    return rows.map(row => ({ ...row, book }))
+}

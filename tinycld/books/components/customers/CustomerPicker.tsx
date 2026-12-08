@@ -2,6 +2,8 @@ import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useRecord } from '@tinycld/core/lib/use-record'
+import { useBookId } from '../../hooks/useBook'
+import { bookKey, inBook } from '../../lib/book-query'
 import { PICKER_LIMIT, pickerOptions } from '../../lib/customer-tree'
 import { SearchPicker, useSearchPicker } from '../SearchPicker'
 
@@ -22,6 +24,7 @@ interface CustomerPickerProps {
 // search would cut matches before the filter sees them. One more than the limit, so
 // the list is still full once the customer itself is left out.
 function usePickerOptions(term: string, selfId: string, isOpen: boolean) {
+    const bookId = useBookId()
     const [customersCollection] = useStore('books_customers')
     const isSearching = term.trim() !== ''
     const { data } = useLiveQuery({
@@ -29,11 +32,13 @@ function usePickerOptions(term: string, selfId: string, isOpen: boolean) {
             if (!isOpen) return null
             const base = q
                 .from({ c: customersCollection })
-                .where(({ c }) => and(eq(c.parent, ''), eq(c.inactive, false)))
+                .where(({ c }) =>
+                    and(eq(c.parent, ''), eq(c.inactive, false), inBook(c.book, bookId))
+                )
                 .orderBy(({ c }) => c.display_name)
             return isSearching ? base : base.limit(PICKER_LIMIT + 1)
         },
-        queryKey: ['books-customer-picker', isOpen, isSearching],
+        queryKey: bookKey(bookId, 'books-customer-picker', isOpen, isSearching),
     })
     return pickerOptions(data ?? [], { term, selfId })
 }
