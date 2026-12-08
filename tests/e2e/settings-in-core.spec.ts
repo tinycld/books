@@ -120,4 +120,34 @@ test.describe('settings-in-core: Books sections in core Settings', () => {
         await saveWebsite(page, typedOnPhone)
         await expect(inPanel(page, 'books-settings-company-website')).toHaveValue(typedOnPhone)
     })
+
+    // A regression test: the error frame is built into the panel scope, so this passes on
+    // first run. A faked 400 stands in for a read that fails: pbtsdb retries a 5xx or a
+    // network failure forever and never reports an error, but a 4xx fails at once.
+    test('a failed books read in core Settings shows Retry, and Retry loads the panel', async ({
+        page,
+    }) => {
+        const booksRead = '**/api/collections/books_books/records?*'
+        // Before sign-in, so no earlier read has filled the store.
+        let isFailing = true
+        await page.route(booksRead, route =>
+            isFailing ? route.fulfill({ status: 400, body: '{}' }) : route.continue()
+        )
+        await login(page)
+        await navigateToPackage(page, 'settings')
+        const index = page.getByTestId('settings-index')
+        await index.waitFor({ state: 'visible' })
+        await index.getByTestId('settings-org-books-company').click()
+        // Read inside the panel: the Books sidebar shows the same frame under Settings.
+        await expect(inPanel(page, 'books-books-error')).toBeVisible()
+
+        // The app can also reload a failed read by itself, so the fake stops between the
+        // press and the release of the button, the moment Retry sends its read.
+        await inPanel(page, 'books-books-retry').hover()
+        await page.mouse.down()
+        isFailing = false
+        await page.mouse.up()
+        await expect(shown(page, 'books-settings-panel')).toBeVisible()
+        await expect(inPanel(page, 'books-settings-company-website')).toBeVisible()
+    })
 })

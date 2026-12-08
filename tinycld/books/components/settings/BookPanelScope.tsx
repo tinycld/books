@@ -4,6 +4,7 @@ import { View } from 'react-native'
 import { BookProvider, useOptionalBook } from '../../hooks/useBook'
 import { useBookPanelScope } from '../../hooks/useBookPanelScope'
 import { BooksLoadError } from '../book/BookFrames'
+import { PanelScroller } from './SectionPanel'
 
 type PanelScope = ReturnType<typeof useBookPanelScope>
 
@@ -22,9 +23,21 @@ function BookPicker({ scope }: { scope: PanelScope }) {
     )
 }
 
+// The frame sits in the panel scroller, like every panel body. Core Settings keeps its index
+// mounted behind the detail, and that index takes the pointer over a body with no scroller,
+// so Retry could not be pressed.
+function PanelLoadError({ isVisible }: { isVisible: boolean }) {
+    if (!isVisible) return null
+    return (
+        <PanelScroller>
+            <BooksLoadError isVisible />
+        </PanelScroller>
+    )
+}
+
 function PickedBookPanel({ children }: { children: ReactNode }) {
     const scope = useBookPanelScope()
-    if (!scope.book) return <BooksLoadError isVisible={scope.isError} />
+    if (!scope.book) return <PanelLoadError isVisible={scope.isError} />
     // Keyed by book so a pick remounts the panel instead of leaving one book's form state
     // under another book's id.
     return (

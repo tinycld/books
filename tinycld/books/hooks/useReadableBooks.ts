@@ -2,6 +2,20 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { useEffect } from 'react'
+import { createFailureReporter } from '../lib/readable-books-failure'
+
+const reportReadFailure = createFailureReporter(() =>
+    log.error('books.books', 'the readable books did not load')
+)
+
+interface Restartable {
+    cleanup(): Promise<void>
+    preload(): Promise<void>
+}
+
+// The live queries of every mounted observer of the readable-books read.
+const observedQueries = new Set<Restartable>()
 
 // The books the user can read (books_books list rule), oldest first, as the server picks a
 // default book (server/request_book.go). The one Books read that spans books: the switcher,
@@ -23,11 +37,24 @@ export function useReadableBooks() {
                 })),
         queryKey: ['books.readable-books'],
     })
+    // An effect, because it reports to the logger (an external system). The reporter is
+    // shared by every observer of this read, so one failure logs once.
+    useEffect(() => reportReadFailure(isError), [isError])
+    // An effect, because it writes the module registry below. Each observer owns its live
+    // query, and a failed one stays failed until it is restarted.
+    useEffect(() => {
+        observedQueries.add(collection)
+        return () => {
+            observedQueries.delete(collection)
+        }
+    }, [collection])
     // Every Books URL waits on this read, so a failed one must offer a retry instead of
-    // waiting forever on an isReady that never turns true.
+    // waiting forever on an isReady that never turns true. The Retry button is in a frame
+    // that is not the observer which decides what to show, so one press restarts the
+    // queries of all observers.
     const retry = () => {
         void recoverLiveQueries({
-            queries: [collection],
+            queries: [...observedQueries],
             sources: [booksCollection],
             onError: err => log.error('books.books', err),
         })
