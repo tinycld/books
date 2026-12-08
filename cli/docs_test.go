@@ -196,6 +196,19 @@ func TestHelpShowsTheBinLocationCommandsAndFields(t *testing.T) {
 	}
 }
 
+// The help says how a command finds its book, in the words chooseBook prints.
+func TestHelpExplainsTheBookChoice(t *testing.T) {
+	section := helpSection(readDoc(t, helpPage), "## To choose a book")
+	if section == "" {
+		t.Fatal(`the help topic has no section "## To choose a book"`)
+	}
+	for _, want := range []string{"--book", "tinycld books use", "tinycld books list", "books.toml", "exit 2", "exit 5"} {
+		if !strings.Contains(section, want) {
+			t.Errorf("the section \"To choose a book\" does not say %q", want)
+		}
+	}
+}
+
 func TestHelpTopicFrontmatter(t *testing.T) {
 	help := readDoc(t, helpPage)
 	if !strings.HasPrefix(help, "---\ntitle: Books from the command line\nsummary: ") {
