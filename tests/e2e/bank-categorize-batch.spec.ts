@@ -164,7 +164,10 @@ test.describe('bank-categorize: chosen rows and undo', () => {
 
         // The Reviewed tab by its key; J and Enter open the row.
         await tabByKey(page, '2', 'reviewed')
+        // The tab loads its rows after the switch, and J with no rows does nothing, so J waits
+        // for the row.
         const reviewed = await visibleRow(page, description)
+        await expect(reviewed).toHaveCount(1)
         await page.keyboard.press('j')
         await expect(reviewed).toHaveAttribute('data-focused', 'true')
         await page.keyboard.press('Enter')

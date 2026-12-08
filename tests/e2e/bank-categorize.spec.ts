@@ -138,6 +138,8 @@ test.describe('bank-categorize: drawer', () => {
         const description = label(stamp, 'keys')
         const amount = money(dollars(stamp, 86))
         const row = await visibleRow(page, description)
+        // J with no rows does nothing, so it waits until the tab has loaded the row.
+        await expect(row).toHaveCount(1)
 
         // J focuses the only row; Enter opens it on Categorize, with the focus in Account.
         await page.keyboard.press('Escape')
