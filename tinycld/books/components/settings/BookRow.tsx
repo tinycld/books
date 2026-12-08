@@ -1,10 +1,8 @@
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
-import { router } from 'expo-router'
 import { Text, View } from 'react-native'
+import { useOpenInBook } from '../../hooks/useBookSwitcher'
 import type { BookAction, BookRow as BookRowData } from '../../hooks/useBooksSection'
 import { defaultLevelLabel } from '../../lib/book-forms'
-import { bookPath } from '../../lib/book-routes'
 
 interface BookRowProps {
     row: BookRowData
@@ -43,11 +41,11 @@ function RowButton({
 }
 
 function useBookRow(row: BookRowData) {
-    const orgHref = useOrgHref()
+    const openInBook = useOpenInBook()
     return {
-        // A row names its own book, which may not be the one on screen, so the link is
-        // built from the row's slug and not from the current book.
-        openMembers: () => router.push(orgHref(bookPath(row.slug, 'settings/access'))),
+        // A row names its own book, which may not be the one on screen, so the move is to
+        // the row's slug and not to the current book.
+        openMembers: () => openInBook(row.slug, 'settings/access'),
         defaultText: `Default access: ${defaultLevelLabel(row.default_level)}`,
         archiveLabel: row.archived ? 'Unarchive' : 'Archive',
     }

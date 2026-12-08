@@ -272,24 +272,26 @@ export function bookLandPlan(
 /**
  * The book switcher's move. It sits outside the Books routes, so it reads the root state:
  * Books' outer stack is the one on the focused path whose focused route is a book, and the
- * pop is pinned to that book route.
+ * pop is pinned to that book route. `outside` when the focused path holds no book (core
+ * Settings, or a navigation that is not ready yet): no Books stack is shown to keep free of
+ * a second copy.
  */
 export function bookSwitchPlan(
     root: StackState | undefined,
     slug: string
-): { kind: 'replace' } | (BookPopPlan & { stack: PinnedTo }) {
+): { kind: 'replace' } | { kind: 'outside' } | (BookPopPlan & { stack: PinnedTo }) {
     let state = root
     while (state) {
         const index = state.index ?? state.routes.length - 1
         const focused = state.routes[index]
         if (!focused) break
         if (focused.name === '[bookSlug]') {
-            if (!state.key || !focused.key) break
+            if (!state.key || !focused.key) return { kind: 'replace' }
             const plan = bookLandPlan({ index, routes: state.routes }, slug)
             if (plan.kind === 'replace') return plan
             return { ...plan, stack: { source: focused.key, target: state.key } }
         }
         state = focused.state
     }
-    return { kind: 'replace' }
+    return { kind: 'outside' }
 }

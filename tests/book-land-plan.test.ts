@@ -74,8 +74,13 @@ describe('bookSwitchPlan', () => {
     it('replaces when the Books stack does not hold the book', () => {
         expect(bookSwitchPlan(outer(0, [book('main')]), 'side')).toEqual({ kind: 'replace' })
     })
-    it('replaces when no Books stack is focused', () => {
-        expect(bookSwitchPlan({ index: 0, routes: [landing] }, 'main')).toEqual({ kind: 'replace' })
-        expect(bookSwitchPlan(undefined, 'main')).toEqual({ kind: 'replace' })
+    it('is outside when no book is focused', () => {
+        expect(bookSwitchPlan({ index: 0, routes: [landing] }, 'main')).toEqual({ kind: 'outside' })
+        expect(bookSwitchPlan(undefined, 'main')).toEqual({ kind: 'outside' })
+        const settings = {
+            index: 0,
+            routes: [{ key: 'app', name: 'a', state: { index: 0, routes: [landing] } }],
+        }
+        expect(bookSwitchPlan(settings, 'main')).toEqual({ kind: 'outside' })
     })
 })

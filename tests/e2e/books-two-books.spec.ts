@@ -3,6 +3,7 @@ import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { SECOND_BOOK, SECOND_BOOK_CUSTOMER } from '../../tinycld/books/lib/second-book-fixture'
 import { BOOK_SLUG, booksPath, bookUrl, secondBookUrl } from './book-path'
+import { pressBooksNav } from './books-nav-helpers'
 import {
     customerEntry,
     DESKTOP,
@@ -78,6 +79,17 @@ async function searchIntoSecondBook(page: Page) {
     await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
 }
 
+// The shown book's Settings, its Books section, then the Members button on the row of the
+// book `slug`. `bookAt` is the URL pattern of the shown book. A section screen has the
+// same section rail as Settings, so the press waits until Settings is the shown screen.
+async function openMembersOf(page: Page, bookAt: (rest: string) => RegExp, slug: string) {
+    await pressBooksNav(page, 'settings')
+    await expect(page).toHaveURL(bookAt('settings$'))
+    await shownTestId(page, 'books-settings-section-books').click()
+    await expect(page).toHaveURL(bookAt('settings/books$'))
+    await shownTestId(page, `books-book-members-${slug}`).click()
+}
+
 test.describe('two books', () => {
     test('each book lists only its own customers', async ({ page }) => {
         await openBooks(page, DESKTOP)
@@ -126,5 +138,24 @@ test.describe('two books', () => {
         await expect(shownTestId(page, 'entries-screen')).toHaveCount(0)
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
         await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
+    })
+
+    test('Members of another book keeps one copy of each book', async ({ page }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+
+        await openMembersOf(page, bookUrl, SECOND_BOOK.slug)
+        await expect(page).toHaveURL(secondBookUrl('settings/access$'))
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(1)
+
+        await openMembersOf(page, secondBookUrl, BOOK_SLUG)
+        await expect(page).toHaveURL(bookUrl('settings/access$'))
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+        expect(await bookStacks(page, SECOND_BOOK.slug).count()).toBeLessThanOrEqual(1)
+
+        // Members of the book on screen stays in that book's own stack.
+        await openMembersOf(page, bookUrl, BOOK_SLUG)
+        await expect(page).toHaveURL(bookUrl('settings/access$'))
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
     })
 })
