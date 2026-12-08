@@ -1,12 +1,8 @@
 import { createContext, type ReactNode, use } from 'react'
+import type { ReadableBook } from './useReadableBooks'
 
-export type CurrentBook = {
-    id: string
-    slug: string
-    name: string
-    archived: boolean
-    default_level: 'none' | 'read_only' | 'bookkeeper'
-}
+// From the readable-books row, so a schema change reaches the book the screens work in.
+export type CurrentBook = Pick<ReadableBook, 'id' | 'slug' | 'name' | 'archived' | 'default_level'>
 
 const BookContext = createContext<CurrentBook | null>(null)
 

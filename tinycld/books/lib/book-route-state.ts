@@ -1,13 +1,8 @@
+import type { CurrentBook } from '../hooks/useBook'
 import { landingSlug, legacyRedirect, scopeBook } from './book-routes'
 import { RESERVED_BOOK_SLUGS } from './book-slug'
 
-type RouteBook = {
-    id: string
-    slug: string
-    name: string
-    archived: boolean
-    default_level: 'none' | 'read_only' | 'bookkeeper'
-}
+type RouteBook = CurrentBook
 
 // The readable-books read and the stored last book, as hooks/useBookRoute.ts reads them.
 export type BooksRead<B extends RouteBook> = {
