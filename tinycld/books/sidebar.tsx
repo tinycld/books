@@ -9,6 +9,7 @@ import { useUrl } from '@tinycld/core/lib/use-url'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 import { BookScope } from './components/book/BookScope'
+import { BookSwitcher } from './components/sidebar/BookSwitcher'
 import { NewSection } from './components/sidebar/NewSection'
 import { ReportsSection } from './components/sidebar/ReportsSection'
 import { ShortcutsSection } from './components/sidebar/ShortcutsSection'
@@ -58,6 +59,7 @@ function NavigationSection() {
 }
 
 const SHORTCUTS_FIRST = [
+    <BookSwitcher key="book-switcher" />,
     <ShortcutsSection key="shortcuts" />,
     <NavigationSection key="navigation" />,
     AFTER_NAVIGATION,
@@ -67,6 +69,7 @@ const SHORTCUTS_FIRST = [
     AFTER_REPORTS,
 ]
 const NEW_FIRST = [
+    <BookSwitcher key="book-switcher" />,
     <NewSection key="new" />,
     AFTER_NEW,
     <ShortcutsSection key="shortcuts" />,
@@ -91,7 +94,8 @@ function useSidebarSections() {
     return { sections: SHORTCUTS_FIRST, isFiltering, navKey }
 }
 
-// The Books sidebar, top to bottom: the filter box, the user's Shortcuts, the fixed
+// The Books sidebar, top to bottom: the filter box, the book switcher (only with more than
+// one book), the user's Shortcuts, the fixed
 // navigation, the New actions, then the Books reports. Each of the last
 // three is followed by a slot for other packages. While the filter holds text, the
 // sidebar draws only the rows that match, then the slots. The same component is the

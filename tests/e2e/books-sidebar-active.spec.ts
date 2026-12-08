@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { bookUrl } from './book-path'
+import { waitForBooksLanding } from './books-nav-helpers'
 import { openReportsSection } from './books-report-helpers'
 import { openNewMenu } from './new-menu-helpers'
 
@@ -108,4 +109,14 @@ test.describe('books-sidebar-active: every sidebar item opens cleanly and shows 
         expect(ids.length).toBeGreaterThan(10)
         for (const id of ids) await pressAndCheck(page, errors, id)
     })
+})
+
+// The seed has one book, so the switcher stays hidden. The switcher with two books is
+// covered by the two-book specs.
+test('a person who reads one book sees no book switcher', async ({ page }) => {
+    await login(page)
+    await navigateToPackage(page, 'books')
+    await waitForBooksLanding(page)
+    await expect(page.getByTestId('books-nav-dashboard').filter({ visible: true })).toBeVisible()
+    await expect(page.getByTestId('books-book-switcher')).toHaveCount(0)
 })
