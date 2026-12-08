@@ -14,29 +14,46 @@ type bookDefaults struct {
 	Contexts map[string]contextDefault `toml:"contexts"`
 }
 
+// contextDefault keeps the book's id and the server's origin with the slug. A
+// context that is pointed at another server, or a slug that a deleted book
+// freed and a new book took, then does not match: the default is stale, not
+// quietly another book.
 type contextDefault struct {
-	Book string `toml:"book"`
+	Book   string `toml:"book"`
+	ID     string `toml:"id"`
+	Origin string `toml:"origin"`
 }
 
-// loadDefault is the slug that `books use` saved for the client's context, or
-// "" when it saved none.
-func loadDefault(c *client.Client) (string, error) {
+// savedBook is the default book of the client's context: zero when `books use`
+// saved none for it.
+type savedBook struct {
+	Slug string
+	ID   string
+}
+
+// loadDefault is the book that `books use` saved for the client's context. A
+// default saved for another origin of the context is none.
+func loadDefault(c *client.Client) (savedBook, error) {
 	name, err := c.ContextName()
 	if err != nil {
-		return "", err
+		return savedBook{}, err
 	}
 	var d bookDefaults
 	if err := pkgconfig.Load(defaultsFile, &d); err != nil {
-		return "", err
+		return savedBook{}, err
 	}
-	return d.Contexts[name].Book, nil
+	saved, ok := d.Contexts[name]
+	if !ok || saved.Origin != c.Origin() {
+		return savedBook{}, nil
+	}
+	return savedBook{Slug: saved.Book, ID: saved.ID}, nil
 }
 
 // saveDefault sets the default of the client's context and keeps those of the
 // other contexts. The load and the save hold no lock: two runs of `books use`
 // at the same time can lose one of the two changes, but the file stays whole
 // (pkgconfig writes a temp file, then renames it).
-func saveDefault(c *client.Client, slug string) error {
+func saveDefault(c *client.Client, b book) error {
 	name, err := c.ContextName()
 	if err != nil {
 		return err
@@ -48,6 +65,6 @@ func saveDefault(c *client.Client, slug string) error {
 	if d.Contexts == nil {
 		d.Contexts = map[string]contextDefault{}
 	}
-	d.Contexts[name] = contextDefault{Book: slug}
+	d.Contexts[name] = contextDefault{Book: b.Slug, ID: b.ID, Origin: c.Origin()}
 	return pkgconfig.Save(defaultsFile, d)
 }

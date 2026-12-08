@@ -69,7 +69,7 @@ func newBooksListCmd(c *client.Client) *cobra.Command {
 		out := booksList{Items: make([]listedBook, len(books))}
 		rows := make([][]string, len(books))
 		for i, b := range books {
-			out.Items[i] = listedBook{book: b, Default: b.Slug == saved}
+			out.Items[i] = listedBook{book: b, Default: b.Slug == saved.Slug && b.ID == saved.ID}
 			rows[i] = []string{b.Slug, b.Name, yesOrBlank(b.Archived), yesOrBlank(out.Items[i].Default)}
 		}
 		return o.Write(cmd.OutOrStdout(), []string{"SLUG", "NAME", "ARCHIVED", "DEFAULT"}, rows, out)
@@ -99,7 +99,7 @@ func newBooksUseCmd(c *client.Client) *cobra.Command {
 		}
 		// chooseBook with the slug as the flag gives the not-found error of
 		// an unknown slug, before anything is saved.
-		b, err := chooseBook(books, args[0], "")
+		b, err := chooseBook(books, args[0], savedBook{})
 		if err != nil {
 			return err
 		}
@@ -107,7 +107,7 @@ func newBooksUseCmd(c *client.Client) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if err := saveDefault(c, b.Slug); err != nil {
+		if err := saveDefault(c, b); err != nil {
 			return err
 		}
 		o.Info(cmd.ErrOrStderr(), "using book %s in context %s", b.Slug, name)

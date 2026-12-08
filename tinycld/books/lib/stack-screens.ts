@@ -274,8 +274,13 @@ export function bookLandPlan(
 export type BooksEntry = { name: string; target: string }
 
 // A pop back to a copy of the book `slug` that Books' outer stack holds below its focused
-// route, pinned to that route. `entry` is null when the stack is on the focused path.
-export type BookSwitchPop = BookPopPlan & { stack: PinnedTo; entry: BooksEntry | null }
+// route, pinned to that route. `held` is the route key of that copy. `entry` is null when
+// the stack is on the focused path.
+export type BookSwitchPop = BookPopPlan & {
+    stack: PinnedTo
+    held: string
+    entry: BooksEntry | null
+}
 
 export type BookSwitchPlan = { kind: 'replace' } | { kind: 'outside' } | BookSwitchPop
 
@@ -293,7 +298,9 @@ function popToCopy(
     if (!state.key || !focused?.key) return null
     const plan = bookLandPlan({ index, routes: state.routes }, slug)
     if (plan.kind === 'replace') return null
-    return { ...plan, stack: { source: focused.key, target: state.key }, entry }
+    const held = state.routes[index - plan.count]?.key
+    if (!held) return null
+    return { ...plan, stack: { source: focused.key, target: state.key }, held, entry }
 }
 
 type FoundStack = { stack: StackState; entry: BooksEntry | null }
@@ -360,20 +367,22 @@ export function bookOpenSteps(plan: BookSwitchPop, isDashboard: boolean): BookOp
     return steps
 }
 
-// The book of the focused route of Books' outer stack, and whether that stack is on the
-// focused path.
-function topBook(root: StackState): { slug: string | null; isShown: boolean } | null {
+type TopBook = { slug: string | null; key: string | undefined; isShown: boolean }
+
+// The focused route of Books' outer stack (its book and its key), and whether that stack is
+// on the focused path.
+function topBook(root: StackState): TopBook | null {
     let state: StackState | undefined = root
     while (state) {
         const focused: StackRoute | undefined = state.routes[focusedIndex(state)]
         if (!focused) break
         if (focused.name === '[bookSlug]')
-            return { slug: bookSlugOf(focused.params), isShown: true }
+            return { slug: bookSlugOf(focused.params), key: focused.key, isShown: true }
         state = focused.state
     }
     const found = booksStack(root)
     const top = found?.stack.routes[focusedIndex(found.stack)]
-    return top ? { slug: bookSlugOf(top.params), isShown: false } : null
+    return top ? { slug: bookSlugOf(top.params), key: top.key, isShown: false } : null
 }
 
 /**
@@ -394,19 +403,23 @@ export function shownPath(root: StackState | undefined): string {
 
 /**
  * Whether the push of `push-after-pop` may run, read at the first navigation state after
- * the pop (`root`). The pop must have landed: the copy is the focused route of Books' outer
- * stack. And nothing else moved the person: Books is still shown when it was shown, and
- * when another package was shown, the same screen is still shown (`shownBefore`, the
- * shownPath when the move started). The state is read, not the URL: until the copy's own
- * stack is built, the URL holds no book. Else the push would pull the person away.
+ * the pop (`root`). The pop must have landed: the held copy (`held`, its route key) is the
+ * focused route of Books' outer stack. A route of the same book with another key is a copy
+ * that something else pushed. And nothing else moved the person: Books is still shown when
+ * it was shown, and when another package was shown, the same screen is still shown
+ * (`shownBefore`, the shownPath when the move started). The state is read, not the URL:
+ * until the copy's own stack is built, the URL holds no book. Else the push would pull the
+ * person away.
  */
 export function pushAfterPopIsSafe(input: {
     root: StackState | undefined
     slug: string
+    held: string
     isShown: boolean
     shownBefore: string
 }): boolean {
     const top = input.root ? topBook(input.root) : null
-    if (top?.slug !== input.slug || top.isShown !== input.isShown) return false
+    if (top?.slug !== input.slug || top.key !== input.held) return false
+    if (top.isShown !== input.isShown) return false
     return input.isShown || shownPath(input.root) === input.shownBefore
 }

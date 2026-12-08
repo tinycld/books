@@ -90,6 +90,18 @@ async function openMembersOf(page: Page, bookAt: (rest: string) => RegExp, slug:
     await shownTestId(page, `books-book-members-${slug}`).click()
 }
 
+// Core Settings, its Books → Books panel, then the Members button on the row of the book
+// `slug`. The settings rail item exists only at the desktop width.
+async function openMembersFromCoreSettings(page: Page, slug: string) {
+    await page.getByTestId('nav-settings').click()
+    const index = page.getByTestId('settings-index')
+    await index.waitFor({ state: 'visible' })
+    await index.getByTestId('settings-org-books-books').click()
+    await expect(page).toHaveURL(/\/a\/settings\/books\/books$/)
+    const panel = shownTestId(page, 'books-settings-panel')
+    await panel.getByTestId(`books-book-members-${slug}`).click()
+}
+
 test.describe('two books', () => {
     test('each book lists only its own customers', async ({ page }) => {
         await openBooks(page, DESKTOP)
@@ -124,7 +136,7 @@ test.describe('two books', () => {
         await expect(switcher).toBeVisible()
         await expect(switcher).not.toContainText(SECOND_BOOK.name)
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
-        expect(await bookStacks(page, SECOND_BOOK.slug).count()).toBeLessThanOrEqual(1)
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
         // The move back is not a search hit, so it says nothing about the book.
         await expect(notices.filter({ hasNotText: SECOND_BOOK.name })).toHaveCount(0)
     })
@@ -169,9 +181,12 @@ test.describe('two books', () => {
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
         await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
 
-        // Back from Access leaves Access and still holds one copy of each book.
+        // Back from Access shows the held book's dashboard, the screen the router built
+        // under Access, and still holds one copy of each book.
         await page.goBack()
         await expect(page).toHaveURL(bookUrl('dashboard$'))
+        await expect(shownTestId(page, 'dashboard-screen')).toBeVisible()
+        await expect(shownTestId(page, 'books-settings-access')).toHaveCount(0)
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
         await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
     })
@@ -183,16 +198,29 @@ test.describe('two books', () => {
     }) => {
         await searchIntoSecondBook(page)
 
-        await page.getByTestId('nav-settings').click()
-        const index = page.getByTestId('settings-index')
-        await index.waitFor({ state: 'visible' })
-        await index.getByTestId('settings-org-books-books').click()
-        await expect(page).toHaveURL(/\/a\/settings\/books\/books$/)
-        const panel = shownTestId(page, 'books-settings-panel')
-        await panel.getByTestId(`books-book-members-${BOOK_SLUG}`).click()
-
+        await openMembersFromCoreSettings(page, BOOK_SLUG)
         await expect(page).toHaveURL(bookUrl('settings/access$'))
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
         await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
+    })
+
+    // The stack is [main]. Members of main, the book on top of that stack, reuses that copy;
+    // Members of `second`, which the stack does not hold, adds one copy of it above main.
+    test('Members from core Settings of the top book or a new book keeps one copy', async ({
+        page,
+    }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+        await expect(page).toHaveURL(bookUrl('dashboard$'))
+
+        await openMembersFromCoreSettings(page, BOOK_SLUG)
+        await expect(page).toHaveURL(bookUrl('settings/access$'))
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
+
+        await openMembersFromCoreSettings(page, SECOND_BOOK.slug)
+        await expect(page).toHaveURL(secondBookUrl('settings/access$'))
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(1)
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
     })
 })

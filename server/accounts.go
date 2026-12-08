@@ -567,13 +567,12 @@ func checkSetDepositAccountChange(app core.App, stored, next *core.Record) error
 
 func checkAccountDelete(app core.App, r *core.Record) error {
 	// A book's delete removes its whole chart, the retained-earnings account
-	// too. refuseNonEmptyBook has found no row that uses an account, in the
-	// same transaction, and the settings row that names one is gone first.
-	if isBookDrop(app, r) {
-		return nil
-	}
+	// and the sales deposit account too, so it skips only those two checks.
+	// The reference checks stay as a second guard behind refuseNonEmptyBook:
+	// a row that uses an account but is not counted there still refuses.
+	bookDrop := isBookDrop(app, r)
 	// The rule in validateAccount keeps this the only one.
-	if r.GetString("detail_type") == detailRetainedEarnings {
+	if !bookDrop && r.GetString("detail_type") == detailRetainedEarnings {
 		return refuse(msgNeedsRetainedEarnings)
 	}
 	// The connection's account relation does not cascade, so PocketBase would
@@ -593,12 +592,14 @@ func checkAccountDelete(app core.App, r *core.Record) error {
 	}
 	// Before the journal lines check: the set account usually has postings,
 	// and that text says to make it inactive, which is also refused while set.
-	set, err := salesDepositAccount(app, r.GetString(bookField))
-	if err != nil {
-		return err
-	}
-	if set == r.Id {
-		return refuse(msgAccountIsSalesDeposit)
+	if !bookDrop {
+		set, err := salesDepositAccount(app, r.GetString(bookField))
+		if err != nil {
+			return err
+		}
+		if set == r.Id {
+			return refuse(msgAccountIsSalesDeposit)
+		}
 	}
 	// Before the journal lines check, as checkVendorDelete counts bills first:
 	// a posted bill or expense has journal lines on its accounts, and the

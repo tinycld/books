@@ -120,6 +120,32 @@ func TestBooksUse_KeepsOneDefaultPerContext(t *testing.T) {
 	}
 }
 
+// A context that is pointed at another server keeps no default of the old one.
+func TestBooksUse_ADefaultOfAnotherServerIsNone(t *testing.T) {
+	t.Setenv("TINYCLD_CONFIG_DIR", t.TempDir())
+	f := twoBooks(t)
+	if _, _, err := runCmd(t, clientIn(t, "test", f.handler()), "", "books", "use", "second"); err != nil {
+		t.Fatal(err)
+	}
+	moved := clientIn(t, "test", f.handler())
+	out, _, err := runCmd(t, moved, "", "books", "list", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got booksListOut
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%s", err, out)
+	}
+	if len(got.Items) != 2 {
+		t.Fatalf("items = %+v, want two books", got.Items)
+	}
+	for _, b := range got.Items {
+		if b.Default {
+			t.Errorf("%s is the default on another server", b.Slug)
+		}
+	}
+}
+
 func TestBooksUse_AnUnknownSlugExits5AndSavesNothing(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TINYCLD_CONFIG_DIR", dir)

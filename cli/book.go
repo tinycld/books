@@ -33,18 +33,18 @@ func readableBooks(ctx context.Context, c *client.Client) ([]book, error) {
 //
 // A stale default is an error, also when only one book is left: a silent
 // fall back to that book could write into a book the person did not choose.
-func chooseBook(books []book, flag, saved string) (book, error) {
+func chooseBook(books []book, flag string, saved savedBook) (book, error) {
 	if flag != "" {
 		if b, ok := bookBySlug(books, flag); ok {
 			return b, nil
 		}
 		return book{}, exitcode.New(exitcode.NotFound, fmt.Errorf("no book %q that you can open: run \"tinycld books list\"", flag))
 	}
-	if saved != "" {
-		if b, ok := bookBySlug(books, saved); ok {
+	if saved.Slug != "" {
+		if b, ok := bookBySlug(books, saved.Slug); ok && b.ID == saved.ID {
 			return b, nil
 		}
-		return book{}, exitcode.New(exitcode.NotFound, fmt.Errorf("the default book %q of this context is gone or closed to you: run \"tinycld books list\", then choose a book with \"tinycld books use <slug>\"", saved))
+		return book{}, exitcode.New(exitcode.NotFound, fmt.Errorf("the default book %q of this context is gone or closed to you: run \"tinycld books list\", then choose a book with \"tinycld books use <slug>\"", saved.Slug))
 	}
 	switch len(books) {
 	case 0:

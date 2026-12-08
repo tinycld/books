@@ -35,11 +35,14 @@ export function useOpenInBook() {
                     const isSafe = pushAfterPopIsSafe({
                         root: container.getRootState(),
                         slug,
+                        held: plan.held,
                         isShown: plan.entry === null,
                         shownBefore,
                     })
+                    // A refusal is an expected race (the person moved in the same frame),
+                    // so it is a breadcrumb, not a Sentry event.
                     if (isSafe) router.push(href)
-                    else log.warn('books.open-in-book', 'the pop did not land; no push', { slug })
+                    else log.info('books.open-in-book', 'the pop did not land; no push', { slug })
                 })
             }
             dispatchOpenSteps(container.dispatch, steps, slug)

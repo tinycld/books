@@ -87,6 +87,7 @@ describe('bookSwitchPlan', () => {
             count: 1,
             dashboard: null,
             stack: { source: 'book-side', target: 'books-stack' },
+            held: 'book-main',
             entry: null,
         })
     })
@@ -106,6 +107,7 @@ describe('bookSwitchPlan', () => {
             count: 1,
             dashboard: null,
             stack: { source: 'book-side', target: 'books-stack' },
+            held: 'book-main',
             entry: { name: 'books', target: 'tabs' },
         })
     })
@@ -135,6 +137,7 @@ describe('bookOpenSteps', () => {
         count: 1,
         dashboard: held,
         stack,
+        held: 'book-main',
         entry,
     })
 
@@ -163,10 +166,14 @@ describe('bookOpenSteps', () => {
 })
 
 describe('pushAfterPopIsSafe', () => {
-    const shown = { slug: 'main', isShown: true, shownBefore: '' }
+    const shown = { slug: 'main', held: 'book-main', isShown: true, shownBefore: '' }
 
     it('pushes in Books once the pop landed in the book', () => {
         expect(pushAfterPopIsSafe({ ...shown, root: outer(0, [book('main')]) })).toBe(true)
+    })
+    it('does not push when the top is another copy of the book, not the held one', () => {
+        const other = { ...book('main'), key: 'book-main-2' }
+        expect(pushAfterPopIsSafe({ ...shown, root: outer(0, [other]) })).toBe(false)
     })
     it('does not push when the copy is still below the top', () => {
         const root = outer(1, [book('main'), book('side')])
@@ -180,7 +187,12 @@ describe('pushAfterPopIsSafe', () => {
     it('from another package, pushes only while the same screen is shown', () => {
         const before = outer(1, [book('main'), book('side')], 'settings')
         const root = outer(0, [book('main')], 'settings')
-        const hidden = { slug: 'main', isShown: false, shownBefore: shownPath(before) }
+        const hidden = {
+            slug: 'main',
+            held: 'book-main',
+            isShown: false,
+            shownBefore: shownPath(before),
+        }
         expect(pushAfterPopIsSafe({ ...hidden, root })).toBe(true)
         expect(pushAfterPopIsSafe({ ...hidden, root: before })).toBe(false)
         const moved = outer(0, [book('main')], 'settings')

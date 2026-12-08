@@ -343,6 +343,34 @@ func TestBookLifecycle_ASetUpBookWithRecordsIsRefused(t *testing.T) {
 	}
 }
 
+// Copied tax rates and products are records that use the book's accounts, so
+// a copied book with no transactions is not empty and keeps its chart.
+func TestBookLifecycle_ACopiedBookWithTaxRatesAndProductsIsRefused(t *testing.T) {
+	env := newLedgerEnv(t)
+	app := env.app
+	liability := mkAccount(t, app, "Sales tax payable", "other_current_liability", "sales_tax_payable")
+	mkTaxRate(t, app, "State 5%", 50000, mkTaxAgency(t, app, "State", liability))
+	if _, err := newProduct(app, inventoryItem(env, nil)); err != nil {
+		t.Fatal(err)
+	}
+	copied := copyInto(t, app, "accounts", "tax_rates", "products")
+	completeSetup(t, app, copied)
+	for _, col := range []string{"books_tax_rates", "books_products"} {
+		if countIn(t, app, col, copied) == 0 {
+			t.Fatalf("the copy holds no %s", col)
+		}
+	}
+	accounts := countIn(t, app, "books_accounts", copied)
+
+	requireRefused(t, app.Delete(reload(t, app, "books_books", copied)), msgBookNotEmpty)
+	if n := countIn(t, app, "books_accounts", copied); n != accounts {
+		t.Errorf("the copy has %d accounts after a refused delete, want %d", n, accounts)
+	}
+	if bookBySlug(t, app, "copy") == nil {
+		t.Error("the refused delete removed the book")
+	}
+}
+
 func TestBookLifecycle_NoneLevelBooksAreNotListedInAccess(t *testing.T) {
 	app := newBooksApp(t)
 	member := mkUser(t, app, "member")

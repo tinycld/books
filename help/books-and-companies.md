@@ -42,7 +42,7 @@ A Books admin still sees Settings, then Books, in an archived book. A book admin
 
 ## Delete the book you are in
 
-You can delete the book that is on screen. When you delete it from its own Settings, Books opens another book. If you delete it from the app Settings, you stay where you are. If the book still has records, Books refuses and the dialog says why.
+You can delete the book that is on screen. When you delete it from its own Settings, Books opens another book. If you delete it from the app Settings, you stay where you are. When you go back to Books, it opens another book. If the book still has records, Books refuses and the dialog says why.
 
 ## Books in Settings
 

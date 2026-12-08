@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, type Request, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { DESKTOP, PHONE } from './account-register-helpers'
 import { pressBooksNav } from './books-nav-helpers'
@@ -121,6 +121,11 @@ test.describe('settings-in-core: Books sections in core Settings', () => {
         await expect(inPanel(page, 'books-settings-company-website')).toHaveValue(typedOnPhone)
     })
 
+    // The waits match the routed read exactly: the same records path, not a realtime URL or
+    // another collection whose name starts with books_books.
+    const BOOKS_RECORDS_PATH = '/api/collections/books_books/records'
+    const isBooksRead = (request: Request) => new URL(request.url()).pathname === BOOKS_RECORDS_PATH
+
     // A faked 400 stands in for a read that fails: pbtsdb retries a 5xx or a network failure
     // forever and never reports an error, but a 4xx fails at once.
     //
@@ -135,7 +140,7 @@ test.describe('settings-in-core: Books sections in core Settings', () => {
         test(`a failed books read in the ${slug} panel of core Settings shows Retry, and Retry loads it`, async ({
             page,
         }) => {
-            const booksRead = '**/api/collections/books_books/records?*'
+            const booksRead = `**${BOOKS_RECORDS_PATH}?*`
             let mode: 'fail' | 'hold' | 'pass' = 'fail'
             let release = () => {}
             const released = new Promise<void>(resolve => {
@@ -156,18 +161,19 @@ test.describe('settings-in-core: Books sections in core Settings', () => {
             await expect(inPanel(page, 'books-books-error')).toBeVisible()
 
             // Retry sends a new read, which fails again: the frame stays.
-            const failedRead = page.waitForRequest(request => request.url().includes('books_books'))
+            const failedRead = page.waitForRequest(isBooksRead)
             await inPanel(page, 'books-books-retry').click()
             await failedRead
             await expect(inPanel(page, 'books-books-error')).toBeVisible()
 
             // The next Retry sends a read that waits; the panel loads only after its release.
             mode = 'hold'
-            const heldRead = page.waitForRequest(request => request.url().includes('books_books'))
+            const heldRead = page.waitForRequest(isBooksRead)
             await inPanel(page, 'books-books-retry').click()
             await heldRead
-            // While the read waits, the panel is loading: neither the frame nor the body shows.
-            await expect(inPanel(page, loaded)).toHaveCount(0)
+            // While the read waits, the error frame is gone: Retry restarted the read, and a
+            // reload that nobody asked for cannot do that while every read fails.
+            await expect(inPanel(page, 'books-books-error')).toHaveCount(0)
             mode = 'pass'
             release()
             await expect(inPanel(page, loaded)).toBeVisible()

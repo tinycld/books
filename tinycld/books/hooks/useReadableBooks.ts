@@ -5,7 +5,7 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useEffect } from 'react'
 import { createFailureReporter, type ReadState } from '../lib/readable-books-failure'
 
-const reportReadFailure = createFailureReporter(() =>
+const readFailure = createFailureReporter<Restartable>(() =>
     log.error('books.books', 'the readable books did not load')
 )
 
@@ -45,13 +45,14 @@ export function useReadableBooks() {
     // An effect, because it reports to the logger (an external system). The reporter is
     // shared by every observer of this read, so one failure logs once.
     const readState = readStateOf({ isError, isReady })
-    useEffect(() => reportReadFailure(readState), [readState])
-    // An effect, because it writes the module registry below. Each observer owns its live
-    // query, and a failed one stays failed until it is restarted.
+    useEffect(() => readFailure.observe(collection, readState), [collection, readState])
+    // An effect, because it writes the module registry below and the reporter's observers.
+    // Each observer owns its live query, and a failed one stays failed until it is restarted.
     useEffect(() => {
         observedQueries.add(collection)
         return () => {
             observedQueries.delete(collection)
+            readFailure.forget(collection)
         }
     }, [collection])
     // Every Books URL waits on this read, so a failed one must offer a retry instead of
