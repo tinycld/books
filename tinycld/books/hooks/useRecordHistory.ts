@@ -5,7 +5,7 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useRef, useState } from 'react'
-import { isAuditedCollection } from '../lib/audit-fields'
+import { isAuditedCollection, isBookAuditedCollection } from '../lib/audit-fields'
 import { type AuditEvent, type AuditLogRow, recordTypeLabel } from '../lib/audit-log'
 import { auditRecordHref, auditRecordOpenLabel } from '../lib/audit-record-route'
 import { bookKey, inBook } from '../lib/book-query'
@@ -52,6 +52,7 @@ function historyEvent(row: BooksAuditLog): AuditLogRow {
 // A collection the history reads no live record of (not audited): a store must still be
 // named, as hooks run in a fixed order; its query stays disabled.
 const NO_RECORD_STORE = 'books_settings'
+const NO_ORG_RECORD_STORE = 'books_books'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
@@ -64,7 +65,14 @@ export function useRecordHistory(collection: string, id: string) {
     const bookId = useBookId()
     const [page, setPage] = useState(1)
     const audited = isAuditedCollection(collection)
-    const [auditLog, records] = useStore('books_audit_log', audited ? collection : NO_RECORD_STORE)
+    const bookAudited = isBookAuditedCollection(collection)
+    // A per-book record is read in this book only, so an id of another book's record shows
+    // no header link; an org-wide record (no book) by id.
+    const [auditLog, bookRecords, orgRecords] = useStore(
+        'books_audit_log',
+        bookAudited ? collection : NO_RECORD_STORE,
+        audited && !bookAudited ? collection : NO_ORG_RECORD_STORE
+    )
     const settings = useBooksSettings()
 
     // The record's own rows and its lines' (the view names a line's parent).
@@ -106,17 +114,28 @@ export function useRecordHistory(collection: string, id: string) {
         queryKey: bookKey(bookId, 'books.history.own', collection, id),
     })
 
-    const recordQuery = useLiveQuery({
+    const bookRecordQuery = useLiveQuery({
         query: query => {
-            if (!audited) return undefined
-            // By id only: the audited collections include books_books, which has no book.
+            if (!bookAudited) return undefined
             return query
-                .from({ record: records })
-                .where(({ record }) => eq(record.id, id))
+                .from({ record: bookRecords })
+                .where(({ record }) => and(eq(record.id, id), inBook(record.book, bookId)))
                 .findOne()
         },
         queryKey: bookKey(bookId, 'books.history.record', collection, id),
     })
+    const orgRecordQuery = useLiveQuery({
+        query: query => {
+            if (!audited || bookAudited) return undefined
+            // By id only: books_books and books_admins span books and carry no book.
+            return query
+                .from({ record: orgRecords })
+                .where(({ record }) => eq(record.id, id))
+                .findOne()
+        },
+        queryKey: bookKey(bookId, 'books.history.org-record', collection, id),
+    })
+    const recordQuery = bookAudited ? bookRecordQuery : orgRecordQuery
 
     // A larger window is a new query, empty until its read lands: until then the events
     // already on screen stay (the last window that was ready for this record).
@@ -155,7 +174,7 @@ export function useRecordHistory(collection: string, id: string) {
             ? { queries: [newestOwnQuery.collection], sources: [auditLog] }
             : NO_RECOVERY,
         recordQuery.isError && recordQuery.collection
-            ? { queries: [recordQuery.collection], sources: [records] }
+            ? { queries: [recordQuery.collection], sources: [bookAudited ? bookRecords : orgRecords] }
             : NO_RECOVERY,
         settings.recovery,
     ])

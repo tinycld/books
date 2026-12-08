@@ -36,7 +36,7 @@ const DYNAMIC_STORES: Record<string, { reason: string; readsBook: boolean }> = {
     },
     'hooks/party-read.ts': { reason: 'one factory reads customers or vendors', readsBook: true },
     'hooks/useRecordHistory.ts': {
-        reason: 'the header reads the audited record by id, and books_books (no book) is audited',
+        reason: 'a per-book header record is read in the book; books_books and books_admins (no book) by id',
         readsBook: false,
     },
     'components/lists/DocumentPartyFilter.tsx': {
