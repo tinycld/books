@@ -8,8 +8,8 @@ import { openEntriesList } from './journal-entries-helpers'
 
 // A Books hit of core's search palette opens in the book the server names for it
 // (`fields.book`), by one navigation, with the book slug in the URL once. The e2e database
-// has one book, so these hits open in the book already entered and show no "Opened in"
-// notice. A hit from another book, and its notice, need two books: phase 4's two-book e2e.
+// has two books; these hits are all in `main`, the book already entered, so they show no
+// "Opened in" notice. A hit from the second book, and its notice: phase 4's two-book e2e.
 // Each test makes its own draft invoice with a unique memo, the term it searches for.
 
 function seededCustomer() {

@@ -1,4 +1,5 @@
 import { useForm, useWatch } from '@tinycld/core/ui/form'
+import { showsBookPicker } from '../lib/book-switcher'
 import type { ReadableBook } from './useReadableBooks'
 import { useScopedBook } from './useScopedBook'
 
@@ -19,5 +20,5 @@ export function useBookPanelScope() {
     const slug = useWatch({ control, name: 'slug' })
     const book = books.find(candidate => candidate.slug === slug) ?? current
     const options = books.map(candidate => ({ value: candidate.slug, label: bookLabel(candidate) }))
-    return { book, isError, control, options, showsPicker: books.length >= 2 }
+    return { book, isError, control, options, showsPicker: showsBookPicker(books.length) }
 }

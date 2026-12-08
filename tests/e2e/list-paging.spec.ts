@@ -64,7 +64,9 @@ const filterOf = (url: URL | undefined) => url?.searchParams.get('filter') ?? ''
 const isCursor = (url: URL) => filterOf(url).includes('sort_key >')
 const isListPage = (url: URL) => url.searchParams.get('sort') === 'sort_key,id'
 // Every Books read is scoped to the current book, so each list filter starts with the
-// book clause. The e2e book's id is made by its migration, so the spec reads it.
+// book clause. The e2e book's id is made by its migration, so the spec reads it. Every
+// seeded row names this book too: the e2e database holds two books, so the server refuses
+// a write that names none ("Choose a book.").
 async function bookIdOf(pb: PocketBase) {
     const book = await pb
         .collection('books_books')
@@ -107,7 +109,9 @@ test.describe('vendors list pages from the server', () => {
         const pb = await superuserClient()
         bookId = await bookIdOf(pb)
         const create = async (display_name: string, inactive = false) => {
-            const row = await pb.collection('books_vendors').create({ display_name, inactive })
+            const row = await pb
+                .collection('books_vendors')
+                .create({ book: bookId, display_name, inactive })
             seeded.push({ collection: 'books_vendors', id: row.id })
             if (inactive) return
             activeNames.push(display_name)
@@ -263,16 +267,19 @@ test.describe('customers list pages its tree from the server', () => {
     // page, and its sub-customer is the first row of the second.
     test.beforeAll(async () => {
         const pb = await superuserClient()
+        const book = await bookIdOf(pb)
         const parents = new Map<number, string>()
         for (let n = 31; n >= 1; n--) {
-            const row = await pb.collection('books_customers').create({ display_name: customer(n) })
+            const row = await pb
+                .collection('books_customers')
+                .create({ book, display_name: customer(n) })
             seeded.push({ collection: 'books_customers', id: row.id })
             parents.set(n, row.id)
         }
         for (let n = 30; n >= 2; n--) {
             const row = await pb
                 .collection('books_customers')
-                .create({ display_name: sub(n), parent: parents.get(n) })
+                .create({ book, display_name: sub(n), parent: parents.get(n) })
             seeded.push({ collection: 'books_customers', id: row.id })
         }
     })
@@ -332,11 +339,16 @@ test.describe('products list pages from the server', () => {
         const pb = await superuserClient()
         bookId = await bookIdOf(pb)
         // 4000 Consulting Income is a seeded income account (lib/seed-accounts.ts).
-        const income = await pb.collection('books_accounts').getFirstListItem('number = "4000"')
+        const income = await pb
+            .collection('books_accounts')
+            .getFirstListItem(pb.filter('book = {:book} && number = "4000"', { book: bookId }))
         for (let n = 60; n >= 1; n--) {
-            const row = await pb
-                .collection('books_products')
-                .create({ type: 'service', name: product(n), income_account: income.id })
+            const row = await pb.collection('books_products').create({
+                book: bookId,
+                type: 'service',
+                name: product(n),
+                income_account: income.id,
+            })
             seeded.push({ collection: 'books_products', id: row.id })
         }
     })

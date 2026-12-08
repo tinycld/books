@@ -20,3 +20,9 @@ export function switcherGroups<B extends SwitcherBook>(
 export function isSwitcherVisible(bookCount: number): boolean {
     return bookCount > 1
 }
+
+// A Books panel in core Settings has no book in its URL. With one book it shows that book,
+// so a picker would offer no choice.
+export function showsBookPicker(bookCount: number): boolean {
+    return bookCount > 1
+}

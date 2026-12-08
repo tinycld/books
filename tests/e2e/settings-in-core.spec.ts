@@ -14,8 +14,10 @@ import { uniqueName } from './record-form-helpers'
 // save writes only the fields typed in the form, so it leaves the other tests' fields.
 //
 // Not covered by e2e: a user who is not a core admin (core shows package panels to core
-// admins only; core's own specs hold that), and the panel's no-access and admin-only notes
-// (tests/section-panel.test.tsx).
+// admins only; core's own specs hold that), the panel's no-access and admin-only notes
+// (tests/section-panel.test.tsx), and the hidden book picker with one book: the e2e
+// database holds two books, and no core admin reads only one (`showsBookPicker` in
+// tests/book-switcher.test.ts).
 
 const SECTION_SLUGS = [
     'company',
@@ -117,16 +119,5 @@ test.describe('settings-in-core: Books sections in core Settings', () => {
         const typedOnPhone = uniqueWebsite()
         await saveWebsite(page, typedOnPhone)
         await expect(inPanel(page, 'books-settings-company-website')).toHaveValue(typedOnPhone)
-    })
-
-    // The e2e database holds one book, so the panel shows that book's form and no picker.
-    // The picker for two or more books is covered by phase 4's two-book e2e.
-    test('with one book, a Books panel in core Settings shows no book picker', async ({ page }) => {
-        await login(page)
-        // Never press the rail during the redirect after the login: open a package first.
-        await navigateToPackage(page, 'books')
-        await openCorePanel(page, 'company')
-        await expect(inPanel(page, 'books-settings-company-business-name')).toBeVisible()
-        await expect(page.getByTestId('books-settings-book-picker')).toHaveCount(0)
     })
 })

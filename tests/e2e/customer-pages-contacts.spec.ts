@@ -235,6 +235,9 @@ test.describe('customer-pages: contacts tab', () => {
         await tabTo(page, primarySwitch(page), { max: 3 })
         await page.keyboard.press('Space')
         await expect(primarySwitch(page)).toBeChecked()
+        // The edit dialog reads its row before it saves: Save is off, and ⌘↵ does nothing,
+        // until that read is in.
+        await expect(page.getByTestId('contact-save')).toBeEnabled()
         await page.keyboard.press('ControlOrMeta+Enter')
         await expect(dialog).toBeHidden()
         // The menu row put the focus on its trigger before it opened the dialog, so the
