@@ -1,7 +1,6 @@
 import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
 import { bookKey, inBook } from '../lib/book-query'
@@ -34,6 +33,7 @@ import {
 import { vendorPartyRead } from './party-read'
 import { NO_PURCHASE_TAX_LINES, purchaseLineOps, usePurchaseStart } from './purchase-data'
 import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import { useBooksSettings } from './useBooksSettings'
 
 const LOG_CONTEXT = 'books.purchase-order'
@@ -331,7 +331,7 @@ function usePurchaseOrderWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function usePurchaseOrderVersion(id: string | undefined): string {
     const [ordersCollection] = useStore('books_purchase_orders')
-    const { record } = useRecord(ordersCollection, id)
+    const { record } = useBookRecord(ordersCollection, id)
     return record?.updated ?? ''
 }
 

@@ -1,8 +1,8 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { useLocalSearchParams } from 'expo-router'
 import { RecordByIdScreen } from '../../../components/RecordByIdScreen'
 import { VendorPage } from '../../../components/vendors/page/VendorPage'
+import { useBookRecord } from '../../../hooks/useBookRecord'
 import { useCodeRouteId } from '../../../hooks/useRouteRecordId'
 import { useVendorNavigation } from '../../../hooks/useVendorNavigation'
 import { useDeletingRecord } from '../../../stores/record-form-store'
@@ -22,7 +22,7 @@ export default function VendorRoute() {
 
 function VendorScreen({ id }: { id: string }) {
     const [vendorsCollection] = useStore('books_vendors')
-    const { record, isLoading } = useRecord(vendorsCollection, id)
+    const { record, isLoading } = useBookRecord(vendorsCollection, id)
     const deletingRecord = useDeletingRecord(useVendorFormStore, id)
     const { leave } = useVendorNavigation()
     const renderVendor = (shown: BooksVendors) => <VendorPage record={shown} />

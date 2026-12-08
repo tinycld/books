@@ -1,7 +1,7 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { useFocusEffect } from 'expo-router'
 import { useCallback } from 'react'
+import { useBookRecord } from '../../hooks/useBookRecord'
 import { useEntryDialogs } from '../../hooks/useEntryDialogs'
 import { entryNumberText } from '../../lib/entry-display'
 import { defaultReverseDate } from '../../lib/entry-schema'
@@ -18,7 +18,7 @@ function OpenDialogs({ target }: { target: EntryDialogTarget }) {
     const closeStoreDialog = useEntriesUiStore(s => s.closeDialog)
     const closeDialog = () => closeStoreDialog(target)
     const [entriesCollection] = useStore('books_journal_entries')
-    const { record: entry } = useRecord(entriesCollection, entryId)
+    const { record: entry } = useBookRecord(entriesCollection, entryId)
     // Pushed, so the list stays under the reversal.
     const dialogs = useEntryDialogs(entryId, { navigation: 'push', onClose: closeDialog })
     const number = entry ? entryNumberText(entry) : ''

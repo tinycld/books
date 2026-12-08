@@ -11,6 +11,7 @@ import { entryInitialValues } from '../lib/entry-initial'
 import { linePartyName } from '../lib/line-party-options'
 import { type LiveRecovery, mergeRecoveries } from '../lib/live-recovery'
 import { useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import { useBooksAccess } from './useBooksAccess'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
@@ -29,7 +30,7 @@ export function useEntryDetail(entryId: string) {
         'books_access'
     )
     const access = useBooksAccess()
-    const { record: entry, isLoading } = useRecord(entriesCollection, entryId)
+    const { record: entry, isLoading } = useBookRecord(entriesCollection, entryId)
     // Each line materializes its customer's and vendor's display name (the read view's
     // Name), so an inactive party still shows: the line keeps it.
     const linesQuery = useLiveQuery({
@@ -111,11 +112,11 @@ export function useEntryDetail(entryId: string) {
             onError: err => log.error('books.entries', err),
         })
     }
-    const { record: reversesEntry, isLoading: reversesLoading } = useRecord(
+    const { record: reversesEntry, isLoading: reversesLoading } = useBookRecord(
         entriesCollection,
         entry?.reverses
     )
-    const { record: replacesEntry, isLoading: replacesLoading } = useRecord(
+    const { record: replacesEntry, isLoading: replacesLoading } = useBookRecord(
         entriesCollection,
         entry?.replaces
     )

@@ -1,8 +1,8 @@
 import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { useBookId } from '../../hooks/useBook'
+import { useBookRecord } from '../../hooks/useBookRecord'
 import { bookKey, inBook } from '../../lib/book-query'
 import { PICKER_LIMIT, pickerOptions } from '../../lib/customer-tree'
 import { SearchPicker, useSearchPicker } from '../SearchPicker'
@@ -45,7 +45,7 @@ function usePickerOptions(term: string, selfId: string, isOpen: boolean) {
 
 function usePickerLabel(value: string) {
     const [customersCollection] = useStore('books_customers')
-    const { record } = useRecord(customersCollection, value)
+    const { record } = useBookRecord(customersCollection, value)
     if (!value) return NONE_LABEL
     return record?.display_name ?? ''
 }

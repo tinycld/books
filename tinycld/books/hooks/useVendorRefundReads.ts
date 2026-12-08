@@ -1,11 +1,11 @@
 import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { StartDocument } from '../lib/payment-start'
 import { useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import type { PaymentScreenReads } from './usePaymentScreen'
 import { useRefundAccounts } from './useRefundAccounts'
 import { useVendorRefundRecord } from './useVendorRefundRecord'
@@ -55,7 +55,7 @@ function useStartCredit(creditId: string) {
 // The vendor's display name; '' while it loads or with no vendor.
 function useVendorName(vendorId: string) {
     const [vendorsCollection] = useStore('books_vendors')
-    const vendor = useRecord(vendorsCollection, vendorId)
+    const vendor = useBookRecord(vendorsCollection, vendorId)
     return { name: vendor.record?.display_name ?? '', isLoading: vendor.isLoading }
 }
 

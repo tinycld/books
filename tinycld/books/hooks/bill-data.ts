@@ -1,7 +1,6 @@
 import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useEffect, useMemo, useState } from 'react'
 import { billColumnsFrom, type EMPTY_BILL_COLUMNS } from '../lib/bill-columns'
@@ -36,6 +35,7 @@ import {
     usePurchaseStart,
 } from './purchase-data'
 import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 const LOG_CONTEXT = 'books.bill'
 
@@ -404,7 +404,7 @@ function useBillWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useBillVersion(id: string | undefined): string {
     const [billsCollection] = useStore('books_bills')
-    const { record } = useRecord(billsCollection, id)
+    const { record } = useBookRecord(billsCollection, id)
     return record?.updated ?? ''
 }
 

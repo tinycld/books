@@ -2,7 +2,6 @@ import { and, eq, subtract } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { TableRowWrite } from '@tinycld/core/lib/forms/table-rows'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
 import { bookKey, inBook } from '../lib/book-query'
@@ -29,6 +28,7 @@ import {
 } from './document-data'
 import { customerPartyRead } from './party-read'
 import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 type CreditMemoInsertColumns = typeof EMPTY_CREDIT_MEMO_COLUMNS
 
@@ -336,7 +336,7 @@ function useCreditMemoWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useCreditMemoVersion(id: string | undefined): string {
     const [memosCollection] = useStore('books_credit_memos')
-    const { record } = useRecord(memosCollection, id)
+    const { record } = useBookRecord(memosCollection, id)
     return record?.updated ?? ''
 }
 

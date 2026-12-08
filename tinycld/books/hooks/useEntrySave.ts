@@ -2,7 +2,6 @@ import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { atomic, performMutations, useMutation } from '@tinycld/core/lib/mutations'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { newRecordId } from 'pbtsdb/core'
 import { useRef, useState } from 'react'
 import { bookKey, inBook } from '../lib/book-query'
@@ -17,6 +16,7 @@ import type { EntryFormValues } from '../lib/entry-schema'
 import { assertRevisionSeen } from '../lib/revision'
 import type { BooksJournalEntries } from '../types'
 import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 interface EntrySaveProps {
     entryId: string | null
@@ -93,7 +93,7 @@ export function useEntrySave({
     // the server refused, then a second Post). State, not the baseline ref: the queries
     // must start when the draft is created.
     const [heldId, setHeldId] = useState(entryId)
-    useRecord(entriesCollection, heldId)
+    useBookRecord(entriesCollection, heldId)
     useLiveQuery({
         queryKey: bookKey(bookId, 'books', 'entry-save-lines', heldId ?? ''),
         query: query =>

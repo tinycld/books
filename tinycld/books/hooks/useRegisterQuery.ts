@@ -1,6 +1,5 @@
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { useMemo } from 'react'
 import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
@@ -14,6 +13,7 @@ import {
 import { fiscalStartMonth, type RegisterRange } from '../lib/register-range'
 import type { BooksAccounts } from '../types'
 import { useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 export type RegisterAccount = BooksAccounts
 
@@ -59,7 +59,7 @@ export function useRegisterQuery(accountId: string, rangeInput: RegisterRangeInp
     })
     const fiscalMonth = fiscalStartMonth(settingsQuery.data?.[0])
     const range = resolveRange(rangeInput, fiscalMonth, settingsQuery.isReady)
-    const { record: account, isLoading: isAccountLoading } = useRecord(
+    const { record: account, isLoading: isAccountLoading } = useBookRecord(
         accountsCollection,
         accountId
     )

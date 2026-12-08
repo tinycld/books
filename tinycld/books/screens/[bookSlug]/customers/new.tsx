@@ -1,8 +1,8 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { useLocalSearchParams } from 'expo-router'
 import { CustomerChild } from '../../../components/customers/CustomerChild'
 import { RecordLoadingBody, RecordSurface } from '../../../components/RecordSurface'
+import { useBookRecord } from '../../../hooks/useBookRecord'
 import { useCustomerNavigation } from '../../../hooks/useCustomerNavigation'
 import { useDetailSurface } from '../../../hooks/useDetailSurface'
 import { usableParentId } from '../../../lib/customer-tree'
@@ -15,7 +15,7 @@ import { usableParentId } from '../../../lib/customer-tree'
 export default function NewCustomerScreen() {
     const { parent } = useLocalSearchParams<{ parent?: string }>()
     const [customersCollection] = useStore('books_customers')
-    const { record, isLoading } = useRecord(customersCollection, parent)
+    const { record, isLoading } = useBookRecord(customersCollection, parent)
     const navigation = useCustomerNavigation()
     const surface = useDetailSurface()
     if (!isLoading) {

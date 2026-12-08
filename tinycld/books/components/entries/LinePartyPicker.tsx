@@ -1,7 +1,7 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { type ComponentProps, useState } from 'react'
 import { useController, useFormContext } from 'react-hook-form'
+import { useBookRecord } from '../../hooks/useBookRecord'
 import { useClearStaleErrors } from '../../hooks/useClearStaleErrors'
 import { useLinePartyOptions } from '../../hooks/useLinePartyOptions'
 import type { EntryFormValues } from '../../lib/entry-schema'
@@ -19,8 +19,8 @@ const NO_PARTY: PartyValue = { customer: '', vendor: '' }
 // party that became inactive still has its row, so its name reads.
 function usePartyName({ customer, vendor }: PartyValue): string | undefined {
     const [customersCollection, vendorsCollection] = useStore('books_customers', 'books_vendors')
-    const { record: customerRow } = useRecord(customersCollection, customer || undefined)
-    const { record: vendorRow } = useRecord(vendorsCollection, vendor || undefined)
+    const { record: customerRow } = useBookRecord(customersCollection, customer || undefined)
+    const { record: vendorRow } = useBookRecord(vendorsCollection, vendor || undefined)
     return customer !== '' ? customerRow?.display_name : vendorRow?.display_name
 }
 

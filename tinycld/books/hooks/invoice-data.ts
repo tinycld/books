@@ -2,7 +2,6 @@ import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { TableRowWrite } from '@tinycld/core/lib/forms/table-rows'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
 import { bookKey, inBook } from '../lib/book-query'
@@ -29,6 +28,7 @@ import {
 import { useEstimateSourceReads } from './estimate-data'
 import { customerPartyRead } from './party-read'
 import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 const LOG_CONTEXT = 'books.invoice'
 
@@ -333,7 +333,7 @@ function useInvoiceWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useInvoiceVersion(id: string | undefined): string {
     const [invoicesCollection] = useStore('books_invoices')
-    const { record } = useRecord(invoicesCollection, id)
+    const { record } = useBookRecord(invoicesCollection, id)
     return record?.updated ?? ''
 }
 

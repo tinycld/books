@@ -2,7 +2,6 @@ import { handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
 import { useMutation } from '@tinycld/core/lib/mutations'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { type FieldErrors, useForm, useWatch, zodResolver } from '@tinycld/core/ui/form'
 import { newRecordId } from 'pbtsdb/core'
 import { useMemo, useRef, useState } from 'react'
@@ -42,6 +41,7 @@ import { errorStatus, messageOnlyRefusal } from '../lib/refusal'
 import { useBackToBanking } from './useBackToBanking'
 import type { BankImportData } from './useBankImport'
 import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 type Step = 'map' | 'choose' | 'result'
 
@@ -280,8 +280,8 @@ export function useBankImportFlow(data: BankImportData) {
         errors: mappingErrors(form.formState.errors),
     }
 
-    // The earlier-imports query holds the new row, so useRecord serves it from the store.
-    const { record } = useRecord(importsCollection, resultId)
+    // The earlier-imports query holds the new row, so useBookRecord serves it from the store.
+    const { record } = useBookRecord(importsCollection, resultId)
     const result = record
         ? {
               ...importResultText({

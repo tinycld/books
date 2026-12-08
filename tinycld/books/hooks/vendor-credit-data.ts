@@ -1,7 +1,6 @@
 import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
 import { bookKey, inBook } from '../lib/book-query'
@@ -37,6 +36,7 @@ import {
     usePurchaseStart,
 } from './purchase-data'
 import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 
 const LOG_CONTEXT = 'books.vendor-credit'
 
@@ -289,7 +289,7 @@ function useVendorCreditWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useVendorCreditVersion(id: string | undefined): string {
     const [creditsCollection] = useStore('books_vendor_credits')
-    const { record } = useRecord(creditsCollection, id)
+    const { record } = useBookRecord(creditsCollection, id)
     return record?.updated ?? ''
 }
 

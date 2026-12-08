@@ -1,6 +1,5 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import {
     DrawerBackdrop,
     DrawerBody,
@@ -12,6 +11,7 @@ import { router } from 'expo-router'
 import { X } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import { useBookHref } from '../../hooks/useBookHref'
+import { useBookRecord } from '../../hooks/useBookRecord'
 import { entryHref } from '../../lib/entry-route'
 import { amountText } from '../../lib/money'
 import { lineStatusTone } from '../../lib/reconcile-status'
@@ -58,7 +58,7 @@ type DetailLine = EntryDetail['lines'][number]
 
 function LineAccountName({ accountId }: { accountId: string }) {
     const [accountsCollection] = useStore('books_accounts')
-    const { record } = useRecord(accountsCollection, accountId)
+    const { record } = useBookRecord(accountsCollection, accountId)
     return (
         <Text numberOfLines={2} className="min-w-0 flex-1 text-sm text-foreground">
             {record?.name ?? ''}

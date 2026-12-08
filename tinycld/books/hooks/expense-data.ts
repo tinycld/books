@@ -1,7 +1,6 @@
 import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { materialize } from 'pbtsdb'
 import { useMemo } from 'react'
 import { bookKey, inBook } from '../lib/book-query'
@@ -35,6 +34,7 @@ import {
     usePurchaseStart,
 } from './purchase-data'
 import { requireBookId, useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import { usePaidFromAccounts } from './usePaidFromAccounts'
 
 const LOG_CONTEXT = 'books.expense'
@@ -310,7 +310,7 @@ function useExpenseWrites(): DocumentWrites {
 // The row is the one the screen or the save already holds, so this sends no request.
 function useExpenseVersion(id: string | undefined): string {
     const [expensesCollection] = useStore('books_expenses')
-    const { record } = useRecord(expensesCollection, id)
+    const { record } = useBookRecord(expensesCollection, id)
     return record?.updated ?? ''
 }
 

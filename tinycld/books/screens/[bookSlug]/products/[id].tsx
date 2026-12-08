@@ -1,9 +1,9 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { useLocalSearchParams } from 'expo-router'
 import { ItemPage } from '../../../components/inventory/ItemPage'
 import { ProductChild } from '../../../components/products/ProductChild'
 import { RecordByIdScreen } from '../../../components/RecordByIdScreen'
+import { useBookRecord } from '../../../hooks/useBookRecord'
 import { useProductNavigation } from '../../../hooks/useProductNavigation'
 import { useCodeRouteId } from '../../../hooks/useRouteRecordId'
 import { PRODUCT_NOT_FOUND } from '../../../lib/product-messages'
@@ -31,7 +31,7 @@ export default function ProductRoute() {
 
 function ProductScreen({ id }: { id: string }) {
     const [productsCollection] = useStore('books_products')
-    const { record, isLoading } = useRecord(productsCollection, id)
+    const { record, isLoading } = useBookRecord(productsCollection, id)
     const deletingRecord = useDeletingRecord(useProductFormStore, id)
     const { leave } = useProductNavigation()
     const renderProduct = (shown: BooksProducts) => <ProductDetail record={shown} />

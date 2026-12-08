@@ -2,7 +2,6 @@ import { handleMutationErrorsWithForm } from '@tinycld/core/lib/errors'
 import { log } from '@tinycld/core/lib/logger'
 import { useMutation } from '@tinycld/core/lib/mutations'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { type FieldErrors, useForm, useWatch, zodResolver } from '@tinycld/core/ui/form'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TextInputInstance, ViewInstance } from 'react-native'
@@ -34,6 +33,7 @@ import { todayIso } from '../lib/register-range'
 import { isRevisionConflict, OPENING_CONFLICT_TEXT } from '../lib/revision'
 import { useOpeningPostStore } from '../stores/opening-post-store'
 import { useBackToChart } from './useBackToChart'
+import { useBookRecord } from './useBookRecord'
 import { useMyCloseOverride } from './useMyCloseOverride'
 import type { OpeningScreen } from './useOpeningBalancesScreen'
 import { LineWriteError, useOpeningDraftWrites } from './useOpeningDraftWrites'
@@ -197,7 +197,7 @@ export function useOpeningBalancesForm(screen: OpeningScreen) {
     const [entriesCollection] = useStore('books_journal_entries')
     const draft = screen.state.kind === 'draft' ? screen.state.entry : null
     const replacing = screen.state.kind === 'replace' ? screen.state.entry : null
-    const { record: replaced } = useRecord(entriesCollection, draft?.replaces)
+    const { record: replaced } = useBookRecord(entriesCollection, draft?.replaces)
     // A press during a write returns before React has re-rendered the buttons as
     // disabled, so only a ref can drop the second of two presses in one tick.
     const isWriting = useRef(false)

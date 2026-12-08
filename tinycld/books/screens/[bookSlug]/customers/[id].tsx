@@ -1,8 +1,8 @@
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { useLocalSearchParams } from 'expo-router'
 import { CustomerPage } from '../../../components/customers/page/CustomerPage'
 import { RecordByIdScreen } from '../../../components/RecordByIdScreen'
+import { useBookRecord } from '../../../hooks/useBookRecord'
 import { useCustomerNavigation } from '../../../hooks/useCustomerNavigation'
 import { useCodeRouteId } from '../../../hooks/useRouteRecordId'
 import { useCustomerFormStore } from '../../../stores/customer-form-store'
@@ -22,7 +22,7 @@ export default function CustomerRoute() {
 
 function CustomerScreen({ id }: { id: string }) {
     const [customersCollection] = useStore('books_customers')
-    const { record, isLoading } = useRecord(customersCollection, id)
+    const { record, isLoading } = useBookRecord(customersCollection, id)
     const deletingRecord = useDeletingRecord(useCustomerFormStore, id)
     const navigation = useCustomerNavigation()
     const renderCustomer = (shown: BooksCustomers) => <CustomerPage record={shown} />

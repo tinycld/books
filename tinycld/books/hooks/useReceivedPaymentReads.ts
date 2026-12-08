@@ -1,11 +1,11 @@
 import { and, eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useStore } from '@tinycld/core/lib/pocketbase'
-import { useRecord } from '@tinycld/core/lib/use-record'
 import { bookKey, inBook } from '../lib/book-query'
 import type { LiveRecovery } from '../lib/live-recovery'
 import type { StartDocument } from '../lib/payment-start'
 import { useBookId } from './useBook'
+import { useBookRecord } from './useBookRecord'
 import { useDepositAccounts } from './useDepositAccounts'
 import { usePaymentRecord } from './usePaymentRecord'
 import type { PaymentScreenReads } from './usePaymentScreen'
@@ -56,7 +56,7 @@ function useStartInvoice(invoiceId: string) {
 // The customer's display name; '' while it loads or with no customer.
 function useCustomerName(customerId: string) {
     const [customersCollection] = useStore('books_customers')
-    const customer = useRecord(customersCollection, customerId)
+    const customer = useBookRecord(customersCollection, customerId)
     return { name: customer.record?.display_name ?? '', isLoading: customer.isLoading }
 }
 

@@ -170,6 +170,12 @@ function offenders(file: string, raw: string): string[] {
             )
         }
     }
+    // Core's useRecord reads by id alone; a per-book record goes through useBookRecord.
+    for (const m of source.matchAll(/(?<![.\w])useRecord\(\s*([\w.]+)/g)) {
+        if (needsBook(m[1])) {
+            found.push(`${file}:${lineOf(source, m.index ?? 0)} reads ${m[1]} by useRecord`)
+        }
+    }
     for (const m of source.matchAll(CALL)) {
         if (!KEYED_CALLS.has(m[1])) continue
         const text = callText(source, m.index ?? 0)
@@ -283,5 +289,12 @@ function load() {
             'x.ts names a store by an expression; list it in DYNAMIC_STORES',
             'x.ts:2 1 per-book read(s) of r have 0 inBook(r.book)',
         ])
+    })
+    it('flags useRecord of a per-book store, not of users or a member useRecord', () => {
+        const source = hook(`const { record } = useRecord(vendors, id)
+    const { record: user } = useRecord(users, userId)
+    const other = reads.useRecord(id)
+    const { record: own } = useBookRecord(vendors, id)`)
+        expect(offenders('x.ts', source)).toEqual(['x.ts:5 reads vendors by useRecord'])
     })
 })
