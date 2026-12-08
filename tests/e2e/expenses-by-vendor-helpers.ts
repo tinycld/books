@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { chooseParamOption, hubRow } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption } from '@tinycld/core/e2e-helpers'
 import { EXPENSES_BY_VENDOR_TITLE } from '~/tinycld/books/lib/expenses-by-vendor-fixture'
 import {
     accountLineRows,
@@ -11,7 +11,12 @@ import {
     pickLineAccount,
     postBill,
 } from './bill-helpers'
-import { openBooksReports, type ReportSnapshot, reportLinesUnder } from './books-report-helpers'
+import {
+    booksReportRow,
+    openBooksReports,
+    type ReportSnapshot,
+    reportLinesUnder,
+} from './books-report-helpers'
 import { centsOf } from './customer-balance-helpers'
 import { openVendorsList, searchVendors, vendorEntry } from './vendor-form-helpers'
 
@@ -23,7 +28,7 @@ import { openVendorsList, searchVendors, vendorEntry } from './vendor-form-helpe
 // so the table or the empty text shows.
 export async function openExpensesByVendor(page: Page): Promise<void> {
     await openBooksReports(page)
-    const row = hubRow(page, EXPENSES_BY_VENDOR_TITLE).filter({
+    const row = booksReportRow(page, EXPENSES_BY_VENDOR_TITLE).filter({
         has: page.getByText(EXPENSES_BY_VENDOR_TITLE, { exact: true }),
     })
     await expect(row, `the Books hub lists ${EXPENSES_BY_VENDOR_TITLE}`).toBeVisible()

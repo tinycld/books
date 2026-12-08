@@ -1,9 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { hubRow } from '@tinycld/core/e2e-helpers'
 import { AUDIT_LOG_TITLE } from '~/tinycld/books/lib/audit-log-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '~/tinycld/books/lib/products-services-fixture'
 import { bookUrl } from './book-path'
-import { openBooksReports } from './books-report-helpers'
+import { booksReportRow, openBooksReports } from './books-report-helpers'
 import {
     INVOICE_URL,
     invoiceIdFromUrl,
@@ -40,11 +39,11 @@ export type AuditRowText = {
     record: string
 }
 
-// The shipped Audit Log from the Books hub, reached through the viewer share Books keeps on
-// every shipped Books report (openSalesTaxLiability's pattern). Waits for its table.
+// The shipped Audit Log from the Books reports screen, reached through the viewer share Books
+// keeps on every shipped Books report (openSalesTaxLiability's pattern). Waits for its table.
 export async function openAuditLog(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, AUDIT_LOG_TITLE).click()
+    await booksReportRow(page, AUDIT_LOG_TITLE).click()
     await expect(page.getByTestId('report-screen')).toBeVisible()
     await expect(page.getByTestId('report-table')).toBeVisible()
 }

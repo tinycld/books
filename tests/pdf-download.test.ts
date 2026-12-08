@@ -8,7 +8,16 @@ import {
     pdfRefusalMessage,
     publicEstimatePdfPath,
     publicInvoicePdfPath,
+    samplePdfPath,
 } from '../tinycld/books/lib/pdf-download'
+
+describe('samplePdfPath', () => {
+    it('names the book on the sample PDF', () => {
+        expect(samplePdfPath('invoice', 'bookidbookid001')).toBe(
+            '/api/books/pdf/invoice?book=bookidbookid001'
+        )
+    })
+})
 
 describe('pdfPath', () => {
     it('builds the record-less and record routes', () => {

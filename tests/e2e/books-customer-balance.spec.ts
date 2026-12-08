@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
-import { chooseParamOption, hubRow, inStatement, waitForTableFit } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption, inStatement, waitForTableFit } from '@tinycld/core/e2e-helpers'
 import {
-    CUSTOMER_BALANCE_DESCRIPTION,
     CUSTOMER_BALANCE_SEED,
     CUSTOMER_BALANCE_TITLE,
 } from '~/tinycld/books/lib/customer-balance-fixture'
@@ -10,6 +9,7 @@ import { CUSTOMER_BALANCE_SHIPPED_KEY } from '~/tinycld/books/lib/shipped-report
 import { DESKTOP } from './account-register-helpers'
 import { bookUrl } from './book-path'
 import {
+    booksReportRow,
     browserToday,
     chooseAsOf,
     dayWords,
@@ -176,17 +176,16 @@ async function expectPhoneFamilyFits(page: Page, size: { width: number; height: 
 }
 
 test.describe('customer-balance: report', () => {
-    test('opens from the Books hub as of today, and a day before every line is empty', async ({
+    test('opens from the Books reports screen as of today, and a day before every line is empty', async ({
         page,
     }) => {
         await openBooks(page, DESKTOP)
         await openBooksReports(page)
         const title = CUSTOMER_BALANCE_TITLE
-        const row = hubRow(page, title).filter({
+        const row = booksReportRow(page, title).filter({
             has: page.getByText(title, { exact: true }),
         })
         await expect(row).toBeVisible()
-        await expect(row).toContainText(CUSTOMER_BALANCE_DESCRIPTION)
         await row.click()
         await expect(page.getByTestId('report-screen')).toBeVisible()
 

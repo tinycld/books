@@ -9,6 +9,13 @@ export function pdfPath(kind: string, id?: string): string {
     return id === undefined ? base : `${base}/${encodeURIComponent(id)}`
 }
 
+// The route of a kind printed from no record (the sample). It names the book whose
+// settings and brand it prints with; with no book the server takes the caller's only
+// readable book, and asks a caller who reads several to choose.
+export function samplePdfPath(kind: string, bookId: string): string {
+    return `${pdfPath(kind)}?book=${encodeURIComponent(bookId)}`
+}
+
 // The signed-out route of an estimate's PDF, found by its public token (server/pdf_routes.go).
 export function publicEstimatePdfPath(token: string): string {
     return `/api/books/public/estimates/${encodeURIComponent(token)}/pdf`

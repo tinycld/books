@@ -100,7 +100,7 @@ describe('Reports section', () => {
         expect(byTestId(container, 'books-nav-reports')).toBeNull()
     })
 
-    it('opens a report on the Books route and All reports on the hub with the Books filter', async () => {
+    it('opens a report and All reports on the Books routes, never on core Reports', async () => {
         seedSidebar()
         const { container } = renderSidebar()
         await openRows(container, 2)
@@ -110,7 +110,7 @@ describe('Reports section', () => {
 
         expect(vi.mocked(router.navigate).mock.calls.map(call => call[0])).toEqual([
             { pathname: '/a/books/fixture-books/reports/[id]', params: { id: PROFIT_AND_LOSS.id } },
-            { pathname: '/a/reports', params: { package: 'books' } },
+            '/a/books/fixture-books/reports',
         ])
     })
 

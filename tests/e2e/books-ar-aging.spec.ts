@@ -1,10 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { hubRow } from '@tinycld/core/e2e-helpers'
-import {
-    AR_AGING_DESCRIPTION,
-    AR_AGING_EMPTY_DAY,
-    AR_AGING_TITLE,
-} from '~/tinycld/books/lib/ar-aging-fixture'
+import { AR_AGING_EMPTY_DAY, AR_AGING_TITLE } from '~/tinycld/books/lib/ar-aging-fixture'
 import { CUSTOMER_BALANCE_TITLE } from '~/tinycld/books/lib/customer-balance-fixture'
 import {
     AR_AGING_SHIPPED_KEY,
@@ -27,7 +22,6 @@ import {
     dayWords,
     expectedHeading,
     expectTableFits,
-    openBooksReports,
     type ReportSnapshot,
     reportSnapshot,
     snapshotWhen,
@@ -128,12 +122,6 @@ test.describe('ar-aging: report', () => {
         page,
     }) => {
         await openBooks(page, DESKTOP)
-        await openBooksReports(page)
-        await expect(
-            hubRow(page, AR_AGING_TITLE).filter({
-                has: page.getByText(AR_AGING_TITLE, { exact: true }),
-            })
-        ).toContainText(AR_AGING_DESCRIPTION)
         await openArAging(page)
 
         const snapshot = await snapshotWhen(

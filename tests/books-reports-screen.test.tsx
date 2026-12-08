@@ -34,15 +34,14 @@ vi.mock('@tinycld/core/lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } 
 silenceLog()
 
 const ROW = 'books-reports-row-'
-const ALL = 'books-reports-all'
 
 function renderScreen() {
     return render(<BooksReportsScreen />, { wrapper: SidebarProviders })
 }
 
-// The rows of the screen in document order: the report rows, then the All reports row.
+// The report rows of the screen in document order.
 function screenRows(container: HTMLElement) {
-    return idsWith(container, 'books-reports-').filter(id => id.startsWith(ROW) || id === ALL)
+    return idsWith(container, ROW)
 }
 
 async function shownRows(container: HTMLElement, count: number) {
@@ -55,7 +54,7 @@ beforeEach(() => {
 })
 
 describe('Books reports screen', () => {
-    it('lists the Books reports, shipped first, then All reports, and no report of another package', async () => {
+    it('lists the Books reports, shipped first, and no report of another package', async () => {
         seedSidebar({ reports: [MY_SALES, ZOO_REPORT, PROFIT_AND_LOSS, BALANCE_SHEET] })
         const { container } = renderScreen()
         await shownRows(container, 3)
@@ -65,8 +64,9 @@ describe('Books reports screen', () => {
             `${ROW}${BALANCE_SHEET.id}`,
             `${ROW}${PROFIT_AND_LOSS.id}`,
             `${ROW}${MY_SALES.id}`,
-            ALL,
         ])
+        // Books reports live only in Books: no row leads to core's Reports hub.
+        expect(byTestId(container, 'books-reports-all')).toBeNull()
         // A screen of Books, not a way on to another route.
         expect(vi.mocked(router.replace)).not.toHaveBeenCalled()
         expect(vi.mocked(router.navigate)).not.toHaveBeenCalled()
@@ -80,28 +80,26 @@ describe('Books reports screen', () => {
         expect(idsWith(container, 'books-sidebar-')).toEqual([])
     })
 
-    it('opens a report on the Books route and All reports on the hub with the Books filter', async () => {
+    it('opens a report on the Books route', async () => {
         seedSidebar()
         const { container } = renderScreen()
         await shownRows(container, 2)
 
         fireEvent.click(byTestId(container, `${ROW}${PROFIT_AND_LOSS.id}`) as HTMLElement)
-        fireEvent.click(byTestId(container, ALL) as HTMLElement)
 
         expect(vi.mocked(router.navigate).mock.calls.map(call => call[0])).toEqual([
             { pathname: '/a/books/fixture-books/reports/[id]', params: { id: PROFIT_AND_LOSS.id } },
-            { pathname: '/a/reports', params: { package: 'books' } },
         ])
     })
 
-    it('says so when there is no Books report, and still offers All reports', async () => {
+    it('says so when there is no Books report', async () => {
         seedSidebar({ reports: [ZOO_REPORT] })
         const { container } = renderScreen()
 
         await waitFor(() =>
             expect(byTestId(container, 'books-reports-empty')?.textContent).toBe('No reports')
         )
-        expect(screenRows(container)).toEqual([ALL])
+        expect(screenRows(container)).toEqual([])
     })
 
     it('shows Loading while the reports load', async () => {
@@ -129,7 +127,7 @@ describe('Books reports screen', () => {
 
         await waitFor(() => expect(byTestId(container, 'books-reports-error')).not.toBeNull())
         expect(byTestId(container, 'books-reports-empty')).toBeNull()
-        expect(screenRows(container)).toEqual([ALL])
+        expect(screenRows(container)).toEqual([])
 
         fireEvent.click(byTestId(container, 'books-reports-retry') as HTMLElement)
 

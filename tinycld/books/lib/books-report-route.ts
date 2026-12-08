@@ -10,13 +10,12 @@ export const BOOKS_REPORT_BASE = 'reports'
 // One report: `bookHref(BOOKS_REPORT_ROUTE, { id })`.
 export const BOOKS_REPORT_ROUTE = 'reports/[id]'
 
-// Core's Reports hub, and the params that make it list only the Books reports:
-// `orgHref(REPORTS_HUB_ROUTE, BOOKS_HUB_PARAMS)`.
-export const REPORTS_HUB_ROUTE = 'reports'
-export const BOOKS_HUB_PARAMS: Record<string, string> = { package: 'books' }
+// The book-relative route of core's report builder for a new report: `?source=` names the
+// source.
+export const BOOKS_NEW_REPORT_ROUTE = 'reports/new'
 
 // A report's source key starts with its package's slug and a dot.
-const BOOKS_SOURCE_PREFIX = 'books.'
+export const BOOKS_SOURCE_PREFIX = 'books.'
 
 // `report`: draw core's report view. `foreign`: the report belongs to another package.
 export type BooksReportState = 'report' | 'foreign'

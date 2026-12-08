@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
-import { hubRow } from '@tinycld/core/e2e-helpers'
 import { AR_AGING_TITLE } from '~/tinycld/books/lib/ar-aging-fixture'
 import {
+    booksReportRow,
     expectTableFits,
     openBooksReports,
     type ReportSnapshot,
@@ -33,7 +33,7 @@ export const AR_DAY = {
 // Books keeps. It has an empty state, so the table or the empty text shows.
 export async function openArAging(page: Page): Promise<void> {
     await openBooksReports(page)
-    const row = hubRow(page, AR_AGING_TITLE).filter({
+    const row = booksReportRow(page, AR_AGING_TITLE).filter({
         has: page.getByText(AR_AGING_TITLE, { exact: true }),
     })
     await expect(row, `the Books hub lists ${AR_AGING_TITLE}`).toBeVisible()

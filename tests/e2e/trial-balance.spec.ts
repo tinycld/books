@@ -1,15 +1,16 @@
 import { expect, type Page, test } from '@playwright/test'
 import {
     chooseParamOption,
-    hubRow,
     login,
     navigateToPackage,
     pressToolbar,
     waitForTableFit,
 } from '@tinycld/core/e2e-helpers'
 import { createAccount, DESKTOP, openChart, PHONE } from './account-register-helpers'
+import { bookUrl } from './book-path'
 import {
     balanceBeforeLabel,
+    booksReportRow,
     browserToday,
     chooseAsOf,
     dayWords,
@@ -36,7 +37,7 @@ import {
 } from './journal-entries-helpers'
 import { uniqueName } from './record-form-helpers'
 
-// The shipped Trial Balance in core's report view (/a/reports/<id>), read by the e2e
+// The shipped Trial Balance in core's report view (/a/books/<book>/reports/<id>), read by the e2e
 // user, who is not the first admin and so reaches it through the viewer share Books
 // keeps (server/report_shares.go). Every test makes its own accounts and entries through
 // the UI (account panel, journal entry form), dated today, names them with `uniqueName`,
@@ -833,7 +834,7 @@ function controlOrder(page: Page): Promise<string[]> {
 
 test.describe('trial-balance: from the Books sidebar', () => {
     for (const [sizeName, size] of SIZES) {
-        test(`Reports opens the Books hub, the Trial Balance, and back (${sizeName})`, async ({
+        test(`Reports opens the Books reports, the Trial Balance, and back (${sizeName})`, async ({
             page,
         }) => {
             await login(page)
@@ -841,13 +842,8 @@ test.describe('trial-balance: from the Books sidebar', () => {
             await page.setViewportSize(size)
 
             await openBooksReports(page)
-            await expect(page).toHaveURL(/\/a\/reports\?package=books/)
-            await expect(page.getByTestId('reports-hub-filter')).toContainText(
-                'Showing reports from Books'
-            )
-            await expect(page.getByTestId('reports-hub-tab-shared')).toHaveCount(0)
-
-            await hubRow(page, 'Trial Balance').click()
+            await booksReportRow(page, 'Trial Balance').click()
+            await expect(page).toHaveURL(bookUrl('reports/[a-z0-9]{15}(\\?|$)'))
             await expect(page.getByTestId('report-screen')).toBeVisible()
             await expect(page.getByTestId('report-document-title')).toHaveText('Trial Balance')
             await expect
@@ -881,12 +877,10 @@ test.describe('trial-balance: from the Books sidebar', () => {
             await expect(page.getByTestId('report-add-filter-accounts')).toHaveCount(0)
 
             await page.getByTestId('report-back').click()
-            await expect(page).toHaveURL(/\/a\/reports\?package=books/)
-            await expect(page.getByTestId('reports-hub-filter')).toBeVisible()
-
-            await page.getByTestId('reports-hub-show-all').click()
-            await expect(page.getByTestId('reports-hub-filter')).toHaveCount(0)
-            await expect(page).toHaveURL(/\/a\/reports(?!.*package=)/)
+            await expect(page).toHaveURL(bookUrl('reports(\\?|$)'))
+            await expect(
+                page.getByTestId('books-reports-screen').filter({ visible: true })
+            ).toBeVisible()
         })
     }
 })

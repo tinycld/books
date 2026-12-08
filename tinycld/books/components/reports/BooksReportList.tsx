@@ -1,16 +1,10 @@
 import { SidebarDivider, SidebarItem } from '@tinycld/core/components/sidebar-primitives'
-import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router } from 'expo-router'
 import { BarChart3 } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import { useBookHref, useBookPathname } from '../../hooks/useBookHref'
 import type { BooksReport } from '../../hooks/useBooksReports'
-import {
-    BOOKS_HUB_PARAMS,
-    BOOKS_REPORT_BASE,
-    BOOKS_REPORT_ROUTE,
-    REPORTS_HUB_ROUTE,
-} from '../../lib/books-report-route'
+import { BOOKS_REPORT_BASE, BOOKS_REPORT_ROUTE } from '../../lib/books-report-route'
 
 // Where the list is drawn. The two can be on screen together (the sidebar beside the Books
 // reports screen), so each has its own test ids.
@@ -80,11 +74,28 @@ interface BooksReportListProps {
     onRetry: () => void
 }
 
-// The Books reports, or what stands in for them, then the row that opens core's Reports
-// hub. That row is drawn in every state: the hub does its own read.
+// The sidebar's way to the Books reports screen, where New report is. Books reports live
+// only in Books (core's hub lists none of them), so the row stays in the book.
+function AllReportsRow({ isVisible, part }: { isVisible: boolean; part: string }) {
+    const bookHref = useBookHref()
+    const pathname = useBookPathname()
+    if (!isVisible) return null
+    return (
+        <SidebarItem
+            label="All reports"
+            icon={BarChart3}
+            isActive={pathname === `/${BOOKS_REPORT_BASE}`}
+            closesDrawer
+            onPress={() => router.navigate(bookHref(BOOKS_REPORT_BASE))}
+            testID={`${part}-all`}
+        />
+    )
+}
+
+// The Books reports, or what stands in for them; in the sidebar, then the row that opens
+// the Books reports screen. That row is drawn in every state: the screen does its own read.
 export function BooksReportList(props: BooksReportListProps) {
     const { isVisible, scope, reports, isLoading, isError, onRetry } = props
-    const orgHref = useOrgHref()
     const bookHref = useBookHref()
     const pathname = useBookPathname()
     if (!isVisible) return null
@@ -113,13 +124,7 @@ export function BooksReportList(props: BooksReportListProps) {
             <ReportsNote isVisible={isLoading} testID={`${part}-loading`} text="Loading…" />
             <ReportsNote isVisible={isEmpty} testID={`${part}-empty`} text="No reports" />
             <ReportsError isVisible={isError} part={part} onRetry={onRetry} />
-            <SidebarItem
-                label="All reports"
-                icon={BarChart3}
-                closesDrawer
-                onPress={() => router.navigate(orgHref(REPORTS_HUB_ROUTE, BOOKS_HUB_PARAMS))}
-                testID={`${part}-all`}
-            />
+            <AllReportsRow isVisible={scope === 'sidebar'} part={part} />
         </>
     )
 }

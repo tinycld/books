@@ -1,7 +1,8 @@
 import { expect, type Page, type Request } from '@playwright/test'
-import { chooseParamOption, hubRow, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { REPORT_1099_TITLE } from '~/tinycld/books/lib/report-1099-fixture'
 import {
+    booksReportRow,
     openBooksReports,
     type ReportSnapshot,
     reportSnapshot,
@@ -57,7 +58,7 @@ export function realtimeTopics(request: Request): string[] {
 // opens the Expenses by Vendor, and waits for its table or its empty state.
 export async function openForm1099Report(page: Page): Promise<void> {
     await openBooksReports(page)
-    const row = hubRow(page, REPORT_1099_TITLE).filter({
+    const row = booksReportRow(page, REPORT_1099_TITLE).filter({
         has: page.getByText(REPORT_1099_TITLE, { exact: true }),
     })
     await expect(row, `the Books hub lists ${REPORT_1099_TITLE}`).toBeVisible()

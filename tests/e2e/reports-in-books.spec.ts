@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, login, pressToolbar, rowOf, test } from '@tinycld/core/e2e-helpers'
+import { expect, hubRow, login, pressToolbar, rowOf, test } from '@tinycld/core/e2e-helpers'
 import { TRANSACTION_DETAIL_TITLE } from '~/tinycld/books/lib/report-drill-down-fixture'
 import { createAccount, DESKTOP, isPhone, openChart, PHONE } from './account-register-helpers'
 import { bookUrl } from './book-path'
@@ -16,9 +16,11 @@ import { ACCOUNT_LABELS } from './journal-entries-helpers'
 import { uniqueName } from './record-form-helpers'
 import { openBooksAt, showSidebar } from './sidebar-shortcuts-helpers'
 
-// Books' reports inside Books (unit p1-sidebar-shortcuts, added item (a)): the Reports
-// section of the Books sidebar opens a report on the Books route (/a/books/reports/<id>),
-// where the Books sidebar stays. Core's Reports hub stays for the full list (All reports).
+// Books' reports inside Books (unit p1-sidebar-shortcuts, added item (a); multi-company
+// phase 3): the Reports section of the Books sidebar opens a report on the Books route
+// (/a/books/<book>/reports/<id>), where the Books sidebar stays, and its runs name the book.
+// Books reports live only in Books: core's Reports hub lists none, a core report URL of one
+// moves to the book, and New report is on the Books reports screen (All reports).
 // No test here writes the user's shortcut list; the report shortcut is in
 // sidebar-shortcuts.spec.ts.
 //
@@ -36,6 +38,7 @@ import { openBooksAt, showSidebar } from './sidebar-shortcuts-helpers'
 // holds its condition).
 
 const BOOKS_REPORT_URL = bookUrl('reports/[a-z0-9]{15}(\\?|$)')
+const JOURNAL_LINES_SOURCE = 'books.journal_lines'
 const EXPENSE = { type: 'Expense', detailType: 'Advertising and marketing' }
 const EXPENSES = 'Expenses'
 const PL_TITLE = 'Profit and Loss'
@@ -68,12 +71,17 @@ function reportIdOf(page: Page): string {
 
 test.describe('reports-in-books: the Reports section', () => {
     for (const size of [DESKTOP, PHONE]) {
-        test(`a report opens inside Books and All reports opens the hub, at ${size.width}`, async ({
+        test(`a report runs inside the book and All reports stays in Books, at ${size.width}`, async ({
             page,
         }) => {
             await login(page)
             await openBooksAt(page, size)
+            // The server reads a Books source only inside the book the call names.
+            const run = page.waitForRequest(request =>
+                request.url().includes('/api/reports/run?book=')
+            )
             await openFromReportsSection(page, 'Trial Balance')
+            await run
             await expect(shown(page, 'report-table').or(shown(page, 'report-empty'))).toBeVisible()
 
             // The Books sidebar is still the sidebar: on a phone, the drawer of this route.
@@ -84,10 +92,71 @@ test.describe('reports-in-books: the Reports section', () => {
             await expect(shown(page, 'books-nav-settings')).toBeVisible()
 
             await shown(page, 'books-sidebar-reports-all').click()
-            await expect(page).toHaveURL(/\/a\/reports\?package=books/)
-            await expect(page.getByTestId('reports-hub')).toBeVisible()
+            await expect(page).toHaveURL(bookUrl('reports(\\?|$)'))
+            await expect(shown(page, 'books-reports-screen')).toBeVisible()
+            await expect(page.getByTestId('reports-hub')).toHaveCount(0)
         })
     }
+})
+
+test.describe('reports-in-books: Books reports live only in Books', () => {
+    test.use({ viewport: DESKTOP })
+
+    // No link in the app leads to core's Reports hub or to a core report URL of a Books
+    // report any more, so both are loaded by URL, as a pasted or saved link would be.
+    test("core's Reports hub lists no Books report, and a core report link opens in the book", async ({
+        page,
+    }) => {
+        await login(page)
+        await openBooksAt(page, DESKTOP)
+        await openFromReportsSection(page, 'Trial Balance')
+        const id = reportIdOf(page)
+
+        await page.goto('/a/reports')
+        await expect(page.getByTestId('reports-hub')).toBeVisible()
+        // The hub's read has settled: a row or the empty text is drawn.
+        await expect(
+            page
+                .locator('[data-testid^="reports-hub-row-"]')
+                .or(page.getByTestId('reports-hub-empty'))
+                .first()
+        ).toBeVisible()
+        await expect(hubRow(page, 'Trial Balance')).toHaveCount(0)
+
+        await page.goto(`/a/reports/${id}`)
+        await expect(page).toHaveURL(bookUrl(`reports/${id}(\\?|$)`))
+        await expect(shown(page, 'report-title')).toHaveText('Trial Balance')
+    })
+
+    test('New report opens the builder in the book, and Back returns to the Books reports', async ({
+        page,
+    }) => {
+        await login(page)
+        await openBooksAt(page, DESKTOP)
+        await showSidebar(page)
+        await openReportsSection(page)
+        await shown(page, 'books-sidebar-reports-all').click()
+        await expect(shown(page, 'books-reports-screen')).toBeVisible()
+
+        await shown(page, 'books-reports-new').click()
+        const dialog = page.getByTestId('reports-new-dialog')
+        await expect(dialog).toBeVisible()
+        const sources = dialog.locator('[data-testid^="reports-new-source-"]')
+        await expect(sources.first()).toBeVisible()
+        // The dialog lists the Books sources only.
+        const ids = await sources.evaluateAll(elements =>
+            elements.map(element => element.getAttribute('data-testid') ?? '')
+        )
+        expect(ids.every(id => id.startsWith('reports-new-source-books.'))).toBe(true)
+
+        await dialog.getByTestId(`reports-new-source-${JOURNAL_LINES_SOURCE}`).click()
+        await expect(page).toHaveURL(bookUrl('reports/new\\?source='))
+        await expect(shown(page, 'report-builder')).toBeVisible()
+
+        await shown(page, 'report-back').click()
+        await expect(page).toHaveURL(bookUrl('reports(\\?|$)'))
+        await expect(shown(page, 'books-reports-screen')).toBeVisible()
+    })
 })
 
 test.describe('reports-in-books: the Books route', () => {
@@ -141,7 +210,7 @@ test.describe('reports-in-books: the Books route', () => {
         await shown(page, 'report-back').click()
         await expect(page).toHaveURL(bookUrl('reports(\\?|$)'))
         await expect(shown(page, 'books-reports-screen')).toBeVisible()
-        await expect(shown(page, 'books-reports-all')).toBeVisible()
+        await expect(shown(page, 'books-reports-new')).toBeVisible()
         await expect(shown(page, 'books-sidebar-reports-toggle')).toBeVisible()
         await expect(page.getByTestId('reports-hub')).toHaveCount(0)
 

@@ -6,9 +6,7 @@ import {
 import { CUSTOMER_IDS, CUSTOMERS } from '~/tinycld/books/lib/customer-form-fixture'
 import { PRODUCT_IDS, PRODUCTS } from '~/tinycld/books/lib/products-services-fixture'
 import {
-    SALES_BY_CUSTOMER_DESCRIPTION,
     SALES_BY_CUSTOMER_TITLE,
-    SALES_BY_PRODUCT_DESCRIPTION,
     SALES_BY_PRODUCT_TITLE,
     SALES_REPORTS_SEED,
 } from '~/tinycld/books/lib/sales-reports-fixture'
@@ -27,7 +25,6 @@ import {
     csvRecords,
     dayWords,
     exportReport,
-    openBooksReports,
 } from './books-report-helpers'
 import { CREDIT_MEMO_URL, postCreditMemo } from './credit-memo-helpers'
 import { centsOf } from './customer-balance-helpers'
@@ -65,8 +62,6 @@ import {
     rowColors,
     type SaleDocument,
     type SalesRow,
-    salesByCustomerHubRow,
-    salesByProductHubRow,
     salesRows,
     scrollToSalesRow,
 } from './sales-reports-helpers'
@@ -198,10 +193,6 @@ test.describe('sales-reports: Sales by Customer', () => {
         const name = book.customer.name
         const today = await browserToday(page)
 
-        await openBooksReports(page)
-        const hub = salesByCustomerHubRow(page)
-        await expect(hub).toBeVisible()
-        await expect(hub).toContainText(SALES_BY_CUSTOMER_DESCRIPTION)
         await openSalesByCustomer(page)
 
         const rows = await filterToOwnCustomer(page, name)
@@ -597,10 +588,6 @@ test.describe('sales-reports: Sales by Product/Service', () => {
         const book = await postSaleBook(page)
         const name = book.customer.name
 
-        await openBooksReports(page)
-        const hub = salesByProductHubRow(page)
-        await expect(hub).toBeVisible()
-        await expect(hub).toContainText(SALES_BY_PRODUCT_DESCRIPTION)
         await openSalesByProduct(page)
 
         const rows = await filterProductsToCustomer(page, name, [

@@ -1,18 +1,13 @@
 import { expect, test } from '@playwright/test'
 import {
     chooseParamOption,
-    hubRow,
     login,
     navigateToPackage,
     TEST_USER_NAME,
 } from '@tinycld/core/e2e-helpers'
 import { rangeWords } from '@tinycld/core/reports/lib/dates'
 import { AUDIT_SHOWN_EVENT_OPTIONS } from '~/tinycld/books/lib/audit-log'
-import {
-    AUDIT_LOG_DESCRIPTION,
-    AUDIT_LOG_TITLE,
-    AUDIT_LOG_ZONE_WORDS,
-} from '~/tinycld/books/lib/audit-log-fixture'
+import { AUDIT_LOG_TITLE, AUDIT_LOG_ZONE_WORDS } from '~/tinycld/books/lib/audit-log-fixture'
 import {
     type AuditRowText,
     auditRows,
@@ -25,7 +20,6 @@ import {
     browserToday,
     dayWords,
     expectedHeading,
-    openBooksReports,
     reportSnapshot,
     snapshotWhen,
     voidPostedEntry,
@@ -107,8 +101,6 @@ test.describe('audit-log: report', () => {
         page,
     }) => {
         await login(page)
-        await openBooksReports(page)
-        await expect(hubRow(page, AUDIT_LOG_TITLE)).toContainText(AUDIT_LOG_DESCRIPTION)
         await openAuditLog(page)
 
         const shown = await snapshotWhen(

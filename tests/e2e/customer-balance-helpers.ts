@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test'
-import { chooseParamOption, hubRow } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_BALANCE_TITLE } from '~/tinycld/books/lib/customer-balance-fixture'
 import {
+    booksReportRow,
     csvRecords,
     expectTableFits,
     exportReport,
@@ -19,7 +20,7 @@ import {
 // viewer share Books keeps. It has an empty state, so the table or the empty text shows.
 export async function openCustomerBalance(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, CUSTOMER_BALANCE_TITLE)
+    await booksReportRow(page, CUSTOMER_BALANCE_TITLE)
         .filter({ has: page.getByText(CUSTOMER_BALANCE_TITLE, { exact: true }) })
         .click()
     await expect(page.getByTestId('report-screen')).toBeVisible()

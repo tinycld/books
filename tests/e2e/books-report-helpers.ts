@@ -5,7 +5,6 @@ import {
     cellOf,
     chooseParamOption,
     downloadReport,
-    hubRow,
     inStatement,
     navigateToPackage,
     type ReportExportFormat,
@@ -27,10 +26,10 @@ import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { fillLine, type LineInput, openNewEntry, postOpenEntry } from './journal-entries-helpers'
 
-// Books' reports run in core's report view: on the Books route (/a/books/reports/<id>) when
-// a Books link or the Books sidebar opens one, on core's route (/a/reports/<id>) when the
-// Reports hub does. These helpers drive the view through core's test ids
-// (core/reports/components) and read it in one snapshot.
+// Books' reports run in core's report view on the Books route (/a/books/<book>/reports/<id>):
+// core's Reports hub lists none of them, and a core report URL of one moves to the Books
+// route. These helpers drive the view through core's test ids (core/reports/components) and
+// read it in one snapshot.
 
 export type AsOfPreset = 'today' | 'endOfLastMonth' | 'endOfLastQuarter' | 'endOfLastFiscalYear'
 
@@ -169,10 +168,10 @@ export async function openReportsSection(page: Page): Promise<void> {
     }).toPass({ timeout: OPEN_FOLD_TIMEOUT_MS })
 }
 
-// Core's Reports hub filtered to Books, reached the way a user does: All reports in the
-// Reports section of the Books sidebar (on a phone, in the Books menu, the drawer). On a
-// phone, Books is opened by its tab or the More drawer (openBooksOnPhone), because
-// navigateToPackage clicks the desktop rail, which a phone does not draw.
+// The Books reports screen (…/books/<book>/reports), reached the way a user does: All
+// reports in the Reports section of the Books sidebar (on a phone, in the Books menu, the
+// drawer). On a phone, Books is opened by its tab or the More drawer (openBooksOnPhone),
+// because navigateToPackage clicks the desktop rail, which a phone does not draw.
 export async function openBooksReports(page: Page): Promise<void> {
     const width = page.viewportSize()?.width ?? Number.POSITIVE_INFINITY
     if (width <= MOBILE_MAX_WIDTH) {
@@ -183,8 +182,21 @@ export async function openBooksReports(page: Page): Promise<void> {
     }
     await openReportsSection(page)
     await page.getByTestId('books-sidebar-reports-all').filter({ visible: true }).click()
-    await expect(page).toHaveURL(/\/a\/reports\?package=books/)
-    await page.getByTestId('reports-hub').waitFor()
+    await expect(page).toHaveURL(bookUrl('reports(\\?|$)'))
+    await booksReportsScreen(page).waitFor()
+}
+
+function booksReportsScreen(page: Page): Locator {
+    return page.getByTestId('books-reports-screen').filter({ visible: true })
+}
+
+// A report's row on the Books reports screen (openBooksReports) whose title holds `title`
+// (case-blind). Narrow it with getByText(title, { exact: true }) when a longer title holds
+// the title.
+export function booksReportRow(page: Page, title: string): Locator {
+    return booksReportsScreen(page)
+        .locator('[data-testid^="books-reports-row-"]')
+        .filter({ hasText: title })
 }
 
 // Books on a phone, from wherever the page is. navigateToPackage clicks the desktop rail,
@@ -202,10 +214,10 @@ async function openBooksOnPhone(page: Page): Promise<void> {
 
 // The e2e user is not the first admin, who owns the shipped reports (core shipped.go
 // firstAdmin), so the Trial Balance reaches it through the viewer share Books keeps. The
-// Books hub has no tabs: it lists every Books report the reader can open (D2).
+// Books reports screen lists every Books report the reader can open (D2).
 export async function openTrialBalance(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, 'Trial Balance').click()
+    await booksReportRow(page, 'Trial Balance').click()
     await expect(page.getByTestId('report-screen')).toBeVisible()
     await expect(
         page.getByTestId('report-table').or(page.getByTestId('report-empty'))
@@ -457,23 +469,23 @@ export type GlSnapshot = {
     }[]
 }
 
-// The shipped General Ledger from the Books hub, reached as openTrialBalance reaches the
+// The shipped General Ledger from the Books reports screen, reached as openTrialBalance reaches the
 // Trial Balance: through the viewer share Books keeps, with no tab press.
 export async function openGeneralLedger(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, 'General Ledger').click()
+    await booksReportRow(page, 'General Ledger').click()
     await expect(page.getByTestId('report-screen')).toBeVisible()
     await expect(
         page.getByTestId('report-table').or(page.getByTestId('report-empty'))
     ).toBeVisible()
 }
 
-// The shipped Journal from the Books hub, reached as openGeneralLedger reaches the General
-// Ledger. core's hubRow matches any row whose text holds the title (case-blind), so the row
+// The shipped Journal from the Books reports screen, reached as openGeneralLedger reaches the General
+// Ledger. booksReportRow matches any row whose text holds the title (case-blind), so the row
 // is narrowed to the one whose title reads "Journal" exactly.
 export async function openJournal(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, 'Journal')
+    await booksReportRow(page, 'Journal')
         .filter({ has: page.getByText('Journal', { exact: true }) })
         .click()
     await expect(page.getByTestId('report-screen')).toBeVisible()
@@ -601,12 +613,12 @@ export type ReportSnapshot = {
     }[]
 }
 
-// The shipped Balance Sheet from the Books hub, reached as openTrialBalance reaches the
+// The shipped Balance Sheet from the Books reports screen, reached as openTrialBalance reaches the
 // Trial Balance: through the viewer share Books keeps. A layout report has no empty state,
 // so the table always shows.
 export async function openBalanceSheet(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, 'Balance Sheet').click()
+    await booksReportRow(page, 'Balance Sheet').click()
     await expect(page.getByTestId('report-screen')).toBeVisible()
     await expect(page.getByTestId('report-table')).toBeVisible()
 }
@@ -933,35 +945,35 @@ export function csvRecords(bytes: Buffer): string[][] {
     return parseCsv(bytes.subarray(3).toString('utf8'))
 }
 
-// The shipped Profit and Loss from the Books hub, reached as openJournal reaches the
+// The shipped Profit and Loss from the Books reports screen, reached as openJournal reaches the
 // Journal. "Profit and Loss by Month" holds "Profit and Loss", so the row is narrowed to
 // the one whose title reads "Profit and Loss" exactly.
 export async function openProfitAndLoss(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, PROFIT_AND_LOSS_TITLE)
+    await booksReportRow(page, PROFIT_AND_LOSS_TITLE)
         .filter({ has: page.getByText(PROFIT_AND_LOSS_TITLE, { exact: true }) })
         .click()
     await expect(page.getByTestId('report-screen')).toBeVisible()
     await expect(page.getByTestId('report-table')).toBeVisible()
 }
 
-// The shipped Profit and Loss by Month from the Books hub, the row whose title reads
+// The shipped Profit and Loss by Month from the Books reports screen, the row whose title reads
 // "Profit and Loss by Month" exactly.
 export async function openProfitAndLossByMonth(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, PROFIT_AND_LOSS_BY_MONTH_TITLE)
+    await booksReportRow(page, PROFIT_AND_LOSS_BY_MONTH_TITLE)
         .filter({ has: page.getByText(PROFIT_AND_LOSS_BY_MONTH_TITLE, { exact: true }) })
         .click()
     await expect(page.getByTestId('report-screen')).toBeVisible()
     await expect(page.getByTestId('report-table')).toBeVisible()
 }
 
-// The shipped Sales Tax Liability from the Books hub, reached as openBalanceSheet reaches
+// The shipped Sales Tax Liability from the Books reports screen, reached as openBalanceSheet reaches
 // the Balance Sheet: through the viewer share Books keeps. It has an empty state, so the
 // table or the empty text shows.
 export async function openSalesTaxLiability(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, SALES_TAX_LIABILITY_TITLE).click()
+    await booksReportRow(page, SALES_TAX_LIABILITY_TITLE).click()
     await expect(page.getByTestId('report-screen')).toBeVisible()
     await expect(
         page.getByTestId('report-table').or(page.getByTestId('report-empty'))
@@ -1165,12 +1177,12 @@ export async function expectPressOpensNothing(page: Page, label: string): Promis
 
 // --- Transaction Detail by Account (report drill-down). ---
 
-// The shipped Transaction Detail by Account from the Books hub, reached as
+// The shipped Transaction Detail by Account from the Books reports screen, reached as
 // openTrialBalance reaches the Trial Balance, with no account chosen: Accounts is
 // under Add filter until set (D8). The period stays This month to date.
 export async function openTransactionDetailFromHub(page: Page): Promise<void> {
     await openBooksReports(page)
-    await hubRow(page, TRANSACTION_DETAIL_TITLE)
+    await booksReportRow(page, TRANSACTION_DETAIL_TITLE)
         .filter({ has: page.getByText(TRANSACTION_DETAIL_TITLE, { exact: true }) })
         .click()
     await expect(page.getByTestId('report-screen')).toBeVisible()

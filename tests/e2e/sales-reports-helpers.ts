@@ -1,12 +1,17 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test'
-import { chooseParamOption, hubRow } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption } from '@tinycld/core/e2e-helpers'
 import {
     SALES_BY_CUSTOMER_TITLE,
     SALES_BY_PRODUCT_TITLE,
 } from '~/tinycld/books/lib/sales-reports-fixture'
 import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
-import { openBooksReports, type ReportSnapshot, reportSnapshot } from './books-report-helpers'
+import {
+    booksReportRow,
+    openBooksReports,
+    type ReportSnapshot,
+    reportSnapshot,
+} from './books-report-helpers'
 import { centsOf } from './customer-balance-helpers'
 import { createCustomer, customerPath } from './customer-form-helpers'
 import { INVOICE_URL, invoiceIdFromUrl, lineCellTestId, pickLineProduct } from './invoice-helpers'
@@ -71,7 +76,7 @@ async function centsIn(locator: Locator): Promise<number> {
 // The Sales by Customer row of the Books hub: its title alone, not a longer title that
 // holds it.
 export function salesByCustomerHubRow(page: Page): Locator {
-    return hubRow(page, SALES_BY_CUSTOMER_TITLE).filter({
+    return booksReportRow(page, SALES_BY_CUSTOMER_TITLE).filter({
         has: page.getByText(SALES_BY_CUSTOMER_TITLE, { exact: true }),
     })
 }
@@ -93,7 +98,7 @@ export async function openSalesByCustomer(page: Page): Promise<void> {
 
 // The Sales by Product/Service row of the Books hub: its title alone.
 export function salesByProductHubRow(page: Page): Locator {
-    return hubRow(page, SALES_BY_PRODUCT_TITLE).filter({
+    return booksReportRow(page, SALES_BY_PRODUCT_TITLE).filter({
         has: page.getByText(SALES_BY_PRODUCT_TITLE, { exact: true }),
     })
 }

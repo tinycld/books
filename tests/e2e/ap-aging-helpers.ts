@@ -1,8 +1,9 @@
 import { expect, type Page } from '@playwright/test'
-import { chooseParamOption, hubRow } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption } from '@tinycld/core/e2e-helpers'
 import { AP_AGING_EMPTY_DAY, AP_AGING_TITLE } from '~/tinycld/books/lib/ap-aging-fixture'
 import { type AgedCents, agingRow } from './ar-aging-helpers'
 import {
+    booksReportRow,
     openBooksReports,
     type ReportSnapshot,
     reportSnapshot,
@@ -95,7 +96,7 @@ export const AP_DAY = {
 // has an empty state, so the table or the empty text shows.
 export async function openApAging(page: Page): Promise<void> {
     await openBooksReports(page)
-    const row = hubRow(page, AP_AGING_TITLE).filter({
+    const row = booksReportRow(page, AP_AGING_TITLE).filter({
         has: page.getByText(AP_AGING_TITLE, { exact: true }),
     })
     await expect(row, `the Books hub lists ${AP_AGING_TITLE}`).toBeVisible()
