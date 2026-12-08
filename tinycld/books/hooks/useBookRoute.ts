@@ -3,11 +3,17 @@ import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import { useUrl } from '@tinycld/core/lib/use-url'
 import { useIsFocused } from 'expo-router'
 import { useEffect } from 'react'
-import { type BookRouteState, landingState, resolveBookRoute } from '../lib/book-route-state'
+import {
+    type BookRouteState,
+    holdLeavingBook,
+    landingState,
+    resolveBookRoute,
+} from '../lib/book-route-state'
 import { crossBookNotice } from '../lib/search-target'
 import { useBookStore } from '../stores/book-store'
 import { resetBookScopedStores } from '../stores/reset-book-stores'
 import type { CurrentBook } from './useBook'
+import { useLastDefined } from './useLastDefined'
 import { useReadableBooks } from './useReadableBooks'
 
 export type BookRoute = BookRouteState<CurrentBook>
@@ -31,7 +37,10 @@ export function useLandingSlug() {
 export function useBookRoute(slug: string): BookRoute {
     const read = useBooksRead()
     const href = useUrl().href
-    return resolveBookRoute({ ...read, slug, href })
+    const leavingSlug = useBookStore(s => s.leavingSlug)
+    const route = resolveBookRoute({ ...read, slug, href })
+    const lastBook = useLastDefined(route.kind === 'ready' ? route.book : undefined)
+    return holdLeavingBook(route, { slug, lastBook, leavingSlug })
 }
 
 // Makes `book` the store's current book, for the code that has no React context (core's

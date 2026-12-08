@@ -10,6 +10,7 @@ import { useLastDefined } from '../../hooks/useLastDefined'
 import { type LiveRecovery, mergeRecoveries } from '../../lib/live-recovery'
 import { keepsSectionBody, type SectionId, sectionPanelState } from '../../lib/settings-sections'
 import type { BooksSettings } from '../../types'
+import { BooksSection } from './BooksSection'
 import { SectionBody } from './SectionBody'
 
 function PanelLoading({ isVisible }: { isVisible: boolean }) {
@@ -78,7 +79,14 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
  * section has one implementation behind its two entry points. `alsoRecover` holds the
  * failed reads of a frame around the panel, so its Retry rebuilds them in the same call.
  */
-export function SectionPanel({
+export function SectionPanel(props: { section: SectionId; alsoRecover?: LiveRecovery }) {
+    // The Books section spans books: it reads neither this book's level nor its settings
+    // row, so it does not wait on them, and it gates itself.
+    if (props.section === 'books') return <BooksSection />
+    return <BookSectionPanel {...props} />
+}
+
+function BookSectionPanel({
     section,
     alsoRecover = NO_RECOVERY,
 }: {

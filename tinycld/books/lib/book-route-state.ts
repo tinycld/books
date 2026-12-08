@@ -56,3 +56,15 @@ export function resolveBookRoute<B extends RouteBook>(
     const { id, slug, name, archived, default_level } = found
     return { kind: 'ready', book: { id, slug, name, archived, default_level } }
 }
+
+// The book on screen stays while its delete is sent and the move to another book runs:
+// once the server removes the row the URL's book is missing, and that frame would replace
+// the screens (and the delete dialog) for a moment before the move.
+export function holdLeavingBook<B extends { slug: string }>(
+    route: BookRouteState<B>,
+    input: { slug: string; lastBook: B | undefined; leavingSlug: string | null }
+): BookRouteState<B> {
+    const { slug, lastBook, leavingSlug } = input
+    if (route.kind !== 'missing' || !lastBook || leavingSlug !== slug) return route
+    return lastBook.slug === slug ? { kind: 'ready', book: lastBook } : route
+}

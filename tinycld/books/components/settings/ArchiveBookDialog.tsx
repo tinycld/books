@@ -2,9 +2,10 @@ import { Dialog } from '@tinycld/core/ui/dialog'
 import { FormErrorSummary, useForm } from '@tinycld/core/ui/form'
 import { Text, View } from 'react-native'
 import { useArchiveBook } from '../../hooks/useBookMutations'
+import type { DialogBook } from '../../hooks/useBooksSection'
 import { rootErrorOnly } from '../../lib/root-errors'
 
-type Book = { id: string; name: string; archived: boolean }
+type Book = Pick<DialogBook, 'id' | 'name' | 'archived'>
 
 interface ArchiveBookDialogProps {
     book: Book | null

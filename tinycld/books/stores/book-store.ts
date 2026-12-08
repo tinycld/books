@@ -14,6 +14,11 @@ interface BookState {
     // enters says which book it is (useEnterBook). Entering a book clears it.
     openedFromSearch: boolean
     markOpenedFromSearch: () => void
+    // The book on screen while its delete is sent: its screens stay up through the delete
+    // and the move to another book (lib/book-route-state.ts holdLeavingBook), so the person
+    // never sees the "cannot be opened" frame. Entering a book clears it.
+    leavingSlug: string | null
+    markLeaving: (slug: string | null) => void
     enter: (userId: string, book: { id: string; slug: string }) => void
 }
 
@@ -25,10 +30,13 @@ export const useBookStore = create<BookState>()(
             hasHydrated: false,
             openedFromSearch: false,
             markOpenedFromSearch: () => set({ openedFromSearch: true }),
+            leavingSlug: null,
+            markLeaving: slug => set({ leavingSlug: slug }),
             enter: (userId, book) =>
                 set(state => ({
                     current: { id: book.id, slug: book.slug },
                     openedFromSearch: false,
+                    leavingSlug: null,
                     lastSlugByUser: { ...state.lastSlugByUser, [userId]: book.slug },
                 })),
         }),

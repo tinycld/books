@@ -47,6 +47,8 @@ export function useBooksAccessIn(bookId: string | undefined) {
     // read, instead of waiting forever on an isReady that never turns true.
     return {
         ...accessFromRow(data?.[0], !!bookId && isReady),
+        // Admin of every book, whatever this book's level (an archived book caps it).
+        isBooksAdmin: !!bookId && isReady && data?.[0]?.is_books_admin === true,
         isError,
         collection,
         retry,

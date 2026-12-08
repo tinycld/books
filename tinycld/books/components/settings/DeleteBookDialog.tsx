@@ -8,9 +8,10 @@ import {
 } from '@tinycld/core/ui/form'
 import { Text, View } from 'react-native'
 import { useDeleteBook } from '../../hooks/useBookMutations'
+import type { DialogBook } from '../../hooks/useBooksSection'
 import { rootErrorOnly } from '../../lib/root-errors'
 
-type Book = { id: string; slug: string; name: string }
+type Book = Pick<DialogBook, 'id' | 'slug' | 'name'>
 
 interface DeleteBookDialogProps {
     book: Book | null

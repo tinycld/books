@@ -46,7 +46,10 @@ function useNewBookDialog(onClose: () => void) {
         // The slug follows the name until the person types a slug of their own.
         followName: (name: string) => {
             if (form.getFieldState('slug').isDirty) return
-            form.setValue('slug', slugFromName(name))
+            // After a failed submit, the shown slug error follows the new slug at once.
+            form.setValue('slug', slugFromName(name), {
+                shouldValidate: form.formState.isSubmitted,
+            })
         },
         submit: () => void submit(),
         close: () => {

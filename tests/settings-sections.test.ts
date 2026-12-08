@@ -20,6 +20,14 @@ describe('visibleSections', () => {
         expect(visibleSections(false).map(s => s.id)).toContain('company')
     })
 
+    // P15: an archived book caps a Books admin at read-only there; Books is where they unarchive.
+    it('shows the Books section, and no other admin section, to a Books admin who is not admin of this book', () => {
+        const ids = visibleSections(false, true).map(s => s.id)
+        expect(ids).toContain('books')
+        expect(ids).not.toContain('access')
+        expect(visibleSections(false).map(s => s.id)).not.toContain('books')
+    })
+
     it('shows every section to an admin in order', () => {
         expect(visibleSections(true)).toEqual(SETTINGS_SECTIONS)
     })

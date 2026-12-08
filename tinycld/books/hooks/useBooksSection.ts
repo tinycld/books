@@ -7,16 +7,11 @@ import { materialize } from 'pbtsdb'
 import { useState } from 'react'
 import { bookActions } from '../lib/book-forms'
 
-// Which dialog of the section is open, and on which book. No other component reads it.
-type DialogBook = { id: string; slug: string; name: string; archived: boolean }
-export type BookAction = 'rename' | 'archive' | 'delete'
-export type BookDialog = { kind: 'new' } | { kind: BookAction; book: DialogBook } | null
-
 // Every book the user reads, with the user's own level in each, to show the actions per
 // book. The section spans books, so this read is not filed under one.
-export function useBooksSection() {
+function useBooksWithAccess() {
     const [booksCollection, accessCollection] = useStore('books_books', 'books_access')
-    const { data, isReady, isError, collection } = useMyLiveQuery(
+    const read = useMyLiveQuery(
         (query, { userId }) =>
             query
                 .from({ book: booksCollection })
@@ -43,6 +38,19 @@ export function useBooksSection() {
                 })),
         { queryKey: ['books.books-section'] }
     )
+    return { ...read, booksCollection, accessCollection }
+}
+
+type SectionBook = NonNullable<ReturnType<typeof useBooksWithAccess>['data']>[number]
+
+// Which dialog of the section is open, and on which book. No other component reads it.
+export type DialogBook = Pick<SectionBook, 'id' | 'slug' | 'name' | 'archived'>
+export type BookAction = 'rename' | 'archive' | 'delete'
+export type BookDialog = { kind: 'new' } | { kind: BookAction; book: DialogBook } | null
+
+export function useBooksSection() {
+    const { data, isReady, isError, collection, booksCollection, accessCollection } =
+        useBooksWithAccess()
     const [dialog, setDialog] = useState<BookDialog>(null)
 
     const books = data ?? []

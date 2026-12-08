@@ -26,13 +26,17 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     { id: 'numbering', label: 'Numbering', adminOnly: false },
     { id: 'form-1099', label: '1099s', adminOnly: false },
     { id: 'access', label: 'Access', adminOnly: true },
-    // Listed for an admin of this book. The section spans books and gates itself, so a books
-    // admin in an archived book (capped at read-only there) still finds it in core Settings.
+    // Admin-only, but see visibleSections: it manages every book, not this one.
     { id: 'books', label: 'Books', adminOnly: true },
 ]
 
-export function visibleSections(isAdmin: boolean): SettingsSection[] {
-    return SETTINGS_SECTIONS.filter(s => isAdmin || !s.adminOnly)
+// The Books section is listed for a Books admin even where this book does not make them an
+// admin: an archived book caps every level at read-only, and unarchiving is done from it
+// (P15). It gates itself on the user's rows in every book.
+export function visibleSections(isAdmin: boolean, isBooksAdmin = false): SettingsSection[] {
+    return SETTINGS_SECTIONS.filter(
+        s => isAdmin || !s.adminOnly || (s.id === 'books' && isBooksAdmin)
+    )
 }
 
 export type SectionPanelState = 'loading' | 'error' | 'no-access' | 'admin-only' | 'body'

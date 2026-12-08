@@ -9,6 +9,7 @@ import type { FieldValues, UseFormSetError } from 'react-hook-form'
 import type { BookFormValues, RenameBookValues } from '../lib/book-forms'
 import { nextBookSort } from '../lib/book-forms'
 import { bookPath, bookSlugFromPathname } from '../lib/book-routes'
+import { useBookStore } from '../stores/book-store'
 import { useSwitchBook } from './useBookSwitcher'
 import { useReadableBooks } from './useReadableBooks'
 
@@ -75,20 +76,32 @@ export function useArchiveBook(form: FormErrors<Record<string, never>>) {
 // Deleting the book the URL shows then moves to another book, so the person is never
 // left on a book that is gone. Off Books (core Settings) the URL names no book, and the
 // panel's book scope picks another book on its own.
+//
+// Not optimistic: most books hold records, so the server usually refuses, and a row that
+// left at once would take the book's screens, this dialog and its refusal with it. While
+// the delete of the URL's book is sent, the book layout keeps that book (markLeaving), so
+// the server's removal of the row does not show the "cannot be opened" frame before the
+// move; entering the next book clears the mark.
 export function useDeleteBook(form: FormErrors<{ confirm: string }>) {
     const [booksCollection] = useStore('books_books')
     const { books } = useReadableBooks()
     const urlSlug = bookSlugFromPathname(useUrl().pathname)
     const switchBook = useSwitchBook()
+    const markLeaving = useBookStore(s => s.markLeaving)
+    const onRefused = formErrors(form, 'books.delete-book')
     return useMutation({
-        mutationFn: function* ({ id }: { id: string; slug: string }) {
-            yield booksCollection.delete(id)
+        mutationFn: function* ({ id, slug }: { id: string; slug: string }) {
+            if (slug === urlSlug) markLeaving(slug)
+            yield booksCollection.delete(id, { optimistic: false })
         },
         onSuccess: (_data, { id, slug }) => {
             if (slug !== urlSlug) return
             const next = books.find(book => book.id !== id)
             if (next) switchBook(next.slug)
         },
-        onError: formErrors(form, 'books.delete-book'),
+        onError: error => {
+            markLeaving(null)
+            onRefused(error)
+        },
     })
 }

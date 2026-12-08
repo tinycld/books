@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { landingState, resolveBookRoute } from '~/tinycld/books/lib/book-route-state'
+import {
+    holdLeavingBook,
+    landingState,
+    resolveBookRoute,
+} from '~/tinycld/books/lib/book-route-state'
 
 const MAIN = {
     id: 'book00000000001',
@@ -67,5 +71,38 @@ describe('resolveBookRoute', () => {
         })
         expect(resolveBookRoute({ ...legacy, books: [] })).toEqual({ kind: 'missing' })
         expect(resolveBookRoute({ ...legacy, isError: true })).toEqual({ kind: 'error' })
+    })
+})
+
+describe('holdLeavingBook', () => {
+    const missing = { kind: 'missing' } as const
+    it('keeps the book on screen while its delete is sent', () => {
+        expect(
+            holdLeavingBook(missing, { slug: 'main', lastBook: MAIN, leavingSlug: 'main' })
+        ).toEqual({ kind: 'ready', book: MAIN })
+    })
+    it('shows a missing book that is not being left', () => {
+        expect(
+            holdLeavingBook(missing, { slug: 'main', lastBook: MAIN, leavingSlug: null })
+        ).toEqual(missing)
+        expect(
+            holdLeavingBook(missing, { slug: 'main', lastBook: MAIN, leavingSlug: 'side' })
+        ).toEqual(missing)
+        expect(
+            holdLeavingBook(missing, { slug: 'main', lastBook: undefined, leavingSlug: 'main' })
+        ).toEqual(missing)
+        expect(
+            holdLeavingBook(missing, { slug: 'main', lastBook: SIDE, leavingSlug: 'main' })
+        ).toEqual(missing)
+    })
+    it('leaves any other route alone', () => {
+        const ready = { kind: 'ready', book: SIDE } as const
+        expect(
+            holdLeavingBook<typeof MAIN | typeof SIDE>(ready, {
+                slug: 'main',
+                lastBook: MAIN,
+                leavingSlug: 'main',
+            })
+        ).toEqual(ready)
     })
 })
