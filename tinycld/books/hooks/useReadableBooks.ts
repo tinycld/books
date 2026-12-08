@@ -3,11 +3,16 @@ import { log } from '@tinycld/core/lib/logger'
 import { useStore } from '@tinycld/core/lib/pocketbase'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useEffect } from 'react'
-import { createFailureReporter } from '../lib/readable-books-failure'
+import { createFailureReporter, type ReadState } from '../lib/readable-books-failure'
 
 const reportReadFailure = createFailureReporter(() =>
     log.error('books.books', 'the readable books did not load')
 )
+
+function readStateOf({ isError, isReady }: { isError: boolean; isReady: boolean }): ReadState {
+    if (isError) return 'failed'
+    return isReady ? 'ready' : 'loading'
+}
 
 interface Restartable {
     cleanup(): Promise<void>
@@ -39,7 +44,8 @@ export function useReadableBooks() {
     })
     // An effect, because it reports to the logger (an external system). The reporter is
     // shared by every observer of this read, so one failure logs once.
-    useEffect(() => reportReadFailure(isError), [isError])
+    const readState = readStateOf({ isError, isReady })
+    useEffect(() => reportReadFailure(readState), [readState])
     // An effect, because it writes the module registry below. Each observer owns its live
     // query, and a failed one stays failed until it is restarted.
     useEffect(() => {

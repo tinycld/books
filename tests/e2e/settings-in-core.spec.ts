@@ -121,33 +121,57 @@ test.describe('settings-in-core: Books sections in core Settings', () => {
         await expect(inPanel(page, 'books-settings-company-website')).toHaveValue(typedOnPhone)
     })
 
-    // A regression test: the error frame is built into the panel scope, so this passes on
-    // first run. A faked 400 stands in for a read that fails: pbtsdb retries a 5xx or a
-    // network failure forever and never reports an error, but a 4xx fails at once.
-    test('a failed books read in core Settings shows Retry, and Retry loads the panel', async ({
-        page,
-    }) => {
-        const booksRead = '**/api/collections/books_books/records?*'
-        // Before sign-in, so no earlier read has filled the store.
-        let isFailing = true
-        await page.route(booksRead, route =>
-            isFailing ? route.fulfill({ status: 400, body: '{}' }) : route.continue()
-        )
-        await login(page)
-        await navigateToPackage(page, 'settings')
-        const index = page.getByTestId('settings-index')
-        await index.waitFor({ state: 'visible' })
-        await index.getByTestId('settings-org-books-company').click()
-        // Read inside the panel: the Books sidebar shows the same frame under Settings.
-        await expect(inPanel(page, 'books-books-error')).toBeVisible()
+    // A faked 400 stands in for a read that fails: pbtsdb retries a 5xx or a network failure
+    // forever and never reports an error, but a 4xx fails at once.
+    //
+    // The app can also load a failed read again without help (pbtsdb reloads its collections
+    // when realtime reconnects or the page returns to the foreground), so no step depends on
+    // timing. The fake fails every read until the test lets one through, and that read waits
+    // for a release, so a reload that nobody asked for cannot load the panel early.
+    for (const { slug, loaded } of [
+        { slug: 'company', loaded: 'books-settings-company-website' },
+        { slug: 'books', loaded: 'books-books' },
+    ]) {
+        test(`a failed books read in the ${slug} panel of core Settings shows Retry, and Retry loads it`, async ({
+            page,
+        }) => {
+            const booksRead = '**/api/collections/books_books/records?*'
+            let mode: 'fail' | 'hold' | 'pass' = 'fail'
+            let release = () => {}
+            const released = new Promise<void>(resolve => {
+                release = resolve
+            })
+            // Before sign-in, so no earlier read has filled the store.
+            await page.route(booksRead, async route => {
+                if (mode === 'fail') return route.fulfill({ status: 400, body: '{}' })
+                if (mode === 'hold') await released
+                return route.continue()
+            })
+            await login(page)
+            await navigateToPackage(page, 'settings')
+            const index = page.getByTestId('settings-index')
+            await index.waitFor({ state: 'visible' })
+            await index.getByTestId(`settings-org-books-${slug}`).click()
+            // Read inside the panel: the Books sidebar shows the same frame behind Settings.
+            await expect(inPanel(page, 'books-books-error')).toBeVisible()
 
-        // The app can also reload a failed read by itself, so the fake stops between the
-        // press and the release of the button, the moment Retry sends its read.
-        await inPanel(page, 'books-books-retry').hover()
-        await page.mouse.down()
-        isFailing = false
-        await page.mouse.up()
-        await expect(shown(page, 'books-settings-panel')).toBeVisible()
-        await expect(inPanel(page, 'books-settings-company-website')).toBeVisible()
-    })
+            // Retry sends a new read, which fails again: the frame stays.
+            const failedRead = page.waitForRequest(request => request.url().includes('books_books'))
+            await inPanel(page, 'books-books-retry').click()
+            await failedRead
+            await expect(inPanel(page, 'books-books-error')).toBeVisible()
+
+            // The next Retry sends a read that waits; the panel loads only after its release.
+            mode = 'hold'
+            const heldRead = page.waitForRequest(request => request.url().includes('books_books'))
+            await inPanel(page, 'books-books-retry').click()
+            await heldRead
+            // While the read waits, the panel is loading: neither the frame nor the body shows.
+            await expect(inPanel(page, loaded)).toHaveCount(0)
+            mode = 'pass'
+            release()
+            await expect(inPanel(page, loaded)).toBeVisible()
+            await expect(inPanel(page, 'books-books-error')).toHaveCount(0)
+        })
+    }
 })

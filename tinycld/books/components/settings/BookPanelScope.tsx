@@ -23,9 +23,9 @@ function BookPicker({ scope }: { scope: PanelScope }) {
     )
 }
 
-// The frame sits in the panel scroller, like every panel body. Core Settings keeps its index
-// mounted behind the detail, and that index takes the pointer over a body with no scroller,
-// so Retry could not be pressed.
+// The frame sits in the panel scroller, like every panel body, so it has the panel's layout
+// and a test id that tells it from the frame of the Books sidebar, which stays mounted
+// behind core Settings.
 function PanelLoadError({ isVisible }: { isVisible: boolean }) {
     if (!isVisible) return null
     return (
