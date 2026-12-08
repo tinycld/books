@@ -1,10 +1,10 @@
-import { BookScope } from '../components/book/BookScope'
+import { BookPanelScope } from '../components/settings/BookPanelScope'
 import { SectionPanelScreen } from '../components/settings/SectionPanel'
 
 export default function SalesSettingsPanel() {
     return (
-        <BookScope>
+        <BookPanelScope>
             <SectionPanelScreen section="sales" />
-        </BookScope>
+        </BookPanelScope>
     )
 }

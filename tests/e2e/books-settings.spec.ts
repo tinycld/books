@@ -1040,6 +1040,8 @@ test.describe('books-settings: setup wizard flow', () => {
         await login(page)
         await navigateToPackage(page, 'books')
         await page.getByTestId('books-setup-card').click()
+        // The wizard runs in the book of its URL (Q55).
+        await expect(page).toHaveURL(bookUrl('setup$'))
 
         const partLabel = page.getByTestId('books-setup-part-label')
         const businessName = page.getByTestId('books-setup-business-name')
@@ -1134,6 +1136,13 @@ test.describe('books-settings: setup wizard flow', () => {
         await expect(page).toHaveURL(bookUrl('accounts$'))
         await pressBooksNav(page, 'lists')
         await expect(page.getByTestId('books-setup-card')).toHaveCount(0)
+
+        // The wizard saved to the book of its URL: that book's Company settings hold the name.
+        await pressBooksNav(page, 'settings')
+        await expect(id(page, 'books-settings')).toBeVisible()
+        await openRailSection(page, 'numbering')
+        await openRailSection(page, 'company')
+        await expect(id(page, 'books-settings-company-business-name')).toHaveValue(seededName)
     })
 
     // Finishing saves fiscal start month July on the shared DB, and other specs read the fiscal
@@ -1152,7 +1161,10 @@ const MONTH_NAME =
 async function restoreJanuaryFiscalStart(page: Page) {
     await page.setViewportSize({ width: 1280, height: 800 })
     await pressBooksNav(page, 'settings')
-    await expect(id(page, 'books-settings')).toBeVisible()
+    // The test can end on a Settings section, which the press then covers: until the
+    // pushed Settings screen is the only one shown, a rail click can land on the covered one.
+    await expect(page).toHaveURL(bookUrl('settings$'))
+    await expect(id(page, 'books-settings')).toHaveCount(1)
     await openRailSection(page, 'accounting')
     const month = id(page, 'books-settings-fiscal-month')
     await expect(month).toContainText(MONTH_NAME)

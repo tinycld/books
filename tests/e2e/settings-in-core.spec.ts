@@ -117,4 +117,15 @@ test.describe('settings-in-core: Books sections in core Settings', () => {
         await saveWebsite(page, typedOnPhone)
         await expect(inPanel(page, 'books-settings-company-website')).toHaveValue(typedOnPhone)
     })
+
+    // The e2e database holds one book, so the panel shows that book's form and no picker.
+    // The picker for two or more books is covered by phase 4's two-book e2e.
+    test('with one book, a Books panel in core Settings shows no book picker', async ({ page }) => {
+        await login(page)
+        // Never press the rail during the redirect after the login: open a package first.
+        await navigateToPackage(page, 'books')
+        await openCorePanel(page, 'company')
+        await expect(inPanel(page, 'books-settings-company-business-name')).toBeVisible()
+        await expect(page.getByTestId('books-settings-book-picker')).toHaveCount(0)
+    })
 })
