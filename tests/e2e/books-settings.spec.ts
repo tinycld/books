@@ -55,6 +55,12 @@ import { superuserClient } from './superuser-seed'
 const DESKTOP = { width: 1280, height: 800 }
 const PHONE = { width: 390, height: 844 }
 
+// A 1×1 transparent PNG, so the spec needs no fixture file.
+const PIXEL_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64'
+)
+
 // A screen that is covered in the navigation stack stays mounted but hidden, so only the visible match counts.
 function id(page: Page, testId: string) {
     return page.locator(`[data-testid="${testId}"]:visible`)
@@ -219,6 +225,38 @@ test.describe('books-settings: Settings screens', () => {
         await expect(id(page, 'books-settings-section-company')).toContainText(saved)
         await id(page, 'books-settings-section-company').click()
         await expect(name).toHaveValue(saved)
+    })
+
+    // The logo is on the shared settings row, which the PDFs and the public pages draw. The
+    // "book logo setting" project runs this test before the specs that expect no logo, and the
+    // test removes the logo in `finally` too, so a failure never leaves it for them.
+    test('Company: book logo setting: a book logo can be uploaded and removed', async ({
+        page,
+    }) => {
+        await openSettings(page)
+        const image = id(page, 'books-settings-logo-image')
+        const fallback = id(page, 'books-settings-logo-fallback')
+        const remove = id(page, 'books-settings-logo-remove')
+        try {
+            const chooser = page.waitForEvent('filechooser')
+            await id(page, 'books-settings-logo-upload').click()
+            await (await chooser).setFiles({
+                name: 'logo.png',
+                mimeType: 'image/png',
+                buffer: PIXEL_PNG,
+            })
+            await expect(image).toBeVisible()
+            await expect(fallback).toHaveCount(0)
+
+            await remove.click()
+            await expect(image).toHaveCount(0)
+            await expect(fallback).toHaveText('PDFs and emails use the organization logo.')
+        } finally {
+            if (await remove.isVisible()) {
+                await remove.click()
+                await expect(image).toHaveCount(0)
+            }
+        }
     })
 
     async function openAccounting(page: Page) {

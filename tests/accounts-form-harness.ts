@@ -258,6 +258,10 @@ export function useStoreStub(...names: string[]) {
     return names.map(name => state.registry[name])
 }
 
+// The `pb` of a signed-out client, for a mocked pocketbase module whose screen reads a file
+// token (the Company section's logo): the token query stays off and no file URL is built.
+export const signedOutPb = { authStore: { isValid: false, token: '' } }
+
 let counter = 0
 const indexed = { autoIndex: 'eager' as const, defaultIndexType: BasicIndex }
 

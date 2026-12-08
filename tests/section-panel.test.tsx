@@ -21,8 +21,8 @@ import { SidebarProviders } from './sidebar-harness'
 import { expectLiveQueryError, silenceLog } from './silence-log'
 
 vi.mock('@tinycld/core/lib/pocketbase', async () => {
-    const { useStoreStub } = await import('./accounts-form-harness')
-    return { useStore: useStoreStub }
+    const { signedOutPb, useStoreStub } = await import('./accounts-form-harness')
+    return { useStore: useStoreStub, pb: signedOutPb }
 })
 vi.mock('@tinycld/core/lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
 
