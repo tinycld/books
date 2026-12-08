@@ -13,12 +13,13 @@ describe('switcherGroups', () => {
     it('puts archived books in their own group, each by sort then name', () => {
         const g = switcherGroups([
             book('b', 2),
-            book('old', 0, true),
+            book('old', 3, true),
             book('a', 2),
+            book('older', 1, true),
             book('main', 1),
         ])
         expect(g.open.map(b => b.slug)).toEqual(['main', 'a', 'b'])
-        expect(g.archived.map(b => b.slug)).toEqual(['old'])
+        expect(g.archived.map(b => b.slug)).toEqual(['older', 'old'])
     })
 })
 

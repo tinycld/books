@@ -1,13 +1,20 @@
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { router, useFocusEffect, useNavigation, useRoute } from 'expo-router'
-import { CommonActions, StackActions, useNavigationState } from 'expo-router/react-navigation'
+import {
+    CommonActions,
+    StackActions,
+    type StackActionType,
+    useNavigationState,
+} from 'expo-router/react-navigation'
 import { useCallback } from 'react'
 import { useKindStack } from '../components/lists/kind-stack-context'
 import {
-    bookRoutePopCount,
+    type BookPopPlan,
+    bookLandPlan,
     flattenStack,
     kindRouteBelowShowing,
     nestedStack,
+    type PinnedTo,
     popPlan,
     rootRoutesAbove,
     type StackScreen,
@@ -231,31 +238,35 @@ export function useLandOnBook(slug: string | null) {
         useCallback(() => {
             if (!slug) return
             const state = navigation.getState()
-            const count = state ? bookRoutePopCount(state.routes, state.index, slug) : 0
-            if (count === 0) {
-                // Pinned to the landing's own route: unpinned, a replace hits the route that
-                // is focused when the router applies it, which may be a screen the person
-                // opened while this move was pending.
-                if (!state) return
-                navigation.dispatch({
-                    ...StackActions.replace('[bookSlug]', { bookSlug: slug }),
-                    source: key,
-                    target: state.key,
-                })
+            if (!state) return
+            const plan = bookLandPlan(state, slug)
+            const pinned = { source: key, target: state.key }
+            if (plan.kind === 'pop') {
+                popToHeldBook(navigation.dispatch, plan, pinned, slug)
                 return
             }
-            if (!state) return
-            navigation.dispatch({ ...StackActions.pop(count), source: key, target: state.key })
-            const book = state.routes[state.index - count]?.state
-            const shown = book?.routes[book.index ?? 0]
-            if (!book?.key || !shown) return
-            // popTo pops back to the book's dashboard, or puts it in place of the shown
-            // screen when the book's stack does not hold one.
+            // Pinned to the landing's own route: unpinned, a replace hits the route that
+            // is focused when the router applies it, which may be a screen the person
+            // opened while this move was pending.
             navigation.dispatch({
-                ...StackActions.popTo('dashboard', { bookSlug: slug }),
-                source: shown.key,
-                target: book.key,
+                ...StackActions.replace('[bookSlug]', { bookSlug: slug }),
+                ...pinned,
             })
         }, [slug, navigation, key])
     )
+}
+
+// The pop half of a move to a book Books' outer stack already holds (lib/stack-screens.ts
+// bookLandPlan), shared by the landing and the book switcher. `stack` pins the pop to the
+// route it starts from. popTo then pops the book's own stack back to its dashboard, or puts
+// the dashboard in place of the shown screen when that stack does not hold one.
+export function popToHeldBook(
+    dispatch: (action: StackActionType) => void,
+    plan: BookPopPlan,
+    stack: PinnedTo,
+    slug: string
+) {
+    dispatch({ ...StackActions.pop(plan.count), ...stack })
+    if (!plan.dashboard) return
+    dispatch({ ...StackActions.popTo('dashboard', { bookSlug: slug }), ...plan.dashboard })
 }

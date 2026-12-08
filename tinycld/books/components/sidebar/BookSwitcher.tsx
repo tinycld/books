@@ -45,8 +45,7 @@ export function BookSwitcher() {
             testID="books-book-switcher"
             accessibilityRole="button"
             accessibilityLabel={`Book: ${current.name}. Switch book`}
-            className="mx-2 mb-1 flex-row items-center gap-2 rounded-md px-3 hover:bg-accent"
-            style={{ minHeight: 44 }}
+            className="mx-2 mb-1 min-h-11 flex-row items-center gap-2 rounded-md px-3 hover:bg-accent"
         >
             <Text className="flex-1 text-sm font-semibold text-foreground" numberOfLines={1}>
                 {current.name}

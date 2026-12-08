@@ -1,5 +1,6 @@
 import { useAuth } from '@tinycld/core/lib/auth'
 import { useUrl } from '@tinycld/core/lib/use-url'
+import { useIsFocused } from 'expo-router'
 import { useEffect } from 'react'
 import { type BookRouteState, landingState, resolveBookRoute } from '../lib/book-route-state'
 import { useBookStore } from '../stores/book-store'
@@ -34,18 +35,23 @@ export function useBookRoute(slug: string): BookRoute {
 // Makes `book` the store's current book, for the code that has no React context (core's
 // report registry). An effect, because it writes an external store. Gives true once the
 // store holds the book, so the screens wait and their first report run sees it.
+//
+// Only the focused book enters. Books' outer stack can hold two books (a cross-book search
+// hit pushes one over another); the one below drops its stack while the other is entered,
+// and enters again when it is focused (Back, or the switcher popping back to it).
 export function useEnterBook(book: CurrentBook | null) {
     const { user } = useAuth()
+    const isFocused = useIsFocused()
     const currentId = useBookStore(s => s.current?.id)
     const bookId = book?.id
     const bookSlug = book?.slug
     useEffect(() => {
-        if (!bookId || !bookSlug) return
+        if (!isFocused || !bookId || !bookSlug) return
         const previousId = useBookStore.getState().current?.id
         if (previousId === bookId) return
         // A switch, not the first entry: the stores still hold the left book's record ids.
         if (previousId) resetBookScopedStores()
         useBookStore.getState().enter(user.id, { id: bookId, slug: bookSlug })
-    }, [bookId, bookSlug, user.id])
+    }, [isFocused, bookId, bookSlug, user.id])
     return bookId !== undefined && currentId === bookId
 }

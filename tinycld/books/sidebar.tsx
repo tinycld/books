@@ -95,9 +95,9 @@ function useSidebarSections() {
 }
 
 // The Books sidebar, top to bottom: the filter box, the book switcher (only with more than
-// one book), the user's Shortcuts, the fixed
-// navigation, the New actions, then the Books reports. Each of the last
-// three is followed by a slot for other packages. While the filter holds text, the
+// one book), the user's Shortcuts, the fixed navigation, the New actions, then the Books
+// reports. The navigation, the New actions and the reports are each followed by a slot for
+// other packages. While the filter holds text, the
 // sidebar draws only the rows that match, then the slots. The same component is the
 // desktop sidebar and the phone drawer. The drawer that the phone's New button opens draws
 // New first, because the Shortcuts above it can be taller than the screen. core's
