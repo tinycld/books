@@ -122,7 +122,8 @@ test.describe('statements: tab and statement', () => {
             'true'
         )
 
-        expect(await shownRowIds(page)).toEqual([stored.id])
+        // The tab's rows load after the tab shows.
+        await expect.poll(() => shownRowIds(page)).toEqual([stored.id])
         const row = shown(page, `statement-row-${stored.id}`)
         await expect(row).toContainText(stored.number)
         await expect(row).toContainText('Balance forward')
