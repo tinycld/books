@@ -318,6 +318,7 @@ export const RECONCILE_TEXTS = {
     finishLater: 'Finish later',
     finish: 'Finish',
     finishing: 'Finishing…',
+    saving: 'Saving…',
     finishHint: 'The difference must be $0.00 to finish.',
     more: 'More actions',
     menuTitle: 'Reconciliation',

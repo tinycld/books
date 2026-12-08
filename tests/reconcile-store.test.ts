@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
     isBatchRunningFor,
+    isSavingLinesFor,
     resultFor,
     useReconcileStore,
 } from '../tinycld/books/stores/reconcile-store'
@@ -14,7 +15,30 @@ import {
 const store = () => useReconcileStore.getState()
 
 beforeEach(() => {
-    useReconcileStore.setState({ runningBatchIds: [], result: null })
+    useReconcileStore.setState({ runningBatchIds: [], savingLineIds: [], result: null })
+})
+
+// A single press's cleared-mark write is in flight: the difference on screen is only
+// optimistic, so Finish waits until every press of this reconciliation has settled.
+describe('reconcile store: line writes in flight', () => {
+    it('is saving while any press of the reconciliation is in flight', () => {
+        store().startLineWrite('recona000000001')
+        store().startLineWrite('recona000000001')
+        expect(isSavingLinesFor(store(), 'recona000000001')).toBe(true)
+        expect(isSavingLinesFor(store(), 'reconb000000001')).toBe(false)
+        store().endLineWrite('recona000000001')
+        expect(isSavingLinesFor(store(), 'recona000000001')).toBe(true)
+        store().endLineWrite('recona000000001')
+        expect(isSavingLinesFor(store(), 'recona000000001')).toBe(false)
+    })
+
+    it('ends one write of one reconciliation without ending another', () => {
+        store().startLineWrite('recona000000001')
+        store().startLineWrite('reconb000000001')
+        store().endLineWrite('recona000000001')
+        expect(isSavingLinesFor(store(), 'recona000000001')).toBe(false)
+        expect(isSavingLinesFor(store(), 'reconb000000001')).toBe(true)
+    })
 })
 
 describe('reconcile store: batch flag', () => {

@@ -64,7 +64,9 @@ export type ReconcileClearInput = {
  * nor writes on its result line. While a batch runs, Finish is sent (`isPaused`) or the
  * server takes no writes (core useServerActionState, whose hint goes on the controls),
  * every control here is disabled;
- * a reader gets none. A write on a row whose previous write is still in flight waits for
+ * a reader gets none. A single press adds its reconciliation to the store's
+ * `savingLineIds` before its write and removes it when it settles, which holds Finish
+ * (useReconcileActions) while the difference is only optimistic. A write on a row whose previous write is still in flight waits for
  * it, and is skipped when the row is then already in the state it asks for.
  *
  * Each write is awaited on its own and its failure caught, not through
@@ -79,6 +81,8 @@ export function useReconcileClear(input: ReconcileClearInput) {
     const isBatchRunning = useReconcileStore(s => isBatchRunningFor(s, reconciliationId))
     const startBatch = useReconcileStore(s => s.startBatch)
     const endBatch = useReconcileStore(s => s.endBatch)
+    const startLineWrite = useReconcileStore(s => s.startLineWrite)
+    const endLineWrite = useReconcileStore(s => s.endLineWrite)
     const setResult = useReconcileStore(s => s.setResult)
     const writes = useServerActionState()
     const isControlDisabled =
@@ -175,6 +179,7 @@ export function useReconcileClear(input: ReconcileClearInput) {
             log.warn(LOG_CONTEXT, 'cleared mark change failed', { err })
             setResult(variables.target, { text: RECONCILE_TEXTS.sendFailed, tone: 'danger' })
         },
+        onSettled: (_outcome, _err, variables) => endLineWrite(variables.target),
     })
 
     const batch = useMutation({
@@ -226,6 +231,8 @@ export function useReconcileClear(input: ReconcileClearInput) {
         const row = input.rows.find(candidate => candidate.id === lineId)
         if (!row) return
         setResult(reconciliationId, null)
+        // Before the write, so the render its optimistic row triggers already holds Finish.
+        startLineWrite(reconciliationId)
         press.mutate({
             row,
             action: row.isCleared ? 'unclear' : 'clear',

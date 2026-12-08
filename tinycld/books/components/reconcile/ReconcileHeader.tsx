@@ -131,11 +131,18 @@ function MoreMenu({ model }: { model: ReconcileScreenModel }) {
     )
 }
 
+function finishBusyText(model: ReconcileScreenModel): string | null {
+    if (model.isFinishing) return RECONCILE_TEXTS.finishing
+    if (model.isFinishSaving) return RECONCILE_TEXTS.saving
+    return null
+}
+
 /**
  * Finish (reconcile spec §3 "Finish"): enabled only at a difference of 0 and while nothing
  * else runs (useReconcileActions' `canFinish`), with the reason as its hint while the
- * difference is not 0. While it is sent it reads "Finishing…" with the spinner. Shared by
- * the wide header and the phone's bar (`isFull`).
+ * difference is not 0. While it is sent it reads "Finishing…" with the spinner; while the
+ * press that made the difference 0 is still being saved it reads "Saving…" the same way.
+ * Shared by the wide header and the phone's bar (`isFull`).
  */
 export function ReconcileFinishButton({
     model,
@@ -145,11 +152,12 @@ export function ReconcileFinishButton({
     isFull: boolean
 }) {
     const width = isFull ? 'w-full' : ''
-    if (model.isFinishing) {
+    const busyText = finishBusyText(model)
+    if (busyText !== null) {
         return (
             <Button testID="reconcile-finish" isDisabled className={`min-h-11 ${width}`}>
                 <ButtonSpinner />
-                <ButtonText>{RECONCILE_TEXTS.finishing}</ButtonText>
+                <ButtonText>{busyText}</ButtonText>
             </Button>
         )
     }

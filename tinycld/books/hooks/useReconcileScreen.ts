@@ -462,6 +462,7 @@ export function useReconcileScreen(id: string) {
         actions,
         canFinish: actions.canFinish,
         isFinishing,
+        isFinishSaving: actions.isFinishSaving,
         onFinish: actions.onFinish,
         onLater: actions.onLater,
         onEdit: actions.onEdit,
