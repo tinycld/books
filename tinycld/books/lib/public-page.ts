@@ -11,6 +11,15 @@ export function publicLogoPath(kind: PublicPageKind, token: string): string {
     return `/api/books/public/${PUBLIC_LOGO_COLLECTIONS[kind]}/${encodeURIComponent(token)}/logo`
 }
 
+// The logo route's answer: the url for a logo, null only for a 404 (the book has no logo),
+// and a thrown error for any other failure, so the query retries it and never keeps it as
+// "no book logo".
+export function logoUrlOf(response: { status: number; ok: boolean }, url: string): string | null {
+    if (response.status === 404) return null
+    if (!response.ok) throw new Error(`Logo request failed (${response.status})`)
+    return url
+}
+
 export function businessNameOf(row: { business_name: string }, deploymentName: string): string {
     const name = row.business_name.trim()
     return name === '' ? deploymentName : name

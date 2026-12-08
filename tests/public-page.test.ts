@@ -5,6 +5,7 @@ import {
     contactLeadOf,
     contactOf,
     contactUrlsOf,
+    logoUrlOf,
     publicLogoPath,
 } from '../tinycld/books/lib/public-page'
 
@@ -12,6 +13,20 @@ describe('publicLogoPath', () => {
     it('names the token logo route of each kind, with the token encoded', () => {
         expect(publicLogoPath('estimate', 'abc')).toBe('/api/books/public/estimates/abc/logo')
         expect(publicLogoPath('invoice', 'a/b')).toBe('/api/books/public/invoices/a%2Fb/logo')
+    })
+})
+
+describe('logoUrlOf', () => {
+    const url = '/api/books/public/invoices/t/logo'
+    it('gives the url for a logo', () => {
+        expect(logoUrlOf({ status: 200, ok: true }, url)).toBe(url)
+    })
+    it('gives null only for a book with no logo (404)', () => {
+        expect(logoUrlOf({ status: 404, ok: false }, url)).toBeNull()
+    })
+    it('throws for any other failure, so it is retried and not kept as no logo', () => {
+        expect(() => logoUrlOf({ status: 500, ok: false }, url)).toThrow('500')
+        expect(() => logoUrlOf({ status: 403, ok: false }, url)).toThrow('403')
     })
 })
 
