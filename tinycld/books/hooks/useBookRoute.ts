@@ -52,17 +52,23 @@ export function useBookRoute(slug: string): BookRoute {
 // Only the focused book enters. Books' outer stack can hold two books (a cross-book search
 // hit pushes one over another); the one below drops its stack while the other is entered,
 // and enters again when it is focused (Back, or the switcher popping back to it).
+//
+// It waits for the persisted last books: an entry before them would be overwritten when
+// storage arrives, and a later landing would open a stale book.
 export function useEnterBook(book: CurrentBook | null) {
     const { user } = useAuth()
     const isFocused = useIsFocused()
-    const currentId = useBookStore(s => s.current?.id)
+    const hasHydrated = useBookStore(s => s.hasHydrated)
+    const currentId = useBookStore(s => (s.current?.userId === user.id ? s.current.id : undefined))
     const bookId = book?.id
     const bookSlug = book?.slug
     const bookName = book?.name
     useEffect(() => {
-        if (!isFocused || !bookId || !bookSlug || bookName === undefined) return
+        if (!hasHydrated || !isFocused || !bookId || !bookSlug || bookName === undefined) return
         const { current, openedFromSearch } = useBookStore.getState()
-        const previousId = current?.id ?? null
+        // Another user's entry on this device (core's sign-out keeps Zustand) is no previous
+        // book of this user, but its book-scoped state must still go.
+        const previousId = current?.userId === user.id ? current.id : null
         // A hit opened from outside Books may land in the book already entered; entering it
         // again clears the search flag, so a later switch does not show a stale notice.
         if (previousId === bookId && !openedFromSearch) return
@@ -74,9 +80,10 @@ export function useEnterBook(book: CurrentBook | null) {
         if (notice) {
             useToastStore.getState().addToast({ title: notice, variant: 'info', duration: 3000 })
         }
-        // A switch, not the first entry: the stores still hold the left book's record ids.
-        if (previousId && previousId !== bookId) resetBookScopedStores()
+        // A switch or another user, not the first entry: the stores still hold the left
+        // book's record ids.
+        if (current && previousId !== bookId) resetBookScopedStores()
         useBookStore.getState().enter(user.id, { id: bookId, slug: bookSlug })
-    }, [isFocused, bookId, bookSlug, bookName, user.id])
+    }, [hasHydrated, isFocused, bookId, bookSlug, bookName, user.id])
     return bookId !== undefined && currentId === bookId
 }

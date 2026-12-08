@@ -6,7 +6,9 @@ import { asyncStorage, create, persist } from '@tinycld/core/lib/store'
 // Books routes and has no React context (core's report registry).
 interface BookState {
     lastSlugByUser: Record<string, string>
-    current: { id: string; slug: string } | null
+    // With the user who entered it: core's sign-out keeps Zustand, so another user who signs
+    // in on this device and opens the same book must still enter it (useEnterBook).
+    current: { id: string; slug: string; userId: string } | null
     // False until the persisted last books are read from storage. A choice made before then
     // sees no last book, picks the oldest, and switches book once storage arrives.
     hasHydrated: boolean
@@ -34,7 +36,7 @@ export const useBookStore = create<BookState>()(
             markLeaving: slug => set({ leavingSlug: slug }),
             enter: (userId, book) =>
                 set(state => ({
-                    current: { id: book.id, slug: book.slug },
+                    current: { id: book.id, slug: book.slug, userId },
                     openedFromSearch: false,
                     leavingSlug: null,
                     lastSlugByUser: { ...state.lastSlugByUser, [userId]: book.slug },

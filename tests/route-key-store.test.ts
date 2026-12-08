@@ -11,13 +11,13 @@ describe('route key store', () => {
     it('keeps one number per book', () => {
         useRouteKeyStore.getState().remember('bookA', 'invoices/[id]', '1001', 'invA')
         useRouteKeyStore.getState().remember('bookB', 'invoices/[id]', '1001', 'invB')
-        useBookStore.setState({ current: { id: 'bookB', slug: 'b' } })
+        useBookStore.setState({ current: { id: 'bookB', slug: 'b', userId: 'u1' } })
         expect(recordIdForKey('invoices/[id]', '1001')).toBe('invB')
     })
 
     it('gives the key back when the current book has not read it', () => {
         useRouteKeyStore.getState().remember('bookA', 'invoices/[id]', '1001', 'invA')
-        useBookStore.setState({ current: { id: 'bookB', slug: 'b' } })
+        useBookStore.setState({ current: { id: 'bookB', slug: 'b', userId: 'u1' } })
         expect(recordIdForKey('invoices/[id]', '1001')).toBe('1001')
     })
 })

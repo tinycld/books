@@ -9,7 +9,7 @@ describe('book store', () => {
         useBookStore.getState().enter('u2', { id: 'b2', slug: 'second' })
         const s = useBookStore.getState()
         expect(s.lastSlugByUser).toEqual({ u1: 'main', u2: 'second' })
-        expect(s.current).toEqual({ id: 'b2', slug: 'second' })
+        expect(s.current).toEqual({ id: 'b2', slug: 'second', userId: 'u2' })
     })
 
     it('reports hydrated only after the persisted last books are read', async () => {
