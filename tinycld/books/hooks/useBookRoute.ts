@@ -3,6 +3,7 @@ import { useUrl } from '@tinycld/core/lib/use-url'
 import { useEffect } from 'react'
 import { type BookRouteState, landingState, resolveBookRoute } from '../lib/book-route-state'
 import { useBookStore } from '../stores/book-store'
+import { resetBookScopedStores } from '../stores/reset-book-stores'
 import type { CurrentBook } from './useBook'
 import { useReadableBooks } from './useReadableBooks'
 
@@ -40,7 +41,10 @@ export function useEnterBook(book: CurrentBook | null) {
     const bookSlug = book?.slug
     useEffect(() => {
         if (!bookId || !bookSlug) return
-        if (useBookStore.getState().current?.id === bookId) return
+        const previousId = useBookStore.getState().current?.id
+        if (previousId === bookId) return
+        // A switch, not the first entry: the stores still hold the left book's record ids.
+        if (previousId) resetBookScopedStores()
         useBookStore.getState().enter(user.id, { id: bookId, slug: bookSlug })
     }, [bookId, bookSlug, user.id])
     return bookId !== undefined && currentId === bookId

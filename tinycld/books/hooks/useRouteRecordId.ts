@@ -28,10 +28,11 @@ const CODE_SCREENS = {
 // Once the record is read, records which id the key names (route-key-store), so the
 // stack and the lists find this screen by the record id.
 function useRememberKey(screenName: string, key: string, id: string | undefined) {
+    const bookId = useBookId()
     const remember = useRouteKeyStore(s => s.remember)
     useEffect(() => {
-        if (id) remember(screenName, key, id)
-    }, [remember, screenName, key, id])
+        if (id) remember(bookId, screenName, key, id)
+    }, [remember, bookId, screenName, key, id])
 }
 
 // The id a mounted route first read for its key. A number can name another record later
