@@ -116,13 +116,13 @@ func TestFakeRefusesASortOfAColumnNoRowHas(t *testing.T) {
 
 func TestFakeFillsEveryColumnOnCreate(t *testing.T) {
 	f := newFakeBooks(t)
-	rec := ask(t, f, "POST", "/api/collections/books_accounts/records", `{"name":"Petty Cash","type":"bank"}`)
+	rec := ask(t, f, "POST", "/api/collections/books_accounts/records", `{"book":"bookfake0000001","name":"Petty Cash","type":"bank"}`)
 	var row map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &row); err != nil {
 		t.Fatal(err)
 	}
 	for key, want := range map[string]any{
-		"name": "Petty Cash", "type": "bank", "number": "", "detail_type": "", "description": "",
+		"book": fakeBookID, "name": "Petty Cash", "type": "bank", "number": "", "detail_type": "", "description": "",
 		"parent": "", "inactive": false, "full_name": "", "currency": "",
 	} {
 		if row[key] != want {
@@ -134,9 +134,19 @@ func TestFakeFillsEveryColumnOnCreate(t *testing.T) {
 			t.Errorf("%s is not set: %v", key, row[key])
 		}
 	}
-	// The body the command sent is kept as it was sent.
-	if sent, _ := json.Marshal(f.lastCreate); string(sent) != `{"name":"Petty Cash","type":"bank"}` {
-		t.Errorf("lastCreate = %s", sent)
+	// The body the command sent is kept as it was sent, and its book apart.
+	if sent, _ := json.Marshal(f.lastCreate); string(sent) != `{"name":"Petty Cash","type":"bank"}` || f.lastCreateBook != fakeBookID {
+		t.Errorf("lastCreate = %s, book %v", sent, f.lastCreateBook)
+	}
+}
+
+// A create with no book is a command that skipped book_api.go.
+func TestFakeFailsACreateWithNoBook(t *testing.T) {
+	f := newFakeBooks(t)
+	got := failures(f)
+	ask(t, f, "POST", "/api/collections/books_accounts/records", `{"name":"Petty Cash","type":"bank"}`)
+	if len(*got) != 1 || !strings.Contains((*got)[0], "names no book") {
+		t.Errorf("a create with no book: failures %v", *got)
 	}
 }
 
@@ -174,7 +184,7 @@ func TestFakeAnswersInJSON(t *testing.T) {
 		{"GET", "/api/collections/books_accounts/records?page=1&perPage=5", ""},
 		{"GET", "/api/collections/books_accounts/records/acctchecking001", ""},
 		{"GET", "/api/collections/books_accounts/records/nope", ""},
-		{"POST", "/api/collections/books_accounts/records", `{"name":"A"}`},
+		{"POST", "/api/collections/books_accounts/records", `{"book":"bookfake0000001","name":"A"}`},
 		{"PATCH", "/api/collections/books_accounts/records/acctchecking001", `{"name":"B"}`},
 		{"PATCH", "/api/collections/books_accounts/records/nope", `{"name":"B"}`},
 		{"DELETE", "/api/collections/books_accounts/records/acctchecking001", ""},

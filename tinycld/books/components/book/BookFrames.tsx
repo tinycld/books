@@ -1,13 +1,10 @@
 import { LoadingState } from '@tinycld/core/components/LoadingState'
-import { log } from '@tinycld/core/lib/logger'
 import { useOrgHref } from '@tinycld/core/lib/org-routes'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
-import { useEffect } from 'react'
 import { Text, View } from 'react-native'
 import { useReadableBooks } from '../../hooks/useReadableBooks'
 import { slugLessPath } from '../../lib/book-routes'
-import { useBookStore } from '../../stores/book-store'
 
 export function BookLoading({ isVisible }: { isVisible: boolean }) {
     if (!isVisible) return null
@@ -23,11 +20,6 @@ export function BooksLoadError({ isVisible }: { isVisible: boolean }) {
 
 function BooksLoadErrorFrame() {
     const { retry } = useReadableBooks()
-    // An effect, because it reports to the logger (an external system) once per failure
-    // shown, not on every render.
-    useEffect(() => {
-        log.error('books.books', 'the readable books did not load')
-    }, [])
     return (
         <View
             accessibilityRole="alert"
@@ -60,10 +52,6 @@ export function BooksReadErrorBanner({ isVisible }: { isVisible: boolean }) {
 
 function BooksReadErrorLine() {
     const { retry } = useReadableBooks()
-    // An effect, because it reports to the logger (an external system) once per failure.
-    useEffect(() => {
-        log.error('books.books', 'the readable books did not reload')
-    }, [])
     return (
         <View
             accessibilityRole="alert"
@@ -93,12 +81,6 @@ export function BookMissing({ isVisible }: { isVisible: boolean }) {
 
 function BookMissingFrame() {
     const orgHref = useOrgHref()
-    // A search hit into a book the person cannot open enters no book, so the hit's flag is
-    // cleared here; else the next real switch would say "Opened in …". An effect, because it
-    // writes an external store.
-    useEffect(() => {
-        useBookStore.setState({ openedFromSearch: false })
-    }, [])
     const openBooks = () => router.replace(orgHref(slugLessPath('')))
     return (
         <View testID="books-book-missing" className="flex-1 items-center justify-center gap-4 p-8">

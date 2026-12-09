@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"tinycld.org/cli/client"
-	"tinycld.org/cli/exitcode"
 	"tinycld.org/cli/output"
 )
 
@@ -42,16 +41,16 @@ var bankImportsResource = resource{
 // refuseStoredOf refuses an --id that a stored record of the collection has.
 // It names what that record belongs to, because that can be another bank file
 // or bank transaction than the one of this call.
-func refuseStoredOf(cmd *cobra.Command, c *client.Client, collection, id, what, ownerField, owner string) error {
+func refuseStoredOf(cmd *cobra.Command, c *client.Client, b book, collection, id, what, ownerField, owner string) error {
 	if !cmd.Flags().Changed("id") {
 		return nil
 	}
-	raw, err := client.GetRecord[rawRecord](cmd.Context(), c, collection, id)
-	if err != nil {
-		if exitcode.Of(exitcode.Classify(err)) == exitcode.NotFound {
-			return nil
-		}
+	raw, taken, err := idTaken(cmd.Context(), c, b, collection, id)
+	if err != nil || !taken {
 		return err
+	}
+	if raw == nil {
+		return takenInOtherBook(what, id, b)
 	}
 	if name, ok := raw[ownerField].(string); ok && name != "" {
 		return refusedf("%s %s already exists, for %s %s; nothing was written", what, id, owner, name)
@@ -141,7 +140,11 @@ func newBankingImportCmd(c *client.Client) *cobra.Command {
 				return err
 			}
 		}
-		file, err := fetchRecord(cmd.Context(), c, &bankFilesResource, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		file, err := fetchRecord(cmd.Context(), c, b, &bankFilesResource, args[0])
 		if err != nil {
 			return err
 		}
@@ -150,7 +153,7 @@ func newBankingImportCmd(c *client.Client) *cobra.Command {
 			return usagef("a CSV file needs --input with its columns: see `tinycld books schema banking import`, and `%s rows %s`", cmd.Parent().CommandPath(), args[0])
 		}
 		if !hasLines {
-			rows, err := bankFileRows(cmd, c, args[0])
+			rows, err := bankFileRows(cmd, c, b, args[0])
 			if err != nil {
 				return err
 			}
@@ -161,19 +164,19 @@ func newBankingImportCmd(c *client.Client) *cobra.Command {
 			}
 		}
 		id := chosenID(cmd, chosen)
-		if err := refuseStoredOf(cmd, c, bankImportsCollection, id, bankImportsResource.Singular, "file", bankFilesResource.Singular); err != nil {
+		if err := refuseStoredOf(cmd, c, b, bankImportsCollection, id, bankImportsResource.Singular, "file", bankFilesResource.Singular); err != nil {
 			return err
 		}
 		body["id"], body["file"], body["lines"] = id, args[0], lines
 		send := func() error {
-			_, err := client.CreateRecord[rawRecord](cmd.Context(), c, bankImportsCollection, body)
+			_, err := createIn(cmd.Context(), c, b, bankImportsCollection, body)
 			return err
 		}
-		stored := func() (bool, error) { return recordExists(cmd.Context(), c, bankImportsCollection, id) }
+		stored := func() (bool, error) { return recordExists(cmd.Context(), c, b, bankImportsCollection, id) }
 		if err := sendResent(cmd.Context(), send, stored); err != nil {
 			return prefixID(&bankFilesResource, args[0], explain(err, "the import "+id+" of bank file "+args[0], resendWithID(id)))
 		}
-		rec, err := fetchRecord(cmd.Context(), c, &bankImportsResource, id)
+		rec, err := fetchRecord(cmd.Context(), c, b, &bankImportsResource, id)
 		if err != nil {
 			return err
 		}

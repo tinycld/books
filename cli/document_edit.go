@@ -279,10 +279,14 @@ func newDocumentEditCmd(c *client.Client, doc *document) *cobra.Command {
 		}
 		// A run sent again after a stored correction finds the original void:
 		// the stored id is the answer it needs.
-		if err := refuseStoredID(cmd, c, doc.Collection, chosen, doc.Singular, group+" show "+chosen); err != nil {
+		b, err := bookFor(cmd, c)
+		if err != nil {
 			return err
 		}
-		current, err := fetchDocument(cmd.Context(), c, doc, args[0])
+		if err := refuseStoredID(cmd, c, b, doc.Collection, chosen, doc.Singular, group+" show "+chosen); err != nil {
+			return err
+		}
+		current, err := fetchDocument(cmd.Context(), c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
@@ -299,7 +303,7 @@ func newDocumentEditCmd(c *client.Client, doc *document) *cobra.Command {
 				return err
 			}
 			stored = func() (bool, error) {
-				rec, err := fetchDocument(cmd.Context(), c, doc, id)
+				rec, err := fetchDocument(cmd.Context(), c, b, doc, id)
 				return err == nil && holdsEdit(doc, rec, in), err
 			}
 			what = "the change of " + doc.Singular + " " + id
@@ -314,7 +318,7 @@ func newDocumentEditCmd(c *client.Client, doc *document) *cobra.Command {
 			if doc.hasDraft() {
 				ops = append(ops, postOp(doc, id, 1))
 			}
-			stored = func() (bool, error) { return recordExists(cmd.Context(), c, doc.Collection, id) }
+			stored = func() (bool, error) { return recordExists(cmd.Context(), c, b, doc.Collection, id) }
 			what = doc.Singular + " " + id
 			next = checkThenResend(group+" show "+id, id)
 		case status == statusPosted:
@@ -326,11 +330,11 @@ func newDocumentEditCmd(c *client.Client, doc *document) *cobra.Command {
 			return refusedf("%s %s is %s: it cannot be changed; add a new %s with `%s add`",
 				doc.Singular, current.id(), status, doc.Singular, group)
 		}
-		send := func() error { return sendBatch(cmd.Context(), c, ops) }
+		send := func() error { return sendBatch(cmd.Context(), c, b, ops) }
 		if err := sendResent(cmd.Context(), send, stored); err != nil {
 			return prefixID(&doc.resource, current.id(), explain(err, what, next))
 		}
-		rec, err := readBack(cmd, c, doc, id, done)
+		rec, err := readBack(cmd, c, b, doc, id, done)
 		if err != nil {
 			return err
 		}

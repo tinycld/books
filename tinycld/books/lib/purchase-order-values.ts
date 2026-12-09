@@ -46,7 +46,7 @@ export function vendorOrderFills(
 }
 
 // A new form: dated today, with the setting's starting lines and Ship to from the Company
-// settings (`shipTo`, shipToStartOf). With a vendor (the `?vendor` route param) the header
+// settings (`shipTo`, shipToStartOf). With a vendor (the `?vendorId` route param) the header
 // is filled as a pick fills it.
 export function newPurchaseOrderValues(input: {
     today: string
@@ -75,7 +75,7 @@ type SourceOrder = Pick<
     'vendor' | 'mailing_address' | 'email' | 'ship_to' | 'message'
 >
 
-// Read view "Copy" (`?copy=<id>`, spec §3.7): a new order for the same vendor with its
+// Read view "Copy" (`?copyId=<id>`, spec §3.7): a new order for the same vendor with its
 // mailing address, email, Ship to, the lines of both tables (new ids, so nothing is
 // received or billed on them) and the message, dated today. The memo is not copied.
 export function copyPurchaseOrderValues(

@@ -81,7 +81,7 @@ describe('navigationModeFor', () => {
 
 describe('isKindStackHref', () => {
     it.each([
-        ['bills', 'bills/new?copy=x'],
+        ['bills', 'bills/new?copyId=x'],
         ['bills', 'bills/abc'],
         ['bill-payments', 'bill-payments/abc'],
     ])('is true for a record of the %s stack: %s', (listPath, href) => {
@@ -89,7 +89,7 @@ describe('isKindStackHref', () => {
     })
 
     it.each([
-        ['bill-payments', 'pay-bills?replaces=x'],
+        ['bill-payments', 'pay-bills?replacesId=x'],
         ['purchases', 'bills/new'],
         ['bills', 'entries/x'],
         ['bills', 'bill-payments/abc'],
@@ -102,15 +102,15 @@ describe('targetModeFor', () => {
     const open = { kind: 'id', id: 'abc' } as const
 
     it('replaces a copy of the open bill in the bills stack', () => {
-        expect(targetModeFor(open, 'bills', 'bills/new?copy=x')).toBe('replace')
+        expect(targetModeFor(open, 'bills', 'bills/new?copyId=x')).toBe('replace')
     })
 
     it('pushes a record of its own stack when no record is open', () => {
-        expect(targetModeFor({ kind: 'none' }, 'bills', 'bills/new?copy=x')).toBe('push')
+        expect(targetModeFor({ kind: 'none' }, 'bills', 'bills/new?copyId=x')).toBe('push')
     })
 
     it('pushes Pay Bills over the bill payments stack, also with a payment open', () => {
-        expect(targetModeFor(open, 'bill-payments', 'pay-bills?replaces=x')).toBe('push')
+        expect(targetModeFor(open, 'bill-payments', 'pay-bills?replacesId=x')).toBe('push')
     })
 
     it('pushes a bill from All purchases, which is not its stack', () => {

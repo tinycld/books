@@ -108,23 +108,27 @@ func newReconcileStartCmd(c *client.Client) *cobra.Command {
 		}
 		id := chosenID(cmd, chosen)
 		show := cmd.Parent().CommandPath() + " show " + id
-		if err := refuseStoredID(cmd, c, reconciliationsCollection, id, reconciliationsResource.Singular, show); err != nil {
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		if err := refuseStoredID(cmd, c, b, reconciliationsCollection, id, reconciliationsResource.Singular, show); err != nil {
 			return err
 		}
 		body["id"], body["status"] = id, reconcileInProgress
 		send := func() error {
-			_, err := client.CreateRecord[rawRecord](cmd.Context(), c, reconciliationsCollection, body)
+			_, err := createIn(cmd.Context(), c, b, reconciliationsCollection, body)
 			return err
 		}
 		// Books refuses a resend with "has a reconciliation in progress", not
 		// with a refusal of the id: the read of the id says whether it is
 		// the one an earlier send stored.
-		stored := func() (bool, error) { return recordExists(cmd.Context(), c, reconciliationsCollection, id) }
+		stored := func() (bool, error) { return recordExists(cmd.Context(), c, b, reconciliationsCollection, id) }
 		if err := sendResent(cmd.Context(), send, stored); err != nil {
 			return explain(err, "reconciliation "+id, checkThenResend(show, id))
 		}
 		o.Info(cmd.ErrOrStderr(), "started reconciliation %s", id)
-		return writeReconciliation(cmd, c, o, id)
+		return writeReconciliation(cmd, c, b, o, id)
 	})
 	bindInput(cmd, &input)
 	bindID(cmd, &chosen, "the id of the new reconciliation")

@@ -180,7 +180,7 @@ export function adjustmentValuesFrom(
     }
 }
 
-// `copy`: `?copy=<id>`; `replaces`: `?replaces=<id>`, the correction of a posted adjustment.
+// `copy`: `?copyId=<id>`; `replaces`: `?replacesId=<id>`, the correction of a posted adjustment.
 export type AdjustmentStartMode = 'copy' | 'replaces'
 
 /**

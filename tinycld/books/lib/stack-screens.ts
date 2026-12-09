@@ -269,27 +269,166 @@ export function bookLandPlan(
     return { kind: 'pop', count, dashboard }
 }
 
+// The route that brings Books' outer stack to the front: the highest route on its path that
+// is not focused in its own navigator (core Settings shows another package tab).
+export type BooksEntry = { name: string; target: string }
+
+// A pop back to a copy of the book `slug` that Books' outer stack holds below its focused
+// route, pinned to that route. `held` is the route key of that copy. `entry` is null when
+// the stack is on the focused path.
+export type BookSwitchPop = BookPopPlan & {
+    stack: PinnedTo
+    held: string
+    entry: BooksEntry | null
+}
+
+export type BookSwitchPlan = { kind: 'replace' } | { kind: 'outside' } | BookSwitchPop
+
+function focusedIndex(state: StackState): number {
+    return state.index ?? state.routes.length - 1
+}
+
+function popToCopy(
+    state: StackState,
+    slug: string,
+    entry: BooksEntry | null
+): BookSwitchPop | null {
+    const index = focusedIndex(state)
+    const focused = state.routes[index]
+    if (!state.key || !focused?.key) return null
+    const plan = bookLandPlan({ index, routes: state.routes }, slug)
+    if (plan.kind === 'replace') return null
+    const held = state.routes[index - plan.count]?.key
+    if (!held) return null
+    return { ...plan, stack: { source: focused.key, target: state.key }, held, entry }
+}
+
+type FoundStack = { stack: StackState; entry: BooksEntry | null }
+
+// Books' outer stack anywhere in the root state: the first stack that holds a book route.
+// The Books tab stays mounted while another package is shown, so its stack stays there.
+// The entry is overwritten on the way up, so it is the highest hidden route.
+function booksStack(state: StackState): FoundStack | null {
+    if (state.routes.some(route => route.name === '[bookSlug]')) {
+        return { stack: state, entry: null }
+    }
+    for (const [index, route] of state.routes.entries()) {
+        const found = route.state ? booksStack(route.state) : null
+        if (!found) continue
+        if (index === focusedIndex(state) || !state.key) return found
+        return { ...found, entry: { name: route.name, target: state.key } }
+    }
+    return null
+}
+
 /**
- * The book switcher's move. It sits outside the Books routes, so it reads the root state:
- * Books' outer stack is the one on the focused path whose focused route is a book, and the
- * pop is pinned to that book route.
+ * The move to the book `slug`, from inside Books or from another package. It reads the
+ * root state. Inside Books, the outer stack is the one on the focused path whose focused
+ * route is a book: pop back to a copy of the book below that route, else replace. Outside
+ * Books (core Settings) the Books stack is not shown but stays mounted, and a push to a
+ * book path goes into it. So when that stack holds a copy of the book below its focused
+ * route, the plan pops back to it and names the route that brings Books to the front;
+ * else `outside` (also when the navigation is not ready).
  */
-export function bookSwitchPlan(
-    root: StackState | undefined,
-    slug: string
-): { kind: 'replace' } | (BookPopPlan & { stack: PinnedTo }) {
+export function bookSwitchPlan(root: StackState | undefined, slug: string): BookSwitchPlan {
     let state = root
     while (state) {
-        const index = state.index ?? state.routes.length - 1
-        const focused = state.routes[index]
+        const focused = state.routes[focusedIndex(state)]
         if (!focused) break
         if (focused.name === '[bookSlug]') {
-            if (!state.key || !focused.key) break
-            const plan = bookLandPlan({ index, routes: state.routes }, slug)
-            if (plan.kind === 'replace') return plan
-            return { ...plan, stack: { source: focused.key, target: state.key } }
+            return popToCopy(state, slug, null) ?? { kind: 'replace' }
         }
         state = focused.state
     }
-    return { kind: 'replace' }
+    const found = root ? booksStack(root) : null
+    return (found && popToCopy(found.stack, slug, found.entry)) ?? { kind: 'outside' }
+}
+
+export type BookOpenStep =
+    | { kind: 'pop'; count: number; pinned: PinnedTo }
+    | { kind: 'dashboard'; pinned: PinnedTo }
+    | { kind: 'entry'; name: string; target: string }
+    | { kind: 'push-after-pop' }
+
+/**
+ * The moves, in order, that open a screen in the copy of a book that the plan goes back
+ * to. The pop and the dashboard are stack actions pinned to their routes, sent at once. For
+ * the dashboard the entry route then brings Books to the front when another package is
+ * shown, also pinned. Any other screen is a router push that waits for the pop
+ * (`push-after-pop`): the copy's own stack is not built while another book is entered, so
+ * no stack action can reach it, and the router (expo-router's state-bearing actions) is
+ * the only way to build it at a named screen. That push also brings Books to the front.
+ */
+export function bookOpenSteps(plan: BookSwitchPop, isDashboard: boolean): BookOpenStep[] {
+    const steps: BookOpenStep[] = [{ kind: 'pop', count: plan.count, pinned: plan.stack }]
+    if (plan.dashboard) steps.push({ kind: 'dashboard', pinned: plan.dashboard })
+    if (!isDashboard) steps.push({ kind: 'push-after-pop' })
+    else if (plan.entry) steps.push({ kind: 'entry', ...plan.entry })
+    return steps
+}
+
+type TopBook = { slug: string | null; key: string | undefined; isShown: boolean }
+
+// The focused route of Books' outer stack (its book and its key), and whether that stack is
+// on the focused path.
+function topBook(root: StackState): TopBook | null {
+    const shown = shownBookRoute(root)
+    if (shown) return { slug: bookSlugOf(shown.params), key: shown.key, isShown: true }
+    const found = booksStack(root)
+    const top = found?.stack.routes[focusedIndex(found.stack)]
+    return top ? { slug: bookSlugOf(top.params), key: top.key, isShown: false } : null
+}
+
+/**
+ * The book route (`[bookSlug]`) on the focused path of the root state: the book whose
+ * screen is shown. Null when Books is not shown or the navigation is not ready.
+ */
+export function shownBookRoute(root: StackState | undefined): StackRoute | null {
+    let state = root
+    while (state) {
+        const focused: StackRoute | undefined = state.routes[focusedIndex(state)]
+        if (!focused) break
+        if (focused.name === '[bookSlug]') return focused
+        state = focused.state
+    }
+    return null
+}
+
+/**
+ * The keys of the focused routes from the root down: the screen that is shown. Two states
+ * with the same path show the same screen.
+ */
+export function shownPath(root: StackState | undefined): string {
+    const keys: string[] = []
+    let state = root
+    while (state) {
+        const focused: StackRoute | undefined = state.routes[focusedIndex(state)]
+        if (!focused) break
+        keys.push(focused.key ?? focused.name)
+        state = focused.state
+    }
+    return keys.join('/')
+}
+
+/**
+ * Whether the push of `push-after-pop` may run, read at the first navigation state after
+ * the pop (`root`). The pop must have landed: the held copy (`held`, its route key) is the
+ * focused route of Books' outer stack. A route of the same book with another key is a copy
+ * that something else pushed. And nothing else moved the person: Books is still shown when
+ * it was shown, and when another package was shown, the same screen is still shown
+ * (`shownBefore`, the shownPath when the move started). The state is read, not the URL:
+ * until the copy's own stack is built, the URL holds no book. Else the push would pull the
+ * person away.
+ */
+export function pushAfterPopIsSafe(input: {
+    root: StackState | undefined
+    slug: string
+    held: string
+    isShown: boolean
+    shownBefore: string
+}): boolean {
+    const top = input.root ? topBook(input.root) : null
+    if (top?.slug !== input.slug || top.key !== input.held) return false
+    if (top.isShown !== input.isShown) return false
+    return input.isShown || shownPath(input.root) === input.shownBefore
 }

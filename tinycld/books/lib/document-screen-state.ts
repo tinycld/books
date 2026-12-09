@@ -39,11 +39,11 @@ const HOLD_KEEPS_FORM: Record<DocumentLifecycle, boolean> = {
 // replaces: undefined when the form is not a correction, null when that document does
 // not exist. `copyStatus` is the document a copy starts from (any status): undefined
 // when the form is no copy, null when that document does not exist. `estimateStatus` is
-// the estimate an invoice is made from (`?estimate`): undefined when the form is not
+// the estimate an invoice is made from (`?estimateId`): undefined when the form is not
 // made from one, null when that estimate does not exist; only a pending or accepted
 // estimate converts, any other shows the cannot-convert notice. `sourceAllowed` is the
-// kind's answer for the source a new form is made from (`?invoice`, `?sales_receipt`,
-// `?credit_memo`; DocumentKind.sourceAllowed): undefined when the form is not made from
+// kind's answer for the source a new form is made from (`?invoiceId`, `?salesReceiptId`,
+// `?creditMemoId`; DocumentKind.sourceAllowed): undefined when the form is not made from
 // one, null when that source does not exist or cannot be read; any answer but true shows
 // the kind's cannot-start notice (DocumentKind.sourceNotice). In the order lifecycle (a
 // purchase order, spec §3.1, §3.12) a saved order, open or closed, opens in the read view

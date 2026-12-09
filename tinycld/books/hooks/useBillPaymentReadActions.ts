@@ -7,7 +7,7 @@ import type { BooksBillPayments } from '../types'
  * The bill payment read view's actions (pay-bills spec §3.8): the offered ones
  * (`billPaymentReadActions`: Edit, Void and View journal entry for a writer on a posted
  * payment, else View journal entry), and the bill payment routes and texts the shared
- * PaymentReadActions bar uses: Edit opens Pay Bills on `?replaces`, Void writes
+ * PaymentReadActions bar uses: Edit opens Pay Bills on `?replacesId`, Void writes
  * `status: 'void'` to books_bill_payments with the bill payment's dialog text. View
  * journal entry (and its J) waits for the entry: a correction landed from the batch answer
  * has no entry id until the collection reloads (spec §3.1: a hidden button's key does
@@ -23,7 +23,7 @@ export function useBillPaymentReadActions(
     )
     const target: PaymentReadTarget = {
         collection: 'books_bill_payments',
-        editHref: `pay-bills?replaces=${payment.id}`,
+        editHref: `pay-bills?replacesId=${payment.id}`,
         voidBody: PAY_BILLS_MESSAGES.voidBody,
         confirmLabel: PAY_BILLS_MESSAGES.voidConfirm,
         entryNoun: 'bill payment',

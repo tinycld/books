@@ -39,7 +39,7 @@ export interface PaymentReadTarget {
 
 /**
  * The read view's actions as rows, and the Void dialog. Edit opens the correction form
- * (`editHref`, `useOpenFromReadView`: the kind's own `new?replaces=` replaces the read
+ * (`editHref`, `useOpenFromReadView`: the kind's own `new?replacesId=` replaces the read
  * view, a bill payment's Pay Bills is pushed); View journal entry pushes the entry; Void
  * writes `status: 'void'` (useVoidPayment). The dialog's open state lives on the read view,
  * which stays mounted while the optimistic void changes the payment under it. The dialog
@@ -145,7 +145,7 @@ export interface PaymentReadBarProps {
 /**
  * The read view bar from the flow's descriptor alone (the received payment): the actions
  * the read rule allows (no Edit or Void while a posted deposit holds the payment, or while
- * that read is not ready: depositedOffer), Edit on the flow's `?replaces` route, the flow's
+ * that read is not ready: depositedOffer), Edit on the flow's `?replacesId` route, the flow's
  * Void texts, and no Audit history row.
  */
 export function PaymentFlowReadBar({
@@ -159,7 +159,7 @@ export function PaymentFlowReadBar({
     const hasEntry = payment.entry !== ''
     const isDeposited = depositedOffer({ hasEntry, ...depositRead })
     const offered = paymentReadActions(payment.status, canWrite, hasEntry, isDeposited)
-    const editHref = `${flow.routeBase}/new?replaces=${payment.id}`
+    const editHref = `${flow.routeBase}/new?replacesId=${payment.id}`
     return (
         <PaymentReadActions
             payment={payment}

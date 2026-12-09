@@ -6,7 +6,7 @@ import { useBookHref } from './useBookHref'
 
 /**
  * How the read view of record `recordId` opens `href` (a book-relative path). In a kind's
- * child stack, a route of the kind's own stack (`<kind>/new?replaces=`, `?copy=`) replaces
+ * child stack, a route of the kind's own stack (`<kind>/new?replacesId=`, `?copyId=`) replaces
  * the read view, so Back returns to the list; any other route (Pay Bills, a screen of the
  * Books root stack) is pushed over the kind route, which a replace from the child stack
  * would drop with its list (`targetModeFor`). A read view with no child stack replaces

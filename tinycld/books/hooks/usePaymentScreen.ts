@@ -33,7 +33,7 @@ export type PaymentScreenReads = {
         rows: DepositAccountRow[]
         balanceOf?: (id: string) => number | null | undefined
     }
-    // The document a new form ticks (`?invoice`, `?credit`); an empty id reads nothing.
+    // The document a new form ticks (`?invoiceId`, `?creditId`); an empty id reads nothing.
     useStartDocument: (id: string) => ReadState & { document: StartDocument | null }
     // The party's display name; '' while it loads or with no party.
     usePartyName: (id: string) => { name: string; isLoading: boolean }
@@ -42,9 +42,9 @@ export type PaymentScreenReads = {
 export type PaymentScreenInput = {
     // The payment's id; null at `<routeBase>/new`.
     id: string | null
-    // `?replaces`: the posted payment a new form corrects.
+    // `?replacesId`: the posted payment a new form corrects.
     replaces?: string
-    // The party (`?customer`) and the document to tick (`?invoice`) a new form starts with.
+    // The party (`?customerId`) and the document to tick (`?invoiceId`) a new form starts with.
     party?: string
     document?: string
 }
@@ -81,7 +81,7 @@ function useCorrectionFormKept(
 /**
  * Every read of a payment flow's screen: access, settings, and the flow's own reads
  * (`reads`): the accounts, the record and its lines (at an id), the original of a
- * correction (`?replaces`), the party's name, and the document a new form ticks. Returns
+ * correction (`?replacesId`), the party's name, and the document a new form ticks. Returns
  * which surface to show and one Retry over the failed reads (merged recoveries). The save
  * store's hold and correction are the flow's.
  */
@@ -140,7 +140,7 @@ export function usePaymentScreen(
         start.isReady &&
         !(partyId !== '' && party.isLoading)
     // A stored correction draft of a flow whose server refuses its saves once the original
-    // is no longer posted is checked against its original as `?replaces` is.
+    // is no longer posted is checked against its original as `?replacesId` is.
     const checksOriginal =
         Boolean(input.replaces) || (flow.draftNeedsPostedOriginal && draftReplaces !== '')
     const computed = paymentScreenState({

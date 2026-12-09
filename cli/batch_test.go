@@ -83,9 +83,15 @@ func TestBatchFailureKeepsAnErrorOfAnotherShape(t *testing.T) {
 func TestSendBatchSendsTheWritesAndNotTheLabels(t *testing.T) {
 	var sent string
 	c := clientFor(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		// batchIn's read of the rows the batch changes: both are in the book.
+		if r.Method == http.MethodGet {
+			w.Write([]byte(`{"page":1,"perPage":1,"totalItems":-1,"totalPages":-1,"items":[` +
+				`{"id":"entry0000000001","book":"bookfake0000001"},{"id":"line00000000001","book":"bookfake0000001"}]}`))
+			return
+		}
 		data, _ := io.ReadAll(r.Body)
 		sent = r.Method + " " + r.URL.Path + " " + string(data)
-		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`[]`))
 	}))
 	ops := []batchOp{
@@ -93,11 +99,11 @@ func TestSendBatchSendsTheWritesAndNotTheLabels(t *testing.T) {
 		updateOp("books_journal_entries", "entry0000000001", "post", map[string]any{"revision": 2}),
 		deleteOp("books_journal_lines", "line00000000001", "remove lines[0]"),
 	}
-	if err := sendBatch(context.Background(), c, ops); err != nil {
+	if err := sendBatch(context.Background(), c, mainBook, ops); err != nil {
 		t.Fatal(err)
 	}
 	want := `POST /api/batch {"requests":[` +
-		`{"method":"POST","url":"/api/collections/books_journal_lines/records","body":{"entry":"entry0000000001","position":0}},` +
+		`{"method":"POST","url":"/api/collections/books_journal_lines/records","body":{"book":"bookfake0000001","entry":"entry0000000001","position":0}},` +
 		`{"method":"PATCH","url":"/api/collections/books_journal_entries/records/entry0000000001","body":{"revision":2}},` +
 		`{"method":"DELETE","url":"/api/collections/books_journal_lines/records/line00000000001"}]}`
 	if sent != want {
@@ -111,7 +117,7 @@ func TestSendBatchUnwrapsARefusal(t *testing.T) {
 		w.WriteHeader(http.StatusBadRequest)
 		w.Write([]byte(batchSchemaRefusal))
 	}))
-	err := sendBatch(context.Background(), c, fourOps())
+	err := sendBatch(context.Background(), c, mainBook, fourOps())
 	if err == nil || !strings.Contains(err.Error(), "lines[0]: Failed to create record.") {
 		t.Errorf("err = %v", err)
 	}
@@ -156,7 +162,7 @@ func TestFakeBatchStoresAllOrNothing(t *testing.T) {
 		updateOp("books_accounts", "acctnew00000001", "", map[string]any{"number": "1020"}),
 		deleteOp("books_accounts", "acctoldcard0001", ""),
 	}
-	if err := sendBatch(context.Background(), c, good); err != nil {
+	if err := sendBatch(context.Background(), c, mainBook, good); err != nil {
 		t.Fatal(err)
 	}
 	if row := f.find("books_accounts", "acctnew00000001"); row == nil || row["number"] != "1020" {
@@ -168,12 +174,15 @@ func TestFakeBatchStoresAllOrNothing(t *testing.T) {
 	bad := []batchOp{
 		createOp("books_accounts", "", map[string]any{"id": "acctnew00000002", "name": "Till"}),
 		deleteOp("books_accounts", "acctsavings0001", ""),
-		deleteOp("books_customers", "nosuchcustomer1", "remove lines[0]"),
+		// A create of a stored id: the fake refuses it inside the batch. (A
+		// write to a missing row no longer reaches the fake: batchIn refuses
+		// it before it sends the batch.)
+		createOp("books_accounts", "lines[0]", map[string]any{"id": "acctchecking001", "name": "Again"}),
 	}
-	err := sendBatch(context.Background(), c, bad)
+	err := sendBatch(context.Background(), c, mainBook, bad)
 	var api *client.APIError
-	if !errors.As(err, &api) || api.Status != 404 || !strings.HasPrefix(api.Message, "remove lines[0]: ") {
-		t.Fatalf("err = %v, want the 404 of the third write", err)
+	if !errors.As(err, &api) || api.Status != 400 || !strings.HasPrefix(api.Message, "lines[0]: ") {
+		t.Fatalf("err = %v, want the 400 of the third write", err)
 	}
 	if f.find("books_accounts", "acctnew00000002") != nil || f.find("books_accounts", "acctsavings0001") == nil {
 		t.Error("a write of a failed batch was kept")

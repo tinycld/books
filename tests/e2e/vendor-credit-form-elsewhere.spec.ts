@@ -374,7 +374,7 @@ test.describe('vendor-credit-form: corrections and the ledger', () => {
 
         // E: a correction below the $30.00 applied is refused, and the form keeps its values.
         await page.keyboard.press('e')
-        const editUrl = bookUrl(`vendor-credits/new\\?replaces=${credit.id}$`)
+        const editUrl = bookUrl(`vendor-credits/new\\?replacesId=${credit.id}$`)
         await expect(page).toHaveURL(editUrl)
         await expect(shown(page, 'vendor-credit-title')).toHaveText(`Edit ${credit.number}`)
         const line = await creditLineRowId(page, 'account_lines', 0)

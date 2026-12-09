@@ -73,7 +73,7 @@ function RetryButton({ isVisible, onRetry }: { isVisible: boolean; onRetry: () =
 
 /**
  * Pay Bills' surfaces other than the form (spec §3.5): the loading skeleton, a failed read
- * with one Retry over every failed read, no write access, and on `?replaces` a payment
+ * with one Retry over every failed read, no write access, and on `?replacesId` a payment
  * that does not exist or cannot be edited. One test id, `pay-bills-message`; its text
  * tells them apart. Each has the back link and the screen's title.
  */

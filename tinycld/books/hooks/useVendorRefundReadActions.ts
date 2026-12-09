@@ -12,7 +12,7 @@ const FLOW = VENDOR_REFUND_FLOW
  * entry; View journal entry waits for the entry; no Edit or Void while a posted deposit
  * holds the refund, or while that read, `depositRead` of useDepositOf, is not ready: bank
  * deposit spec §3.10), and the refund's routes and texts the shared PaymentReadActions bar
- * uses: Edit opens the correction form on `?replaces`, Void writes `status: 'void'` to
+ * uses: Edit opens the correction form on `?replacesId`, Void writes `status: 'void'` to
  * books_vendor_refunds with the refund's dialog text.
  */
 export function useVendorRefundReadActions(
@@ -25,7 +25,7 @@ export function useVendorRefundReadActions(
     const offered = paymentReadActions(refund.status, canWrite, hasEntry, isDeposited)
     const target: PaymentReadTarget = {
         collection: 'books_vendor_refunds',
-        editHref: `${FLOW.routeBase}/new?replaces=${refund.id}`,
+        editHref: `${FLOW.routeBase}/new?replacesId=${refund.id}`,
         voidBody: FLOW.texts.voidBody,
         confirmLabel: FLOW.texts.voidConfirm,
         entryNoun: FLOW.texts.voidNoun,

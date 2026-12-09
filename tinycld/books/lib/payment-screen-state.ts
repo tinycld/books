@@ -27,7 +27,7 @@ export type PaymentScreenInput = {
     // A post of this draft runs (the save store holds it): its optimistic `posted` status
     // must not swap the form for the read view, or a refusal is lost.
     isHeld: boolean
-    // `?replaces`, or the `replaces` of a stored draft whose flow refuses every save once
+    // `?replacesId`, or the `replaces` of a stored draft whose flow refuses every save once
     // its original is no longer posted: undefined without one; else the original's status,
     // null when no row has the id.
     replacesStatus: PaymentStatus | null | undefined

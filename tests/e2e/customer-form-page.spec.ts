@@ -381,7 +381,7 @@ test.describe('customer-form: customer page and form', () => {
             await expect(page).toHaveURL(bookUrl('customers$'))
         })
 
-        test(`a new customer survives a reload, limits an address part and reads ?parent (${sizeName})`, async ({
+        test(`a new customer survives a reload, limits an address part and reads ?parentId(${sizeName})`, async ({
             page,
         }) => {
             await login(page)
@@ -394,7 +394,7 @@ test.describe('customer-form: customer page and form', () => {
             const parent = page.getByTestId('customer-parent')
             await openCustomersList(page)
 
-            // (8) A reload of /new keeps the new customer on the page; ?parent is used only
+            // (8) A reload of /new keeps the new customer on the page; ?parentIdis used only
             // when it names an active top-level customer.
             await openNewCustomer(page)
             await page.reload()
@@ -436,7 +436,7 @@ test.describe('customer-form: customer page and form', () => {
             const seattleId = await customerIdOf(page, SEATTLE)
             const cancel = page.getByTestId('customer-cancel')
 
-            await navigateInApp(page, `${customersBase()}/new?parent=${northwindId}`)
+            await navigateInApp(page, `${customersBase()}/new?parentId=${northwindId}`)
             await expect(surface).toBeVisible()
             await expect(title).toHaveText('New sub-customer')
             await expect(parent).toContainText(NORTHWIND)
@@ -449,7 +449,7 @@ test.describe('customer-form: customer page and form', () => {
             await cancel.click()
             await expectListShown(page)
 
-            await navigateInApp(page, `${customersBase()}/new?parent=${seattleId}`)
+            await navigateInApp(page, `${customersBase()}/new?parentId=${seattleId}`)
             await expect(surface).toBeVisible()
             await expect(title).toHaveText('New customer')
             await expect(parent).toContainText('None (top level)')

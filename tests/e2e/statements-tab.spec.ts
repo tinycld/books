@@ -228,7 +228,7 @@ test.describe('statements: tab and statement', () => {
         await expect(page).toHaveURL(await tabUrl(page, customer.id))
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customer.id}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customerId=${customer.id}$`))
         await fillInvoice(page, { dueDate: await localDay(page, 30), rate: '50.00' })
         await postInvoice(page)
         await page.goBack()

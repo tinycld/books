@@ -3,9 +3,11 @@ package books
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -256,6 +258,49 @@ func refusedBatch(token string, content []string, ops ...string) apiReq {
 	return apiReq{method: "POST", url: "/api/batch", token: token, body: batchBody(ops...), want: 400, content: content}
 }
 
+// opsInBook is the ops as batchIn of cli/book_api.go sends them in a book:
+// each create names the book. The keys of a body come out sorted, as the
+// CLI's map bodies do.
+func opsInBook(t testing.TB, book string, ops ...string) []string {
+	t.Helper()
+	out := make([]string, len(ops))
+	for i, op := range ops {
+		var parsed struct {
+			Method string         `json:"method"`
+			URL    string         `json:"url"`
+			Body   map[string]any `json:"body,omitempty"`
+		}
+		dec := json.NewDecoder(strings.NewReader(op))
+		// Numbers stay as the op wrote them, not float64.
+		dec.UseNumber()
+		if err := dec.Decode(&parsed); err != nil {
+			t.Fatalf("batch op %s: %v", op, err)
+		}
+		if parsed.Method == http.MethodPost {
+			parsed.Body["book"] = book
+		}
+		sent, err := json.Marshal(parsed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[i] = string(sent)
+	}
+	return out
+}
+
+// bookBatch is docBatch with each create in the book, as the CLI sends it.
+func bookBatch(t testing.TB, token, book string, ops ...string) apiReq {
+	t.Helper()
+	return docBatch(token, opsInBook(t, book, ops...)...)
+}
+
+// refusedBookBatch is refusedBatch with each create in the book, as the CLI
+// sends it.
+func refusedBookBatch(t testing.TB, token, book string, content []string, ops ...string) apiReq {
+	t.Helper()
+	return refusedBatch(token, content, opsInBook(t, book, ops...)...)
+}
+
 func recordURL(collection, id string) string {
 	return "/api/collections/" + collection + "/records/" + id
 }
@@ -353,6 +398,7 @@ func TestCLIDocuments_JournalEntryEditOf1000LinesInPlace(t *testing.T) {
 		t.Fatalf("the draft has %d lines, want 1000", len(ops))
 	}
 	ops = append(ops, cliOp("PATCH", "books_journal_entries", entry.Id, fmt.Sprintf(`{"revision":%d}`, saw+1)))
+	// Updates only: batchIn of cli/book_api.go adds no book to them.
 	apiSeq(t, env.app, docBatch(token, ops...))
 	saved := reload(t, env.app, "books_journal_entries", entry.Id)
 	if saved.GetInt("total") != 1500 || saved.GetInt("revision") != saw+1 {
@@ -376,6 +422,7 @@ func cliLedgerEnv(t *testing.T) (*ledgerEnv, string) {
 // cli/document_edit_test.go and cli/document_status_test.go.
 func TestCLIDocuments_JournalEntryRoundTrip(t *testing.T) {
 	env, token := cliLedgerEnv(t)
+	book := defaultBookID(t, env.app)
 	const entries, lines = "books_journal_entries", "books_journal_lines"
 	header := func(id, extra string) string {
 		return cliOp("POST", entries, "", fmt.Sprintf(`{"date":"2026-07-15","doc_type":"journal","id":%q,"memo":"Owner investment","origin":"manual","status":"draft"%s}`, id, extra))
@@ -383,13 +430,13 @@ func TestCLIDocuments_JournalEntryRoundTrip(t *testing.T) {
 	var draftLines []string
 	apiSeq(t, env.app, apiCalls(
 		// add
-		[]apiReq{docBatch(token, header("clientry0000001", ""),
+		[]apiReq{bookBatch(t, token, book, header("clientry0000001", ""),
 			journalLine("clientry0000001", env.checking, "debit", 50000, 0),
 			journalLineMemo("clientry0000001", env.revenue, "credit", 50000, 1, "Paid in"))},
 		showDoc(token, entries, "clientry0000001", []string{`"status":"draft"`, `"revision":1`, `"total":50000`, `"number":""`},
 			lines, "entry", []string{`"totalItems":2`, `"debit":50000`, `"memo":"Paid in"`}),
 		// add --post: the post is the last write and states revision 1.
-		[]apiReq{docBatch(token, header("clientry0000002", ""),
+		[]apiReq{bookBatch(t, token, book, header("clientry0000002", ""),
 			journalLine("clientry0000002", env.checking, "debit", 50000, 0),
 			journalLineMemo("clientry0000002", env.revenue, "credit", 50000, 1, "Paid in"),
 			cliOp("PATCH", entries, "clientry0000002", `{"revision":1,"status":"posted"}`))},
@@ -408,7 +455,7 @@ func TestCLIDocuments_JournalEntryRoundTrip(t *testing.T) {
 		// edit of a draft: each stored line takes the new line of its place,
 		// null for a field the new line does not name (the second line's memo);
 		// the header is last and states the next revision.
-		[]apiReq{docBatch(token,
+		[]apiReq{bookBatch(t, token, book,
 			journalLineUpdate(draftLines[0], env.checking, "debit", 70000, 0),
 			journalLineUpdate(draftLines[1], env.revenue, "credit", 70000, 1),
 			cliOp("PATCH", entries, "clientry0000001", `{"memo":"More","revision":2}`))},
@@ -416,10 +463,10 @@ func TestCLIDocuments_JournalEntryRoundTrip(t *testing.T) {
 			lines, "entry", []string{`"totalItems":2`, `"debit":70000`, `"memo":""`}),
 		// Another caller saved first: the same revision again is refused, and
 		// nothing of the batch is stored.
-		[]apiReq{refusedBatch(token, []string{`"requests":{"0":`, `"status":409`, `changed after you opened it`},
+		[]apiReq{refusedBookBatch(t, token, book, []string{`"requests":{"0":`, `"status":409`, `changed after you opened it`},
 			cliOp("PATCH", entries, "clientry0000001", `{"memo":"Late","revision":2}`))},
 		// edit that clears a field: memo null, in a batch with the next revision.
-		[]apiReq{docBatch(token, cliOp("PATCH", entries, "clientry0000001", `{"memo":null,"revision":3}`))},
+		[]apiReq{bookBatch(t, token, book, cliOp("PATCH", entries, "clientry0000001", `{"memo":null,"revision":3}`))},
 		showDoc(token, entries, "clientry0000001", []string{`"revision":3`, `"memo":""`, `"total":70000`},
 			lines, "entry", []string{`"totalItems":2`}),
 		// post
@@ -429,7 +476,7 @@ func TestCLIDocuments_JournalEntryRoundTrip(t *testing.T) {
 		// batch. Books voids the original. Like the correction of
 		// cli/document_edit_test.go, it sends every writable field, also an empty
 		// one.
-		[]apiReq{docBatch(token,
+		[]apiReq{bookBatch(t, token, book,
 			cliOp("POST", entries, "", `{"auto_reverse_on":"","date":"2026-07-10","doc_type":"journal","id":"clientry0000003","memo":"Corrected","origin":"manual","replaces":"clientry0000001","status":"draft"}`),
 			rowOp("books_journal_lines", "entry", "clientry0000003", 0, fmt.Sprintf(`"account":%q,"credit":0,"customer":"","debit":80000,"memo":"","vendor":""`, env.checking.Id)),
 			rowOp("books_journal_lines", "entry", "clientry0000003", 1, fmt.Sprintf(`"account":%q,"credit":80000,"customer":"","debit":0,"memo":"","vendor":""`, env.revenue.Id)),
@@ -444,7 +491,7 @@ func TestCLIDocuments_JournalEntryRoundTrip(t *testing.T) {
 			// delete: a posted or void entry answers 404, which is why the command
 			// reads the status first.
 			{method: "DELETE", url: recordURL(entries, "clientry0000002"), token: token, want: 404},
-			docBatch(token, header("clientry0000004", ""),
+			bookBatch(t, token, book, header("clientry0000004", ""),
 				journalLine("clientry0000004", env.checking, "debit", 100, 0),
 				journalLine("clientry0000004", env.revenue, "credit", 100, 1)),
 			{method: "DELETE", url: recordURL(entries, "clientry0000004"), token: token, want: 204},
@@ -459,24 +506,25 @@ func TestCLIDocuments_JournalEntryRoundTrip(t *testing.T) {
 // that write. cli/batch_test.go uses these bodies.
 func TestCLIDocuments_BatchRefusalShapes(t *testing.T) {
 	env, token := cliLedgerEnv(t)
+	book := defaultBookID(t, env.app)
 	reader := tokenFor(t, env.users.readOnly)
 	const entries, lines = "books_journal_entries", "books_journal_lines"
 	header := cliOp("POST", entries, "", `{"date":"2026-07-15","doc_type":"journal","id":"clientry0000009","origin":"manual","status":"draft"}`)
 	apiSeq(t, env.app,
 		// A guard refuses the post: a sentence, no field, and the index of the write.
-		refusedBatch(token, []string{`"message":"Batch transaction failed."`, `"requests":{"3":{"code":"batch_request_failed"`, `"response":{"data":{},"message":"`, `"status":400}`},
+		refusedBookBatch(t, token, book, []string{`"message":"Batch transaction failed."`, `"requests":{"3":{"code":"batch_request_failed"`, `"response":{"data":{},"message":"`, `"status":400}`},
 			header,
 			journalLine("clientry0000009", env.checking, "debit", 500, 0),
 			journalLine("clientry0000009", env.revenue, "credit", 400, 1),
 			cliOp("PATCH", entries, "clientry0000009", `{"revision":1,"status":"posted"}`)),
 		// The schema refuses a line: the field is named under the write's data.
-		refusedBatch(token, []string{`"requests":{"1":`, `"account":{"code":"validation_required","message":"Cannot be blank."}`},
+		refusedBookBatch(t, token, book, []string{`"requests":{"1":`, `"account":{"code":"validation_required","message":"Cannot be blank."}`},
 			header,
 			cliOp("POST", lines, "", `{"debit":500,"entry":"clientry0000009","position":0}`)),
 		// Nothing of a refused batch is stored.
 		apiReq{method: "GET", url: recordURL(entries, "clientry0000009"), token: token, want: 404},
 		// A caller with read access only: the create rule refuses the first write.
-		refusedBatch(reader, []string{`"requests":{"0":`, `"message":"Failed to create record."`}, header),
+		refusedBookBatch(t, reader, book, []string{`"requests":{"0":`, `"message":"Failed to create record."`}, header),
 	)
 }
 
@@ -485,6 +533,7 @@ func TestCLIDocuments_BatchRefusalShapes(t *testing.T) {
 // this answer as "the first send was stored"; cli/retry_test.go uses its body.
 func TestCLIDocuments_ResendOfAStoredBatch(t *testing.T) {
 	env, token := cliLedgerEnv(t)
+	book := defaultBookID(t, env.app)
 	const entries, lines = "books_journal_entries", "books_journal_lines"
 	ops := []string{
 		cliOp("POST", entries, "", `{"date":"2026-07-15","doc_type":"journal","id":"clientry0000010","origin":"manual","status":"draft"}`),
@@ -499,19 +548,19 @@ func TestCLIDocuments_ResendOfAStoredBatch(t *testing.T) {
 		cliOp("PATCH", entries, "clientry0000011", `{"revision":2}`),
 	}
 	apiSeq(t, env.app,
-		docBatch(token, ops...),
-		refusedBatch(token, []string{`"requests":{"0":`, `"id":{"code":"validation_not_unique"`, `"status":400`}, ops...),
+		bookBatch(t, token, book, ops...),
+		refusedBookBatch(t, token, book, []string{`"requests":{"0":`, `"id":{"code":"validation_not_unique"`, `"status":400`}, ops...),
 		// A create of its own (`apply`) with a stored id: the same refusal.
 		apiReq{method: "POST", url: "/api/collections/" + entries + "/records", token: token, want: 400,
-			body:    `{"date":"2026-07-15","doc_type":"journal","id":"clientry0000010","origin":"manual","status":"draft"}`,
+			body:    fmt.Sprintf(`{"book":%q,"date":"2026-07-15","doc_type":"journal","id":"clientry0000010","origin":"manual","status":"draft"}`, book),
 			content: []string{`"id":{"code":"validation_not_unique"`}},
 		// A draft edit that creates rows with the CLI's ids, sent twice: the
 		// resend is refused, and the rows are stored once.
-		docBatch(token, draft,
+		bookBatch(t, token, book, draft,
 			journalLine("clientry0000011", env.checking, "debit", 500, 0),
 			journalLine("clientry0000011", env.revenue, "credit", 500, 1)),
-		docBatch(token, edit...),
-		refusedBatch(token, []string{`"requests":{"0":`, `"id":{"code":"validation_not_unique"`}, edit...),
+		bookBatch(t, token, book, edit...),
+		refusedBookBatch(t, token, book, []string{`"requests":{"0":`, `"id":{"code":"validation_not_unique"`}, edit...),
 		apiReq{method: "GET", url: rowsURL(lines, "entry", "clientry0000011"), token: token, want: 200, content: []string{`"totalItems":4`}},
 		apiReq{method: "GET", url: rowsURL(lines, "entry", "clientry0000010"), token: token, want: 200, content: []string{`"totalItems":2`}},
 	)
@@ -541,6 +590,7 @@ func TestCLIDocuments_PurchaseOrderRoundTrip(t *testing.T) {
 	}
 	pb := newPOBillEnv(t)
 	enableBatch(t, pb.app)
+	book := defaultBookID(t, pb.app)
 	token := tokenFor(t, pb.users.bookkeeper)
 	admin := tokenFor(t, pb.users.admin)
 	const order, spare, bill = "clipurchase0001", "clipurchase0002", "clibillfrompo01"
@@ -577,7 +627,7 @@ func TestCLIDocuments_PurchaseOrderRoundTrip(t *testing.T) {
 	}
 	apiSeq(t, pb.app, apiCalls(
 		// add: the order is open at once; Books numbers it and keeps its totals.
-		[]apiReq{docBatch(token, header(order),
+		[]apiReq{bookBatch(t, token, book, header(order),
 			editRowOp(lines, "purchase_order", order, itemLine, 0, fmt.Sprintf(`"kind":"item","product":%q,"quantity":10,"rate":12140`, pb.accessPoint.Id)),
 			editRowOp(lines, "purchase_order", order, acctLine, 1, fmt.Sprintf(`"account":%q,"amount":30000,"description":"Annual license","kind":"account"`, pb.software.Id)))},
 		showDoc(token, "books_purchase_orders", order,
@@ -590,13 +640,13 @@ func TestCLIDocuments_PurchaseOrderRoundTrip(t *testing.T) {
 			// close (an admin), then copy-to-bill is refused with the server's text.
 			{method: "PATCH", url: recordURL("books_purchase_orders", order), token: admin, want: 200, body: `{"revision":3,"status":"closed"}`,
 				content: []string{`"status":"closed"`, `"closed_reason":"manual"`}},
-			refusedBatch(token, []string{"Purchase order 1001 is closed. Reopen it to copy it to a bill."}, billOps(bill, false, 4)...),
+			refusedBookBatch(t, token, book, []string{"Purchase order 1001 is closed. Reopen it to copy it to a bill."}, billOps(bill, false, 4)...),
 			{method: "GET", url: recordURL("books_bills", bill), token: token, want: 404},
 			// reopen (an admin): the order is open again, with no close stamp.
 			{method: "PATCH", url: recordURL("books_purchase_orders", order), token: admin, want: 200, body: `{"status":"open"}`,
 				content: []string{`"status":"open"`, `"closed_reason":""`}},
 			// copy-to-bill in part, with --post: 4 of 10 received.
-			docBatch(token, billOps(bill, true, 4)...),
+			bookBatch(t, token, book, billOps(bill, true, 4)...),
 			{method: "GET", url: recordURL("books_bills", bill), token: token, want: 200,
 				content: []string{`"status":"posted"`, `"purchase_order":"` + order + `"`}},
 			{method: "GET", url: recordURL("books_purchase_orders", order), token: token, want: 200,
@@ -607,11 +657,11 @@ func TestCLIDocuments_PurchaseOrderRoundTrip(t *testing.T) {
 			// cli/document_purchase_order_test.go TestBillCorrectionKeepsThePurchaseOrderLinks
 			// sends it. With no purchase_order on the header the server refuses
 			// the order line (the defect of a bills entry with no keep).
-			refusedBatch(token, []string{"Line 1 names a line of another purchase order."}, correctionOps(false)...),
+			refusedBookBatch(t, token, book, []string{"Line 1 names a line of another purchase order."}, correctionOps(false)...),
 			{method: "GET", url: recordURL("books_bills", correction), token: token, want: 404},
 			// The correction carries the links (spec §3.8): the server moves
 			// them when it posts, and the order's numbers follow the correction.
-			docBatch(token, correctionOps(true)...),
+			bookBatch(t, token, book, correctionOps(true)...),
 			{method: "GET", url: recordURL("books_bills", correction), token: token, want: 200,
 				content: []string{`"status":"posted"`, `"purchase_order":"` + order + `"`, `"replaces":"` + bill + `"`}},
 			{method: "GET", url: recordURL(lines, itemLine), token: token, want: 200,
@@ -619,7 +669,7 @@ func TestCLIDocuments_PurchaseOrderRoundTrip(t *testing.T) {
 			{method: "GET", url: recordURL("books_purchase_orders", order), token: token, want: 200,
 				content: []string{`"status":"open"`, `"open_amount":114980`}},
 			// delete: an order with no bill.
-			docBatch(token, header(spare),
+			bookBatch(t, token, book, header(spare),
 				rowOp(lines, "purchase_order", spare, 0, fmt.Sprintf(`"account":%q,"amount":5000,"kind":"account"`, pb.software.Id))),
 			{method: "DELETE", url: recordURL("books_purchase_orders", spare), token: token, want: 204},
 			{method: "GET", url: recordURL("books_purchase_orders", spare), token: token, want: 404},

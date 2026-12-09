@@ -136,7 +136,7 @@ export function storedOpenOf(stored: readonly RefundableStored[]): Record<string
 }
 
 /**
- * A correction (`?replaces=<id>`) starts from its posted original (vendor refund spec
+ * A correction (`?replacesId=<id>`) starts from its posted original (vendor refund spec
  * §3.6): the original's header, and each of its lines open for its credit's balance plus
  * the original's line (released when the correction posts). The amount counts as typed, so
  * row edits do not move it: a refund's rows must add up to the amount. The vendor is

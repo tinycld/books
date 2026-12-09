@@ -239,7 +239,7 @@ function StatementsSurface({ customer, scopeOwner }: Omit<StatementsFormProps, '
 
 /**
  * Create statements at `statements/new` (statements spec §3): the screen's `compose`
- * scope holds the bar's keys. `?customer=<id>` opens it with Customer balance "All", only
+ * scope holds the bar's keys. `?customerId=<id>` opens it with Customer balance "All", only
  * that customer ticked and the list scrolled to it.
  */
 export function CreateStatementsScreen({ customer }: { customer?: string }) {

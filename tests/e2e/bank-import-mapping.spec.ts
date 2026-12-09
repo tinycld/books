@@ -44,7 +44,7 @@ function stampOf(label: string): string {
 
 function bankingUrl(connectionId?: string): RegExp {
     return connectionId
-        ? new RegExp(`/banking\\?(.*&)?account=${connectionId}(&|$)`)
+        ? new RegExp(`/banking\\?(.*&)?connectionId=${connectionId}(&|$)`)
         : /\/banking(\?|$)/
 }
 
@@ -148,7 +148,7 @@ test.describe('bank-import-mapping: import', () => {
         await expect(resultText).toHaveText(`Imported 1 transaction into ${name}.`)
         await expect(more).toHaveCount(0)
         await page.getByTestId('bank-import-to-banking').click()
-        await expect(page).toHaveURL(/\/banking\?(.*&)?account=/)
+        await expect(page).toHaveURL(/\/banking\?(.*&)?connectionId=/)
         await openFilesTab(page)
 
         const row = fileRowByName(page, file.name)
@@ -159,7 +159,7 @@ test.describe('bank-import-mapping: import', () => {
             'Every transaction in this file is already imported.'
         )
         await page.getByTestId('bank-import-to-banking').click()
-        await expect(page).toHaveURL(/\/banking\?(.*&)?account=/)
+        await expect(page).toHaveURL(/\/banking\?(.*&)?connectionId=/)
         await expect(page).not.toHaveURL(/\/import\//)
     })
 
@@ -372,7 +372,7 @@ async function uploadAndOpen(page: Page, file: { name: string }) {
 
 async function backToBanking(page: Page) {
     await page.getByTestId('bank-import-to-banking').click()
-    await expect(page).toHaveURL(/\/banking\?(.*&)?account=/)
+    await expect(page).toHaveURL(/\/banking\?(.*&)?connectionId=/)
     await expect(page).not.toHaveURL(/\/import\//)
 }
 
@@ -544,7 +544,7 @@ test.describe('bank-import-mapping: csv mapping', () => {
         await page.getByTestId('bank-import-change-mapping').click()
         await expect(page.getByTestId('bank-import-map')).toBeVisible()
         await page.getByTestId('bank-import-cancel').click()
-        await expect(page).toHaveURL(/\/banking\?(.*&)?account=/)
+        await expect(page).toHaveURL(/\/banking\?(.*&)?connectionId=/)
         await expect(page).not.toHaveURL(/\/import\//)
 
         const header = 'Date,Description,Amount'
@@ -730,7 +730,7 @@ test.describe('bank-import-mapping: keys and statement', () => {
         )
 
         await page.keyboard.press('Escape')
-        await expect(page).toHaveURL(/\/banking\?(.*&)?account=/)
+        await expect(page).toHaveURL(/\/banking\?(.*&)?connectionId=/)
         await expect(page).not.toHaveURL(/\/import\//)
         await openFilesTab(page)
         await expect(
@@ -743,7 +743,7 @@ test.describe('bank-import-mapping: keys and statement', () => {
         await expect(fileLine).toContainText(`File: ${older.name}`)
         await expect(map).toBeVisible()
         await page.keyboard.press('Escape')
-        await expect(page).toHaveURL(/\/banking\?(.*&)?account=/)
+        await expect(page).toHaveURL(/\/banking\?(.*&)?connectionId=/)
         await expect(page).not.toHaveURL(/\/import\//)
     })
 

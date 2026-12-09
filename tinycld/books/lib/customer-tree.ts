@@ -61,7 +61,7 @@ export function pickerOptions<
     return options
 }
 
-// `?parent=<id>` starts a sub-customer only under an active top-level customer;
+// `?parentId=<id>` starts a sub-customer only under an active top-level customer;
 // anything else starts a top-level customer.
 export function usableParentId(
     candidate: Pick<BooksCustomers, 'id' | 'parent' | 'inactive'> | undefined

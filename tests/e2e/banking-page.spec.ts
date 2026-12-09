@@ -134,7 +134,7 @@ test.describe('bank-connection: page', () => {
         await expect(bankCards(page).first()).toHaveAttribute('aria-selected', 'true')
 
         await checking.click()
-        await expect(page).toHaveURL(new RegExp(`[?&]account=${checkingId}(&|$)`))
+        await expect(page).toHaveURL(new RegExp(`[?&]connectionId=${checkingId}(&|$)`))
         await expect(page.getByTestId('bank-panel-title')).toHaveText(CHECKING)
         await expect(page.getByTestId('bank-panel-details')).toHaveText(
             'First Community Bank ••4821'
@@ -215,7 +215,7 @@ test.describe('bank-connection: page', () => {
         await expect.poll(() => cardInsideStrip(page, card)).toBe(false)
 
         const { pathname } = new URL(page.url())
-        await navigateInApp(page, `${pathname}?account=${cardId}`)
+        await navigateInApp(page, `${pathname}?connectionId=${cardId}`)
         await expect(card).toHaveAttribute('aria-selected', 'true')
         await expect.poll(() => cardInsideStrip(page, card)).toBe(true)
 

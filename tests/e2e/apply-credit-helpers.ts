@@ -54,7 +54,7 @@ async function postCustomerInvoice(
 ): Promise<PostedDocument> {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customerId=${customerId}$`))
     await page.getByTestId('form-input-memo').fill(memo)
     await fillInvoice(page, { dueDate: await localDay(page, input.dueDays), rate: input.rate })
     const posted = await postInvoice(page)

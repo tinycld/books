@@ -17,7 +17,7 @@ function OriginalNowLine({ line }: { line: Balances['originalNow'] }) {
 }
 
 /**
- * Once Paid from is picked (and its balance is exact): Current balance, on `?replaces` paid
+ * Once Paid from is picked (and its balance is exact): Current balance, on `?replacesId` paid
  * from the original's account "Payment 1004 now" (the original put back), Total payment
  * with its minus sign, and New balance, strong, in the danger tone when a bank account
  * goes below zero (spec §3.4). It warns only; Pay is not blocked.

@@ -55,7 +55,7 @@ test.describe('vendor-refund: void and journal entry', () => {
         await page.getByTestId(`entries-row-menu-${entryId}`).click()
         await expect(page.getByTestId('entries-menu-reverse')).toHaveCount(0)
         await page.getByTestId('entries-menu-edit').click()
-        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replaces=${refund.id}$`))
+        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replacesId=${refund.id}$`))
         await expect(shownRefund(page, 'vendor-refund-title')).toHaveText(
             `Edit vendor refund ${refund.number}`
         )

@@ -21,7 +21,7 @@ interface DepositShortcutsInput {
     isSavedDraft: boolean
     // A phone puts Post & new in More, so its key is registered here.
     isPhone: boolean
-    // A new deposit or a draft, or a correction (`?replaces`).
+    // A new deposit or a draft, or a correction (`?replacesId`).
     mode: DepositFormMode
     // The other funds lines the form holds.
     lineCount: number

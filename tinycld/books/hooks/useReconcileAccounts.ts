@@ -190,10 +190,10 @@ export function useReconcileAccounts() {
     )
     type Row = (typeof rows)[number]
 
-    // books/reconcile?account=<id>
-    const params = useLocalSearchParams<{ account?: string }>()
+    // books/reconcile?accountId=<id>
+    const params = useLocalSearchParams<{ accountId?: string }>()
     const paramId =
-        typeof params.account === 'string' && params.account !== '' ? params.account : ''
+        typeof params.accountId === 'string' && params.accountId !== '' ? params.accountId : ''
     const isListed = rows.some(row => row.id === paramId)
     const needsParamRead = paramId !== '' && canWrite && isAccountsReady && !isListed
     const paramQuery = useLiveQuery({
@@ -239,7 +239,7 @@ export function useReconcileAccounts() {
         if (startTarget === '') return
         openStart(startTarget)
         // The dialog opens once: a later visit with the same parameter opens it again.
-        router.setParams({ account: undefined })
+        router.setParams({ accountId: undefined })
     }, [workTarget, startTarget, bookHref, openStart])
 
     // The start dialog does not outlive the screen's focus (lesson 3). A blur while its insert

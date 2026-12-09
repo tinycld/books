@@ -12,7 +12,7 @@ export function useCustomerNavigation() {
     const nav = useRecordNavigation(CUSTOMERS_PATH, useStoredCodeKey('books_customers'))
     return {
         open: nav.open,
-        openNew: (parentId?: string) => nav.openNew(parentId ? { parent: parentId } : undefined),
+        openNew: (parentId?: string) => nav.openNew(parentId ? { parentId } : undefined),
         leave: nav.leave,
     }
 }

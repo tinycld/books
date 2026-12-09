@@ -24,7 +24,7 @@ import { useLineFocus } from './useLineFocus'
 
 type StartArgs = Parameters<typeof adjustmentStartValues>
 
-// The adjustment a new form starts from (`?replaces` or `?copy`, spec §3.2), with the On
+// The adjustment a new form starts from (`?replacesId` or `?copyId`, spec §3.2), with the On
 // hand its New quantities are read from.
 export type AdjustmentFormSource = {
     mode: AdjustmentStartMode

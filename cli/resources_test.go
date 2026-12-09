@@ -332,7 +332,7 @@ func TestResourceFilterFlags(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%v: %v", tc.args, err)
 		}
-		if got := f.lastQuery.Get("filter"); got != tc.filter {
+		if got := f.lastQuery.Get("filter"); got != inFakeBook(tc.filter) {
 			t.Errorf("%v: filter = %q, want %q", tc.args, got, tc.filter)
 		}
 		var listed listOut

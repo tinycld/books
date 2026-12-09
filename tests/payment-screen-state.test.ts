@@ -22,7 +22,7 @@ const NEW: Input = {
 // A writer on a saved draft.
 const DRAFT: Input = { ...NEW, isNew: false, status: 'draft' }
 
-// A writer at `books/payments/new?replaces=<id>`.
+// A writer at `books/payments/new?replacesId=<id>`.
 const CORRECTION: Input = { ...NEW, replacesStatus: 'posted' }
 
 describe('paymentScreenState', () => {
@@ -62,13 +62,13 @@ describe('paymentScreenState', () => {
         expect(paymentScreenState({ ...DRAFT, status: 'posted', isHeld: true })).toBe('form')
     })
 
-    it('gives ?replaces of a draft or void payment the cannot-edit state', () => {
+    it('gives ?replacesIdof a draft or void payment the cannot-edit state', () => {
         expect(paymentScreenState({ ...CORRECTION, replacesStatus: 'draft' })).toBe('cannot-edit')
         expect(paymentScreenState({ ...CORRECTION, replacesStatus: 'void' })).toBe('cannot-edit')
         expect(paymentScreenState(CORRECTION)).toBe('form')
     })
 
-    it('is loading while the ?replaces original is loading, and the error when it failed', () => {
+    it('is loading while the ?replacesIdoriginal is loading, and the error when it failed', () => {
         expect(
             paymentScreenState({ ...CORRECTION, replacesStatus: null, replacesReady: false })
         ).toBe('loading')

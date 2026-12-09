@@ -169,8 +169,8 @@ export type AdjustmentReadRecord = Pick<
 /**
  * The read view's actions (spec §3.4, §3.5) as rows of the shared DocumentReadActions:
  * Edit (E), Void (V) and Copy (C) as `adjustmentReadActions` offers them. Edit replaces the
- * read view with the correction (`…/new?replaces=<id>`) and Copy with a new form from this
- * adjustment (`…/new?copy=<id>`), both by useOpenFromReadView; Void opens its confirm
+ * read view with the correction (`…/new?replacesId=<id>`) and Copy with a new form from this
+ * adjustment (`…/new?copyId=<id>`), both by useOpenFromReadView; Void opens its confirm
  * (useAdjustmentVoid, refusal in the read view's notice). A disabled action (writes are
  * unavailable) and every action while the void runs wait; a key acts only while its action
  * is offered (`adjustmentReadKeysOffered`).

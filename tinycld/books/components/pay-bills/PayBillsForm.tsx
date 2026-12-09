@@ -31,7 +31,7 @@ import { PayBillsSummary } from './PayBillsSummary'
 // The bar (spec §3.5): wide Cancel (Esc), Pay & new (⌘⇧↵), Pay (⌘↵, primary); phone
 // Cancel, Pay, More (Pay & new, whose ⌘⇧↵ usePayBillsShortcuts registers there). Pay and
 // Pay & new are server actions, so they, their keys and the More row are idle offline.
-// On `?replaces` (spec §3.6): Cancel (Esc) and Save (⌘↵, primary, a server action).
+// On `?replacesId` (spec §3.6): Cancel (Esc) and Save (⌘↵, primary, a server action).
 function barActionsOf(
     mode: 'new' | 'replaces',
     onCancel: () => void,

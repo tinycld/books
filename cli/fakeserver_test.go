@@ -43,21 +43,29 @@ type fakeBooks struct {
 	seq  int
 
 	// What the commands sent, so a test asserts the request and not only the
-	// echo of it.
+	// echo of it. requests holds every request but bookFor's list of the
+	// books, which each per-book command sends first; bookReads counts those.
 	requests  []string
+	bookReads int
 	lastQuery url.Values
 	// listed holds the query of every list request, in the order sent, by collection.
-	listed     map[string][]url.Values
-	lastCreate map[string]any
-	lastPatch  map[string]any
-	deleted    []string
+	listed map[string][]url.Values
+	// lastCreate is the body of the last create without its book, so a test
+	// compares the fields the command chose; lastCreateBook is the book it
+	// named. createdBooks holds the book of every create, a batch's included.
+	lastCreate     map[string]any
+	lastCreateBook any
+	createdBooks   []any
+	lastPatch      map[string]any
+	deleted        []string
 	// batches holds the writes of each POST /api/batch, in the order sent.
 	batches [][]batchOp
 	// createdInBatch holds the ids the batch in progress created; nil outside
 	// a batch.
 	createdInBatch map[string]bool
 
-	// refusal answers the next request of its method, once.
+	// refusal answers the next request of its method, once (not bookFor's
+	// list of the books).
 	refusal *fakeRefusal
 	// silences lose the answers of the next writes (a batch, or a write of
 	// its own), one for each write, in order.
@@ -74,6 +82,10 @@ type fakeBooks struct {
 
 	// reports is the stand-in for core's report routes (fakereports_test.go).
 	reports fakeReports
+
+	// booksFailure, when set, answers every list of the books (bookFor's
+	// read): with status and body, or with a closed connection for status 0.
+	booksFailure *fakeRefusal
 
 	// fail reports a request the fake cannot answer like the real server. It
 	// is t.Errorf; a test of the fake itself swaps it to see what was reported.
@@ -92,6 +104,12 @@ type fakeRefusal struct {
 type fakeSilence struct {
 	stored bool
 	status int
+}
+
+// failBooks makes every read of the books fail: with status and body, or
+// with a closed connection for status 0.
+func (f *fakeBooks) failBooks(status int, body string) {
+	f.booksFailure = &fakeRefusal{method: http.MethodGet, status: status, body: body}
 }
 
 // loseAnswers loses the answers of the next writes, one silence for each.
@@ -114,13 +132,35 @@ func (f *fakeBooks) silent(w http.ResponseWriter, status int) {
 	conn.Close()
 }
 
-func newFakeBooks(t *testing.T) *fakeBooks {
-	return &fakeBooks{t: t, rows: map[string][]rawRecord{}, fail: t.Errorf}
+// fakeBookID is the one book of a new fake, slug main. Each row a test adds
+// is in it unless the row names another book.
+const fakeBookID = "bookfake0000001"
+
+// bookClause starts each filter that a command sends in the fake's book.
+const bookClause = `book = "` + fakeBookID + `"`
+
+// inFakeBook is the filter a list in the fake's book sends for the command's
+// own filter want ("" when the command filters nothing).
+func inFakeBook(want string) string {
+	if want == "" {
+		return bookClause
+	}
+	return bookClause + " && " + want
 }
 
-// add stores a row. created and updated are set as the server would.
+func newFakeBooks(t *testing.T) *fakeBooks {
+	f := &fakeBooks{t: t, rows: map[string][]rawRecord{}, fail: t.Errorf}
+	f.add(booksCollection, fakeBookID, map[string]any{"slug": "main", "name": "Main", "archived": false})
+	return f
+}
+
+// add stores a row. created and updated are set as the server would, and a
+// row of a per-book collection that names no book is in the fake's book.
 func (f *fakeBooks) add(collection, id string, fields map[string]any) {
 	row := rawRecord{"id": id, "created": "2026-11-01 10:00:00.000Z", "updated": "2026-11-02 10:00:00.000Z"}
+	if !orgWideCollections[collection] {
+		row["book"] = fakeBookID
+	}
 	for key, value := range fields {
 		row[key] = value
 	}
@@ -172,10 +212,26 @@ func (f *fakeBooks) handler() http.Handler {
 		one(w, r)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.requests = append(f.requests, r.Method+" "+r.URL.Path)
 		if r.Header.Get("Authorization") != "Bearer test-token" {
 			f.t.Errorf("%s %s: no bearer token", r.Method, r.URL.Path)
 		}
+		// bookFor's list of the books comes before the command's own
+		// requests: a refusal and the request log are for those.
+		if r.Method == http.MethodGet && r.URL.Path == "/api/collections/"+booksCollection+"/records" {
+			f.bookReads++
+			switch failure := f.booksFailure; {
+			case failure == nil:
+				mux.ServeHTTP(w, r)
+			case failure.status == 0:
+				f.silent(w, 0)
+			default:
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(failure.status)
+				w.Write([]byte(failure.body))
+			}
+			return
+		}
+		f.requests = append(f.requests, r.Method+" "+r.URL.Path)
 		if r.Method != http.MethodGet && len(f.silences) > 0 {
 			silence := f.silences[0]
 			f.silences = f.silences[1:]
@@ -217,7 +273,7 @@ func (f *fakeBooks) batch(w http.ResponseWriter, r *http.Request, one http.Handl
 	if err := dec.Decode(&body); err != nil {
 		f.fail("POST %s: the body is not a batch: %v", batchPath, err)
 	}
-	f.batches = append(f.batches, body.Requests)
+	f.batches = append(f.batches, withoutBooks(body.Requests))
 	// The server refuses the whole batch over its limit; no command may send one.
 	if len(body.Requests) > maxBatchWrites {
 		f.fail("POST %s: %d writes, and the server takes %d in one batch", batchPath, len(body.Requests), maxBatchWrites)
@@ -262,6 +318,20 @@ func (f *fakeBooks) batch(w http.ResponseWriter, r *http.Request, one http.Handl
 		answers = append(answers, answer)
 	}
 	writeJSON(w, answers)
+}
+
+// withoutBooks is a copy of the writes with no book on a body, so a test
+// compares the fields the command chose (createdBooks holds the books).
+func withoutBooks(ops []batchOp) []batchOp {
+	out := make([]batchOp, len(ops))
+	for i, op := range ops {
+		out[i] = op
+		if op.Body != nil {
+			out[i].Body = maps.Clone(op.Body)
+			delete(out[i].Body, "book")
+		}
+	}
+	return out
 }
 
 // writeJSON answers as PocketBase does: a JSON body with its content type.
@@ -516,8 +586,9 @@ func unquote(s string) string {
 }
 
 // matches evaluates the filters listFilter builds: clauses joined by " && ",
-// each `field = true|false`, `field = "text"`, `field <= "text"` (the lines up
-// to a statement date), or a group `(a ~ "text" || b ~ "text")`.
+// each `field = true|false`, `field = "text"` (`book = "…"` included),
+// `field <= "text"` (the lines up to a statement date), a group
+// `(a ~ "text" || b ~ "text")`, or a group `(id = "…" || id = "…")`.
 func (f *fakeBooks) matches(row rawRecord, filter string) bool {
 	if filter == "" {
 		return true
@@ -544,6 +615,13 @@ func (f *fakeBooks) matches(row rawRecord, filter string) bool {
 		case strings.HasPrefix(clause, "(") && strings.HasSuffix(clause, ")"):
 			found := false
 			for _, alternative := range strings.Split(clause[1:len(clause)-1], " || ") {
+				// batchIn's check of the rows a batch changes.
+				if m := reEqualClause.FindStringSubmatch(alternative); m != nil && m[1] == "id" {
+					if row["id"] == unquote(m[2]) {
+						found = true
+					}
+					continue
+				}
 				m := reSearchClause.FindStringSubmatch(alternative)
 				if m == nil {
 					f.fail("unsupported filter clause %q in %q", alternative, filter)
@@ -629,11 +707,18 @@ func (f *fakeBooks) create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	f.lastCreate = f.createBody(r, collection)
+	sent := f.createBody(r, collection)
+	if _, ok := sent["book"]; !ok && !orgWideCollections[collection] {
+		f.fail("POST %s: the create names no book: %v", r.URL.Path, sent)
+	}
+	f.lastCreateBook = sent["book"]
+	f.createdBooks = append(f.createdBooks, sent["book"])
+	f.lastCreate = maps.Clone(sent)
+	delete(f.lastCreate, "book")
 	f.seq++
 	id := fmt.Sprintf("rec%012d", f.seq)
 	// A caller may name the id, as a document's batch does for its lines.
-	if given, ok := f.lastCreate["id"].(string); ok && given != "" {
+	if given, ok := sent["id"].(string); ok && given != "" {
 		id = given
 	}
 	// The real answer to a create with a stored id
@@ -654,7 +739,7 @@ func (f *fakeBooks) create(w http.ResponseWriter, r *http.Request) {
 			stored["revision"] = json.Number("1")
 		}
 	}
-	for key, value := range f.lastCreate {
+	for key, value := range sent {
 		stored[key] = value
 	}
 	for key, value := range f.stamps[collection] {

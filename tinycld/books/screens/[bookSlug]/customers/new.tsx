@@ -8,12 +8,12 @@ import { useDetailSurface } from '../../../hooks/useDetailSurface'
 import { usableParentId } from '../../../lib/customer-tree'
 
 /**
- * A new customer — `customers/new`. `?parent=<id>` makes it a sub-customer,
+ * A new customer — `customers/new`. `?parentId=<id>` makes it a sub-customer,
  * but only when the id names an active top-level customer; any other id is ignored and
  * the Parent customer picker starts at "None (top level)".
  */
 export default function NewCustomerScreen() {
-    const { parent } = useLocalSearchParams<{ parent?: string }>()
+    const { parentId: parent } = useLocalSearchParams<{ parentId?: string }>()
     const [customersCollection] = useStore('books_customers')
     const { record, isLoading } = useBookRecord(customersCollection, parent)
     const navigation = useCustomerNavigation()

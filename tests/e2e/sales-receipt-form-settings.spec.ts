@@ -254,7 +254,7 @@ test.describe('sales-receipt-form: settings and keyboard', () => {
         // `c` copies it, with Customer focused.
         const id = await salesReceiptIdFromUrl(page)
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copyId=${id}$`))
         await expect(customer).toBeFocused()
     })
 
@@ -279,7 +279,7 @@ test.describe('sales-receipt-form: settings and keyboard', () => {
 
         // From here on, keys only.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?replacesId=${id}$`))
         await expect(page.getByTestId('sales-receipt-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('form-input-customer')).toBeFocused()
         await tabTo(page, page.getByTestId('sales-receipt-edit-address'))
@@ -453,7 +453,7 @@ test.describe('sales-receipt-form: settings and keyboard', () => {
 
         // Copy starts with the source's message, not the current default.
         await page.getByTestId('sales-receipt-read-copy').click()
-        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copyId=${id}$`))
         await expect(page.getByTestId('sales-receipt-title')).toHaveText('New sales receipt')
         await expect(message).toHaveValue(first)
     })

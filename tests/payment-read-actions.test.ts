@@ -198,7 +198,7 @@ describe('useVendorRefundReadActions', () => {
     it('targets the refund: its collection, its correction form and its void texts', () => {
         expect(useVendorRefundReadActions(POSTED_REFUND, true, NOT_DEPOSITED).target).toEqual({
             collection: 'books_vendor_refunds',
-            editHref: 'vendor-refunds/new?replaces=refundposted001',
+            editHref: 'vendor-refunds/new?replacesId=refundposted001',
             voidBody:
                 'A reversing entry is posted in the original period. The number is kept. The vendor credits it refunded are unapplied again.',
             confirmLabel: 'Void vendor refund',

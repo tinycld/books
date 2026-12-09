@@ -11,9 +11,8 @@ export function useTransferAfterSave(from?: string) {
     const keyOf = useStoredEntryKey()
     return (id: string, outcome: SaveOutcome) => {
         if (outcome === 'post-new') {
-            router.replace(
-                bookHref(from ? `transfers/new?from=${encodeURIComponent(from)}` : 'transfers/new')
-            )
+            const query = from ? `?fromAccountId=${encodeURIComponent(from)}` : ''
+            router.replace(bookHref(`transfers/new${query}`))
             return
         }
         router.replace(bookHref(`transfers/${keyOf(id)}`))

@@ -106,7 +106,7 @@ test.describe('record codes', () => {
         await customerHelpers.create(page, { name })
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(bookUrl('invoices/new\\?customer=[a-z0-9]{15}$'))
+        await expect(page).toHaveURL(bookUrl('invoices/new\\?customerId=[a-z0-9]{15}$'))
         const invoiceUrl = page.url()
 
         const other = await openBooksPage(page, DESKTOP, async () => undefined)

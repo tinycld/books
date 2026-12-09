@@ -16,9 +16,9 @@ type Header = AdjustmentRecordView['adjustment']
 type Lines = AdjustmentRecordView['lines']
 
 export interface AdjustmentScreenQuery {
-    // `?replaces`: the posted adjustment a correction edits.
+    // `?replacesId`: the posted adjustment a correction edits.
     replaces?: string
-    // `?copy`: the adjustment a new one starts from.
+    // `?copyId`: the adjustment a new one starts from.
     copy?: string
 }
 
@@ -86,8 +86,8 @@ function useStaleDraft(input: {
  * Every read of the inventory adjustment screen (inventory-adjust spec §3.2, §3.4, §3.5,
  * §3.13): access, the adjustment at `id` with its lines, whether the book has a bin
  * location (the Bin column), the number of a re-cost's source document
- * (useRecostSourceNumber), and the adjustment a new form starts from: `?replaces` (a
- * correction), `?copy`, or the `replaces` of a stored correction draft (a correction whose
+ * (useRecostSourceNumber), and the adjustment a new form starts from: `?replacesId` (a
+ * correction), `?copyId`, or the `replaces` of a stored correction draft (a correction whose
  * post was refused after its draft was written). A save that holds this adjustment
  * (stores/adjustment-save-store.ts) keeps the form, and so does this form's own correction
  * while its post voids the original (`correcting`). Returns which surface to show
@@ -106,7 +106,7 @@ export function useAdjustmentScreen(id: string | null, query: AdjustmentScreenQu
     const source = useRecostSourceNumber(record.adjustment)
     const isDraftForm = record.adjustment?.status === 'draft' || isHeld
     const draftReplaces = isDraftForm ? (record.adjustment?.replaces ?? '') : ''
-    // An empty `?replaces` is a correction too: it reads no row, so it "cannot be edited",
+    // An empty `?replacesId` is a correction too: it reads no row, so it "cannot be edited",
     // and never falls back to a blank form that would post beside the original.
     const replaces = id === null ? query.replaces : draftReplaces || undefined
     const copy = id === null && replaces === undefined ? query.copy || undefined : undefined

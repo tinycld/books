@@ -12,15 +12,25 @@ interface BookState {
     // False until the persisted last books are read from storage. A choice made before then
     // sees no last book, picks the oldest, and switches book once storage arrives.
     hasHydrated: boolean
-    // Set by a search hit that opens in a book other than the one on screen, so the book it
-    // enters says which book it is (useEnterBook). Entering a book clears it.
-    openedFromSearch: boolean
-    markOpenedFromSearch: () => void
+    // The book a search hit opens in, set when it is not the book on screen, so that book
+    // says which book it is when it is entered (useEnterBook). Entering a book clears it. A
+    // hit into a book that cannot open leaves it set, but it can only match that book, so a
+    // later switch to another book shows no false notice.
+    searchTargetSlug: string | null
+    markSearchTarget: (slug: string) => void
     // The book on screen while its delete is sent: its screens stay up through the delete
     // and the move to another book (lib/book-route-state.ts holdLeavingBook), so the person
-    // never sees the "cannot be opened" frame. Entering a book clears it.
+    // never sees the "cannot be opened" frame. Entering a book, or the leaving book's layout
+    // losing focus (hooks/useReleaseLeavingBook.ts), clears it.
     leavingSlug: string | null
     markLeaving: (slug: string | null) => void
+    // The books each user deleted on this device in this session. A layout of one of them,
+    // still on Books' outer stack or brought back by Back, goes to another book instead of
+    // showing the "cannot be opened" frame (lib/book-route-state.ts deletedBookTarget). Keyed
+    // by user: core's sign-out keeps Zustand, and another user's link to a new book that
+    // reuses the slug must still show that frame.
+    deletedSlugsByUser: Record<string, readonly string[]>
+    markDeleted: (userId: string, slug: string) => void
     enter: (userId: string, book: { id: string; slug: string }) => void
 }
 
@@ -30,14 +40,22 @@ export const useBookStore = create<BookState>()(
             lastSlugByUser: {},
             current: null,
             hasHydrated: false,
-            openedFromSearch: false,
-            markOpenedFromSearch: () => set({ openedFromSearch: true }),
+            searchTargetSlug: null,
+            markSearchTarget: slug => set({ searchTargetSlug: slug }),
             leavingSlug: null,
             markLeaving: slug => set({ leavingSlug: slug }),
+            deletedSlugsByUser: {},
+            markDeleted: (userId, slug) =>
+                set(state => ({
+                    deletedSlugsByUser: {
+                        ...state.deletedSlugsByUser,
+                        [userId]: [...(state.deletedSlugsByUser[userId] ?? []), slug],
+                    },
+                })),
             enter: (userId, book) =>
                 set(state => ({
                     current: { id: book.id, slug: book.slug, userId },
-                    openedFromSearch: false,
+                    searchTargetSlug: null,
                     leavingSlug: null,
                     lastSlugByUser: { ...state.lastSlugByUser, [userId]: book.slug },
                 })),

@@ -70,7 +70,7 @@ function useCorrectionFormKept(state: DepositScreenState, original: string): Dep
 /**
  * Every read of the deposit screen (bank deposit spec §3.9): access, settings, the chart
  * with balances, the deposit at `id` with its items and lines, and the original a
- * correction edits: `?replaces` of a new form, or the `replaces` of a stored correction
+ * correction edits: `?replacesId` of a new form, or the `replaces` of a stored correction
  * draft (a correction whose post was refused after its draft was written). Returns which
  * surface to show (depositScreenState), the correction's `replaces` ('' for none) and one
  * Retry over every failed read (merged recoveries). `id` is null at `deposits/new`.
@@ -86,7 +86,7 @@ export function useDepositScreen(id: string | null, replaces?: string) {
     const deposit = useHeldDeposit(record.deposit, isHeld)
     const isDraftForm = deposit?.status === 'draft' || isHeld
     const draftReplaces = isDraftForm ? (deposit?.replaces ?? '') : ''
-    // An empty `?replaces` is a correction too, so it never falls back to a blank form
+    // An empty `?replacesId` is a correction too, so it never falls back to a blank form
     // that could post a second deposit beside the original: it reads no row and so
     // "cannot be edited".
     const formReplaces = id === null ? replaces : draftReplaces || undefined

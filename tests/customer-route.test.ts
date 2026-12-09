@@ -28,7 +28,7 @@ describe('customer routes', () => {
     it('newCustomerPath carries the parent param when given', () => {
         expect(newCustomerPath('p1')).toEqual({
             path: 'customers/new',
-            params: { parent: 'p1' },
+            params: { parentId: 'p1' },
         })
     })
 })

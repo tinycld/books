@@ -128,7 +128,7 @@ interface DepositFormProps {
     deposit: DepositRecordHeader | null
     items: readonly DepositItemRow[]
     lines: readonly DepositLineRow[]
-    // The posted deposit a correction edits ('' for none): `?replaces` of a new form, or a
+    // The posted deposit a correction edits ('' for none): `?replacesId` of a new form, or a
     // stored correction draft's `replaces`.
     replaces: string
     // That deposit with its items and lines; null without one.

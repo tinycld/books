@@ -144,7 +144,7 @@ describe('documentScreenState', () => {
         expect(documentScreenState({ ...NEW, replacesStatus: 'posted' })).toBe('form')
     })
 
-    // Convert to invoice (spec §3.7): `books/invoices/new?estimate=<id>`. `estimateStatus`
+    // Convert to invoice (spec §3.7): `books/invoices/new?estimateId=<id>`. `estimateStatus`
     // is the estimate's status, null when it does not exist. Only a pending or accepted
     // estimate converts; a rejected or closed one shows the cannot-convert notice.
     it('an invoice from an estimate is the form only while the estimate is pending or accepted', () => {
@@ -278,7 +278,7 @@ describe('documentScreenState for a credit memo', () => {
         expect(documentScreenState(draft())).toBe('form')
     })
 
-    // Create credit memo (spec §3.2, §3.9): `books/credit-memos/new?invoice=<id>`.
+    // Create credit memo (spec §3.2, §3.9): `books/credit-memos/new?invoiceId=<id>`.
     // `sourceAllowed` is true for a posted invoice, false for a draft or void one, and null
     // when the invoice does not exist or cannot be read. Only a posted invoice can be credited.
     it('a new memo from a posted invoice is the form for a writer', () => {
@@ -294,7 +294,7 @@ describe('documentScreenState for a credit memo', () => {
         expect(CREDIT_MEMO_KIND.messages.cannotCredit).toBe('This invoice cannot be credited')
     })
 
-    it('no ?invoice (sourceAllowed undefined) changes nothing', () => {
+    it('no ?invoiceId (sourceAllowed undefined) changes nothing', () => {
         expect(documentScreenState({ ...fresh(), sourceAllowed: undefined })).toBe('form')
         expect(documentScreenState({ ...fresh(), sourceAllowed: undefined, canWrite: false })).toBe(
             'no-access'
@@ -651,7 +651,7 @@ describe('useDocumentScreen(BILL_DOCUMENT)', () => {
         await waitFor(() => expect(hook.result.current.state).toBe('not-found'))
     })
 
-    it('gives ?replaces of a draft the cannot-edit state', async () => {
+    it('gives ?replacesIdof a draft the cannot-edit state', async () => {
         seed()
         const hook = renderScreen({ id: null, replaces: draftId })
         await waitFor(() => expect(hook.result.current.state).toBe('cannot-edit'))
@@ -697,7 +697,7 @@ describe('useDocumentScreen(BILL_DOCUMENT)', () => {
         expect(hook.result.current.party?.id).toBe(draftVendor)
     })
 
-    it('shows a refused read of the ?copy source as the error, and Retry recovers it', async () => {
+    it('shows a refused read of the ?copyIdsource as the error, and Retry recovers it', async () => {
         const { bills } = seed({ bill: postedId })
         expectLiveQueryError(bills.id)
         const hook = renderScreen({ id: null, copy: postedId })
@@ -708,7 +708,7 @@ describe('useDocumentScreen(BILL_DOCUMENT)', () => {
         expect(hook.result.current.startValues).toMatchObject({ vendor: postedVendor, ref_no: '' })
     })
 
-    it('shows a refused read of the ?replaces source as the error, and Retry recovers it', async () => {
+    it('shows a refused read of the ?replacesIdsource as the error, and Retry recovers it', async () => {
         const { bills } = seed({ bill: postedId })
         expectLiveQueryError(bills.id)
         const hook = renderScreen({ id: null, replaces: postedId })
@@ -778,7 +778,7 @@ describe('useDocumentScreen(BILL_DOCUMENT)', () => {
         expect(hook.result.current.state).toBe('loading')
     })
 
-    // A bill from a purchase order (purchase order spec §3.12): `?purchase_order` of an
+    // A bill from a purchase order (purchase order spec §3.12): `?purchaseOrderId` of an
     // order that does not exist, is closed, or has no open line is the layer's cannot-start
     // notice "This purchase order has nothing left to copy to a bill."; an open order with
     // an open line starts the form from it.
@@ -1026,7 +1026,7 @@ describe('useDocumentScreen(EXPENSE_DOCUMENT)', () => {
         await waitFor(() => expect(hook.result.current.state).toBe('not-found'))
     })
 
-    it('gives ?replaces of a draft the cannot-edit state', async () => {
+    it('gives ?replacesIdof a draft the cannot-edit state', async () => {
         seed()
         const hook = renderScreen({ id: null, replaces: draftId })
         await waitFor(() => expect(hook.result.current.state).toBe('cannot-edit'))
@@ -1096,7 +1096,7 @@ describe('useDocumentScreen(EXPENSE_DOCUMENT)', () => {
         )
     })
 
-    it('shows a refused read of the ?vendor vendor as the error, and Retry recovers it', async () => {
+    it('shows a refused read of the ?vendorId vendor as the error, and Retry recovers it', async () => {
         const { vendors } = seed({ vendor: VENDOR_IDS.summit })
         expectLiveQueryError(vendors.id)
         const hook = renderScreen({ id: null, vendor: VENDOR_IDS.summit })
@@ -1106,7 +1106,7 @@ describe('useDocumentScreen(EXPENSE_DOCUMENT)', () => {
         expect(hook.result.current.party?.id).toBe(VENDOR_IDS.summit)
     })
 
-    it('shows a refused read of the ?copy source as the error, and Retry recovers it', async () => {
+    it('shows a refused read of the ?copyIdsource as the error, and Retry recovers it', async () => {
         const { expenses } = seed({ expense: postedId })
         expectLiveQueryError(expenses.id)
         const hook = renderScreen({ id: null, copy: postedId })
@@ -1121,7 +1121,7 @@ describe('useDocumentScreen(EXPENSE_DOCUMENT)', () => {
         })
     })
 
-    it('shows a refused read of the ?replaces source as the error, and Retry recovers it', async () => {
+    it('shows a refused read of the ?replacesIdsource as the error, and Retry recovers it', async () => {
         const { expenses } = seed({ expense: correctedId })
         expectLiveQueryError(expenses.id)
         const hook = renderScreen({ id: null, replaces: correctedId })
@@ -1277,7 +1277,7 @@ describe('useDocumentScreen(VENDOR_CREDIT_DOCUMENT)', () => {
         await waitFor(() => expect(hook.result.current.state).toBe('not-found'))
     })
 
-    it('gives ?replaces of a draft the cannot-edit state', async () => {
+    it('gives ?replacesIdof a draft the cannot-edit state', async () => {
         seed()
         const hook = renderScreen({ id: null, replaces: draftId })
         await waitFor(() => expect(hook.result.current.state).toBe('cannot-edit'))
@@ -1316,7 +1316,7 @@ describe('useDocumentScreen(VENDOR_CREDIT_DOCUMENT)', () => {
         expect(hook.result.current.party?.id).toBe(draftVendor)
     })
 
-    it('shows a refused read of the ?copy source as the error, and Retry recovers it', async () => {
+    it('shows a refused read of the ?copyIdsource as the error, and Retry recovers it', async () => {
         const { credits } = seed({ credit: postedId })
         expectLiveQueryError(credits.id)
         const hook = renderScreen({ id: null, copy: postedId })
@@ -1326,7 +1326,7 @@ describe('useDocumentScreen(VENDOR_CREDIT_DOCUMENT)', () => {
         expect(hook.result.current.startValues).toMatchObject({ vendor: postedVendor, ref_no: '' })
     })
 
-    it('shows a refused read of the ?replaces source as the error, and Retry recovers it', async () => {
+    it('shows a refused read of the ?replacesIdsource as the error, and Retry recovers it', async () => {
         const { credits } = seed({ credit: postedId })
         expectLiveQueryError(credits.id)
         const hook = renderScreen({ id: null, replaces: postedId })

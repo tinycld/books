@@ -44,7 +44,7 @@ export type PayBillsSaveInput = {
     // Where Cancel and Discard go when there is no screen below to go back to (the
     // screen passes useBackToEntries' onBack, as the other Books forms leave).
     leaveFallback?: () => void
-    // `?replaces`: the posted payment Save corrects; null on a new screen.
+    // `?replacesId`: the posted payment Save corrects; null on a new screen.
     replaces?: ReplacedPayment | null
 }
 

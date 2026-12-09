@@ -267,7 +267,7 @@ test.describe('purchase-orders: lists and actions', () => {
         await expect(vendorRow).toContainText(first.number)
         await page.getByTestId('vendor-new-transaction').click()
         await page.getByTestId('vendor-new-purchase-order').click()
-        await expect(page).toHaveURL(bookUrl(`purchase-orders/new\\?vendor=${OFFICE_SUPPLY.id}$`))
+        await expect(page).toHaveURL(bookUrl(`purchase-orders/new\\?vendorId=${OFFICE_SUPPLY.id}$`))
         await expect(visibleOrderPart(page, 'purchase-order-form')).toBeVisible()
         await expect(page.getByTestId('form-input-vendor')).toContainText(OFFICE_SUPPLY.name)
         // Unchanged, so the leave guard does not ask.

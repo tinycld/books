@@ -22,6 +22,13 @@
 // expect. The setup projects run on one worker, one test after the other, before the
 // `books` tests: shard 1 starts with their full seconds (`setup` in the durations file),
 // and the files are balanced around them.
+//
+// The book-lifecycle project is the teardown of the first setup project, so it runs on
+// shard 1 only, after the `books` tests, and only when its file is not named: its files
+// are left out of the split. Named, the file would make no change on shard 1 and run
+// nowhere on the other shards (`--project=books` leaves it out). Its tests run on one
+// worker, so its seconds are in `setup` once the durations file is refreshed; until then
+// shard 1 starts with each of its tests at NEW_TEST_SECONDS.
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -30,6 +37,7 @@ const NEW_TEST_SECONDS = 10
 const ROOT = path.join(import.meta.dirname, '..', '..')
 const SPEC_DIR = path.join(ROOT, 'tests', 'e2e')
 const NO_SETUP_ARGS = ['--project=books', '--no-deps']
+const TEARDOWN_FILES = new Set(['books-lifecycle.spec.ts'])
 
 function usage() {
     process.stderr.write('usage: e2e-shard.mjs <shard> <total> | --plan <total>\n')
@@ -42,20 +50,36 @@ function durations() {
     )
 }
 
-function weights(known) {
+function specFiles() {
     return readdirSync(SPEC_DIR)
         .filter(name => name.endsWith('.spec.ts'))
         .sort()
+}
+
+function testCount(name) {
+    const source = readFileSync(path.join(SPEC_DIR, name), 'utf8')
+    return source.match(/^\s*test\(/gm)?.length ?? 1
+}
+
+function weights(known) {
+    return specFiles()
+        .filter(name => !TEARDOWN_FILES.has(name))
         .map(name => {
             if (name in known) return { name, cost: known[name] / CI_WORKERS }
-            const source = readFileSync(path.join(SPEC_DIR, name), 'utf8')
-            const tests = source.match(/^\s*test\(/gm)?.length ?? 1
-            return { name, cost: (tests * NEW_TEST_SECONDS) / CI_WORKERS }
+            return { name, cost: (testCount(name) * NEW_TEST_SECONDS) / CI_WORKERS }
         })
 }
 
+// The one-worker seconds of the teardown files not timed yet (a timed one is in `setup`).
+function untimedTeardown(known) {
+    return specFiles()
+        .filter(name => TEARDOWN_FILES.has(name) && !(name in known))
+        .reduce((sum, name) => sum + testCount(name) * NEW_TEST_SECONDS, 0)
+}
+
 function split(total) {
-    const { setup, files: known } = durations()
+    const { setup: timedSetup, files: known } = durations()
+    const setup = timedSetup + untimedTeardown(known)
     const shards = Array.from({ length: total }, (_, i) => ({
         files: [],
         setup: i === 0 ? setup : 0,

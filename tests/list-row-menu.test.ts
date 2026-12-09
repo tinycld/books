@@ -93,11 +93,11 @@ describe('listRowActionHref', () => {
             'Receive payment on an invoice',
             row('invoice'),
             'receive_payment',
-            `payments/new?customer=${PARTY}&invoice=${ID}`,
+            `payments/new?customerId=${PARTY}&invoiceId=${ID}`,
         ],
         ['Pay bill (purchase only) on an invoice', row('invoice'), 'pay_bill', null],
         ['Record refund (purchase only) on an invoice', row('invoice'), 'record_refund', null],
-        ['Pay bill on a bill', row('bill'), 'pay_bill', `pay-bills?bill=${ID}`],
+        ['Pay bill on a bill', row('bill'), 'pay_bill', `pay-bills?billId=${ID}`],
         ['Download PDF (sales only) on a bill', row('bill'), 'pdf', null],
         ['Receive payment (sales only) on a bill', row('bill'), 'receive_payment', null],
     ]

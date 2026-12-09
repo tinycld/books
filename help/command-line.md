@@ -17,6 +17,25 @@ tinycld auth login {{server-host}}
 
 A command can do what you can do in Books. If your access level is read-only, you can list and show, and no more.
 
+## To choose a book
+
+Each command acts in one book. If you can open only one book, the commands use it.
+
+If you can open more than one book, choose the book in one of two ways:
+
+- Add `--book <slug>` to the command: `tinycld books customers list --book second`.
+- Set a default book for this server: `tinycld books use second`. The tool keeps the default of each server in `books.toml`, in the folder of its settings.
+
+`--book` has priority over the default. To see the books that you can open, run `tinycld books list`. It shows the slug of each book and marks the default book.
+
+If you can open more than one book and you give no book, the command stops with exit 2 and sends nothing. If the book that you name does not exist, or you cannot open it, the command stops with exit 5 and changes nothing. A default book that you can no longer open also gives exit 5. The message tells you to run `tinycld books list`.
+
+For more about books, see [Books for more than one company](help://books:books-and-companies).
+
+A record of another book is not found (exit 5). To change it, name its book. `tinycld books reports list` and `tinycld books reports show` do not use a book. `tinycld books reports run` and `tinycld books reports export` run the report on one book.
+
+An archived book is read-only. You can list and show its records, and Books refuses each change.
+
 ## The lists
 
 Each list has its own group of commands:
@@ -31,6 +50,7 @@ Each list has its own group of commands:
 - `tinycld books tax-agencies`: the agencies you pay [sales tax](help://books:sales-tax) to
 - `tinycld books tax-rates`: sales tax rates and groups
 - `tinycld books statements`: [statements](help://books:statements) for customers; a statement has no `edit`
+- `tinycld books list`: the books you can open. `tinycld books use <slug>` sets the default book of this context
 
 ## To list and show records
 

@@ -215,21 +215,25 @@ func newBinTransferAddCmd(c *client.Client) *cobra.Command {
 		}
 		id := chosenID(cmd, chosen)
 		show := cmd.Parent().CommandPath() + " show " + id
-		if err := refuseStoredID(cmd, c, res.Collection, id, res.Singular, show); err != nil {
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		if err := refuseStoredID(cmd, c, b, res.Collection, id, res.Singular, show); err != nil {
 			return err
 		}
 		body["id"] = id
 		send := func() error {
-			_, err := client.CreateRecord[rawRecord](cmd.Context(), c, res.Collection, body)
+			_, err := createIn(cmd.Context(), c, b, res.Collection, body)
 			return err
 		}
 		// A move changes the stock of two bins: a resend of a stored move is
 		// refused for its id, and the read of the id says it is done.
-		stored := func() (bool, error) { return recordExists(cmd.Context(), c, res.Collection, id) }
+		stored := func() (bool, error) { return recordExists(cmd.Context(), c, b, res.Collection, id) }
 		if err := sendResent(cmd.Context(), send, stored); err != nil {
 			return explain(err, res.Singular+" "+id, checkThenResend(show, id))
 		}
-		rec, err := fetchRecord(cmd.Context(), c, res, id)
+		rec, err := fetchRecord(cmd.Context(), c, b, res, id)
 		if err != nil {
 			return err
 		}

@@ -7,8 +7,9 @@
 // Books reports screen (screens/[bookSlug]/reports/index.tsx).
 export const BOOKS_REPORT_BASE = 'reports'
 
-// One report: `bookHref(BOOKS_REPORT_ROUTE, { id })`.
-export const BOOKS_REPORT_ROUTE = 'reports/[id]'
+// One report: `bookHref(BOOKS_REPORT_ROUTE, { report: id })`. The param is not named like a
+// record id: a report row is shared by all books (lib/switch-target.ts).
+export const BOOKS_REPORT_ROUTE = 'reports/[report]'
 
 // The book-relative route of core's report builder for a new report: `?source=` names the
 // source.

@@ -38,7 +38,7 @@ export function refundFromStart(accounts: readonly DepositAccountRow[]): CopyDep
 
 // A new form: dated today, from the default Refund from account, with one empty Item line,
 // no message (Q8: "Default message to customer" does not fill a refund), no customer and
-// no link. With a customer (the `?customer` route param) the header is filled as a pick
+// no link. With a customer (the `?customerId` route param) the header is filled as a pick
 // fills it, and an exempt customer's line is not taxable.
 export function newRefundReceiptValues(input: {
     today: string
@@ -91,7 +91,7 @@ function copyRefundFrom(source: string, refundFrom: CopyDeposit): string {
     return refundFrom.activeIds.has(source) ? source : refundFrom.defaultId
 }
 
-// Read view "Copy" (`?copy=<id>`): a new draft for the same customer (or none) with the
+// Read view "Copy" (`?copyId=<id>`): a new draft for the same customer (or none) with the
 // same lines, tax, payment method and message, dated the day given; no reference no., no
 // memo, no link, and it replaces nothing. Bill to and Email come from the customer's
 // current record as a pick fills them (the source's are a snapshot taken for that refund).
@@ -121,7 +121,7 @@ export function copyRefundReceiptValues(
     }
 }
 
-// Read view "Refund" on a posted sales receipt (`?sales_receipt=<id>`, spec §3.2): a new
+// Read view "Refund" on a posted sales receipt (`?salesReceiptId=<id>`, spec §3.2): a new
 // draft with the receipt's customer (or none), Bill to, Email, Tax and payment method and
 // a copy of every line (kind, product, description, quantity, rate or percent, taxable)
 // under new ids, dated the day given; Refund from is the receipt's deposit account while it
@@ -155,7 +155,7 @@ export function refundValuesFromSalesReceipt(
     }
 }
 
-// Read view "Refund credit" on a posted credit memo (`?credit_memo=<id>`, spec §3.3): a
+// Read view "Refund credit" on a posted credit memo (`?creditMemoId=<id>`, spec §3.3): a
 // payout with the memo's customer, Bill to, Email and Tax and a copy of every line under
 // new ids, dated the day given or the memo's date when that is later (a payout is never
 // dated before its memo); Refund from by the default rule; no payment method, no reference
@@ -184,7 +184,7 @@ export function refundValuesFromCreditMemo(
     }
 }
 
-// Read view "Edit" (`?replaces=<id>`): a correction keeps every value of the posted
+// Read view "Edit" (`?replacesId=<id>`): a correction keeps every value of the posted
 // refund, its link included, with new line ids, and names the refund it replaces.
 export function refundReceiptCorrectionValues(
     refund: SourceRefund,

@@ -12,7 +12,7 @@ import { useVendorRefundRecord } from './useVendorRefundRecord'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
-// The vendor credit `?credit` names, which a new form ticks for its unapplied balance, as
+// The vendor credit `?creditId` names, which a new form ticks for its unapplied balance, as
 // the shared start helpers read it (a credit falls due on no day; `ref` is the vendor's
 // credit no.).
 function useStartCredit(creditId: string) {

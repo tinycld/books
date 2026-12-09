@@ -31,7 +31,7 @@ export type VendorCreditFormValues = FormValues & {
 export const vendorCreditVendorFills = vendorAccountLineFills
 
 // A new form: an empty band dated today, with the setting's starting lines. With a vendor
-// (the `?vendor` route param) the first account line is filled as a pick fills it.
+// (the `?vendorId` route param) the first account line is filled as a pick fills it.
 export function newVendorCreditValues(input: {
     today: string
     purchaseLines: PurchaseLines
@@ -56,7 +56,7 @@ export function newVendorCreditValues(input: {
 
 type SourceVendorCredit = Pick<BooksVendorCredits, 'id' | 'vendor' | 'date' | 'ref_no' | 'memo'>
 
-// Read view "Copy" (`?copy=<id>`, spec §3.7): a new draft for the same vendor with the
+// Read view "Copy" (`?copyId=<id>`, spec §3.7): a new draft for the same vendor with the
 // lines of both tables and the memo, dated today; no Vendor's credit no., no attachments,
 // and it replaces nothing.
 export function copyVendorCreditValues(
@@ -73,7 +73,7 @@ export function copyVendorCreditValues(
     }
 }
 
-// Read view "Edit" (`?replaces=<id>`): a correction keeps every value of the posted
+// Read view "Edit" (`?replacesId=<id>`): a correction keeps every value of the posted
 // credit, its Vendor's credit no. included, with new line ids, and names the credit it
 // replaces.
 export function vendorCreditCorrectionValues(

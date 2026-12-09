@@ -21,6 +21,10 @@ func newActiveCmd(c *client.Client, res *resource, inactive bool) *cobra.Command
 		Args:   idArg(res),
 		Output: recordSchema(res),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		return patchRecord(cmd, c, res, o, args[0], map[string]any{"inactive": inactive}, done)
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		return patchRecord(cmd, c, b, res, o, args[0], map[string]any{"inactive": inactive}, done)
 	})
 }

@@ -84,7 +84,7 @@ func TestSalesDocumentsShowTheirOwnLinesTaxLinesAndEntry(t *testing.T) {
 					t.Errorf("%s was read %d times, want 1", collection, len(queries))
 					continue
 				}
-				if got, want := queries[0].Get("filter"), fmt.Sprintf(`%s = "salesposted0001"`, tc.parent); got != want {
+				if got, want := queries[0].Get("filter"), inFakeBook(fmt.Sprintf(`%s = "salesposted0001"`, tc.parent)); got != want {
 					t.Errorf("%s was asked for with %q, want %q", collection, got, want)
 				}
 			}

@@ -35,7 +35,7 @@ import {
     openBalanceRow,
 } from './customer-balance-helpers'
 import { BILL_EXPENSE_ACCOUNT, localDay, vendorWithBills } from './pay-bills-helpers'
-import { openBooks, uniqueName } from './record-form-helpers'
+import { openBooks, uniqueName, wrappingName } from './record-form-helpers'
 import { expectRecordUrl } from './record-key-helpers'
 import {
     openVendorBalance,
@@ -329,7 +329,7 @@ test.describe('vendor-balance: report', () => {
     })
 })
 
-// A prefix that, with uniqueName's stamp, makes a name of about 60 characters: long enough
+// A prefix that, with wrappingName's stamp, makes a name of about 60 characters: long enough
 // to wrap to two lines at 375 and 390 (as LONG_VENDOR_PREFIX of books-ap-aging.spec.ts).
 const LONG_VENDOR_PREFIX = 'Cascade Mountain Industrial Freight Supply'
 
@@ -352,7 +352,7 @@ async function expectOpenedVendorFitsPhone(
     const { vendor } = await apVendorWithBill(page, {
         amount: WIDE_AMOUNT,
         due,
-        name: uniqueName(LONG_VENDOR_PREFIX),
+        name: wrappingName(LONG_VENDOR_PREFIX),
     })
     await openVendorBalance(page)
     await filterToVendors(page, [vendor.name])

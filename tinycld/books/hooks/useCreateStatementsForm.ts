@@ -144,7 +144,7 @@ function statementsResolver(
  * As usePayBillsForm, the form holds the user's choices keyed by customer id, and the
  * listed entries are derived during render from the live rows and those choices
  * (mergeRecipients): a tick or a typed address stays while its customer leaves the list
- * and comes back, and a live change needs no copy into the form. With `?customer`, only
+ * and comes back, and a live change needs no copy into the form. With `?customerId`, only
  * that customer is ticked by default, also one that joins the list later.
  *
  * The leave guard reads the form's own dirty state: an option changed or a choice made.
@@ -403,7 +403,7 @@ function listStateOf(input: { isListLoading: boolean; isLoadError: boolean; coun
     return input.count === 0 ? ('empty' as const) : ('list' as const)
 }
 
-// With `?customer`, that customer's row: where the list starts.
+// With `?customerId`, that customer's row: where the list starts.
 function scrollIndexOf(
     entries: readonly { row: RecipientRow }[],
     customer: string | undefined

@@ -42,6 +42,15 @@ const COSTING_METHOD_SETTING = /: costing method setting/
 // setup projects (each saves the same row) and before the rest, and removes its logo.
 const BOOK_LOGO_SETTING = /: book logo setting/
 
+// The lifecycle tests create, archive and delete books. A third book, even for a moment,
+// changes what other specs see (the book switcher, the core Settings book picker, search
+// meta), so these tests run here, on one worker, after every other Books test. The project
+// is the teardown of the first setup project, which every other project depends on, so
+// Playwright starts it after all of them finish. It is not a dependent of `books`: a run
+// that names a lifecycle file would then run every `books` test, whatever files it names
+// (Playwright does not filter a dependency project by the files on the command line).
+const BOOK_LIFECYCLE = /books-lifecycle\.spec\.ts$/
+
 export default defineConfig({
     ...appConfig,
     testDir: TEST_DIR,
@@ -50,6 +59,7 @@ export default defineConfig({
             name: 'purchase-lines-setting',
             grep: PURCHASE_LINES_SETTING,
             workers: 1,
+            teardown: 'book-lifecycle',
         },
         {
             name: 'books-access-level',
@@ -71,6 +81,7 @@ export default defineConfig({
         },
         {
             name: 'books',
+            testIgnore: BOOK_LIFECYCLE,
             grepInvert: [
                 PURCHASE_LINES_SETTING,
                 COLLABORATOR_LEVEL,
@@ -83,6 +94,11 @@ export default defineConfig({
                 'costing-method-setting',
                 'book-logo-setting',
             ],
+        },
+        {
+            name: 'book-lifecycle',
+            testMatch: BOOK_LIFECYCLE,
+            workers: 1,
         },
     ],
 })

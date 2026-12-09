@@ -167,8 +167,8 @@ test.describe('credit-memo-form: keyboard', () => {
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
         await expect(page).toHaveURL(bookUrl('credit-memos/new\\?fresh=[^&]+$'))
         const params = new URL(page.url()).searchParams
-        expect(params.has('customer')).toBe(false)
-        expect(params.has('invoice')).toBe(false)
+        expect(params.has('customerId')).toBe(false)
+        expect(params.has('invoiceId')).toBe(false)
         await expect(page.getByTestId('credit-memo-title')).toHaveText('New credit memo')
         await expect(customer).toBeFocused()
 

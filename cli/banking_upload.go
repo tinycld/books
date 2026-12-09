@@ -55,25 +55,29 @@ func newBankingUploadCmd(c *client.Client) *cobra.Command {
 		}
 		id := chosenID(cmd, chosen)
 		show := cmd.Parent().CommandPath() + " files"
-		if err := refuseStoredID(cmd, c, bankFilesCollection, id, bankFilesResource.Singular, show); err != nil {
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		if err := refuseStoredID(cmd, c, b, bankFilesCollection, id, bankFilesResource.Singular, show); err != nil {
 			return err
 		}
 		var raw rawRecord
 		send := func() error {
 			var err error
-			raw, err = client.CreateRecordMultipart[rawRecord](cmd.Context(), c, bankFilesCollection,
+			raw, err = createMultipartIn(cmd.Context(), c, b, bankFilesCollection,
 				map[string]string{"id": id, "connection": connection},
 				[]client.FilePart{{Field: "file", Name: filepath.Base(args[0]), Path: args[0]}}, nil)
 			return err
 		}
-		stored := func() (bool, error) { return recordExists(cmd.Context(), c, bankFilesCollection, id) }
+		stored := func() (bool, error) { return recordExists(cmd.Context(), c, b, bankFilesCollection, id) }
 		if err := sendResent(cmd.Context(), send, stored); err != nil {
 			return explain(err, bankFilesResource.Singular+" "+id, checkThenResend(show, id))
 		}
 		// A resend that an earlier send answers has no body of its own.
 		if raw == nil {
 			var err error
-			if raw, err = client.GetRecord[rawRecord](cmd.Context(), c, bankFilesCollection, id); err != nil {
+			if raw, err = getIn(cmd.Context(), c, b, bankFilesCollection, id); err != nil {
 				return prefixID(&bankFilesResource, id, err)
 			}
 		}
@@ -101,12 +105,12 @@ type bankRowsResult struct {
 }
 
 // bankFileRows reads the rows Books parsed from a bank file.
-func bankFileRows(cmd *cobra.Command, c *client.Client, fileID string) (bankRowsResult, error) {
+func bankFileRows(cmd *cobra.Command, c *client.Client, b book, fileID string) (bankRowsResult, error) {
 	type contents struct {
 		Columns int       `json:"columns"`
 		Rows    []bankRow `json:"rows"`
 	}
-	page, err := client.ListRecords[contents](cmd.Context(), c, bankFileContentsCollection, client.ListOptions{
+	page, err := listIn[contents](cmd.Context(), c, b, bankFileContentsCollection, client.ListOptions{
 		Filter: client.Filter("file = {:file}", map[string]any{"file": fileID}), Page: 1, PerPage: 1,
 	})
 	if err != nil {
@@ -114,7 +118,7 @@ func bankFileRows(cmd *cobra.Command, c *client.Client, fileID string) (bankRows
 	}
 	if len(page.Items) == 0 {
 		// The file may be missing, or one Books could not read.
-		if _, err := fetchRecord(cmd.Context(), c, &bankFilesResource, fileID); err != nil {
+		if _, err := fetchRecord(cmd.Context(), c, b, &bankFilesResource, fileID); err != nil {
 			return bankRowsResult{}, err
 		}
 		return bankRowsResult{}, refusedf("bank file %s has no rows: Books could not read it", fileID)
@@ -161,7 +165,11 @@ func newBankingRowsCmd(c *client.Client) *cobra.Command {
 		if limit < 0 {
 			return usagef("--limit must be 0 or more; 0 prints every row")
 		}
-		result, err := bankFileRows(cmd, c, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		result, err := bankFileRows(cmd, c, b, args[0])
 		if err != nil {
 			return err
 		}

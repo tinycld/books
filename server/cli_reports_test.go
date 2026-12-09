@@ -63,6 +63,12 @@ func newReportsEnv(t *testing.T) *reportsEnv {
 	}
 }
 
+// bookRoute is a report route as the CLI sends it (bookPath of
+// cli/book_api.go): it names the book in ?book=.
+func bookRoute(route, book string) string {
+	return route + "?" + url.Values{"book": {book}}.Encode()
+}
+
 // serve runs fn with a function that sends one request to the server.
 func (env *reportsEnv) serve(t *testing.T, fn func(send func(method, url, auth, body string) *httptest.ResponseRecorder)) {
 	t.Helper()
@@ -96,15 +102,16 @@ func (env *reportsEnv) serve(t *testing.T, fn func(send func(method, url, auth, 
 // scope only, every one is refused: the scope alone reads no Books data.
 func TestCLIReports_ATokenRunsEveryShippedReport(t *testing.T) {
 	env := newReportsEnv(t)
+	run := bookRoute("/api/reports/run", defaultBookID(t, env.app))
 	env.serve(t, func(send func(method, url, auth, body string) *httptest.ResponseRecorder) {
 		for _, row := range env.shipped {
 			key := row.GetString("shipped_key")
 			// The body of `reports run <key>` with {"options": {"today": …}}.
 			body := `{"options":{"today":"2026-11-09"},"reportId":"` + row.Id + `"}`
-			if rec := send("POST", "/api/reports/run", env.token, body); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"columns":[`) {
+			if rec := send("POST", run, env.token, body); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"columns":[`) {
 				t.Errorf("%s: run answered %d: %s", key, rec.Code, rec.Body.String())
 			}
-			rec := send("POST", "/api/reports/run", env.narrow, body)
+			rec := send("POST", run, env.narrow, body)
 			if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "do not cover what this report reads") {
 				t.Errorf("%s: run with the reports scope only answered %d: %s", key, rec.Code, rec.Body.String())
 			}
@@ -139,12 +146,16 @@ func TestCLIReports_ListShowAndExportWithAToken(t *testing.T) {
 		t.Fatalf("save the other report: %v", err)
 	}
 	const list = "/api/collections/reports/records?"
+	// The reports are org-wide: their filters name no book, so the book changes nothing.
+	// An export acts in a book, as a run does.
+	book := defaultBookID(t, env.app)
+	run, export := bookRoute("/api/reports/run", book), bookRoute("/api/reports/export", book)
 	env.serve(t, func(send func(method, url, auth, body string) *httptest.ResponseRecorder) {
-		rec := send("GET", list+listFilterCaseNamed(t, "reports-list").query(), env.token, "")
+		rec := send("GET", list+listFilterCaseNamed(t, "reports-list").query(book), env.token, "")
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), fmt.Sprintf(`"totalItems":%d`, len(env.shipped))) {
 			t.Errorf("list answered %d: %.300s", rec.Code, rec.Body.String())
 		}
-		rec = send("GET", list+listFilterCaseNamed(t, "reports-search").query(), env.token, "")
+		rec = send("GET", list+listFilterCaseNamed(t, "reports-search").query(book), env.token, "")
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"totalItems":1`) || !strings.Contains(rec.Body.String(), `"title":"Trial Balance"`) {
 			t.Errorf("list --search answered %d: %.300s", rec.Code, rec.Body.String())
 		}
@@ -159,22 +170,22 @@ func TestCLIReports_ListShowAndExportWithAToken(t *testing.T) {
 
 		for _, format := range []string{"csv", "xlsx", "pdf"} {
 			body := `{"format":"` + format + `","options":{"today":"2026-11-09"},"reportId":"` + trial.Id + `"}`
-			rec := send("POST", "/api/reports/export", env.token, body)
+			rec := send("POST", export, env.token, body)
 			if rec.Code != http.StatusOK || rec.Body.Len() == 0 || !strings.Contains(rec.Header().Get("Content-Disposition"), "."+format) {
 				t.Errorf("%s export answered %d, %d bytes, %q", format, rec.Code, rec.Body.Len(), rec.Header().Get("Content-Disposition"))
 			}
-			if rec := send("POST", "/api/reports/export", env.narrow, body); rec.Code != http.StatusForbidden {
+			if rec := send("POST", export, env.narrow, body); rec.Code != http.StatusForbidden {
 				t.Errorf("%s export with the reports scope only answered %d", format, rec.Code)
 			}
 		}
 		// The body of `reports export <key> --hour12`.
-		rec = send("POST", "/api/reports/export", env.token, `{"format":"csv","hour12":true,"reportId":"`+trial.Id+`"}`)
+		rec = send("POST", export, env.token, `{"format":"csv","hour12":true,"reportId":"`+trial.Id+`"}`)
 		if rec.Code != http.StatusOK || rec.Body.Len() == 0 || !strings.Contains(rec.Header().Get("Content-Disposition"), ".csv") {
 			t.Errorf("hour12 export answered %d, %d bytes, %q", rec.Code, rec.Body.Len(), rec.Header().Get("Content-Disposition"))
 		}
 		// A token without the reports scope reaches neither route.
 		books := "Bearer " + oauthToken(t, env.app, env.reader, scopeRead)
-		for _, path := range []string{"/api/reports/run", "/api/reports/export"} {
+		for _, path := range []string{run, export} {
 			rec := send("POST", path, books, `{"reportId":"`+trial.Id+`"}`)
 			if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Requires the") || !strings.Contains(rec.Body.String(), oauth.ScopeReports) {
 				t.Errorf("%s without the reports scope answered %d: %s", path, rec.Code, rec.Body.String())
@@ -206,9 +217,10 @@ func TestCLIReports_ATokenRunsASavedReportWithParamsAndPaging(t *testing.T) {
 	if err := env.app.Save(saved); err != nil {
 		t.Fatalf("save the report: %v", err)
 	}
+	run := bookRoute("/api/reports/run", defaultBookID(t, env.app))
 	env.serve(t, func(send func(method, url, auth, body string) *httptest.ResponseRecorder) {
 		// The body of `reports run <id> --limit 1 --input` with {"params": {"kind": "bank"}}.
-		rec := send("POST", "/api/reports/run", env.token, `{"options":{"limit":1},"params":{"kind":"bank"},"reportId":"`+saved.Id+`"}`)
+		rec := send("POST", run, env.token, `{"options":{"limit":1},"params":{"kind":"bank"},"reportId":"`+saved.Id+`"}`)
 		var page struct {
 			Rows []struct {
 				Label string `json:"label"`
@@ -228,16 +240,16 @@ func TestCLIReports_ATokenRunsASavedReportWithParamsAndPaging(t *testing.T) {
 			t.Errorf("the param did not filter the rows: %s", rec.Body.String())
 		}
 		// --cursor: the next page.
-		rec = send("POST", "/api/reports/run", env.token, `{"options":{"cursor":"`+page.Page.Next+`","limit":1},"params":{"kind":"bank"},"reportId":"`+saved.Id+`"}`)
+		rec = send("POST", run, env.token, `{"options":{"cursor":"`+page.Page.Next+`","limit":1},"params":{"kind":"bank"},"reportId":"`+saved.Id+`"}`)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"kind":"detail"`) || strings.Contains(rec.Body.String(), `"label":"`+page.Rows[0].Label+`"`) {
 			t.Errorf("page 2 answered %d: %s", rec.Code, rec.Body.String())
 		}
-		rec = send("POST", "/api/reports/run", env.token, `{"params":{"kind":"income"},"reportId":"`+saved.Id+`"}`)
+		rec = send("POST", run, env.token, `{"params":{"kind":"income"},"reportId":"`+saved.Id+`"}`)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Sales") || strings.Contains(rec.Body.String(), "Cash") {
 			t.Errorf("run with another param value answered %d: %s", rec.Code, rec.Body.String())
 		}
 		// The server names a param the report does not have: exit 6 for the CLI.
-		rec = send("POST", "/api/reports/run", env.token, `{"params":{"nope":1},"reportId":"`+saved.Id+`"}`)
+		rec = send("POST", run, env.token, `{"params":{"nope":1},"reportId":"`+saved.Id+`"}`)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "nope") {
 			t.Errorf("an unknown param answered %d: %s", rec.Code, rec.Body.String())
 		}

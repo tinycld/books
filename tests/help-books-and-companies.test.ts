@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { sectionOf } from './help-topic'
 
 const source = readFileSync(path.resolve(__dirname, '../help/books-and-companies.md'), 'utf8')
 const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(source)
@@ -35,6 +36,26 @@ describe('help/books-and-companies.md', () => {
         '## Rename, archive or delete a book',
     ])('has the section %s', heading => {
         expect(body).toContain(heading)
+    })
+    it.each([
+        '## Archived books',
+        '## Delete the book you are in',
+        '## Books in Settings',
+        '## Search across books',
+        '## From the command line',
+    ])('has the section %s', heading => expect(body).toContain(heading))
+    it('links the command-line help', () => {
+        expect(sectionOf(body, 'From the command line')).toContain('help://books:command-line')
+    })
+    it('names the copied records that block a delete', () => {
+        const text = sectionOf(body, 'Rename, archive or delete a book')
+        for (const word of ['products', 'tax rates', 'tax agencies', 'bins', 'attachments']) {
+            expect(text).toContain(word)
+        }
+    })
+    it('keeps the archive facts in one section', () => {
+        expect(sectionOf(body, 'Archived books')).toContain('Access and the member roles')
+        expect(body.match(/keeps Access/g)).toBeNull()
     })
     it('says customers and vendors are never copied', () => {
         expect(body).toContain('Customers and vendors are never copied.')

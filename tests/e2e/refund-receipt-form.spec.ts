@@ -117,7 +117,7 @@ test.describe('refund-receipt-form: form and read view', () => {
 
         // E opens the correction; a changed rate posts under the same number.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?replacesId=${id}$`))
         await expect(page.getByTestId('refund-receipt-title')).toHaveText(`Edit ${number}`)
         const correctionRow = await refundLineRowId(page, 0)
         await page.getByTestId(lineCellTestId(correctionRow, 'rate')).fill('120')
@@ -143,7 +143,7 @@ test.describe('refund-receipt-form: form and read view', () => {
         // C: a new draft with the same line and Refund from, today's date, no reference
         // and no memo.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?copyId=${id}$`))
         await expect(page.getByTestId('refund-receipt-title')).toHaveText('New refund receipt')
         const copyRow = await refundLineRowId(page, 0)
         await expect(page.getByTestId(lineCellTestId(copyRow, 'product'))).toContainText(
@@ -160,7 +160,7 @@ test.describe('refund-receipt-form: form and read view', () => {
         // read view, so Back goes to the screen below it); the original's Replaced by link
         // opens the correction.
         await page.keyboard.press('Escape')
-        await expect(page).not.toHaveURL(bookUrl('refund-receipts/new\\?copy='))
+        await expect(page).not.toHaveURL(bookUrl('refund-receipts/new\\?copyId='))
         await expect(page.getByTestId('discard-dialog')).toHaveCount(0)
         await pushPath(page, booksPath(`refund-receipts/${id}`))
         await expectRecordUrl(page, 'refund-receipts', id)

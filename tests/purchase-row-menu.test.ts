@@ -359,7 +359,7 @@ describe('purchaseRowMenuItems of a purchase order', () => {
         })
         expect(parts(purchaseRowActionHref(row, 'copy'))).toEqual({
             path: 'purchase-orders/new',
-            params: { copy: IDS.open },
+            params: { copyId: IDS.open },
         })
     })
 })
@@ -375,22 +375,22 @@ describe('purchaseRowActionHref', () => {
     it('pay_bill gives Pay Bills with the bill', () => {
         expect(parts(purchaseRowActionHref(row('bill', 'posted'), 'pay_bill'))).toEqual({
             path: 'pay-bills',
-            params: { bill: ID },
+            params: { billId: ID },
         })
     })
 
     it("copy gives the kind's new route with copy, for a bill, an expense and a vendor credit", () => {
         expect(parts(purchaseRowActionHref(row('bill', 'posted'), 'copy'))).toEqual({
             path: 'bills/new',
-            params: { copy: ID },
+            params: { copyId: ID },
         })
         expect(parts(purchaseRowActionHref(row('expense', 'void'), 'copy'))).toEqual({
             path: 'expenses/new',
-            params: { copy: ID },
+            params: { copyId: ID },
         })
         expect(parts(purchaseRowActionHref(row('vendor_credit', 'posted'), 'copy'))).toEqual({
             path: 'vendor-credits/new',
-            params: { copy: ID },
+            params: { copyId: ID },
         })
     })
 
@@ -399,7 +399,7 @@ describe('purchaseRowActionHref', () => {
             parts(purchaseRowActionHref(row('vendor_credit', 'posted'), 'record_refund'))
         ).toEqual({
             path: 'vendor-refunds/new',
-            params: { vendor: VENDOR, credit: ID },
+            params: { vendorId: VENDOR, creditId: ID },
         })
     })
 

@@ -13,6 +13,8 @@ type RouteKind = Pick<SalesDocumentKind, 'routeBase'>
 // `invoice` starts a credit memo from that invoice (Create credit memo); `sales_receipt`
 // and `credit_memo` start a refund receipt from that sales receipt (Refund) or credit memo
 // (Refund credit); `purchase_order` starts a bill from that purchase order (Copy to bill).
+// In the URL each param that holds a record id ends in `Id` (`?customerId=`), so the book
+// switcher drops it (lib/switch-target.ts).
 export function documentNewHref(
     kind: RouteKind,
     input: {
@@ -30,20 +32,20 @@ export function documentNewHref(
 ): string {
     const params = new URLSearchParams()
     const keys = [
-        'replaces',
-        'copy',
-        'estimate',
-        'invoice',
-        'sales_receipt',
-        'credit_memo',
-        'purchase_order',
-        'fresh',
-        'customer',
-        'vendor',
+        ['replaces', 'replacesId'],
+        ['copy', 'copyId'],
+        ['estimate', 'estimateId'],
+        ['invoice', 'invoiceId'],
+        ['sales_receipt', 'salesReceiptId'],
+        ['credit_memo', 'creditMemoId'],
+        ['purchase_order', 'purchaseOrderId'],
+        ['fresh', 'fresh'],
+        ['customer', 'customerId'],
+        ['vendor', 'vendorId'],
     ] as const
-    for (const key of keys) {
+    for (const [key, urlKey] of keys) {
         const value = input[key]
-        if (value) params.set(key, value)
+        if (value) params.set(urlKey, value)
     }
     const query = params.toString()
     const path = `${kind.routeBase}/new`

@@ -1,42 +1,74 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { openEntriesList, searchEntries } from './journal-entries-helpers'
 import { tabTo } from './keyboard-helpers'
+import {
+    bookAccountId,
+    seedPostedBill,
+    seedPostedBillPayment,
+    seedVendor,
+} from './ledger-seed-helpers'
 import {
     BILL_PAYMENT_URL,
     billPaymentIdFromUrl,
     CHECKING,
     DESKTOP,
-    filterToVendor,
     localDay,
     moneyCents,
-    openPayBills,
-    PAY_BILLS_URL,
     payBillsRow,
     payBillsRowAmount,
-    pickSelect,
-    postedNumber,
     replacesUrl,
     searchToBillPayment,
     shown,
-    vendorWithBills,
 } from './pay-bills-helpers'
-import { isDisabled } from './record-form-helpers'
+import { isDisabled, openBooks, uniqueName } from './record-form-helpers'
 import { expectRecordUrl } from './record-key-helpers'
 
 // Editing a posted bill payment (spec §3.6, §3.11) from the keyboard only: the read view's E
 // opens Pay Bills in edit mode with the vendor fixed and the original's rows paid; Tab, Enter
 // and ⌥↵ change the rows; ⌘↵ saves a correction that keeps the number and voids the
-// original. The test makes its own vendor and bills and pays them through Pay Bills; no
-// seeded bill or bill payment is read. Desktop only: the phone runs the same edit logic.
+// original. Each test makes its own vendor, bills and payments; no seeded bill or bill
+// payment is read. Desktop only: the phone runs the same edit logic.
+//
+// The vendor, its bills and the payments a test edits are written with PocketBase REST calls
+// as the signed-in test user (ledger-seed-helpers.ts): the server applies the same rules and
+// posting as for the forms, which have their own specs (bill-form*, pay-bills-create).
+// Made through the forms here, they took most of the 30 s budget on a slow CI runner. The
+// edit, its save and the refusal stay UI-driven.
 
 const ROWS = '[data-testid^="entries-row-"]:not([data-testid^="entries-row-menu-"])'
 const MONEY = /^\$[\d,]+\.\d{2}$/
+// The cents of the three bills, due in 10, 20 and 30 days, so Pay Bills lists them in this
+// order.
+const BILL_CENTS = [30_000, 20_000, 15_000]
 
-async function openBooks(page: Page) {
-    await login(page)
-    await navigateToPackage(page, 'books')
-    await page.setViewportSize(DESKTOP)
+type Bill = { id: string; number: string }
+
+// A new vendor with three posted bills ($300.00, $200.00, $150.00), and a posted bill
+// payment by bank transfer from 1000 Business Checking of bill 1 in part ($100.00) and bill 2
+// in full.
+async function seedPaidBills(page: Page) {
+    const name = uniqueName('Payee')
+    const vendorId = await seedVendor(page, name, { track1099: false })
+    const account = await bookAccountId(page, '6200')
+    const bills: Bill[] = []
+    for (const [index, cents] of BILL_CENTS.entries()) {
+        const due = await localDay(page, 10 * (index + 1))
+        bills.push(await seedPostedBill(page, { vendor: vendorId, account, cents, due }))
+    }
+    const [first, second, third] = bills
+    const original = await seedPostedBillPayment(page, {
+        vendor: vendorId,
+        method: 'bank_transfer',
+        lines: [
+            { bill: first.id, cents: 10_000 },
+            { bill: second.id, cents: 20_000 },
+        ],
+    })
+    return { vendor: { id: vendorId, name }, first, second, third, original }
+}
+
+function paymentMemo(...bills: Bill[]) {
+    return `Payment of ${bills.map(bill => `Bill ${bill.number}`).join(', ')}`
 }
 
 // The entries list row typed Bill payment with this status.
@@ -67,32 +99,13 @@ test.describe('pay-bills: keyboard edit', () => {
     test('a bill payment is edited from the keyboard as a correction that keeps its number', async ({
         page,
     }) => {
-        await openBooks(page)
-        const { vendor, bills } = await vendorWithBills(page, {
-            bills: [
-                { amount: '300.00', due: await localDay(page, 10) },
-                { amount: '200.00', due: await localDay(page, 20) },
-                { amount: '150.00', due: await localDay(page, 30) },
-            ],
-        })
-        const [first, second, third] = bills
-
-        // Pay bill 1 in part and bill 2 in full by bank transfer.
-        await openPayBills(page)
-        await pickSelect(page, 'pay-bills-paid-from', CHECKING)
-        await pickSelect(page, 'pay-bills-method', 'Bank transfer')
-        await filterToVendor(page, vendor)
-        await payBillsRowAmount(page, first.id).fill('100.00')
-        await page.getByTestId(`pay-bills-row-tick-${second.id}`).click()
-        await expect(payBillsRowAmount(page, second.id)).toHaveValue('200.00')
-        await page.getByTestId('pay-bills-pay').click()
-        const number = await postedNumber(page)
-        await expect(page).not.toHaveURL(PAY_BILLS_URL)
+        await openBooks(page, DESKTOP)
+        const { vendor, first, second, third, original } = await seedPaidBills(page)
+        const { number } = original
 
         // Journal Entries: the payment's entry, by its memo; Open goes to the payment.
-        const memo = `Payment of Bill ${first.number}, Bill ${second.number}`
         await openEntriesList(page)
-        await searchEntries(page, memo)
+        await searchEntries(page, paymentMemo(first, second))
         const posted = billPaymentEntryRow(page, /^Posted$/)
         await expect(posted).toHaveCount(1)
         const postedEntryId = await entryIdOf(posted)
@@ -100,14 +113,14 @@ test.describe('pay-bills: keyboard edit', () => {
         await page.getByTestId(`entries-row-menu-${postedEntryId}`).click()
         await page.getByTestId('entries-menu-open').click()
         await expect(page).toHaveURL(BILL_PAYMENT_URL)
-        const originalId = await billPaymentIdFromUrl(page)
+        expect(await billPaymentIdFromUrl(page)).toBe(original.id)
         await expect(shown(page, 'bill-payment-title')).toHaveText(`Bill payment ${number}`)
 
         // From here no click. E opens edit mode: the vendor fixed, rows 1 and 2 paid as
         // before (row 2, now at a zero balance, open for its whole original amount), row 3
         // open; Paid from has focus.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(replacesUrl(originalId))
+        await expect(page).toHaveURL(replacesUrl(original.id))
         await expect(shown(page, 'pay-bills-title')).toHaveText(`Edit bill payment ${number}`)
         const vendorFilter = page.getByTestId('pay-bills-vendor-filter')
         await expect(vendorFilter).toContainText(vendor.name)
@@ -161,8 +174,7 @@ test.describe('pay-bills: keyboard edit', () => {
         // ⌘↵ saves: the correction's read view, the same number, bills 1 and 3 paid.
         await page.keyboard.press('ControlOrMeta+Enter')
         await expect(page).toHaveURL(BILL_PAYMENT_URL)
-        const correctionId = await billPaymentIdFromUrl(page)
-        expect(correctionId).not.toBe(originalId)
+        expect(await billPaymentIdFromUrl(page)).not.toBe(original.id)
         await expect(shown(page, 'bill-payment-title')).toHaveText(`Bill payment ${number}`)
         await expect(shown(page, 'bill-payment-badge')).toHaveText('Posted')
         await expect(shown(page, `bill-payment-applied-${first.id}`)).toContainText('$120.00')
@@ -175,7 +187,7 @@ test.describe('pay-bills: keyboard edit', () => {
             vendor.name,
             `Bill payment ${number} (void) · ${vendor.name}`
         )
-        await expectRecordUrl(page, 'bill-payments', originalId)
+        await expectRecordUrl(page, 'bill-payments', original.id)
         await expect(shown(page, 'bill-payment-replaced-by')).toHaveText(
             `Replaced by ${number} (edited)`
         )
@@ -183,24 +195,46 @@ test.describe('pay-bills: keyboard edit', () => {
         await expect(shown(page, 'bill-payment-read-entry')).toBeVisible()
         await expect(shown(page, 'bill-payment-read-edit')).toHaveCount(0)
         await expect(shown(page, 'bill-payment-read-void')).toHaveCount(0)
+    })
 
-        // Journal Entries: the original's entry is Void; the correction's Edit reopens edit
-        // mode, where clearing every row and ⌘↵ is refused.
+    test("a correction's entry reopens edit mode from Journal Entries, where no bill paid is refused", async ({
+        page,
+    }) => {
+        await openBooks(page, DESKTOP)
+        const { vendor, first, second, third, original } = await seedPaidBills(page)
+        const { number } = original
+        // The correction the first test makes from the keyboard: bill 1 at $120.00, bill 3 in
+        // full.
+        const correction = await seedPostedBillPayment(page, {
+            vendor: vendor.id,
+            method: 'bank_transfer',
+            lines: [
+                { bill: first.id, cents: 12_000 },
+                { bill: third.id, cents: 15_000 },
+            ],
+            replaces: original.id,
+        })
+        expect(correction.number).toBe(number)
+
+        // Journal Entries: the original's entry is Void, with its number.
         await openEntriesList(page)
-        await searchEntries(page, memo)
+        await searchEntries(page, paymentMemo(first, second))
         const voided = billPaymentEntryRow(page, /^Void$/)
         await expect(voided).toHaveCount(1)
         await expect(page.getByTestId(`entries-cell-number-${await entryIdOf(voided)}`)).toHaveText(
             number
         )
-        await searchEntries(page, `Payment of Bill ${first.number}, Bill ${third.number}`)
-        const correction = billPaymentEntryRow(page, /^Posted$/)
-        await expect(correction).toHaveCount(1)
-        const correctionEntryId = await entryIdOf(correction)
+
+        // The correction's entry has no Reverse; its Edit reopens edit mode, where clearing
+        // every row and ⌘↵ is refused.
+        await searchEntries(page, paymentMemo(first, third))
+        const posted = billPaymentEntryRow(page, /^Posted$/)
+        await expect(posted).toHaveCount(1)
+        const correctionEntryId = await entryIdOf(posted)
         await page.getByTestId(`entries-row-menu-${correctionEntryId}`).click()
         await expect(page.getByTestId('entries-menu-reverse')).toHaveCount(0)
         await page.getByTestId('entries-menu-edit').click()
-        await expect(page).toHaveURL(replacesUrl(correctionId))
+        await expect(page).toHaveURL(replacesUrl(correction.id))
         await expect(shown(page, 'pay-bills-title')).toHaveText(`Edit bill payment ${number}`)
         await expect(page.getByTestId('pay-bills-paid-from')).toBeFocused()
         await expect(payBillsRowAmount(page, first.id)).toHaveValue('120.00')
@@ -211,6 +245,6 @@ test.describe('pay-bills: keyboard edit', () => {
         await expect(page.getByTestId('pay-bills-error-summary')).toContainText(
             'Select at least one bill to pay.'
         )
-        await expect(page).toHaveURL(replacesUrl(correctionId))
+        await expect(page).toHaveURL(replacesUrl(correction.id))
     })
 })

@@ -276,6 +276,101 @@ func TestBookLifecycle_DeleteOnlyAnEmptyBookAndNeverTheLast(t *testing.T) {
 	}
 }
 
+// completeSetup saves a book's settings with setup completed, which adds its
+// retained-earnings account.
+func completeSetup(t testing.TB, app core.App, bookID string) {
+	t.Helper()
+	s := settingsOf(t, app, bookID)
+	s.Set("setup_completed", true)
+	if err := app.Save(s); err != nil {
+		t.Fatalf("complete setup of %s: %v", bookID, err)
+	}
+}
+
+// A book whose setup is done holds a chart (copied or made by hand) and a
+// retained-earnings account. No record uses them, so the book is empty and
+// its delete takes them with it.
+func TestBookLifecycle_ASetUpBookWithNoRecordsIsDeleted(t *testing.T) {
+	env := newLedgerEnv(t)
+	app := env.app
+	bank := mkAccount(t, app, "Bank accounts", "bank", "checking")
+	saveRecord(t, app, "books_accounts", map[string]any{
+		"name": "Operating", "type": "bank", "detail_type": "checking", "currency": "USD", "parent": bank.Id,
+	})
+	copied := copyInto(t, app, "accounts")
+	completeSetup(t, app, copied)
+	byHand := mkBook(t, app, "By hand", "by-hand", "none").Id
+	bookAccounts(t, app, byHand, "x")
+	completeSetup(t, app, byHand)
+
+	for _, id := range []string{copied, byHand} {
+		re := rowIn(t, app, "books_accounts", id, "detail_type", detailRetainedEarnings)
+		requireRefused(t, app.Delete(re), msgNeedsRetainedEarnings)
+		if err := app.Delete(reload(t, app, "books_books", id)); err != nil {
+			t.Fatalf("delete set-up book %s: %v", id, err)
+		}
+		for _, col := range append([]string{"books_accounts"}, bookStartRows...) {
+			if n := countIn(t, app, col, id); n != 0 {
+				t.Errorf("%d %s rows of the deleted book %s are left", n, col, id)
+			}
+		}
+	}
+	if n := countIn(t, app, "books_accounts", defaultBookID(t, app)); n == 0 {
+		t.Error("the delete took the accounts of the book it copied from")
+	}
+}
+
+// A posted transaction or a customer is a record of the book, so the book is
+// not empty and keeps its chart.
+func TestBookLifecycle_ASetUpBookWithRecordsIsRefused(t *testing.T) {
+	env := newLedgerEnv(t)
+	app := env.app
+	posted := copyInto(t, app, "accounts")
+	completeSetup(t, app, posted)
+	mustPost(t, app, mkDraftIn(t, env, posted, "2026-06-15").Id, env.users.bookkeeper.Id)
+	withCustomer := mkBook(t, app, "Customer", "customer", "none").Id
+	completeSetup(t, app, withCustomer)
+	if _, err := newCustomer(app, map[string]any{"book": withCustomer, "display_name": "Kept"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, id := range []string{posted, withCustomer} {
+		accounts := countIn(t, app, "books_accounts", id)
+		requireRefused(t, app.Delete(reload(t, app, "books_books", id)), msgBookNotEmpty)
+		if n := countIn(t, app, "books_accounts", id); n != accounts {
+			t.Errorf("book %s has %d accounts after a refused delete, want %d", id, n, accounts)
+		}
+	}
+}
+
+// Copied tax rates and products are records that use the book's accounts, so
+// a copied book with no transactions is not empty and keeps its chart.
+func TestBookLifecycle_ACopiedBookWithTaxRatesAndProductsIsRefused(t *testing.T) {
+	env := newLedgerEnv(t)
+	app := env.app
+	liability := mkAccount(t, app, "Sales tax payable", "other_current_liability", "sales_tax_payable")
+	mkTaxRate(t, app, "State 5%", 50000, mkTaxAgency(t, app, "State", liability))
+	if _, err := newProduct(app, inventoryItem(env, nil)); err != nil {
+		t.Fatal(err)
+	}
+	copied := copyInto(t, app, "accounts", "tax_rates", "products")
+	completeSetup(t, app, copied)
+	for _, col := range []string{"books_tax_rates", "books_products"} {
+		if countIn(t, app, col, copied) == 0 {
+			t.Fatalf("the copy holds no %s", col)
+		}
+	}
+	accounts := countIn(t, app, "books_accounts", copied)
+
+	requireRefused(t, app.Delete(reload(t, app, "books_books", copied)), msgBookNotEmpty)
+	if n := countIn(t, app, "books_accounts", copied); n != accounts {
+		t.Errorf("the copy has %d accounts after a refused delete, want %d", n, accounts)
+	}
+	if bookBySlug(t, app, "copy") == nil {
+		t.Error("the refused delete removed the book")
+	}
+}
+
 func TestBookLifecycle_NoneLevelBooksAreNotListedInAccess(t *testing.T) {
 	app := newBooksApp(t)
 	member := mkUser(t, app, "member")

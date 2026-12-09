@@ -48,6 +48,31 @@ function ofxDay(n: number): string {
     return daysAgo(n).replace(/-/g, '')
 }
 
+// Holds the next cleared-mark insert at the network; the returned function sends it on and
+// waits for the server's answer.
+async function holdClearedMarkPost(page: Page): Promise<() => Promise<void>> {
+    const url = '**/api/collections/books_reconciliation_lines/records*'
+    let send: () => void = () => undefined
+    const released = new Promise<void>(resolve => {
+        send = resolve
+    })
+    await page.route(url, async (route: Route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        await released
+        return route.fallback()
+    })
+    return async () => {
+        const answered = page.waitForResponse(
+            response =>
+                response.url().includes('/api/collections/books_reconciliation_lines/records') &&
+                response.request().method() === 'POST'
+        )
+        send()
+        await answered
+        await page.unroute(url)
+    }
+}
+
 async function signIn(page: Page): Promise<void> {
     await login(page)
     await navigateToPackage(page, 'books')
@@ -220,7 +245,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await expect(open).toHaveText('Open Banking')
         await open.click()
         await expect(page).toHaveURL(
-            bookUrl(`banking\\?(?=.*account=${connectionId})(?=.*tab=review)`)
+            bookUrl(`banking\\?(?=.*connectionId=${connectionId})(?=.*tab=review)`)
         )
 
         // The work screen stays mounted under Banking, whose own `list` scope now holds the
@@ -237,7 +262,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await page.keyboard.press('ControlOrMeta+s')
         await page.keyboard.press('2')
         await expect(page).toHaveURL(
-            bookUrl(`banking\\?(?=.*account=${connectionId})(?=.*tab=reviewed)`)
+            bookUrl(`banking\\?(?=.*connectionId=${connectionId})(?=.*tab=reviewed)`)
         )
         await expect(visible(page, 'reconcile-accounts-screen')).toHaveCount(0)
         await visibleScreen(page, 'banking-screen')
@@ -275,8 +300,18 @@ test.describe('reconcile: finish and statement edits', () => {
 
         // The first statement lists only the entry dated on or before it.
         await startReconciliation(page, name, { balance: '100.00', date: firstDate })
+        // The press's cleared mark is held at the network until released: the difference
+        // reads $0.00 at once (optimistic), but Finish waits ("Saving…") for the saved mark,
+        // or the server refuses it with "The difference is $100.00".
+        const release = await holdClearedMarkPost(page)
         await pressRow(page, first)
         await expectChecked(page, first, true)
+        await expectDifference(page, '$0.00')
+        const finish = visible(page, 'reconcile-finish')
+        await expect(finish).toHaveText('Saving…')
+        await expect(finish).toBeDisabled()
+        await release()
+        await expect(finish).not.toHaveText('Saving…')
         await expect(lineRow(page, later)).toHaveCount(0)
         await finishReconciliation(page)
 

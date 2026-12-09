@@ -38,7 +38,7 @@ function startEntriesOf(lines: readonly StoredLine[], open: Readonly<Record<stri
     }))
 }
 
-// The form of a new refund, a correction (`?replaces` of a posted refund) or a draft (a
+// The form of a new refund, a correction (`?replacesId` of a posted refund) or a draft (a
 // saved correction is a draft that replaces a posted refund).
 function VendorRefundFormRoute({
     screen,
@@ -118,9 +118,9 @@ function VendorRefundFormRoute({
 export interface VendorRefundScreenProps {
     // The refund's id; null at `vendor-refunds/new`.
     id: string | null
-    // `?replaces`: the posted refund a new form corrects.
+    // `?replacesId`: the posted refund a new form corrects.
     replaces?: string
-    // `?vendor` starts a new form with that vendor; `?credit` (with `?vendor`) ticks that
+    // `?vendorId` starts a new form with that vendor; `?creditId` (with `?vendorId`) ticks that
     // credit for its unapplied balance.
     vendor?: string
     credit?: string

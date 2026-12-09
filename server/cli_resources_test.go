@@ -282,11 +282,21 @@ func loadListFilterCases(t testing.TB) []listFilterCase {
 	return file.Cases
 }
 
-// query is the query string of that `list`: its filter and sort, and the page
-// and page size it asks for by default.
-func (c listFilterCase) query() string {
+// cliFakeBookID is the book of the CLI's fake server (cli/fakeserver_test.go):
+// the fixture's filter of each per-book list names it.
+const cliFakeBookID = "bookfake0000001"
+
+// filterIn is the case's filter in the book: the fake's book is replaced by
+// that of the test app. A filter of core's reports names no book.
+func (c listFilterCase) filterIn(book string) string {
+	return strings.ReplaceAll(c.Filter, `"`+cliFakeBookID+`"`, `"`+book+`"`)
+}
+
+// query is the query string of that `list` in the book: its filter and sort,
+// and the page and page size it asks for by default.
+func (c listFilterCase) query(book string) string {
 	q := url.Values{}
-	q.Set("filter", c.Filter)
+	q.Set("filter", c.filterIn(book))
 	q.Set("sort", c.Sort)
 	q.Set("page", "1")
 	q.Set("perPage", "200")
@@ -304,17 +314,11 @@ func listFilterCaseNamed(t testing.TB, name string) listFilterCase {
 	return listFilterCase{}
 }
 
-// The server accepts the filter and sort of every list in the fixture, for a
-// bookkeeper's token: each field named is one the caller may filter and sort on,
-// and the server parses the quoting of client.Filter. That a quote or a wildcard
-// stays text is proved on records, in TestCLIResources_AccountRoundTrip and
-// TestCLIResources_SearchWildcardsAreText.
-func TestCLIResources_ServerAcceptsEveryListQuery(t *testing.T) {
-	app := newGuardedApp(t)
-	users := newLevelUsers(t, app)
-	token := tokenFor(t, users.bookkeeper)
-	// A list is named by its resource or transaction type, and a view by its
-	// type and command word.
+// cliListCollections maps each list of the CLI to the collection it reads. A
+// list is named by its resource or transaction type, and a view by its type
+// and command word.
+func cliListCollections(t testing.TB) map[string]string {
+	t.Helper()
 	collectionOf := map[string]string{}
 	for _, res := range loadCLIResources(t) {
 		collectionOf[res.Name] = res.Collection
@@ -339,6 +343,20 @@ func TestCLIResources_ServerAcceptsEveryListQuery(t *testing.T) {
 	collectionOf["inventory bin-stock"] = "books_bin_stock"
 	// And `bin-transfers list` (cli/inventory.go).
 	collectionOf["bin-transfers"] = "books_bin_transfers"
+	return collectionOf
+}
+
+// The server accepts the filter and sort of every list in the fixture, for a
+// bookkeeper's token: each field named is one the caller may filter and sort on,
+// and the server parses the quoting of client.Filter. That a quote or a wildcard
+// stays text is proved on records, in TestCLIResources_AccountRoundTrip and
+// TestCLIResources_SearchWildcardsAreText.
+func TestCLIResources_ServerAcceptsEveryListQuery(t *testing.T) {
+	app := newGuardedApp(t)
+	users := newLevelUsers(t, app)
+	token := tokenFor(t, users.bookkeeper)
+	collectionOf := cliListCollections(t)
+	book := defaultBookID(t, app)
 	calls := []apiReq{}
 	for _, c := range loadListFilterCases(t) {
 		list := strings.TrimSpace(c.Resource + " " + c.View)
@@ -347,7 +365,7 @@ func TestCLIResources_ServerAcceptsEveryListQuery(t *testing.T) {
 			t.Fatalf("%s: cli/resources.json and cli/documents.json have no list %q", c.Name, list)
 		}
 		calls = append(calls, apiReq{
-			method: "GET", url: "/api/collections/" + collection + "/records?" + c.query(),
+			method: "GET", url: "/api/collections/" + collection + "/records?" + c.query(book),
 			token: token, want: 200, content: []string{`"page":1`},
 		})
 	}
@@ -366,12 +384,13 @@ func TestCLIResources_SearchWildcardsAreText(t *testing.T) {
 	users := newLevelUsers(t, app)
 	writer := tokenFor(t, users.bookkeeper)
 	const accounts = "/api/collections/books_accounts/records"
+	book := defaultBookID(t, app)
 	add := func(id, name string) apiReq {
 		return apiReq{method: "POST", url: accounts, token: writer, want: 200,
 			body: `{"id":"` + id + `","name":"` + name + `","type":"bank","detail_type":"cash_on_hand"}`}
 	}
 	find := func(caseName, id string) apiReq {
-		return apiReq{method: "GET", url: accounts + "?" + listFilterCaseNamed(t, caseName).query(), token: writer, want: 200,
+		return apiReq{method: "GET", url: accounts + "?" + listFilterCaseNamed(t, caseName).query(book), token: writer, want: 200,
 			content: []string{`"totalItems":1`, `"id":"` + id + `"`}}
 	}
 	apiSeq(t, app,
@@ -428,10 +447,11 @@ func TestCLIResources_AccountRoundTrip(t *testing.T) {
 	reader := tokenFor(t, users.readOnly)
 	const accounts = "/api/collections/books_accounts/records"
 	const one = accounts + "/cliaccount00001"
-	find := listFilterCaseNamed(t, "accounts-type-and-search").query()
+	book := defaultBookID(t, app)
+	find := listFilterCaseNamed(t, "accounts-type-and-search").query(book)
 	// `list --search 'x" || id != "'`: if the quote ended the text, `id != ""`
 	// would match the account; as text, no name has it.
-	quote := listFilterCaseNamed(t, "accounts-search-quote").query()
+	quote := listFilterCaseNamed(t, "accounts-search-quote").query(book)
 	apiSeq(t, app,
 		// The test names the id so the later calls can use it. The CLI does not.
 		apiReq{method: "POST", url: accounts, token: writer, want: 200,

@@ -142,7 +142,7 @@ describe('draftPaymentValues', () => {
     })
 })
 
-// A correction (`?replaces=<id>`) starts from its posted original. The original's own
+// A correction (`?replacesId=<id>`) starts from its posted original. The original's own
 // applications are part of each invoice's stored balance being low, so a row's open
 // balance is the invoice's balance plus what the original applied to it (spec §3.3: a
 // correction lists every invoice its stored allocations name).

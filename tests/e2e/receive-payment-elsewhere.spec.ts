@@ -79,7 +79,7 @@ test.describe('receive-payment: invoice and customer', () => {
         // R opens a new payment for this customer with this invoice ticked in full.
         await page.keyboard.press('r')
         await expect(page).toHaveURL(
-            bookUrl(`payments/new\\?customer=${customerId}&invoice=${invoice.id}$`)
+            bookUrl(`payments/new\\?customerId=${customerId}&invoiceId=${invoice.id}$`)
         )
         await expect(page.getByTestId('payment-customer')).toContainText(name)
         await expect(rowAmount(page, invoice.id)).toHaveValue('400.00')
@@ -118,7 +118,7 @@ test.describe('receive-payment: invoice and customer', () => {
 
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-receive-payment').click()
-        await expect(page).toHaveURL(bookUrl(`payments/new\\?customer=${customerId}$`))
+        await expect(page).toHaveURL(bookUrl(`payments/new\\?customerId=${customerId}$`))
         await expect(page.getByTestId('payment-customer')).toContainText(name)
 
         // The invoice in full, and $100.00 more kept as a credit.

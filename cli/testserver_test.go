@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,21 +16,42 @@ import (
 	"tinycld.org/cli/output"
 )
 
+// TestMain points the config dir at an empty temp dir: every per-book command
+// reads books.toml, and a test must not read the default book of the person
+// who runs it. A test that saves a default sets its own dir.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "books-cli-test-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("TINYCLD_CONFIG_DIR", dir)
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
 type staticStore struct{ tok client.TokenSet }
 
 func (s *staticStore) Load() (client.TokenSet, error) { return s.tok, nil }
 func (s *staticStore) Save(t client.TokenSet) error   { s.tok = t; return nil }
 
 // clientFor serves handler on a test server and returns a signed-in client of
-// it.
+// it, in the context "test".
 func clientFor(t *testing.T, handler http.Handler) *client.Client {
+	t.Helper()
+	return clientIn(t, "test", handler)
+}
+
+// clientIn is clientFor in the named context, for a test of what one context
+// keeps apart from another.
+func clientIn(t *testing.T, name string, handler http.Handler) *client.Client {
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	store := &staticStore{tok: client.TokenSet{
 		AccessToken: "test-token", RefreshToken: "r", ExpiresAt: time.Now().Add(time.Hour),
 	}}
-	return client.New(srv.URL, store, srv.Client())
+	return client.NewInContext(name, srv.URL, store, srv.Client())
 }
 
 // newTestRoot mirrors the shell root (tinycld/cli/root.go newRootCmd): its

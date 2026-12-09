@@ -2,19 +2,20 @@ import { useAuth } from '@tinycld/core/lib/auth'
 import { useToastStore } from '@tinycld/core/lib/stores/toast-store'
 import { useUrl } from '@tinycld/core/lib/use-url'
 import { useIsFocused } from 'expo-router'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import {
     type BookRouteState,
+    deletedBookTarget,
     findRouteBook,
     holdLeavingBook,
     landingState,
+    nextHeldBook,
     resolveBookRoute,
 } from '../lib/book-route-state'
 import { crossBookNotice } from '../lib/search-target'
 import { useBookStore } from '../stores/book-store'
 import { resetBookScopedStores } from '../stores/reset-book-stores'
 import type { CurrentBook } from './useBook'
-import { useLastDefined } from './useLastDefined'
 import { useReadableBooks } from './useReadableBooks'
 
 export type BookRoute = BookRouteState<CurrentBook>
@@ -34,15 +35,41 @@ export function useLandingSlug() {
     return landingState(useBooksRead())
 }
 
+// The URL's book as the reads last gave it (lib/book-route-state.ts nextHeldBook). The ref
+// is written only after a commit, so a render that React discards cannot change it.
+function useHeldBook(input: {
+    books: readonly CurrentBook[]
+    slug: string
+    isSettled: boolean
+    leavingSlug: string | null
+}) {
+    const { books, ...rest } = input
+    const held = useRef<CurrentBook | undefined>(undefined)
+    const found = rest.isSettled ? findRouteBook(books, rest.slug) : undefined
+    const book = nextHeldBook(held.current, { ...rest, found })
+    useLayoutEffect(() => {
+        held.current = book
+    })
+    return book
+}
+
 // What screens/[bookSlug] shows for the URL's first segment (lib/book-route-state.ts).
 export function useBookRoute(slug: string): BookRoute {
     const read = useBooksRead()
     const href = useUrl().href
     const leavingSlug = useBookStore(s => s.leavingSlug)
     const isSettled = read.isReady && !read.isError
-    const lastBook = useLastDefined(isSettled ? findRouteBook(read.books, slug) : undefined)
+    const lastBook = useHeldBook({ books: read.books, slug, isSettled, leavingSlug })
     const route = resolveBookRoute({ ...read, slug, href, heldBook: lastBook })
     return holdLeavingBook(route, { slug, lastBook, leavingSlug })
+}
+
+// The book a layout of a book deleted on this device moves to (deletedBookTarget), or null.
+export function useDeletedBookTarget(slug: string, route: BookRoute): string | null {
+    const { user } = useAuth()
+    const isDeleted = useBookStore(s => s.deletedSlugsByUser[user.id]?.includes(slug) === true)
+    const landing = useLandingSlug()
+    return deletedBookTarget({ route, isDeleted, landing })
 }
 
 // Makes `book` the store's current book, for the code that has no React context (core's
@@ -65,17 +92,17 @@ export function useEnterBook(book: CurrentBook | null) {
     const bookName = book?.name
     useEffect(() => {
         if (!hasHydrated || !isFocused || !bookId || !bookSlug || bookName === undefined) return
-        const { current, openedFromSearch } = useBookStore.getState()
+        const { current, searchTargetSlug } = useBookStore.getState()
         // Another user's entry on this device (core's sign-out keeps Zustand) is no previous
         // book of this user, but its book-scoped state must still go.
         const previousId = current?.userId === user.id ? current.id : null
         // A hit opened from outside Books may land in the book already entered; entering it
-        // again clears the search flag, so a later switch does not show a stale notice.
-        if (previousId === bookId && !openedFromSearch) return
+        // again clears the search target.
+        if (previousId === bookId && searchTargetSlug === null) return
         const notice = crossBookNotice({
-            openedFromSearch,
+            searchTargetSlug,
             previousId,
-            book: { id: bookId, name: bookName },
+            book: { id: bookId, slug: bookSlug, name: bookName },
         })
         if (notice) {
             useToastStore.getState().addToast({ title: notice, variant: 'info', duration: 3000 })

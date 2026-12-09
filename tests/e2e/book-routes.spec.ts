@@ -6,8 +6,8 @@ import { bookUrl } from './book-path'
 test('a slug-less link opens the same screen and query in the current book', async ({ page }) => {
     await login(page)
     await navigateToPackage(page, 'books')
-    await page.goto('/a/books/invoices/new?customer=nobody')
-    await expect(page).toHaveURL(bookUrl('invoices/new\\?customer=nobody$'))
+    await page.goto('/a/books/invoices/new?customerId=nobody')
+    await expect(page).toHaveURL(bookUrl('invoices/new\\?customerId=nobody$'))
 })
 
 test('a reserved name in the slug place opens the screen in the current book', async ({ page }) => {

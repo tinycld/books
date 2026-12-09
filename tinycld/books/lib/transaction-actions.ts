@@ -33,7 +33,7 @@ export function transactionActions(
         }))
 }
 
-// Where an action opens, for one party: `<href>?customer=<id>` or `<href>?vendor=<id>`.
+// Where an action opens, for one party: `<href>?customerId=<id>` or `<href>?vendorId=<id>`.
 // An unknown action, or one that does not take the party, is refused.
 export function transactionHref(party: DocumentPartyKey, actionId: string, id: string): string {
     const action = NEW_ACTIONS.find(entry => entry.id === actionId)
@@ -41,5 +41,5 @@ export function transactionHref(party: DocumentPartyKey, actionId: string, id: s
     if (!takesParty(action, party)) {
         throw new RangeError(`The new action "${actionId}" does not take a ${party}.`)
     }
-    return `${action.href}?${party}=${encodeURIComponent(id)}`
+    return `${action.href}?${party}Id=${encodeURIComponent(id)}`
 }

@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router'
 import { CreateStatementsScreen } from '../../../components/statements/CreateStatementsScreen'
 
-// `statements/new`, and `?customer=<id>` from a customer's New transaction menu.
+// `statements/new`, and `?customerId=<id>` from a customer's New transaction menu.
 export default function NewStatementsScreen() {
-    const { customer } = useLocalSearchParams<{ customer?: string }>()
-    const only = customer === '' ? undefined : customer
+    const { customerId } = useLocalSearchParams<{ customerId?: string }>()
+    const only = customerId === '' ? undefined : customerId
     return <CreateStatementsScreen customer={only} />
 }

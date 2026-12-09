@@ -63,17 +63,17 @@ func TestTransferListShowsOnlyTransfers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := f.lastQuery.Get("filter"), `doc_type = "transfer" && origin = "manual" && status = "posted"`; got != want {
+	if got, want := f.lastQuery.Get("filter"), inFakeBook(`doc_type = "transfer" && origin = "manual" && status = "posted"`); got != want {
 		t.Errorf("filter = %s, want %s", got, want)
 	}
 	if !strings.Contains(out, "transferposted1") || strings.Contains(out, "entryposted0001") || strings.Contains(out, "transferdraft01") {
 		t.Errorf("the list:\n%s", out)
 	}
-	// `journal-entries list` is not scoped: it has every entry.
+	// `journal-entries list` is not scoped: it has every entry of the book.
 	if _, _, err := runCmd(t, f.serve(), "", "books", "journal-entries", "list", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.lastQuery.Get("filter"); got != "" {
+	if got := f.lastQuery.Get("filter"); got != bookClause {
 		t.Errorf("journal-entries list sent the filter %s", got)
 	}
 }
@@ -111,8 +111,8 @@ func TestScopeDoesNotReachAView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.lastQuery.Get("filter"); got != "" {
-		t.Errorf("the view sent the filter %s, want none", got)
+	if got := f.lastQuery.Get("filter"); got != bookClause {
+		t.Errorf("the view sent the filter %s, want the book alone", got)
 	}
 	if !strings.Contains(out, "entryposted0001") {
 		t.Errorf("the view does not list an entry that is not a transfer:\n%s", out)

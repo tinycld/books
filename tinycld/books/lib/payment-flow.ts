@@ -128,8 +128,9 @@ export interface PaymentFlow {
     testId: string
     logContext: string
     routeBase: string
-    // The new route's query parameters of the party and of a document to tick.
-    partyParam: 'customer' | 'vendor'
+    // The new route's query parameter of the party (Post & new keeps it), and the name of the
+    // document to tick (its test ids).
+    partyParam: 'customerId' | 'vendorId'
     documentParam: 'invoice' | 'credit'
     // Where the read view's party link goes (`<partyRoute>/<id>`).
     partyRoute: string
@@ -205,7 +206,7 @@ export const PAYMENT_FLOW: PaymentFlow = {
     testId: 'payment',
     logContext: 'books.payment',
     routeBase: 'payments',
-    partyParam: 'customer',
+    partyParam: 'customerId',
     documentParam: 'invoice',
     partyRoute: 'customers',
     doc: INVOICE_OUTSTANDING,

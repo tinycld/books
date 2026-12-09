@@ -610,7 +610,7 @@ test.describe('purchase-orders: copy to bill', () => {
         // E opens the correction of the posted bill; it keeps the order, and its band names
         // the order's number (spec §3.8 "From purchase order 1004"). The correction
         // replaces the bill's read view, so Cancel goes to the order below it (lesson 6).
-        const correctionUrl = bookUrl(`bills/new\\?replaces=${billId}$`)
+        const correctionUrl = bookUrl(`bills/new\\?replacesId=${billId}$`)
         await second.keyboard.press('e')
         await expect(second).toHaveURL(correctionUrl)
         await expect(visibleBillForm(second)).toBeVisible()
@@ -626,7 +626,7 @@ test.describe('purchase-orders: copy to bill', () => {
         await expectRecordUrl(second, 'bills', billId)
         await expect(second.getByTestId('bill-read-only').filter({ visible: true })).toBeVisible()
         await second.keyboard.press('c')
-        await expect(second).toHaveURL(bookUrl('bills/new\\?copy=[^&#]+$'))
+        await expect(second).toHaveURL(bookUrl('bills/new\\?copyId=[^&#]+$'))
         await expect(visibleBillForm(second)).toBeVisible()
         await expect(visibleBillForm(second).getByTestId('form-field-vendor')).toContainText(
             OFFICE_SUPPLY.name

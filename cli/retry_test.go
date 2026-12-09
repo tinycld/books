@@ -360,7 +360,7 @@ func TestDraftHoldsEdit(t *testing.T) {
 	doc := findDocument("journal-entries")
 	f := journal(t)
 	c := f.serve()
-	current, err := fetchDocument(t.Context(), c, doc, "entrydraft00001")
+	current, err := fetchDocument(t.Context(), c, mainBook, doc, "entrydraft00001")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -361,7 +361,7 @@ export type ReconciliationHistoryRow = (typeof RECONCILIATION_HISTORY)[number]
 export const EMPTY_RECONCILIATION_HISTORY: ReconciliationHistoryRow[] = []
 
 // The account filter of the `filtered` state, and an account with no finished
-// reconciliation for the empty state under a filter (`?account=` names it).
+// reconciliation for the empty state under a filter (`?accountId=` names it).
 export const RECONCILIATION_FILTER_ACCOUNT = ACCOUNTS.checking
 export const RECONCILIATION_NONE_ACCOUNT = ACCOUNTS.pettyCash
 

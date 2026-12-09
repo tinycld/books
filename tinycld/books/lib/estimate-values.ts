@@ -27,7 +27,7 @@ const OPEN_STATUS_ROW = {
 } as const
 
 // A new form: Pending, dated today, with one empty Item line and the default message
-// (`defaultMessageFor`). With a customer (the `?customer` route param) the header is
+// (`defaultMessageFor`). With a customer (the `?customerId` route param) the header is
 // filled as a pick fills it, and an exempt customer's line is not taxable.
 export function newEstimateValues(input: {
     today: string
@@ -53,7 +53,7 @@ export function newEstimateValues(input: {
     }
 }
 
-// Read view "Copy" (`?copy=<id>`): a new Pending estimate for the same customer with the
+// Read view "Copy" (`?copyId=<id>`): a new Pending estimate for the same customer with the
 // same lines (every kind, in order, with new ids), tax and message, dated the day given;
 // no expiration date, no acceptance and no memo. Bill to and Email come from the
 // customer's current record as a customer pick fills them, as an invoice copy's do (the

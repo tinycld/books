@@ -72,7 +72,7 @@ export type DocumentMessages = {
     pdfStale: string
     // Only the posting lifecycle offers Void, so a quote kind has no void text.
     voidBody?: string
-    // A quote kind's: the invoice screen's notice at `?estimate=` of an estimate that does
+    // A quote kind's: the invoice screen's notice at `?estimateId=` of an estimate that does
     // not convert (rejected, closed or already on an invoice).
     cannotConvert?: string
     // A quote kind's delete confirm: its title (`%s` is the number), body and action. A
@@ -216,7 +216,7 @@ export const CREDIT_MEMO_MESSAGES = {
     pdfUnsavedSave: INVOICE_MESSAGES.pdfUnsavedSave,
     pdfStale: INVOICE_MESSAGES.pdfStale,
     voidBody: INVOICE_MESSAGES.voidBody,
-    // The notice at `?invoice=` of an invoice that is not posted or cannot be read.
+    // The notice at `?invoiceId=` of an invoice that is not posted or cannot be read.
     cannotCredit: 'This invoice cannot be credited',
 } as const satisfies DocumentMessages & {
     zeroTotal: string
@@ -265,7 +265,7 @@ export const REFUND_RECEIPT_MESSAGES = {
     // The void dialog's body for a refund that pays out a credit memo's credit.
     payoutVoidBody: `${INVOICE_MESSAGES.voidBody} The credit memo's credit is unapplied again.`,
     referenceTooLong: SALES_RECEIPT_MESSAGES.referenceTooLong,
-    // The notices at `?sales_receipt=` and `?credit_memo=` of a source that cannot be refunded.
+    // The notices at `?salesReceiptId=` and `?creditMemoId=` of a source that cannot be refunded.
     cannotRefundReceipt: 'This sales receipt cannot be refunded',
     cannotRefundMemo: 'This credit memo cannot be refunded',
     // A payout's cap and date rule (spec §3.3; Go msgRefundAboveCredit and
@@ -618,7 +618,7 @@ export const PURCHASE_ORDER_MESSAGES = {
     // A purchase order has no draft: the notice offers its bar's Save.
     pdfUnsavedSave: 'Save',
     pdfStale: INVOICE_MESSAGES.pdfStale,
-    // The bill form's notice at `?purchase_order=` of an order that does not exist, is
+    // The bill form's notice at `?purchaseOrderId=` of an order that does not exist, is
     // closed or has no open line (spec §3.12).
     nothingLeft: 'This purchase order has nothing left to copy to a bill.',
     // The Copy to bill dialog (spec §3.7); `%s` is the open quantity or amount.

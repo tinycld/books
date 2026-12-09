@@ -114,12 +114,12 @@ export async function openEstimateBySearch(page: Page, memo: string) {
     ).toBeVisible()
 }
 
-// The invoice form started from an estimate: `…/books/main/invoices/new?estimate=<id>`.
-export const INVOICE_FROM_ESTIMATE_URL = bookUrl('invoices/new\\?estimate=([^&#]+)$')
+// The invoice form started from an estimate: `…/books/main/invoices/new?estimateId=<id>`.
+export const INVOICE_FROM_ESTIMATE_URL = bookUrl('invoices/new\\?estimateId=([^&#]+)$')
 
 // The estimate id of the invoice form started from it.
 export function estimateIdOfInvoiceUrl(page: Page): string {
-    const id = new URL(page.url()).searchParams.get('estimate')
+    const id = new URL(page.url()).searchParams.get('estimateId')
     if (!id) throw new Error(`Not on an invoice from an estimate: ${page.url()}`)
     return id
 }

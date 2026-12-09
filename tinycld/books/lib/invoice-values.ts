@@ -15,7 +15,7 @@ export type InvoiceFormValues = DocumentFormValuesBase & {
 }
 
 // A new form: dated and due today with one empty Item line and the default message
-// (`defaultMessageFor`; none when not given). With a customer (the `?customer` route
+// (`defaultMessageFor`; none when not given). With a customer (the `?customerId` route
 // param) the header is filled as a pick fills it.
 export function newInvoiceValues(input: {
     today: string
@@ -55,7 +55,7 @@ type SourceInvoice = Pick<
     | 'estimate'
 >
 
-// Read view "Copy" (`?copy=<id>`): a new draft for the same customer with the same
+// Read view "Copy" (`?copyId=<id>`): a new draft for the same customer with the same
 // lines, tax and message, dated today; no memo, and it replaces nothing. Bill to, Email
 // and Terms come from the customer's current record as a customer pick fills them (the
 // source's are a snapshot taken for that invoice), and the due date from those terms.
@@ -86,7 +86,7 @@ type SourceEstimate = Pick<
     'id' | 'customer' | 'bill_to' | 'email' | 'tax_rate' | 'message'
 >
 
-// Convert to invoice (`?estimate=<id>`): the estimate's customer, Bill to, Email, Tax and
+// Convert to invoice (`?estimateId=<id>`): the estimate's customer, Bill to, Email, Tax and
 // every line (new ids, in order), with `message` (the estimate's); dated today, with
 // Terms and the due date from the customer as on a new invoice; no memo and no custom
 // field values (the estimate's are its own form's). It names the estimate it is made
@@ -116,7 +116,7 @@ export function invoiceValuesFromEstimate(
     }
 }
 
-// Read view "Edit" (`?replaces=<id>`): a correction keeps every value of the posted
+// Read view "Edit" (`?replacesId=<id>`): a correction keeps every value of the posted
 // invoice, with new line ids, and names the invoice it replaces. It keeps the estimate
 // the invoice was made from (the server refuses a correction that drops it), so posting
 // it moves that estimate to the correction.

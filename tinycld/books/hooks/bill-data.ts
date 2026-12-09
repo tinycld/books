@@ -79,7 +79,7 @@ function useTakenCopyChoice(orderId: string): CopyToBillChoice | undefined {
     return held.orderId === orderId ? held.choice : peek(orderId)
 }
 
-// The purchase order a new bill is made from (`?purchase_order`, purchase order spec §3.8),
+// The purchase order a new bill is made from (`?purchaseOrderId`, purchase order spec §3.8),
 // or that a new correction keeps: the order with its lines (one query), and the dialog's
 // choice, taken only for the route's order (`isFromRoute`; a correction starts from the
 // bill it replaces). Idle (ready and empty) on any other form.
@@ -303,7 +303,7 @@ function useBillScreenReads(input: DocumentScreenInput & { isHeld: boolean }): D
     })
     const paymentLines = paymentsQuery.data
     const documentPayments = useMemo(() => postedPaymentsOf(paymentLines ?? []), [paymentLines])
-    // Only a new form reads it: the order it is made from (`?purchase_order`), or, on a new
+    // Only a new form reads it: the order it is made from (`?purchaseOrderId`), or, on a new
     // correction, the one the posted bill names (the correction keeps the link, and the
     // link row names it). A stored bill names its order through `orderRow`.
     const isNew = input.id === null

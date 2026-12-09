@@ -38,7 +38,7 @@ export const PAY_BILLS_MESSAGES = {
     voidConfirm: BILL_PAYMENT_VOID_CONFIRM,
 } as const
 
-// "Edit bill payment 1004": the title on `?replaces`.
+// "Edit bill payment 1004": the title on `?replacesId`.
 export function editTitleText(number: string): string {
     return `Edit bill payment ${number}`
 }
@@ -48,7 +48,7 @@ export function billPaymentTitleText(number: string): string {
     return `Bill payment ${number}`
 }
 
-// "Payment 1004 now", the original's line among the balances on `?replaces`.
+// "Payment 1004 now", the original's line among the balances on `?replacesId`.
 export function originalNowText(number: string): string {
     return `Payment ${number} now`
 }

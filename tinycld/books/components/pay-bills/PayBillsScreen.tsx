@@ -28,8 +28,8 @@ function PayBillsSurface({ screen, scopeOwner }: PayBillsSurfaceProps) {
 
 /**
  * Pay Bills at `pay-bills` (spec §2, §3): the shared document chrome reads
- * PAY_BILLS_CHROME, and the screen's `compose` scope holds the form's keys. `?vendor`
- * sets the Vendor filter; `?bill` pays that bill and filters to its vendor.
+ * PAY_BILLS_CHROME, and the screen's `compose` scope holds the form's keys. `?vendorId`
+ * sets the Vendor filter; `?billId` pays that bill and filters to its vendor.
  */
 export function PayBillsScreen(input: PayBillsScreenInput) {
     const scopeOwner = useShortcutScope('compose')

@@ -11,9 +11,9 @@ import (
 
 // alreadyThere prints a document whose status is the one a command asks for:
 // nothing is sent, so a second run after a lost answer changes nothing.
-func alreadyThere(cmd *cobra.Command, c *client.Client, doc *document, o output.Options, current record) error {
+func alreadyThere(cmd *cobra.Command, c *client.Client, b book, doc *document, o output.Options, current record) error {
 	o.Info(cmd.ErrOrStderr(), "%s %s is %s already: nothing was changed", doc.Singular, current.label(&doc.resource), current.cell("status"))
-	rec, err := fetchDocument(cmd.Context(), c, doc, current.id())
+	rec, err := fetchDocument(cmd.Context(), c, b, doc, current.id())
 	if err != nil {
 		return err
 	}
@@ -37,12 +37,16 @@ func newOrderCloseCmd(c *client.Client, doc *document) *cobra.Command {
 		if !yes && !canPrompt(o) {
 			return usagef("refusing to prompt without a terminal; pass --yes to close")
 		}
-		current, err := fetchHeader(cmd, c, doc, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		current, err := fetchHeader(cmd, c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
 		if current.cell("status") == statusClosed {
-			return alreadyThere(cmd, c, doc, o, current)
+			return alreadyThere(cmd, c, b, doc, o, current)
 		}
 		revision, err := revisionOf(doc, current)
 		if err != nil {
@@ -55,14 +59,14 @@ func newOrderCloseCmd(c *client.Client, doc *document) *cobra.Command {
 		}
 		if !ok {
 			o.Info(cmd.ErrOrStderr(), "not closed")
-			rec, err := fetchDocument(cmd.Context(), c, doc, current.id())
+			rec, err := fetchDocument(cmd.Context(), c, b, doc, current.id())
 			if err != nil {
 				return err
 			}
 			return writeDocument(cmd, o, doc, rec)
 		}
 		body := map[string]any{"status": statusClosed, "revision": revision + 1}
-		return patchStatus(cmd, c, doc, o, current.id(), body, "closed")
+		return patchStatus(cmd, c, b, doc, o, current.id(), body, "closed")
 	})
 }
 
@@ -85,13 +89,17 @@ func newOrderReopenCmd(c *client.Client, doc *document) *cobra.Command {
 		Args:   idArg(&doc.resource),
 		Output: documentSchema(doc),
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
-		current, err := fetchHeader(cmd, c, doc, args[0])
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		current, err := fetchHeader(cmd, c, b, doc, args[0])
 		if err != nil {
 			return err
 		}
 		if current.cell("status") == statusOpen {
-			return alreadyThere(cmd, c, doc, o, current)
+			return alreadyThere(cmd, c, b, doc, o, current)
 		}
-		return patchStatus(cmd, c, doc, o, current.id(), map[string]any{"status": statusOpen}, "reopened")
+		return patchStatus(cmd, c, b, doc, o, current.id(), map[string]any{"status": statusOpen}, "reopened")
 	})
 }

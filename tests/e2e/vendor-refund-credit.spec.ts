@@ -47,9 +47,9 @@ const VOID_REFUSED = 'A vendor refund is recorded on this credit. Void the refun
 const APPLICATIONS_LOAD_FAILED = 'Books could not load where this credit is applied.'
 const REFUND_LINES = 'books_vendor_refund_lines'
 
-// The form a vendor credit's Record refund opens: `?vendor=<vendor>&credit=<credit>`.
+// The form a vendor credit's Record refund opens: `?vendorId=<vendor>&creditId=<credit>`.
 function refundFormUrl(vendorId: string, creditId: string): RegExp {
-    return bookUrl(`vendor-refunds/new\\?vendor=${vendorId}&credit=${creditId}$`)
+    return bookUrl(`vendor-refunds/new\\?vendorId=${vendorId}&creditId=${creditId}$`)
 }
 
 // The read bar's Apply to bills, Record refund and Edit, in screen order.
@@ -384,7 +384,7 @@ test.describe('vendor-refund: vendor credit', () => {
         // and the correction is not posted.
         await openCreditFromRefund(page, credit.id)
         await page.keyboard.press('e')
-        const editUrl = bookUrl(`vendor-credits/new\\?replaces=${credit.id}$`)
+        const editUrl = bookUrl(`vendor-credits/new\\?replacesId=${credit.id}$`)
         await expect(page).toHaveURL(editUrl)
         await shownRefund(page, 'form-input-date').fill(await localDay(page, -1))
         await page.keyboard.press('ControlOrMeta+Enter')

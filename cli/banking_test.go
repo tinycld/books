@@ -100,7 +100,7 @@ func TestBankingListIsForReview(t *testing.T) {
 	if ids := itemIDs(got); ids != "["+bankTxnDepot+" "+bankTxnDeposit+"]" {
 		t.Errorf("listed %s", ids)
 	}
-	if filter := f.lastQuery.Get("filter"); filter != `status = "for_review"` {
+	if filter := f.lastQuery.Get("filter"); filter != inFakeBook(`status = "for_review"`) {
 		t.Errorf("filter = %q", filter)
 	}
 	if sort := f.lastQuery.Get("sort"); sort != "-date,id" {
@@ -130,7 +130,7 @@ func TestBankingListStatusAndConnection(t *testing.T) {
 	} {
 		f := bankingFake(t)
 		got := listJSON(t, f, append([]string{"books", "banking", "list"}, tc.args...)...)
-		if filter := f.lastQuery.Get("filter"); filter != tc.filter {
+		if filter := f.lastQuery.Get("filter"); filter != inFakeBook(tc.filter) {
 			t.Errorf("%v: filter = %q, want %q", tc.args, filter, tc.filter)
 		}
 		if ids := itemIDs(got); ids != tc.ids {
@@ -149,14 +149,14 @@ func TestBankingConnectionsAndFiles(t *testing.T) {
 		t.Errorf("connection = %v", got)
 	}
 	listJSON(t, f, "books", "banking", "connections", "--account", "acctchecking001")
-	if filter := f.lastQuery.Get("filter"); filter != `account = "acctchecking001"` {
+	if filter := f.lastQuery.Get("filter"); filter != inFakeBook(`account = "acctchecking001"`) {
 		t.Errorf("connections filter = %q", filter)
 	}
 	files := listJSON(t, f, "books", "banking", "files", "--connection", bankConnChecking, "--status", "imported")
 	if ids := itemIDs(files); ids != "["+bankFileSept+"]" {
 		t.Errorf("files listed %s", ids)
 	}
-	if filter := f.lastQuery.Get("filter"); filter != `connection = "`+bankConnChecking+`" && status = "imported"` {
+	if filter := f.lastQuery.Get("filter"); filter != inFakeBook(`connection = "`+bankConnChecking+`" && status = "imported"`) {
 		t.Errorf("files filter = %q", filter)
 	}
 	if got := files.Items[0]; got["name"] != "sept-2026.csv" || got["format"] != "csv" || got["size"] != float64(312) {

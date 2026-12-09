@@ -12,7 +12,7 @@ export type PayBillsFormValues = {
     paid_from: string
     date: string
     payment_method: PaymentMethodKey | ''
-    // Starting check no. on a new screen; Check no. on `?replaces`.
+    // Starting check no. on a new screen; Check no. on `?replacesId`.
     reference_no: string
     // By bill id; a row with no entry is at zero. An entry's `number` is the bill number.
     payments: Record<string, PaymentEntry>
@@ -20,7 +20,7 @@ export type PayBillsFormValues = {
 
 /**
  * A new Pay Bills screen: the given Paid from and its method, today, no check number, and
- * with `?bill=` that bill paid for its open balance (when it is listed and open).
+ * with `?billId=` that bill paid for its open balance (when it is listed and open).
  */
 export function newPayBillsValues(input: {
     paidFrom: string
@@ -66,7 +66,7 @@ export function correctionReferenceNo(input: {
 }
 
 /**
- * A correction (`?replaces=<id>`, spec §3.6) starts from its posted original: its Paid
+ * A correction (`?replacesId=<id>`, spec §3.6) starts from its posted original: its Paid
  * from, date, method and own Ref no. (Check no.), and each of its lines paid for the
  * line's amount. `rows` is the merged list (hooks/useOpenBills.ts through
  * mergeOutstanding), whose `open` already holds the bill's balance plus what the original

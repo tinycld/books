@@ -28,7 +28,7 @@ function DisconnectHost({
     const fileIds = connection.id === model.selected?.id ? model.files.map(file => file.id) : []
     const onDone = () => {
         onClose()
-        router.setParams({ account: undefined })
+        router.setParams({ connectionId: undefined })
     }
     return (
         <DisconnectDialog

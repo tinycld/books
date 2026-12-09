@@ -98,7 +98,7 @@ describe('newBillValues', () => {
         expect(itemLines(values)[0]).toMatchObject({ kind: 'item', product: '' })
     })
 
-    it('fills the header from the ?vendor vendor as a pick does', () => {
+    it('fills the header from the ?vendorIdvendor as a pick does', () => {
         const values = newBillValues({
             today: BILL_TODAY,
             purchaseLines: 'both',

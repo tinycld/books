@@ -85,8 +85,10 @@ export async function openCreditMemoBySearch(page: Page, memo: string) {
     ).toBeVisible()
 }
 
-// A new credit memo started from an invoice: `…/books/main/credit-memos/new?invoice=<id>`.
-export const CREDIT_MEMO_FROM_INVOICE_URL = bookUrl('credit-memos/new\\?(?:[^#]*&)?invoice=[^&#]+')
+// A new credit memo started from an invoice: `…/books/main/credit-memos/new?invoiceId=<id>`.
+export const CREDIT_MEMO_FROM_INVOICE_URL = bookUrl(
+    'credit-memos/new\\?(?:[^#]*&)?invoiceId=[^&#]+'
+)
 
 // On a posted invoice's read view: presses "Create credit memo" (a bar button on a wide
 // screen, a More row on a phone) and waits for the new form started from the invoice.

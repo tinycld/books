@@ -72,7 +72,7 @@ type TaxRows = DocumentScreenData['taxOptions']['rows']
 
 type FormInput = Pick<DocumentScreenData, 'record' | 'lines' | 'party' | 'currency'> & {
     taxRows: TaxRows
-    // A new form's values when it corrects (`?replaces`) or copies (`?copy`) a document.
+    // A new form's values when it corrects (`?replacesId`) or copies (`?copyId`) a document.
     startValues?: DocumentStartValues
     // What a new form starts from besides the document, as the kind's data source read it.
     start?: DocumentStart
@@ -422,7 +422,7 @@ export function useDocumentForm(documentKind: DocumentKind, input: FormInput) {
         lineCountError: postLineRule?.errorKey
             ? { tableKey: postLineRule.tableKey, errorKey: postLineRule.errorKey }
             : null,
-        // The party a new form was opened with (`?customer`, `?vendor`): Post & new keeps
+        // The party a new form was opened with (`?customerId`, `?vendorId`): Post & new keeps
         // only that one. A copy's or a correction's party comes from its source, not from
         // the route.
         openedWithParty: isNew && !input.startValues ? input.party?.id : undefined,

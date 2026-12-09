@@ -59,6 +59,12 @@ interface ReconcileState {
     // matched and Finish. Keyed by reconciliation: a batch that settles after the user
     // opened another reconciliation does not disable that one (isBatchRunningFor).
     runningBatchIds: readonly string[]
+    // One entry for each single press (a row's box, Space) whose cleared-mark write is in
+    // flight, by reconciliation. The difference reads the optimistic row at once, but the
+    // server checks the saved rows on Finish: Finish is held ("Saving…") until every press
+    // of its reconciliation has settled (isSavingLinesFor), so it never reaches the server
+    // before the line that makes the difference 0.
+    savingLineIds: readonly string[]
     // The result line: the last batch result or refusal, until the next action, stamped
     // with the reconciliation that made it; another reconciliation reads none (resultFor).
     result: StampedResult | null
@@ -97,6 +103,9 @@ interface ReconcileState {
     setFocusedLine: (lineId: string | null) => void
     startBatch: (reconciliationId: string) => void
     endBatch: (reconciliationId: string) => void
+    startLineWrite: (reconciliationId: string) => void
+    // Removes one entry: another press of the same reconciliation may still be in flight.
+    endLineWrite: (reconciliationId: string) => void
     setResult: (reconciliationId: string, result: ReconcileResult | null) => void
     // "Clear filters": the side, the search and the Show choice.
     resetFilters: () => void
@@ -133,6 +142,7 @@ export const useReconcileStore = create<ReconcileState>()(set => ({
     sort: RECONCILE_DEFAULT_SORT,
     focusedLineId: null,
     runningBatchIds: [],
+    savingLineIds: [],
     result: null,
     historyAccount: '',
     historySort: 'descending',
@@ -162,6 +172,14 @@ export const useReconcileStore = create<ReconcileState>()(set => ({
         set(state => ({
             runningBatchIds: state.runningBatchIds.filter(id => id !== reconciliationId),
         })),
+    startLineWrite: reconciliationId =>
+        set(state => ({ savingLineIds: [...state.savingLineIds, reconciliationId] })),
+    endLineWrite: reconciliationId =>
+        set(state => {
+            const index = state.savingLineIds.indexOf(reconciliationId)
+            if (index < 0) return {}
+            return { savingLineIds: state.savingLineIds.filter((_id, at) => at !== index) }
+        }),
     setResult: (reconciliationId, result) =>
         set({ result: result ? { reconciliationId, result } : null }),
     resetFilters: () => set({ filters: RECONCILE_DEFAULT_FILTERS }),
@@ -197,11 +215,16 @@ export const useReconcileStore = create<ReconcileState>()(set => ({
 
 type BatchSlice = Pick<ReconcileState, 'runningBatchIds'>
 type FinishSlice = Pick<ReconcileState, 'finishingIds'>
+type SavingSlice = Pick<ReconcileState, 'savingLineIds'>
 type HeldSlice = Pick<ReconcileState, 'heldStatement'>
 type ResultSlice = Pick<ReconcileState, 'result'>
 
 export function isBatchRunningFor(state: BatchSlice, reconciliationId: string): boolean {
     return state.runningBatchIds.includes(reconciliationId)
+}
+
+export function isSavingLinesFor(state: SavingSlice, reconciliationId: string): boolean {
+    return state.savingLineIds.includes(reconciliationId)
 }
 
 export function isFinishingFor(state: FinishSlice, reconciliationId: string): boolean {

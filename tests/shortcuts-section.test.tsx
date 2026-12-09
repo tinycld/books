@@ -88,7 +88,10 @@ describe('Shortcuts section', () => {
 
         expect(vi.mocked(router.navigate).mock.calls.map(call => call[0])).toEqual([
             '/a/books/fixture-books/vendors',
-            { pathname: '/a/books/fixture-books/reports/[id]', params: { id: BALANCE_SHEET.id } },
+            {
+                pathname: '/a/books/fixture-books/reports/[report]',
+                params: { report: BALANCE_SHEET.id },
+            },
         ])
     })
 

@@ -83,7 +83,7 @@ function useEstimateSourceQuery(sourceId: string) {
 export type EstimateSourceRow = NonNullable<ReturnType<typeof useEstimateSourceQuery>['data']>
 
 /**
- * The estimate an invoice is made from (`?estimate=<id>`) and its lines in position
+ * The estimate an invoice is made from (`?estimateId=<id>`) and its lines in position
  * order, for the invoice's data source: this module holds the estimate collections'
  * `useStore`. Both reads are idle (ready and empty) with no id.
  */

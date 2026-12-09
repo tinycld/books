@@ -32,7 +32,7 @@ export function useShippedReportId(shippedKey: string): string | null {
 // each param written as core's report view reads it (`?p-<param id>=<value>`, a list as a
 // JSON list), so the report opens with those filters set.
 export function shippedReportHref(bookHref: OrgHref, id: string, params: ReportParams) {
-    return bookHref(BOOKS_REPORT_ROUTE, { id, ...reportParamQuery(params) })
+    return bookHref(BOOKS_REPORT_ROUTE, { report: id, ...reportParamQuery(params) })
 }
 
 // The href of the shipped report with this key, opened with `params` set. Null while it

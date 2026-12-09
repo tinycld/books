@@ -517,7 +517,7 @@ test.describe('vendor-credit-form: refusals and read actions', () => {
 
         // C: a copy with the vendor, the lines and the memo; today's date, no credit no.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?copy=${firstId}$`))
+        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?copyId=${firstId}$`))
         const vendor = page.getByTestId('form-input-vendor')
         await expect(vendor).toBeFocused()
         await expect(vendor).toContainText(SUMMIT)
@@ -538,7 +538,7 @@ test.describe('vendor-credit-form: refusals and read actions', () => {
 
         // E: a correction that keeps the number; Post shows the new total.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?replaces=${firstId}$`))
+        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?replacesId=${firstId}$`))
         await expect(shown(page, 'vendor-credit-title')).toHaveText(`Edit ${posted.number}`)
         await expect(refInput).toHaveValue(ref)
         const editLine = await creditLineRowId(page, 'account_lines', 0)

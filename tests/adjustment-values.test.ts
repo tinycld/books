@@ -148,8 +148,8 @@ describe('adjustmentValuesFrom', () => {
     })
 })
 
-// Spec §3.1: "`?copy=<id>` starts it from another adjustment: account, memo and lines
-// (item, bin, change, value change); today's date." A correction (`?replaces=<id>`) keeps
+// Spec §3.1: "`?copyId=<id>` starts it from another adjustment: account, memo and lines
+// (item, bin, change, value change); today's date." A correction (`?replacesId=<id>`) keeps
 // the date too. Both are new adjustments (§4 Writes: "A correction inserts with
 // `replaces`."), so no line keeps the source's row id: the line plan inserts every line.
 describe('adjustmentStartValues', () => {

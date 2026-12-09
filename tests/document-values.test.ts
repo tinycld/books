@@ -29,7 +29,7 @@ import {
 } from '../tinycld/books/lib/sales-receipt-values'
 import { TAX_IDS, TAX_RATE_ROWS } from '../tinycld/books/lib/tax-rates-fixture'
 
-// Spec §3.5 / §3.11: a new blank form (new, Post & new, `?customer=`) starts with the
+// Spec §3.5 / §3.11: a new blank form (new, Post & new, `?customerId=`) starts with the
 // Books setting "Default message to customer"; a copy keeps its source's message and a
 // correction its original's. The invoice gets the same fill.
 

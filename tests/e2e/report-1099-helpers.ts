@@ -1,5 +1,5 @@
 import { expect, type Page, type Request } from '@playwright/test'
-import { chooseParamOption, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { chooseParamOption } from '@tinycld/core/e2e-helpers'
 import { REPORT_1099_TITLE } from '~/tinycld/books/lib/report-1099-fixture'
 import {
     booksReportRow,
@@ -9,34 +9,9 @@ import {
     snapshotWhen,
 } from './books-report-helpers'
 import { centsOf } from './customer-balance-helpers'
-import {
-    expenseCellTestId,
-    openNewExpense,
-    pickExpenseLineAccount,
-    pickExpenseVendor,
-    pickPaidFrom,
-    pickSelectOption,
-    postExpense,
-} from './expense-helpers'
 import { runLanded } from './expenses-by-vendor-helpers'
-import { CHECKING } from './pay-bills-helpers'
 import { expectSalesRowsFit } from './sales-reports-helpers'
 import { shownTestId } from './shown-test-id'
-import {
-    accountRecordPath,
-    chooseBox,
-    createExpenseAccount,
-    openForm1099,
-} from './vendor-1099-helpers'
-import {
-    field,
-    insertAnswered,
-    openNewVendor,
-    openVendorsList,
-    searchVendors,
-    vendorIdOf,
-    vendorSurface,
-} from './vendor-form-helpers'
 
 // Shared by the 1099 Summary and Detail specs (report-1099 checkpoints 2, 3 and 5).
 
@@ -114,69 +89,6 @@ export function chooseForm1099Order(page: Page, value: keyof typeof ORDER_LABELS
     return chooseSingle(page, 'order', value, ORDER_LABELS[value], 'name')
 }
 
-// Gives each account its box through Settings → 1099s, waiting for the server to store
-// each box.
-export async function boxAccounts(
-    page: Page,
-    accounts: readonly { id: string; boxLabel: string }[]
-): Promise<void> {
-    await openForm1099(page)
-    for (const { id, boxLabel } of accounts) {
-        const stored = page.waitForResponse(
-            response =>
-                response.request().method() === 'PATCH' &&
-                new URL(response.url()).pathname.endsWith(accountRecordPath(id))
-        )
-        await chooseBox(page, id, boxLabel)
-        expect((await stored).status()).toBe(200)
-    }
-}
-
-// Creates a number-less Expense account and gives it the box `boxLabel` through Settings →
-// 1099s. createExpenseAccount fails once Settings is open over the chart (the stack keeps
-// the chart mounted, so its New toolbar is there twice): create every account of a test
-// before its first box, and give several accounts their boxes with boxAccounts.
-export async function ownBoxedAccount(
-    page: Page,
-    name: string,
-    boxLabel: string
-): Promise<{ id: string; name: string }> {
-    const id = await createExpenseAccount(page, name)
-    await boxAccounts(page, [{ id, boxLabel }])
-    return { id, name }
-}
-
-// Posts an expense dated today (the form's default) for `vendor` with one account line,
-// paid from `paidFrom` (1000 Business Checking, whose method is Check, unless given) with
-// the payment method `method` when given.
-export async function expenseFor(
-    page: Page,
-    values: {
-        vendor: string
-        account: string
-        amount: string
-        method?: string
-        paidFrom?: string
-        description?: string
-    }
-): Promise<string> {
-    await navigateToPackage(page, 'books')
-    await openNewExpense(page)
-    await pickExpenseVendor(page, values.vendor)
-    await pickPaidFrom(page, values.paidFrom ?? CHECKING)
-    if (values.method !== undefined) {
-        await pickSelectOption(page, 'form-input-payment_method', values.method)
-    }
-    const line = await pickExpenseLineAccount(page, 0, values.account)
-    if (values.description !== undefined) {
-        await page
-            .getByTestId(expenseCellTestId('account_lines', line, 'description'))
-            .fill(values.description)
-    }
-    await shownTestId(page, expenseCellTestId('account_lines', line, 'amount')).fill(values.amount)
-    return postExpense(page)
-}
-
 // The report's figure columns, in the order its rows draw them.
 export const FORM_1099_FIGURES = ['reportable', 'excluded', 'all'] as const
 
@@ -222,22 +134,6 @@ export async function filterTo1099Vendors(page: Page, names: readonly string[]):
     const header = shownTestId(page, 'report-header-param-vendors')
     await expect(header).toContainText('Vendor: ')
     for (const name of names) await expect(header).toContainText(name)
-}
-
-// Creates a vendor with Track payments for 1099 left off, through the same New vendor form
-// steps as createTrackedVendor, and returns its id.
-export async function createUntrackedVendor(page: Page, name: string): Promise<string> {
-    await openNewVendor(page)
-    await field(page, 'display_name').fill(name)
-    const inserted = insertAnswered(page)
-    await shownTestId(page, 'vendor-save').click()
-    expect((await inserted).status()).toBe(200)
-    await expect(shownTestId(page, 'vendor-title')).toHaveText(name)
-    await openVendorsList(page)
-    await expect(shownTestId(page, 'vendors-list')).toBeVisible()
-    await expect(vendorSurface(page)).toBeHidden()
-    await searchVendors(page, name)
-    return vendorIdOf(page, name)
 }
 
 type SnapshotRow = ReportSnapshot['rows'][number]

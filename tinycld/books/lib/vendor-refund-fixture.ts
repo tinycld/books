@@ -521,7 +521,7 @@ export const VENDOR_REFUND_FORM_STATES = {
         refunds: { [CREDIT.cascade]: 27_500 },
         memo: 'Second check, waiting for the deposit slip',
     },
-    // The correction of posted refund 1001 (`?replaces`): it keeps its vendor and number,
+    // The correction of posted refund 1001 (`?replacesId`): it keeps its vendor and number,
     // and its credit lists with the original's amount given back.
     correction: {
         vendor: VENDOR.cascade,

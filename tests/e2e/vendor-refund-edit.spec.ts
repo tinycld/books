@@ -46,7 +46,7 @@ test.describe('vendor-refund: keyboard edit', () => {
 
         // From here no click. E opens the correction of this refund.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replaces=${original.id}$`))
+        await expect(page).toHaveURL(bookUrl(`vendor-refunds/new\\?replacesId=${original.id}$`))
         await expect(shownRefund(page, 'vendor-refund-title')).toHaveText(
             `Edit vendor refund ${original.number}`
         )

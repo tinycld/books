@@ -199,6 +199,9 @@ test.describe('vendor-pages: vendor contacts', () => {
         await expect(page.getByTestId('contact-role')).toBeFocused()
         await page.keyboard.press('ControlOrMeta+a')
         await page.keyboard.type(newRole)
+        // The edit dialog reads its row before it saves: Save is off, and ⌘↵ does nothing,
+        // until that read is in.
+        await expect(page.getByTestId('contact-save')).toBeEnabled()
         await page.keyboard.press('ControlOrMeta+Enter')
         await expect(dialog).toBeHidden()
         // The menu row put the focus on its trigger before it opened the dialog, so the

@@ -20,7 +20,7 @@ describe('VENDOR_REFUND_FLOW', () => {
         expect(VENDOR_REFUND_FLOW.testId).toBe('vendor-refund')
         expect(VENDOR_REFUND_FLOW.logContext).toBe('books.vendorRefund')
         expect(VENDOR_REFUND_FLOW.routeBase).toBe('vendor-refunds')
-        expect(VENDOR_REFUND_FLOW.partyParam).toBe('vendor')
+        expect(VENDOR_REFUND_FLOW.partyParam).toBe('vendorId')
         expect(VENDOR_REFUND_FLOW.documentParam).toBe('credit')
         expect(VENDOR_REFUND_FLOW.doc).toBe(REFUND_OUTSTANDING)
         expect(VENDOR_REFUND_FLOW.sumRule).toBe('exact')
@@ -83,7 +83,7 @@ describe('VENDOR_REFUND_FLOW', () => {
         )
         expect(texts.noDocumentsLabel).toBe('New vendor credit')
         expect(texts.noDocumentsHref?.('vendorpacific01')).toBe(
-            'vendor-credits/new?vendor=vendorpacific01'
+            'vendor-credits/new?vendorId=vendorpacific01'
         )
         expect(texts.listLoadFailed).toBe('Books could not load the vendor credits.')
         expect(texts.clearLabel).toBe('Clear refunds')
@@ -221,7 +221,7 @@ describe('paymentScreenState with the vendor refund', () => {
         expect(paymentScreenState(NEW)).toBe('form')
     })
 
-    it('gives the cannot-edit state for ?replaces of a draft or void refund', () => {
+    it('gives the cannot-edit state for ?replacesId of a draft or void refund', () => {
         expect(paymentScreenState({ ...NEW, replacesStatus: 'draft' })).toBe('cannot-edit')
         expect(paymentScreenState({ ...NEW, replacesStatus: 'void' })).toBe('cannot-edit')
         expect(paymentScreenState({ ...NEW, replacesStatus: 'posted' })).toBe('form')
@@ -263,7 +263,7 @@ describe('paymentScreenState with the vendor refund', () => {
     })
 })
 
-// A posted original as the correction form reads it (`?replaces=<id>`): its header by role,
+// A posted original as the correction form reads it (`?replacesId=<id>`): its header by role,
 // and its lines with each credit's stored balance (`open`), which the original's own line
 // has already lowered.
 const ORIGINAL = {

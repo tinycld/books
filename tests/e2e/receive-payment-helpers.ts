@@ -120,7 +120,7 @@ export async function customerWithInvoices(
     for (const invoice of invoices) {
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customerId=${customerId}$`))
         const pastDue = invoice.dueDate < today ? invoice.dueDate : undefined
         await fillInvoice(page, {
             date: invoice.date ?? pastDue,

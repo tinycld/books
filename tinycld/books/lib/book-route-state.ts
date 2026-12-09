@@ -80,6 +80,33 @@ export function holdLeavingBook<B extends { slug: string }>(
     return lastBook.slug === slug ? { kind: 'ready', book: lastBook } : route
 }
 
+// The book the layout keeps for its URL slug from one read to the next (resolveBookRoute's
+// `heldBook`). A settled read that lists the book gives it, and a read that is not settled
+// keeps it. A settled read that no longer lists it drops it (deleted, or access lost), so a
+// later reload cannot bring its screens back; only while its delete is sent is it kept, for
+// holdLeavingBook.
+export function nextHeldBook<B extends { slug: string }>(
+    held: B | undefined,
+    input: { found: B | undefined; isSettled: boolean; slug: string; leavingSlug: string | null }
+): B | undefined {
+    if (input.found) return input.found
+    if (!input.isSettled || input.leavingSlug === input.slug) return held
+    return undefined
+}
+
+// Where the layout of a book that this device deleted goes: the landing book, so no screen
+// of the deleted book stays on Books' outer stack or comes back with Back. A missing book
+// that was not deleted here (a wrong link, or access lost) shows the missing frame.
+export function deletedBookTarget(input: {
+    route: { kind: BookRouteState<unknown>['kind'] }
+    isDeleted: boolean
+    landing: LandingState
+}): string | null {
+    const { route, isDeleted, landing } = input
+    if (route.kind !== 'missing' || !isDeleted || landing.kind !== 'ready') return null
+    return landing.slug
+}
+
 export type ScopedBookState<B> =
     | { kind: 'waiting' }
     | { kind: 'error' }

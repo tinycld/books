@@ -71,13 +71,13 @@ describe('shortcutRows', () => {
             ],
             [
                 'Profit and Loss',
-                { pathname: '/a/books/fixture-books/reports/[id]', params: { id: 'rpt1' } },
+                { pathname: '/a/books/fixture-books/reports/[report]', params: { report: 'rpt1' } },
             ],
             ['New invoice', '/a/books/fixture-books/invoices/new'],
             ['Customers', '/a/books/fixture-books/customers'],
             [
                 'My sales',
-                { pathname: '/a/books/fixture-books/reports/[id]', params: { id: 'rpt2' } },
+                { pathname: '/a/books/fixture-books/reports/[report]', params: { report: 'rpt2' } },
             ],
             [
                 'Petty cash',

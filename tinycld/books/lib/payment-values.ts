@@ -29,8 +29,8 @@ export type PaymentFormValues = {
     memo: string
 }
 
-// A new payment. A start document (`?invoice=` with `?customer=`, `?credit=` with
-// `?vendor=`) is ticked for its open amount, and the amount follows it.
+// A new payment. A start document (`?invoiceId=` with `?customerId=`, `?creditId=` with
+// `?vendorId=`) is ticked for its open amount, and the amount follows it.
 export function newPaymentValues(input: {
     today: string
     party: string
@@ -113,7 +113,7 @@ type OriginalApplication = Pick<BooksPaymentApplications, 'amount'> & {
     balance: number
 }
 
-// A correction (`?replaces=<id>`) starts from its posted original: the original's header,
+// A correction (`?replacesId=<id>`) starts from its posted original: the original's header,
 // and each of its lines with the open amount the correction may take, the document's
 // balance plus what the original put on it (the correction releases that at posting).
 // `amountTyped` follows the rule of draftPaymentValues.

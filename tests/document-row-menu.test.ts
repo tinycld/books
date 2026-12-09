@@ -387,7 +387,7 @@ describe('documentRowMenuItems, refund receipt', () => {
         expect(rowActionHref(row('refund_receipt', 'posted'), 'open')).toBe('refund-receipts/1004')
         expect(parts(rowActionHref(row('refund_receipt', 'posted'), 'copy'))).toEqual({
             path: 'refund-receipts/new',
-            params: { copy: ID },
+            params: { copyId: ID },
         })
     })
 })
@@ -542,33 +542,33 @@ describe('rowActionHref', () => {
     it('receive_payment gives the new payment with the customer and the invoice', () => {
         expect(parts(rowActionHref(posted, 'receive_payment'))).toEqual({
             path: 'payments/new',
-            params: { customer: CUSTOMER, invoice: ID },
+            params: { customerId: CUSTOMER, invoiceId: ID },
         })
     })
 
     it("copy gives the kind's new route with copy", () => {
         expect(parts(rowActionHref(posted, 'copy'))).toEqual({
             path: 'invoices/new',
-            params: { copy: ID },
+            params: { copyId: ID },
         })
         expect(parts(rowActionHref(row('estimate', 'pending'), 'copy'))).toEqual({
             path: 'estimates/new',
-            params: { copy: ID },
+            params: { copyId: ID },
         })
         expect(parts(rowActionHref(row('sales_receipt', 'void'), 'copy'))).toEqual({
             path: 'sales-receipts/new',
-            params: { copy: ID },
+            params: { copyId: ID },
         })
         expect(parts(rowActionHref(row('credit_memo', 'posted'), 'copy'))).toEqual({
             path: 'credit-memos/new',
-            params: { copy: ID },
+            params: { copyId: ID },
         })
     })
 
     it('credit_memo gives the new credit memo with the invoice', () => {
         expect(parts(rowActionHref(posted, 'credit_memo'))).toEqual({
             path: 'credit-memos/new',
-            params: { invoice: ID },
+            params: { invoiceId: ID },
         })
     })
 

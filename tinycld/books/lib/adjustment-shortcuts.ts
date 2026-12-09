@@ -90,7 +90,7 @@ export type AdjustmentFormKeyState = {
     // The focus is inside a line (the line container's focus events).
     isLineFocused: boolean
     // The form's bar: a new adjustment or a draft (`new`, the default), or a correction
-    // (`?replaces`), which posts only (spec §3.4, the deposit's correction bar).
+    // (`?replacesId`), which posts only (spec §3.4, the deposit's correction bar).
     mode?: AdjustmentFormMode
 }
 

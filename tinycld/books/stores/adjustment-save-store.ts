@@ -28,7 +28,7 @@ interface AdjustmentSaveState {
     holding: AdjustmentHold | null
     hold: (hold: AdjustmentHold) => void
     release: () => void
-    // The posted adjustment a correction form's own post corrects (`?replaces`). Set before
+    // The posted adjustment a correction form's own post corrects (`?replacesId`). Set before
     // the mutation, so the screen keeps the form while the server voids the original in the
     // same post; cleared by a refusal, or, after a post that worked, when that form unmounts
     // (it is moving on to the new adjustment's read view then). The deposit's

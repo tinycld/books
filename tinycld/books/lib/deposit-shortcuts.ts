@@ -55,7 +55,7 @@ export const DEPOSIT_FORM_DESCRIPTIONS: Record<DepositFormKeyAction, string> = {
 }
 
 // The bar's write keys: a new form or a draft posts, posts and starts a new one, and saves
-// a draft; a correction (`?replaces`, the shared DocumentBar with Cancel and Save) only
+// a draft; a correction (`?replacesId`, the shared DocumentBar with Cancel and Save) only
 // saves, which posts it (⌘↵).
 const WRITE_KEYS: Record<DepositFormMode, readonly DepositFormKeyAction[]> = {
     new: ['post', 'postAndNew', 'saveDraft'],
@@ -82,7 +82,7 @@ export type DepositFormKeyState = {
     // the set below does not change with it; useDepositShortcuts registers ⌘⇧↵ itself on
     // a phone bar because no drawn button owns it.
     isPhoneBar: boolean
-    // The form's bar: a new deposit or a draft, or a correction (`?replaces`).
+    // The form's bar: a new deposit or a draft, or a correction (`?replacesId`).
     mode: DepositFormMode
     // The other funds lines the form holds.
     lineCount: number

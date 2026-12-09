@@ -68,7 +68,7 @@ export function vendorBillFills(
 }
 
 // A new form: dated and due today with the setting's starting lines. With a vendor (the
-// `?vendor` route param) the header is filled as a pick fills it.
+// `?vendorId` route param) the header is filled as a pick fills it.
 export function newBillValues(input: {
     today: string
     purchaseLines: PurchaseLines
@@ -103,7 +103,7 @@ type SourceBill = Pick<
     | 'purchase_order'
 >
 
-// Read view "Copy" (`?copy=<id>`): a new draft for the same vendor with the lines of both
+// Read view "Copy" (`?copyId=<id>`): a new draft for the same vendor with the lines of both
 // tables and the memo, dated today; no vendor's bill no., and it replaces nothing.
 // Mailing address and Terms come from the vendor's current record as a vendor pick fills
 // them (the source's are a snapshot taken for that bill), and the due date from those
@@ -171,7 +171,7 @@ export function billReadTotals(
     ]
 }
 
-// Read view "Edit" (`?replaces=<id>`): a correction keeps every value of the posted bill,
+// Read view "Edit" (`?replacesId=<id>`): a correction keeps every value of the posted bill,
 // its vendor's bill no. included, with new line ids, and names the bill it replaces. A
 // correction of a bill from a purchase order carries the order and each line's order line
 // (purchase order spec §3.8): the server moves them when it posts.
@@ -201,7 +201,7 @@ function orderAddress(value: unknown): CustomerAddress | null {
     return formatAddressLines(value).length > 0 ? value : null
 }
 
-// Copy to bill (`?purchase_order=<id>`, purchase order spec §3.8): a new draft for the
+// Copy to bill (`?purchaseOrderId=<id>`, purchase order spec §3.8): a new draft for the
 // order's vendor with the order's Mailing address (the vendor's current address when the
 // order has none), and Terms and the due date they give from the vendor's current record
 // as a pick fills them, dated today, with no vendor's bill no. and an empty memo, and the

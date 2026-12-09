@@ -483,7 +483,7 @@ test.describe('vendor-credit-form: remove and empty states', () => {
 
         // New bill opens the bill form with the vendor filled.
         await page.getByTestId('apply-credit-new-bill').click()
-        await expect(page).toHaveURL(bookUrl(`bills/new\\?(?:.*&)?vendor=${vendor.id}(?:&.*)?$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?(?:.*&)?vendorId=${vendor.id}(?:&.*)?$`))
         await expect(shown(page, 'bill-form')).toBeVisible()
         await expect(shown(page, 'form-input-vendor')).toContainText(vendor.name)
         await page.keyboard.press('Escape')

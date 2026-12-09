@@ -89,6 +89,16 @@ export function uniqueName(prefix: string): string {
     return `${prefix} ${laneWords(parallelIndex)}w${workerIndex}-${Date.now()}-${++uniqueCounter}`
 }
 
+// uniqueName for a label that a phone check wraps: its parts are words of their own. The
+// report's one-line phone layout needs room for the label's longest word, and uniqueName's
+// last word grows with the worker index and the counter (a worker restarted after a
+// failure, a long run), so with it a name gets the stacked layout in some runs only. The
+// longest word here is the time, which keeps its 13 digits.
+export function wrappingName(prefix: string): string {
+    const { parallelIndex, workerIndex } = test.info()
+    return `${prefix} ${laneWords(parallelIndex)} w${workerIndex} ${Date.now()} ${++uniqueCounter}`
+}
+
 // Four digits that differ between runs, for phone numbers and emails.
 export function stampDigits() {
     return String(Date.now() % 10000).padStart(4, '0')

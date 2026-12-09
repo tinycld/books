@@ -228,7 +228,11 @@ func newAddCmd(c *client.Client, res *resource) *cobra.Command {
 		if err := checkInput(res, body, true); err != nil {
 			return err
 		}
-		raw, err := client.CreateRecord[rawRecord](cmd.Context(), c, res.Collection, body)
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		raw, err := createIn(cmd.Context(), c, b, res.Collection, body)
 		if err != nil {
 			return err
 		}
@@ -260,7 +264,11 @@ func newEditCmd(c *client.Client, res *resource) *cobra.Command {
 		if err := checkInput(res, body, false); err != nil {
 			return err
 		}
-		return patchRecord(cmd, c, res, o, args[0], body, "updated")
+		b, err := bookFor(cmd, c)
+		if err != nil {
+			return err
+		}
+		return patchRecord(cmd, c, b, res, o, args[0], body, "updated")
 	})
 	bindInput(cmd, &input)
 	return cmd
@@ -268,8 +276,8 @@ func newEditCmd(c *client.Client, res *resource) *cobra.Command {
 
 // patchRecord sends one change and prints the record the server answers with.
 // `edit`, `activate` and `deactivate` share it.
-func patchRecord(cmd *cobra.Command, c *client.Client, res *resource, o output.Options, id string, body map[string]any, done string) error {
-	raw, err := client.UpdateRecord[rawRecord](cmd.Context(), c, res.Collection, id, body)
+func patchRecord(cmd *cobra.Command, c *client.Client, b book, res *resource, o output.Options, id string, body map[string]any, done string) error {
+	raw, err := updateIn(cmd.Context(), c, b, res.Collection, id, body)
 	if err != nil {
 		return prefixID(res, id, err)
 	}

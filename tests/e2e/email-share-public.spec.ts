@@ -222,7 +222,7 @@ test.describe('email-share: public invoice page', () => {
 
         // Edit the posted invoice and post the correction (it keeps the number).
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(bookUrl(`invoices/new\\?replaces=${oldId}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?replacesId=${oldId}$`))
         const rowId = await lineRowId(page, 0)
         await page.getByTestId(lineCellTestId(rowId, 'quantity')).fill('2')
         await page.getByTestId('invoice-post').click()

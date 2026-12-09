@@ -112,7 +112,7 @@ export function BooksReportList(props: BooksReportListProps) {
                 label={report.title}
                 isActive={pathname === `/${BOOKS_REPORT_BASE}/${report.id}`}
                 closesDrawer
-                onPress={() => router.navigate(bookHref(BOOKS_REPORT_ROUTE, { id: report.id }))}
+                onPress={() => router.navigate(bookHref(BOOKS_REPORT_ROUTE, { report: report.id }))}
                 testID={`${row}-${report.id}`}
             />
         </View>

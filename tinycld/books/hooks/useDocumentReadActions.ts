@@ -341,14 +341,16 @@ export function useDocumentReadActions(
         // form opens with the credit's vendor and the credit ticked.
         record_refund: () =>
             router.push(
-                bookHref(`vendor-refunds/new?vendor=${vendorIdOf(record)}&credit=${record.id}`)
+                bookHref(`vendor-refunds/new?vendorId=${vendorIdOf(record)}&creditId=${record.id}`)
             ),
         // Pushed, so Back returns to the bill (pay-bills spec §2): Pay bills opens with the
         // bill paid in full and its vendor filtered.
-        pay_bill: () => router.push(bookHref(`pay-bills?bill=${record.id}`)),
+        pay_bill: () => router.push(bookHref(`pay-bills?billId=${record.id}`)),
         // Pushed, so Back returns to the invoice (receive-payment spec §2).
         receive_payment: () =>
-            router.push(bookHref(`payments/new?customer=${record.customer}&invoice=${record.id}`)),
+            router.push(
+                bookHref(`payments/new?customerId=${record.customer}&invoiceId=${record.id}`)
+            ),
         // The invoice's customer link on the clipboard, with a toast (email-share spec §3.5).
         link: copyLink.copy,
         // A posted document's Edit opens its correction; an order's opens its own form.

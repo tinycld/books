@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
-import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { login, navigateToPackage, signInAsCollaborator } from '@tinycld/core/e2e-helpers'
 import { bookUrl } from './book-path'
+import { collaboratorLevel, setCollaboratorLevel } from './books-access-helpers'
 import { waitForBooksLanding } from './books-nav-helpers'
 import { openReportsSection } from './books-report-helpers'
 import { openNewMenu } from './new-menu-helpers'
@@ -111,12 +112,26 @@ test.describe('books-sidebar-active: every sidebar item opens cleanly and shows 
     })
 })
 
-// The seed has one book, so the switcher stays hidden. The switcher with two books is
-// covered by the two-book specs.
-test('a person who reads one book sees no book switcher', async ({ page }) => {
+// The owner reads both seeded books; the collaborator reads only `main`, so their switcher
+// stays hidden. The collaborator's level is one row of the shared e2e database, so the title
+// ends in "(collaborator level)" and runs in the one-worker `books-access-level` project.
+// The switcher with two books is covered by the two-book specs.
+test('a person who reads one book sees no book switcher (collaborator level)', async ({ page }) => {
     await login(page)
     await navigateToPackage(page, 'books')
-    await waitForBooksLanding(page)
-    await expect(page.getByTestId('books-nav-dashboard').filter({ visible: true })).toBeVisible()
-    await expect(page.getByTestId('books-book-switcher')).toHaveCount(0)
+    const level = await collaboratorLevel(page)
+    await setCollaboratorLevel(page, 'read_only')
+    const reader = await signInAsCollaborator(page)
+    try {
+        const view = reader.page
+        await navigateToPackage(view, 'books')
+        await waitForBooksLanding(view)
+        await expect(
+            view.getByTestId('books-nav-dashboard').filter({ visible: true })
+        ).toBeVisible()
+        await expect(view.getByTestId('books-book-switcher')).toHaveCount(0)
+    } finally {
+        await reader.close()
+        await setCollaboratorLevel(page, level)
+    }
 })

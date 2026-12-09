@@ -148,7 +148,7 @@ export function useItemPage(record: BooksProducts) {
     const toggleInactive = () => void actions.setInactive(record.id, !record.inactive)
 
     const adjustStock = () => {
-        const route = newAdjustmentPath({ product: record.id })
+        const route = newAdjustmentPath({ productId: record.id })
         router.push(bookHref(route.path, route.params))
     }
 

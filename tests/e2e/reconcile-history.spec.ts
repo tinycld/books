@@ -142,7 +142,7 @@ test.describe('reconciliation-report: history', () => {
 
         // The summary's link opens the history with the account picked.
         await page.getByTestId('reconcile-history-link').filter({ visible: true }).click()
-        await expect(page).toHaveURL(bookUrl(`reconcile/history\\?account=${accountId}`))
+        await expect(page).toHaveURL(bookUrl(`reconcile/history\\?accountId=${accountId}`))
         await visibleScreen(page, 'reconcile-history-screen')
         await expect(historyFilter(page)).toContainText(name)
         await expect.poll(() => shownHistoryIds(page)).toEqual([laterId, earlierId])

@@ -24,7 +24,7 @@ import { expectRecordUrl, recordIdFromUrl } from './record-key-helpers'
 // Edit (replacement draft), Reverse and Void on a posted entry's read-only view.
 // Decisions that shape it (design gate): writers get Edit, Reverse and Void in the
 // `entry-actions` bar on wide screens and `entry-edit` plus the `entry-more` menu
-// (Reverse, Void) on a phone; Edit opens `entries/new?replaces=<id>`, a prefilled draft
+// (Reverse, Void) on a phone; Edit opens `entries/new?replacesId=<id>`, a prefilled draft
 // headed "Edit JE-n" that writes nothing until Save draft or Post; Reverse asks for a date
 // and memo in `reverse-dialog` and posts the reversal; Void confirms in `void-dialog`;
 // void reversals show read-only with no actions but More → Audit history.
@@ -342,7 +342,7 @@ test.describe('journal-entries: edit, reverse, void (desktop)', () => {
         // E is the read view's Edit key.
         await expect(page.getByTestId('entry-edit')).toBeVisible()
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(/\/entries\/new\?.*replaces=/)
+        await expect(page).toHaveURL(/\/entries\/new\?.*replacesId=/)
         await expect(page.getByTestId('entry-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('entry-number')).toHaveText(number)
         await expect(
@@ -397,7 +397,7 @@ test.describe('journal-entries: edit, reverse, void (desktop)', () => {
             .click()
         await expect(page.getByTestId('entry-badge')).toHaveText('Posted')
         await chooseAction(page, 'Edit')
-        await expect(page).toHaveURL(/\/entries\/new\?replaces=/)
+        await expect(page).toHaveURL(/\/entries\/new\?replacesId=/)
         await page.getByTestId('entry-save-draft').click()
         // The edit form shows the same badge and title, so wait for the saved draft's own
         // screen (a new id, not the posted entry's) before pressing anything on it.
@@ -575,8 +575,8 @@ test.describe('journal-entries: edit, reverse, void (desktop)', () => {
         // Opening the edit route again, in-app, for an original that is now void.
         await hopTo(other, booksPath('entries'))
         await expect(other.getByTestId('entries-screen')).toBeVisible()
-        await hopTo(other, booksPath(`entries/new?replaces=${originalId}`))
-        await expect(other).toHaveURL(new RegExp(`replaces=${originalId}`))
+        await hopTo(other, booksPath(`entries/new?replacesId=${originalId}`))
+        await expect(other).toHaveURL(new RegExp(`replacesId=${originalId}`))
         await expect(other.getByTestId('entry-not-found')).toBeVisible()
         await other.close()
     })

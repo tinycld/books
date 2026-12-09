@@ -53,7 +53,7 @@ function invoiceSourceOf<R extends BooksInvoices>(
  * The invoice's reads: the invoice with the people who posted and voided it, its tax
  * rate and the estimate it was made from, its lines in order with their products, the
  * invoice a correction replaces or a copy starts from with its lines, the estimate a new
- * invoice is made from (`?estimate`) with its lines, and the tax lines and the posted
+ * invoice is made from (`?estimateId`) with its lines, and the tax lines and the posted
  * payments of a posted or void invoice.
  */
 function useInvoiceScreenReads(
@@ -171,7 +171,7 @@ function useInvoiceScreenReads(
     })
     const sourceRow = sourceQuery.data
     const source = useMemo(() => (sourceRow ? invoiceSourceOf(sourceRow) : undefined), [sourceRow])
-    // Only a new form reads it: the estimate it is made from (`?estimate`), or, on a new
+    // Only a new form reads it: the estimate it is made from (`?estimateId`), or, on a new
     // correction, the one the posted invoice was made from (the correction carries it, and
     // "From estimate <n>" names its number). A stored invoice names its estimate through
     // `estimateRow`.

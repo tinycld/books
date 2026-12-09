@@ -18,18 +18,18 @@ const NEW: Input = {
     status: null,
     isHeld: false,
     replacesStatus: undefined,
-    // `?replaces`: the original's kind; undefined without one, null when no row has the id.
+    // `?replacesId`: the original's kind; undefined without one, null when no row has the id.
     replacesKind: undefined,
     replacesReady: true,
     replacesError: false,
-    // The save store's `correcting` is the `?replaces` id: the own correction's post runs.
+    // The save store's `correcting` is the `?replacesId` id: the own correction's post runs.
     isCorrecting: false,
 }
 
 // A writer on a saved draft.
 const DRAFT: Input = { ...NEW, isNew: false, status: 'draft' }
 
-// A writer at `books/inventory-adjustments/new?replaces=<id>` of a posted adjustment.
+// A writer at `books/inventory-adjustments/new?replacesId=<id>` of a posted adjustment.
 const CORRECTION: Input = { ...NEW, replacesStatus: 'posted', replacesKind: 'manual' }
 
 describe('adjustmentScreenState', () => {
@@ -74,7 +74,7 @@ describe('adjustmentScreenState', () => {
         expect(adjustmentScreenState({ ...DRAFT, status: 'draft', isHeld: true })).toBe('form')
     })
 
-    it('gives ?replaces of a draft or a void adjustment cannot-edit', () => {
+    it('gives ?replacesIdof a draft or a void adjustment cannot-edit', () => {
         expect(adjustmentScreenState(CORRECTION)).toBe('form')
         expect(adjustmentScreenState({ ...CORRECTION, replacesStatus: 'draft' })).toBe(
             'cannot-edit'
@@ -83,7 +83,7 @@ describe('adjustmentScreenState', () => {
     })
 
     // Spec §3.4: "Void and Edit are offered on a manual adjustment only."
-    it('gives ?replaces of an adjustment Books made cannot-edit, also when it is posted', () => {
+    it('gives ?replacesIdof an adjustment Books made cannot-edit, also when it is posted', () => {
         for (const replacesKind of ['opening', 'recost'] as const) {
             expect(adjustmentScreenState({ ...CORRECTION, replacesKind })).toBe('cannot-edit')
         }

@@ -31,7 +31,7 @@ import { localToday } from './invoice-helpers'
 import { uniqueName } from './products-services-helpers'
 
 // Void, Edit as a correction, Copy and Delete draft of an inventory adjustment
-// (inventory-adjust spec §3.2 `?copy`, §3.4, §3.5), checkpoint 5.
+// (inventory-adjust spec §3.2 `?copyId`, §3.4, §3.5), checkpoint 5.
 //
 // Each test first makes its own Inventory item through the product form (opening quantity
 // 10, opening value $50.00, dated today, so its one FIFO layer costs $5.00 a unit) and
@@ -158,7 +158,7 @@ test.describe('inventory-adjust: correct, copy, void', () => {
         await expect(shown(page, 'inventory-adjustment-read-edit')).toBeVisible()
         await page.keyboard.press('e')
         await expect(page).toHaveURL(
-            new RegExp(`/inventory-adjustments/new\\?replaces=${firstId}$`)
+            new RegExp(`/inventory-adjustments/new\\?replacesId=${firstId}$`)
         )
         await expect(form(page)).toBeVisible()
         await expect(adjustmentLineCell(page, 0, 'item')).toContainText(item)
@@ -208,7 +208,7 @@ test.describe('inventory-adjust: correct, copy, void', () => {
         await expect(shown(page, 'inventory-adjustment-read-copy')).toBeVisible()
         const writes = recordWrites(page)
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(new RegExp(`/inventory-adjustments/new\\?copy=${secondId}$`))
+        await expect(page).toHaveURL(new RegExp(`/inventory-adjustments/new\\?copyId=${secondId}$`))
         await expect(form(page)).toBeVisible()
         await expect(shown(page, 'inventory-adjustment-title')).toHaveText(
             'New inventory adjustment'

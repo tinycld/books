@@ -5,6 +5,7 @@ import { formatDay } from '../../tinycld/books/lib/register-range'
 import { DESKTOP, openRegister, PHONE, revealRegisterItem } from './account-register-helpers'
 import { bookUrl } from './book-path'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
+import { bookAccountId, seedAccount, seedPostedEntry } from './ledger-seed-helpers'
 import {
     accountIdOf,
     createReconcileAccount,
@@ -36,6 +37,8 @@ import { visibleScreen } from './screen-helpers'
 // reconciliations of 2100 Company Card (fixed ids, read only); it undoes nothing.
 
 const SEEDED_CARD = '2100 Company Card'
+// The number of ACCOUNT_LABELS.equity, 3000 Owner's Equity.
+const EQUITY_NUMBER = '3000'
 
 async function signIn(page: Page): Promise<void> {
     await login(page)
@@ -162,28 +165,31 @@ test.describe('reconciliation-report: undo', () => {
         // An earlier finished statement keeps the account in the history's Account filter
         // after the undo, so the filtered list shows that the undone row left it. Every
         // entry is posted before the first reconciliation (lesson 38).
-        const name = await createReconcileAccount(page, 'bank')
+        // The account and its deposits are written with REST calls as the test user
+        // (ledger-seed-helpers.ts): the undo is under test here, not the account and entry
+        // forms (their own specs cover them), and made through the forms they took about half
+        // of this test's 30 s budget on a slow CI runner. The reconciliations are finished
+        // through the reconcile screen.
+        const name = uniqueName('Reconcile bank')
+        const bank = await seedAccount(page, name, 'bank')
+        const equity = await bookAccountId(page, EQUITY_NUMBER)
         const stamp = uniqueName('ru')
         const earlierMemo = `${stamp} earlier deposit`
         const kept = `${stamp} deposit 1`
         const voided = `${stamp} deposit 2`
-        await postDatedEntry(page, {
-            memo: earlierMemo,
-            amount: '10.00',
-            debitAccount: name,
-            creditAccount: ACCOUNT_LABELS.equity,
-            date: daysAgo(2),
-        })
-        for (const [memo, amount] of [
-            [kept, '60.00'],
-            [voided, '40.00'],
-        ]) {
-            await postDatedEntry(page, {
+        for (const [memo, cents, date] of [
+            [earlierMemo, 1000, daysAgo(2)],
+            [kept, 6000, daysAgo(0)],
+            [voided, 4000, daysAgo(0)],
+        ] as const) {
+            await seedPostedEntry(page, {
+                docType: 'journal',
+                date,
                 memo,
-                amount,
-                debitAccount: name,
-                creditAccount: ACCOUNT_LABELS.equity,
-                date: daysAgo(0),
+                lines: [
+                    { account: bank, debit: cents },
+                    { account: equity, credit: cents },
+                ],
             })
         }
         const earlier = await finishOneStatement(page, {

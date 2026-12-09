@@ -12,7 +12,7 @@ import { openBooks, refundCell, vendorWithCredits } from './vendor-refund-helper
 // then opens at 390 × 844.
 
 function refundFormUrl(vendorId: string, creditId: string): RegExp {
-    return bookUrl(`vendor-refunds/new\\?vendor=${vendorId}&credit=${creditId}$`)
+    return bookUrl(`vendor-refunds/new\\?vendorId=${vendorId}&creditId=${creditId}$`)
 }
 
 test.describe('vendor-refund: vendor credit phone', () => {

@@ -14,7 +14,7 @@ import {
 } from '../lib/reconcile'
 import type { ReconcileHint } from '../lib/reconcile-hints'
 import { writeRefusalText } from '../lib/refusal'
-import { isFinishingFor, useReconcileStore } from '../stores/reconcile-store'
+import { isFinishingFor, isSavingLinesFor, useReconcileStore } from '../stores/reconcile-store'
 import { useBookHref } from './useBookHref'
 import type { ReconcileLineRow } from './useReconcileLines'
 
@@ -40,7 +40,9 @@ export type ReconcileActionsInput = {
  * info", "Finish later", "Finish", "Discard", "Hints", §4 "Writes").
  *
  * Finish is offered only at a difference of 0, while no batch runs, no finish of this
- * reconciliation is in flight and the server takes writes (core useServerActionState). A
+ * reconciliation is in flight, no single press of it is being saved (`isSavingLines`: the
+ * difference is only optimistic until then, and the server checks the saved rows) and the
+ * server takes writes (core useServerActionState). A
  * press adds the reconciliation to the store's `finishingIds` before its one `update`
  * (`{ status: 'finished' }`), so the render the optimistic row triggers keeps the work screen
  * (useReconcileScreen); the server's row then makes the route show the finished summary. A
@@ -71,10 +73,11 @@ export function useReconcileActions(input: ReconcileActionsInput) {
     const isDiscarding = useReconcileStore(s => s.isDiscarding)
     const isEditOpen = useReconcileStore(s => s.isEditOpen)
     const isDiscardOpen = useReconcileStore(s => s.isDiscardOpen)
+    const isSavingLines = useReconcileStore(s => isSavingLinesFor(s, id))
     const isBalanced = input.difference === 0
     const isBusy = input.isBatchRunning || isFinishing || isDiscarding
     const isActionDisabled = !input.canWrite || isBusy || writes.isDisabled
-    const canFinish = isBalanced && !isActionDisabled
+    const canFinish = isBalanced && !isActionDisabled && !isSavingLines
 
     const finish = useMutation({
         mutationFn: function* (target: string) {
@@ -94,7 +97,8 @@ export function useReconcileActions(input: ReconcileActionsInput) {
 
     const onFinish = () => {
         const store = useReconcileStore.getState()
-        if (!canFinish || isFinishingFor(store, id)) return
+        // The store is read, not only the render's value: a press and Finish in one frame.
+        if (!canFinish || isFinishingFor(store, id) || isSavingLinesFor(store, id)) return
         store.setResult(id, null)
         store.startFinish(id)
         finish.mutate(id)
@@ -160,7 +164,7 @@ export function useReconcileActions(input: ReconcileActionsInput) {
         const action = hint.action
         if (!action) return
         if (action.kind === 'banking') {
-            router.push(bookHref(`banking?account=${input.connectionId}&tab=review`))
+            router.push(bookHref(`banking?connectionId=${input.connectionId}&tab=review`))
             return
         }
         if (action.kind === 'show-row') {
@@ -176,6 +180,9 @@ export function useReconcileActions(input: ReconcileActionsInput) {
     return {
         canFinish,
         isFinishing,
+        // At a difference of 0 a press's cleared mark is still being saved: Finish reads
+        // "Saving…". Off the balance Finish keeps its reason, not a "Saving…" at every press.
+        isFinishSaving: isBalanced && isSavingLines,
         isBalanced,
         // Edit info, Discard and the menu's items: disabled while a batch, a finish or a
         // discard runs, or the server takes no writes (with the core hint).

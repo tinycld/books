@@ -12,10 +12,10 @@ export interface NewAction {
     column: 'customers' | 'vendors' | 'other'
     available: boolean
     // A transaction for one customer: the customer page's New transaction menu lists it
-    // and opens it with `?customer=<id>`.
+    // and opens it with `?customerId=<id>`.
     takesCustomer?: true
     // A transaction for one vendor: the vendor page's New transaction menu lists it and
-    // opens it with `?vendor=<id>`.
+    // opens it with `?vendorId=<id>`.
     takesVendor?: true
 }
 

@@ -42,7 +42,7 @@ type RefundReceiptInsertColumns = typeof EMPTY_REFUND_RECEIPT_COLUMNS
 
 /**
  * The source a refund's new form is made from: the sales receipt it refunds
- * (`?sales_receipt`) or the credit memo it pays out (`?credit_memo`; it wins when both are
+ * (`?salesReceiptId`) or the credit memo it pays out (`?creditMemoId`; it wins when both are
  * given), or the one a new correction keeps, with its lines in position order. This module
  * holds the source collections' `useStore` for the refund's data source. Each read is idle
  * (ready and empty) with no id; a failed read is the screen's load error, and its recovery
@@ -329,8 +329,8 @@ function useRefundReceiptScreenReads(
         },
         queryKey: bookKey(bookId, 'books.refundReceipt.taxLines', ids.postedReadsId),
     })
-    // Only a new form reads it: the source it is made from (`?sales_receipt`,
-    // `?credit_memo`), or, on a new correction, the one the posted refund names (the
+    // Only a new form reads it: the source it is made from (`?salesReceiptId`,
+    // `?creditMemoId`), or, on a new correction, the one the posted refund names (the
     // correction keeps the link, and the link row names it). A stored refund names its
     // source through `salesReceiptRow` / `creditMemoRow`.
     const isNew = input.id === null

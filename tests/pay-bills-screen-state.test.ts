@@ -5,7 +5,7 @@ import { payBillsScreenState } from '../tinycld/books/lib/pay-bills-screen-state
 import { PAY_BILLS_MESSAGES } from '../tinycld/books/lib/pay-bills-texts'
 
 // Which surface Pay Bills shows (spec §3.3 Empty, §3.5 Writers only and States): loading,
-// a load error with one Retry over every failed read, no access, a `?replaces` payment that
+// a load error with one Retry over every failed read, no access, a `?replacesId` payment that
 // does not exist or is not posted, and the form, whose list is the rows, the empty state or
 // the filtered-empty state. These states are transient or role-bound, so e2e does not drive
 // them (plan: E2E budget).
@@ -92,14 +92,14 @@ describe('payBillsScreenState', () => {
         ).toEqual(noAccess)
     })
 
-    it('gives ?replaces of a payment with no row the not-found state', () => {
+    it('gives ?replacesIdof a payment with no row the not-found state', () => {
         expect(payBillsScreenState({ ...READY, replaces: { status: null } })).toEqual({
             kind: 'not-found',
             message: 'This bill payment does not exist',
         })
     })
 
-    it('gives ?replaces of a void payment the cannot-edit state, of a posted one the form', () => {
+    it('gives ?replacesIdof a void payment the cannot-edit state, of a posted one the form', () => {
         expect(payBillsScreenState({ ...READY, replaces: { status: 'void' } })).toEqual({
             kind: 'cannot-edit',
             message: 'This bill payment cannot be edited',

@@ -47,17 +47,17 @@ func deleteOp(collection, id, label string) batchOp {
 	return batchOp{Method: "DELETE", URL: recordsURL(collection) + "/" + url.PathEscape(id), Label: label}
 }
 
-// sendBatch sends the writes as one transaction: all of them are stored, or
-// none. The answers are not read: a command reads the document again, because
-// the server computes totals after the last write.
-func sendBatch(ctx context.Context, c *client.Client, ops []batchOp) error {
+// sendBatch sends the writes as one transaction in book b: all of them are
+// stored, or none. The answers are not read: a command reads the document
+// again, because the server computes totals after the last write.
+func sendBatch(ctx context.Context, c *client.Client, b book, ops []batchOp) error {
 	// Only an edit of a draft can pass the limit: one that names two full
 	// tables, one of which refuses an update of a row (a deposit's items are
 	// removed and created again). One table in each call always fits.
 	if len(ops) > maxBatchWrites {
 		return usagef("this change is %d writes, and Books takes %d in one step: name one table of rows in each call", len(ops), maxBatchWrites)
 	}
-	err := c.PostJSON(ctx, batchPath, map[string]any{"requests": ops}, nil)
+	err := batchIn(ctx, c, b, ops, nil)
 	return batchFailure(ops, err)
 }
 
