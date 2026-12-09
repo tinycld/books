@@ -10,6 +10,7 @@ import {
     snapshotWhen,
 } from './books-report-helpers'
 import { centsOf } from './customer-balance-helpers'
+import { whileOpen } from './route-guard'
 import { shownTestId } from './shown-test-id'
 import { fakeReadOnlyAccess } from './tax-rates-helpers'
 
@@ -95,9 +96,8 @@ export function agedCents(row: ReportSnapshot['rows'][number]): AgedCents {
     }
 }
 
-// A PocketBase list answer of `items` for the page and perPage the read asks for. A copy
-// of the one in books-sales-reports.spec.ts, which does not export it (plan: that spec's
-// helper is not edited).
+// A PocketBase list answer of `items` for the page and perPage the read asks for, so the
+// SDK's full-list read stops after the last page.
 function reportRows(items: readonly Record<string, string>[], url: URL) {
     const page = Math.max(Number(url.searchParams.get('page') ?? '1') || 1, 1)
     const perPage = Math.max(Number(url.searchParams.get('perPage') ?? '30') || 30, 1)
@@ -116,8 +116,8 @@ function reportRows(items: readonly Record<string, string>[], url: URL) {
  * only the rows of `rows` whose shipped key the read asks for: realtime is cut first
  * (fakeReadOnlyAccess), so no row arrives by another path. Returns the page and the
  * filters of the reads that were answered (a filter is added only after its answer was
- * sent to the page). A copy of `freshPageWithReports` in books-sales-reports.spec.ts,
- * which does not export it.
+ * sent to the page). Both routes run under whileOpen, so a test can close the page while
+ * a read is in flight and does not have to remove them.
  */
 export async function freshPageWithReports(
     page: Page,
@@ -126,19 +126,21 @@ export async function freshPageWithReports(
     const fresh = await page.context().newPage()
     const answered: string[] = []
     await fakeReadOnlyAccess(fresh)
-    await fresh.route('**/api/collections/reports/records**', async route => {
-        const url = new URL(route.request().url())
-        const filter = url.searchParams.get('filter') ?? ''
-        const items = rows
-            .filter(row => filter.includes(row.shipped_key))
-            .map(row => ({ ...row, collectionName: 'reports' }))
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: reportRows(items, url),
+    await fresh.route('**/api/collections/reports/records**', route =>
+        whileOpen(fresh, route, async () => {
+            const url = new URL(route.request().url())
+            const filter = url.searchParams.get('filter') ?? ''
+            const items = rows
+                .filter(row => filter.includes(row.shipped_key))
+                .map(row => ({ ...row, collectionName: 'reports' }))
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: reportRows(items, url),
+            })
+            answered.push(filter)
         })
-        answered.push(filter)
-    })
+    )
     return { fresh, answered }
 }
 

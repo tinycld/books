@@ -18,6 +18,7 @@ import {
     SALES_BY_PRODUCT_SHIPPED_KEY,
 } from '~/tinycld/books/lib/shipped-reports'
 import { DESKTOP, PHONE } from './account-register-helpers'
+import { freshPageWithReports } from './ar-aging-helpers'
 import { bookUrl } from './book-path'
 import {
     browserToday,
@@ -837,51 +838,6 @@ const ST_JUDE_GALA = CUSTOMERS.find(
     customer => customer.id === CUSTOMER_BALANCE_SEED.galaInvoice.customer
 )
 const NETWORK_VISIT = PRODUCTS.find(product => product.id === PRODUCT_IDS.networkVisit)
-
-// A reports list answer of the given rows, as PocketBase pages it: the asked page at the
-// asked page size, so the SDK's full-list read stops after the last page.
-function reportRows(items: readonly Record<string, string>[], url: URL) {
-    const page = Math.max(Number(url.searchParams.get('page') ?? '1') || 1, 1)
-    const perPage = Math.max(Number(url.searchParams.get('perPage') ?? '30') || 30, 1)
-    const start = (page - 1) * perPage
-    return JSON.stringify({
-        page,
-        perPage,
-        totalItems: items.length,
-        totalPages: Math.ceil(items.length / perPage),
-        items: items.slice(start, start + perPage),
-    })
-}
-
-/**
- * A fresh page of the same context, for a Books reader, whose reports list read answers
- * only the rows of `rows` whose shipped key the read asks for: realtime is cut first
- * (fakeReadOnlyAccess), so no row arrives by another path. Returns the page and the
- * filters of the reads that were answered (a filter is added only after its answer was
- * sent to the page).
- */
-async function freshPageWithReports(
-    page: Page,
-    rows: readonly { id: string; shipped_key: string; title: string }[]
-) {
-    const fresh = await page.context().newPage()
-    const answered: string[] = []
-    await fakeReadOnlyAccess(fresh)
-    await fresh.route('**/api/collections/reports/records**', async route => {
-        const url = new URL(route.request().url())
-        const filter = url.searchParams.get('filter') ?? ''
-        const items = rows
-            .filter(row => filter.includes(row.shipped_key))
-            .map(row => ({ ...row, collectionName: 'reports' }))
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: reportRows(items, url),
-        })
-        answered.push(filter)
-    })
-    return { fresh, answered }
-}
 
 // The number of elements in the row of the list header's title: the title alone when the
 // header draws no button group.

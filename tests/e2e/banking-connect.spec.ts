@@ -11,6 +11,7 @@ import {
     selectedCard,
 } from './banking-helpers'
 import { isDisabled } from './record-form-helpers'
+import { whileOpen } from './route-guard'
 
 // Each writing test connects its own number-less Bank account and disconnects it before it
 // ends, so the seeded connections (1000, 2100) and the unconnected 1010 stay as seeded.
@@ -148,14 +149,16 @@ test.describe('bank-connection: connect', () => {
                 json: { page: 1, perPage: 30, totalItems: 0, totalPages: 0, items: [] },
             })
         )
-        await page.route('**/api/collections/books_accounts/records*', async route => {
-            const response = await route.fetch()
-            const body = await response.json()
-            const items = (body.items ?? []).filter(
-                (item: { type?: string }) => item.type !== 'bank' && item.type !== 'credit_card'
-            )
-            await route.fulfill({ response, json: { ...body, items } })
-        })
+        await page.route('**/api/collections/books_accounts/records*', route =>
+            whileOpen(page, route, async () => {
+                const response = await route.fetch()
+                const body = await response.json()
+                const items = (body.items ?? []).filter(
+                    (item: { type?: string }) => item.type !== 'bank' && item.type !== 'credit_card'
+                )
+                await route.fulfill({ response, json: { ...body, items } })
+            })
+        )
         await login(page)
         await navigateToPackage(page, 'books')
         await page.setViewportSize(BANKING_DESKTOP)
@@ -188,7 +191,6 @@ test.describe('bank-connection: connect', () => {
         await page.getByTestId('bank-connect-open-chart').click()
         await expect(dialog).toHaveCount(0)
         await expect(page.getByTestId('account-search').filter({ visible: true })).toBeVisible()
-        await page.unrouteAll({ behavior: 'wait' })
     })
 
     test('Connect opens as a sheet', async ({ page }) => {

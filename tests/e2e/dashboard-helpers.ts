@@ -7,6 +7,7 @@ import { pressBooksNav, waitForBooksLanding } from './books-nav-helpers'
 import { swipeFromLeftEdge } from './books-report-helpers'
 import { authToken } from './estimate-public-link-helpers'
 import { holdLoads } from './record-form-helpers'
+import { whileOpen } from './route-guard'
 import { EMPTY_LIST } from './vendor-1099-helpers'
 
 // The dashboard e2e helpers (dashboard checkpoint 2, Do step 11). The stack keeps a
@@ -323,17 +324,20 @@ export async function fakeEmptyBook(page: Page): Promise<void> {
             await route.fulfill({ json: EMPTY_LIST })
         })
     }
+    // An accounts read can be in flight when the test ends.
     await page.route('**/api/collections/books_accounts/records*', async route => {
         if (route.request().method() !== 'GET') {
             await route.fallback()
             return
         }
-        const response = await route.fetch()
-        const body = await response.json()
-        const items = (body.items ?? []).filter(
-            (item: { type?: string }) => item.type !== 'bank' && item.type !== 'credit_card'
-        )
-        await route.fulfill({ response, json: { ...body, items, totalItems: items.length } })
+        await whileOpen(page, route, async () => {
+            const response = await route.fetch()
+            const body = await response.json()
+            const items = (body.items ?? []).filter(
+                (item: { type?: string }) => item.type !== 'bank' && item.type !== 'credit_card'
+            )
+            await route.fulfill({ response, json: { ...body, items, totalItems: items.length } })
+        })
     })
 }
 

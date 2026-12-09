@@ -493,10 +493,6 @@ test.describe('ar-aging: entry points and narrow layouts', () => {
             one.fresh.getByTestId('customers-reports-balance').filter({ visible: true })
         ).toHaveText('Customer Balance')
         await expect(one.fresh.getByTestId('customers-reports-aging')).toHaveCount(0)
-        // The fresh page's reports route can still answer a read when the page closes;
-        // the close then fails its route.fulfill, and Playwright reports that on the
-        // next test of the worker.
-        await one.fresh.unrouteAll({ behavior: 'ignoreErrors' })
         await one.fresh.close()
     })
 

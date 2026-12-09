@@ -30,6 +30,7 @@ import {
     readDefaultDate,
 } from './opening-balances-helpers'
 import { uniqueName } from './record-form-helpers'
+import { whileOpen } from './route-guard'
 
 // All opening-balances e2e live in this one file: the feature has one entry per
 // database and tests in one file run in file order in one worker.
@@ -55,6 +56,24 @@ async function start(page: Page, size: { width: number; height: number }) {
     await login(page)
     await navigateToPackage(page, 'books')
     await page.setViewportSize(size)
+}
+
+// Answers the books_access read with level read_only. The route runs under whileOpen: a
+// read can be in flight when the test ends, and no test has to remove the route.
+async function fakeReadOnlyLevel(page: Page) {
+    await page.route(ACCESS, route =>
+        whileOpen(page, route, async () => {
+            const response = await route.fetch()
+            const body = await response.json()
+            const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
+                ...item,
+                level: 'read_only',
+                can_read: true,
+                can_write: false,
+            }))
+            await route.fulfill({ response, json: { ...body, items } })
+        })
+    )
 }
 
 async function choosePreset(page: Page, label: string) {
@@ -204,17 +223,7 @@ test.describe('opening-balances: states and date', () => {
     }) => {
         await start(page, DESKTOP)
         await openChart(page)
-        await page.route(ACCESS, async route => {
-            const response = await route.fetch()
-            const body = await response.json()
-            const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
-                ...item,
-                level: 'read_only',
-                can_read: true,
-                can_write: false,
-            }))
-            await route.fulfill({ response, json: { ...body, items } })
-        })
+        await fakeReadOnlyLevel(page)
         await page.reload()
 
         const link = page.getByTestId('account-opening-balances-link')
@@ -228,7 +237,6 @@ test.describe('opening-balances: states and date', () => {
         await expect(page.getByTestId('opening-preset')).toHaveCount(0)
         await expect(page.getByTestId('opening-save')).toHaveCount(0)
         await expect(page.getByTestId('opening-post')).toHaveCount(0)
-        await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
 })
 
@@ -622,26 +630,29 @@ async function refusePosts(page: Page, url: string, body: object) {
 // save takes the path that inserts it. Specs of other files share this database, and
 // an item's opening stock (inventory.spec.ts) makes the account on the server, so
 // whether it exists when this file runs depends on the order of the files. Only the
-// read is changed; the account itself is not touched.
+// read is changed; the account itself is not touched. A read can be in flight when the
+// test ends (a failed step skips the test's unrouteAll), so the route runs under whileOpen.
 async function hideOpeningEquityAccount(page: Page) {
     await page.route(ACCOUNTS, async route => {
         if (route.request().method() !== 'GET') {
             await route.fallback()
             return
         }
-        const response = await route.fetch()
-        const body = await response.json()
-        if (!Array.isArray(body.items)) {
-            await route.fulfill({ response })
-            return
-        }
-        const items = body.items.filter(
-            (item: { detail_type: string }) => item.detail_type !== 'opening_balance_equity'
-        )
-        const hidden = body.items.length - items.length
-        await route.fulfill({
-            response,
-            json: { ...body, items, totalItems: body.totalItems - hidden },
+        await whileOpen(page, route, async () => {
+            const response = await route.fetch()
+            const body = await response.json()
+            if (!Array.isArray(body.items)) {
+                await route.fulfill({ response })
+                return
+            }
+            const items = body.items.filter(
+                (item: { detail_type: string }) => item.detail_type !== 'opening_balance_equity'
+            )
+            const hidden = body.items.length - items.length
+            await route.fulfill({
+                response,
+                json: { ...body, items, totalItems: body.totalItems - hidden },
+            })
         })
     })
 }
@@ -1330,23 +1341,12 @@ test.describe('opening-balances: post and posted view', () => {
         await start(page, DESKTOP)
         await openChart(page)
         const ids = await idsFromChart(page)
-        await page.route(ACCESS, async route => {
-            const response = await route.fetch()
-            const body = await response.json()
-            const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
-                ...item,
-                level: 'read_only',
-                can_read: true,
-                can_write: false,
-            }))
-            await route.fulfill({ response, json: { ...body, items } })
-        })
+        await fakeReadOnlyLevel(page)
         await page.reload()
         await openFromChart(page)
 
         await expectPostedView(page, ids)
         await expect(page.getByRole('button', { name: 'Edit balances' })).toHaveCount(0)
-        await page.unrouteAll({ behavior: 'ignoreErrors' })
     })
 })
 

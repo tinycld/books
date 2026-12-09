@@ -4,6 +4,7 @@ import { bookUrl } from './book-path'
 import { pressBooksNav } from './books-nav-helpers'
 import { fillLine, type LineInput, openNewEntry, postOpenEntry } from './journal-entries-helpers'
 import { uniqueName } from './record-form-helpers'
+import { whileOpen } from './route-guard'
 import { visibleScreen } from './screen-helpers'
 
 // Shared by the reconcile e2e specs (reconcile spec §4 "Tests the plan must carry"). Each
@@ -423,24 +424,27 @@ export async function historyOrder(page: Page): Promise<string[]> {
 
 // Fakes the signed-in user's Books level as `level` (lesson 32): the books_access read
 // answers with that level and no admin flag. Realtime is cut, so no realtime event brings
-// the real row back. Install it before `login`.
+// the real row back. Install it before `login`. A books_access read can be in flight when
+// the test ends, so the route runs under whileOpen and no caller has to remove it.
 export async function fakeAccessLevel(
     page: Page,
     level: 'read_only' | 'bookkeeper'
 ): Promise<void> {
     await page.route('**/api/realtime*', route => route.abort())
-    await page.route('**/api/collections/books_access/records*', async route => {
-        const response = await route.fetch()
-        const body = await response.json()
-        const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
-            ...item,
-            level,
-            can_read: true,
-            can_write: level === 'bookkeeper',
-            is_admin: false,
-        }))
-        await route.fulfill({ response, json: { ...body, items } })
-    })
+    await page.route('**/api/collections/books_access/records*', route =>
+        whileOpen(page, route, async () => {
+            const response = await route.fetch()
+            const body = await response.json()
+            const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
+                ...item,
+                level,
+                can_read: true,
+                can_write: level === 'bookkeeper',
+                is_admin: false,
+            }))
+            await route.fulfill({ response, json: { ...body, items } })
+        })
+    )
 }
 
 // On the shown history, with the row of the finished reconciliation `id` visible: opens the
