@@ -1,5 +1,5 @@
 import { usePanelTitle } from '@tinycld/core/reports/hooks/usePanelTitle'
-import { readerTimeZone } from '@tinycld/core/reports/lib/date-time'
+import { dayInZone, readerTimeZone } from '@tinycld/core/reports/lib/date-time'
 import { shortDay } from '@tinycld/core/reports/lib/dates'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { router } from 'expo-router'
@@ -17,15 +17,7 @@ const TAP = { minHeight: 44 }
 function localDay(instant: string): string {
     const date = new Date(instant.replace(' ', 'T'))
     if (Number.isNaN(date.getTime())) return instant.slice(0, 10)
-    const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: readerTimeZone(),
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    }).formatToParts(date)
-    const part = (type: Intl.DateTimeFormatPartTypes) =>
-        parts.find(entry => entry.type === type)?.value ?? ''
-    return `${part('year')}-${part('month')}-${part('day')}`
+    return dayInZone(date, readerTimeZone())
 }
 
 function deletedLine(deletedOn: string): string {

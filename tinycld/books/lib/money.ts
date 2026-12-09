@@ -1,3 +1,4 @@
+import { formatCents } from '@tinycld/core/reports/lib/money'
 import { warnOnce } from './warn-once'
 
 // The limits and the typed-text parsing have no import, so code the generator
@@ -24,26 +25,6 @@ export function dollarsToCents(dollars: number): number {
 // sizes (JPY, KWD) are out of scope for books.
 // Cannot collide with a currency code: codes never contain a NUL.
 const nonFiniteKey = '\0non-finite'
-
-// cents / 100 as a float loses the last cent near 2^53, so a whole number of
-// cents is formatted from its digits. Intl supplies only the currency layout
-// (symbol, sign, separators) through formatToParts of a sample value; the digit
-// groups are built here, so nothing depends on Intl accepting bigint or
-// decimal strings (Hermes support for those is not assumed).
-function formatCents(format: Intl.NumberFormat, cents: number): string {
-    if (!Number.isSafeInteger(cents)) return format.format(cents / 100)
-    const magnitude = Math.abs(cents)
-    const whole = String(Math.floor(magnitude / 100)).replace(/\B(?=(\d{3})+$)/g, ',')
-    const fraction = String(magnitude % 100).padStart(2, '0')
-    return format
-        .formatToParts(cents < 0 ? -1 : 1)
-        .map(part => {
-            if (part.type === 'integer') return whole
-            if (part.type === 'fraction') return fraction
-            return part.value
-        })
-        .join('')
-}
 
 // Its output parses back with parseMoney (money-text.ts).
 export function formatMoney(cents: number, currency: string): string {

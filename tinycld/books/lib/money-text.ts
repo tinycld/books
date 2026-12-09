@@ -32,17 +32,18 @@ function patternFor(currency: string): RegExp {
     const cached = currencyPatterns.get(currency)
     if (cached) return cached
     try {
-        const parts = new Intl.NumberFormat('en-US', {
+        // The text around "1.00" is the currency's affix. Not formatToParts: Hermes
+        // on iOS does not have it.
+        const sample = new Intl.NumberFormat('en-US', {
             style: 'currency',
             currency,
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
-        }).formatToParts(1234.5)
-        const first = parts.findIndex(part => part.type === 'integer')
-        const last = parts.findLastIndex(part => part.type === 'fraction')
-        const join = (list: typeof parts) => list.map(part => part.value).join('')
-        const before = escapeAffix(join(parts.slice(0, first)))
-        const after = escapeAffix(join(parts.slice(last + 1)))
+        }).format(1)
+        const digits = sample.indexOf('1.00')
+        if (digits < 0) throw new RangeError(`unexpected currency layout: ${sample}`)
+        const before = escapeAffix(sample.slice(0, digits))
+        const after = escapeAffix(sample.slice(digits + '1.00'.length))
         const pattern = new RegExp(`^(-?)(?:${before})?${numberPart}(?:${after})?$`)
         currencyPatterns.set(currency, pattern)
         return pattern
