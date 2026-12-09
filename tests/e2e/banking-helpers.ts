@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page, type Route } from '@playwright/test'
 import { BANK_CSV_SAMPLE, BANK_OFX_SAMPLE } from '../../tinycld/books/lib/bank-connection-fixture'
 import { createAccount, DESKTOP, openChart, PHONE } from './account-register-helpers'
 import { pressBooksNav } from './books-nav-helpers'
@@ -127,20 +127,39 @@ export function statementFile(stamp: string, ext: 'csv' | 'ofx' = 'csv'): BankTe
 // answer; it fakes a read only, never a write. Install it before login. Realtime is cut
 // too: an access event would undo the fake, and the other worker's banking tests connect
 // accounts whose events would add rows past a faked read.
+//
+// The app can have a books_access read in flight when the test ends. Closing the page or
+// its context then fails that read's route.fetch or route.fulfill, and Playwright reports
+// the failure on the next test of the worker. So the routes drop a request whose page or
+// context is closing, and no caller has to remove them.
 export async function fakeReadOnlyAccess(page: Page): Promise<void> {
-    await page.route('**/api/realtime*', route => route.abort())
-    await page.route('**/api/collections/books_access/records*', async route => {
-        const response = await route.fetch()
-        const body = await response.json()
-        const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
-            ...item,
-            level: 'read_only',
-            can_read: true,
-            can_write: false,
-            is_admin: false,
-        }))
-        await route.fulfill({ response, json: { ...body, items } })
-    })
+    await page.route('**/api/realtime*', route => whileOpen(page, route, () => route.abort()))
+    await page.route('**/api/collections/books_access/records*', route =>
+        whileOpen(page, route, async () => {
+            const response = await route.fetch()
+            const body = await response.json()
+            const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
+                ...item,
+                level: 'read_only',
+                can_read: true,
+                can_write: false,
+                is_admin: false,
+            }))
+            await route.fulfill({ response, json: { ...body, items } })
+        })
+    )
+}
+
+// Runs a route handler. A failure after the page or its context started to close is the
+// end of the test, not a fault: the request goes to fallback, and the closed page drops
+// it. Any other failure is thrown.
+async function whileOpen(page: Page, route: Route, handle: () => Promise<void>): Promise<void> {
+    try {
+        await handle()
+    } catch (error) {
+        if (!page.isClosed() && !page.context().isClosed()) throw error
+        await route.fallback()
+    }
 }
 
 // The upload area and the file list live in the account panel's Files tab. The tab body
