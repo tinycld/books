@@ -1,6 +1,7 @@
 import { expect, type Page, type Request, test } from '@playwright/test'
 import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import { accountItem, createAccount, openChart, openRegister } from './account-register-helpers'
+import { fakeReadOnlyAccess } from './banking-helpers'
 import {
     BATCH_WRITE,
     type BatchOperation,
@@ -36,8 +37,8 @@ import { whileOpen } from './route-guard'
 // database and tests in one file run in file order in one worker.
 //
 // Checkpoint 2 (states and date). The read-only test fulfils the real
-// books_access response with level read_only, because the seed has no read-only
-// Books member. It covers the client only; server enforcement stays covered by
+// books_access response with level read_only and cuts realtime
+// (fakeReadOnlyAccess), because the seed has no read-only Books member. It covers the client only; server enforcement stays covered by
 // the Go tests. The loading, empty-chart and error tests hold or replace the
 // books_accounts or books_settings read. They reload the page on the opened screen so
 // the accounts query is not already served from rows the Chart of Accounts
@@ -46,7 +47,6 @@ import { whileOpen } from './route-guard'
 
 const ACCOUNTS = '**/api/collections/books_accounts/records*'
 const SETTINGS = '**/api/collections/books_settings/records*'
-const ACCESS = '**/api/collections/books_access/records*'
 const SIZES = [
     ['desktop', DESKTOP],
     ['phone', PHONE],
@@ -56,24 +56,6 @@ async function start(page: Page, size: { width: number; height: number }) {
     await login(page)
     await navigateToPackage(page, 'books')
     await page.setViewportSize(size)
-}
-
-// Answers the books_access read with level read_only. The route runs under whileOpen: a
-// read can be in flight when the test ends, and no test has to remove the route.
-async function fakeReadOnlyLevel(page: Page) {
-    await page.route(ACCESS, route =>
-        whileOpen(page, route, async () => {
-            const response = await route.fetch()
-            const body = await response.json()
-            const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
-                ...item,
-                level: 'read_only',
-                can_read: true,
-                can_write: false,
-            }))
-            await route.fulfill({ response, json: { ...body, items } })
-        })
-    )
 }
 
 async function choosePreset(page: Page, label: string) {
@@ -147,10 +129,15 @@ test.describe('opening-balances: states and date', () => {
         const held = new Promise<void>(resolve => {
             release = resolve
         })
-        await page.route(ACCOUNTS, async route => {
-            await held
-            await route.continue()
-        })
+        // A failed step ends the test before release(). Closing the page then lets the
+        // held reads go, so no handler waits for ever.
+        page.once('close', () => release())
+        await page.route(ACCOUNTS, route =>
+            whileOpen(page, route, async () => {
+                await held
+                await route.continue()
+            })
+        )
         await page.reload()
 
         await expect(page.getByTestId('opening-loading')).toBeVisible()
@@ -223,7 +210,7 @@ test.describe('opening-balances: states and date', () => {
     }) => {
         await start(page, DESKTOP)
         await openChart(page)
-        await fakeReadOnlyLevel(page)
+        await fakeReadOnlyAccess(page)
         await page.reload()
 
         const link = page.getByTestId('account-opening-balances-link')
@@ -1341,7 +1328,7 @@ test.describe('opening-balances: post and posted view', () => {
         await start(page, DESKTOP)
         await openChart(page)
         const ids = await idsFromChart(page)
-        await fakeReadOnlyLevel(page)
+        await fakeReadOnlyAccess(page)
         await page.reload()
         await openFromChart(page)
 
