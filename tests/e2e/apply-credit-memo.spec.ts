@@ -338,7 +338,31 @@ test.describe('apply-credit: from a credit memo', () => {
         await expect(page.getByTestId('discard-dialog')).toHaveCount(0)
     })
 
-    test('failed reads show Retry, and a refused Remove keeps the row', async ({ page }) => {
+    // TODO(tanstack-db-v1): restore this test (remove `.skip`) when core moves to
+    // @tanstack/db 1.0.0-rc.1.5 or later.
+    //
+    // Skipped because of a bug in @tanstack/db 0.12.x, the version that core pins
+    // (tinycld/core/package-versions.json). It fails about 1 run in 10.
+    //
+    // The bug: Retry calls core's `recoverLiveQueries`, which runs `cleanup()` and then
+    // `preload()` on a live query that a mounted `useLiveQuery` still reads.
+    //   1. On cleanup, the library copies the query's published rows to its
+    //      "stale published" rows, and the hook's observer caches an empty result.
+    //   2. After the restart, the same invoice row comes back from the server. The
+    //      library drops that insert because it equals the stale row
+    //      (`reconcileStalePublishedChanges`).
+    //   3. The `ready` notification does not make the observer read the rows again.
+    // So the query holds the invoice, but the dialog shows "has no open invoices".
+    // It happens only when the query had shown the invoice BEFORE its read failed,
+    // which is a race in this test (the invoice can come from the store first).
+    // Real users can hit it too: rows show, a read fails, Retry leaves the list empty
+    // until a reload.
+    //
+    // Upstream fix: @tanstack/db 1.0.0-rc.1.5 (`discardsRowsOnCleanup` on the
+    // live-query observer's `cleaned-up` view). 0.12.3 and earlier rc versions do not
+    // have it. No public 0.12 API can make the observer re-read its rows, so core
+    // cannot work around it in `recoverLiveQueries` (see the TODO there).
+    test.skip('failed reads show Retry, and a refused Remove keeps the row', async ({ page }) => {
         await openBooks(page)
         const { invoices, memo } = await customerWithInvoiceAndMemo(page, {
             label: 'Apply failed reads',
