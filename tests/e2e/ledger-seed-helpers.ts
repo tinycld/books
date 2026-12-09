@@ -4,7 +4,7 @@ import { BOOK_SLUG } from './book-path'
 import { browserToday } from './books-report-helpers'
 
 // Fixtures that a test reads but does not test: vendors, customers, accounts, and posted
-// expenses, bills, journal entries and transfers, written with PocketBase REST calls as the
+// expenses, bills, bill payments, journal entries and transfers, written with PocketBase REST calls as the
 // signed-in test user (never as the superuser), so the server applies the same rules and
 // posting as for the forms (CLAUDE.md allows this for a setup that is not what the test
 // covers). The forms that make these rows have their own specs; made through the UI here,
@@ -197,12 +197,13 @@ export async function seedPostedExpense(
     return postDraft(page, 'books_expenses', draft.id)
 }
 
-// Posts a bill dated, and due, the browser's today for `vendor` (an id) with one account line
-// of `cents` on `account` (an id), as postBillOnAccounts of expenses-by-vendor-helpers.ts
-// does through the form. Returns its id and number.
+// Posts a bill dated the browser's today for `vendor` (an id) with one account line of
+// `cents` on `account` (an id), as postBillOnAccounts of expenses-by-vendor-helpers.ts does
+// through the form. It is due on `due` (`YYYY-MM-DD`, not before today), or today. Returns
+// its id and number.
 export async function seedPostedBill(
     page: Page,
-    values: { vendor: string; account: string; cents: number }
+    values: { vendor: string; account: string; cents: number; due?: string }
 ): Promise<{ id: string; number: string }> {
     const book = await bookId(page)
     const today = await browserToday(page)
@@ -211,7 +212,7 @@ export async function seedPostedBill(
         vendor: values.vendor,
         status: 'draft',
         date: today,
-        due_date: today,
+        due_date: values.due ?? today,
     })
     await pbRequest(page, 'POST', records('books_bill_lines'), {
         book,
@@ -222,6 +223,65 @@ export async function seedPostedBill(
         amount: values.cents,
     })
     return { id: draft.id, number: await postDraft(page, 'books_bills', draft.id) }
+}
+
+// A new PocketBase record id (15 of a-z0-9): a bill payment's lines are written in the same
+// batch as the payment, so they name its id before it exists.
+function newRecordId(): string {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
+    return Array.from({ length: 15 }, () => chars[Math.floor(Math.random() * chars.length)]).join(
+        ''
+    )
+}
+
+export type BillPaymentMethod = 'check' | 'bank_transfer'
+
+// Posts a bill payment dated the browser's today for `vendor` (an id), paid from 1000
+// Business Checking, with one line per bill (`cents` paid on it), in one batch as Pay Bills
+// writes it (usePayBillsSave.ts): the server posts the payment once the batch has its lines.
+// With `replaces` (a posted bill payment's id) it is that payment's correction: it takes the
+// original's number and voids it. Returns its id and number.
+export async function seedPostedBillPayment(
+    page: Page,
+    values: {
+        vendor: string
+        method: BillPaymentMethod
+        lines: readonly { bill: string; cents: number }[]
+        replaces?: string
+    }
+): Promise<{ id: string; number: string }> {
+    const book = await bookId(page)
+    const id = newRecordId()
+    const payment = {
+        method: 'POST',
+        url: records('books_bill_payments'),
+        body: {
+            id,
+            book,
+            vendor: values.vendor,
+            paid_from: await accountIdByNumber(page, book, '1000'),
+            date: await browserToday(page),
+            payment_method: values.method,
+            status: 'posted',
+            replaces: values.replaces ?? '',
+        },
+    }
+    const lines = values.lines.map((line, position) => ({
+        method: 'POST',
+        url: records('books_bill_payment_lines'),
+        body: { book, payment: id, bill: line.bill, amount: line.cents, position },
+    }))
+    await pbRequest(page, 'POST', '/api/batch', { requests: [payment, ...lines] })
+    // The batch answer holds the payment from before its post, so the number is read after.
+    const posted = await pbRequest<{ number: string; status: string }>(
+        page,
+        'GET',
+        `${records('books_bill_payments')}/${id}`
+    )
+    if (posted.status !== 'posted' || !posted.number) {
+        throw new Error(`bill payment ${id} did not post`)
+    }
+    return { id, number: posted.number }
 }
 
 // Posts a draft document. A post states the revision it saw (server/revision.go), as seed.ts
