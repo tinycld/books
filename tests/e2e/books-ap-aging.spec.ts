@@ -36,7 +36,7 @@ import {
 } from './books-report-helpers'
 import { chooseBalanceOrder } from './customer-balance-helpers'
 import { BILL_EXPENSE_ACCOUNT, BILL_PAYMENT_URL, vendorWithBills } from './pay-bills-helpers'
-import { openBooks, uniqueName } from './record-form-helpers'
+import { openBooks, uniqueName, wrappingName } from './record-form-helpers'
 import { applyCreditToBill, postVendorCredit } from './vendor-credit-helpers'
 import { openVendorsList, vendorEntries } from './vendor-form-helpers'
 
@@ -275,7 +275,7 @@ test.describe('ap-aging: report', () => {
 
 const PHONE_375 = { width: 375, height: 812 }
 
-// A prefix that, with uniqueName's stamp, makes a name of about 60 characters: long enough
+// A prefix that, with wrappingName's stamp, makes a name of about 60 characters: long enough
 // to wrap to two lines at 375 and 390, so the "at most three lines" check reads a wrapped
 // label (as LONG_CUSTOMER of books-ar-aging.spec.ts).
 const LONG_VENDOR_PREFIX = 'Cascade Mountain Industrial Freight Supply'
@@ -290,7 +290,7 @@ async function expectVendorPhoneArrangement(
     viewport: { width: number; height: number }
 ): Promise<void> {
     await openBooks(page, DESKTOP)
-    const longVendor = uniqueName(LONG_VENDOR_PREFIX)
+    const longVendor = wrappingName(LONG_VENDOR_PREFIX)
     const { vendor, bills } = await vendorWithBills(page, {
         name: longVendor,
         bills: [

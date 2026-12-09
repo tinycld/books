@@ -58,7 +58,7 @@ import {
     voidBill,
 } from './expenses-by-vendor-helpers'
 import { BILL_EXPENSE_ACCOUNT, CHECKING, localDay, vendorWithBills } from './pay-bills-helpers'
-import { escapeRegExp, openBooks, uniqueName } from './record-form-helpers'
+import { escapeRegExp, openBooks, uniqueName, wrappingName } from './record-form-helpers'
 import { expectRecordUrl } from './record-key-helpers'
 import { expectSalesPhoneLines, expectSalesRowsFit } from './sales-reports-helpers'
 import { shownTestId } from './shown-test-id'
@@ -560,7 +560,7 @@ function reportsMenuItems(page: Page): Promise<(string | null)[]> {
         .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')))
 }
 
-// A prefix that, with uniqueName's stamp, makes a name of about 60 characters: long enough
+// A prefix that, with wrappingName's stamp, makes a name of about 60 characters: long enough
 // to wrap at 375 and 390 (as in books-vendor-balance.spec.ts).
 const LONG_VENDOR_PREFIX = 'Cascade Mountain Industrial Freight Supply'
 
@@ -594,7 +594,7 @@ async function expectOpenedVendorFitsPhone(
 ): Promise<void> {
     await openBooks(page, DESKTOP)
     const { vendor } = await vendorWithBills(page, {
-        name: uniqueName(LONG_VENDOR_PREFIX),
+        name: wrappingName(LONG_VENDOR_PREFIX),
         bills: [],
     })
     const bill = await postBillOnAccounts(page, vendor.name, LONG_LINES, { memo: LONG_MEMO })
