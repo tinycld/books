@@ -10,8 +10,10 @@
 // The file holds:
 // - `files`: the CI seconds of each spec file's `books` tests (0 for a file that holds
 //   setup tests only).
-// - `setup`: the seconds of the one-worker setup projects of playwright.config.ts. They run
-//   one test after the other, before the `books` tests, so this is the sum of their tests.
+// - `setup`: the seconds of the one-worker projects of playwright.config.ts that run on
+//   shard 1 only: the setup projects, before the `books` tests, and the book-lifecycle
+//   teardown, after them. They run one test after the other, so this is the sum of their
+//   tests.
 //   A log can hold a setup test more than once (each shard ran them before e2e-shard.mjs
 //   gave them to shard 1 only), so each test counts with its mean time.
 import { readFileSync, writeFileSync } from 'node:fs'

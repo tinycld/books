@@ -44,7 +44,11 @@ const BOOK_LOGO_SETTING = /: book logo setting/
 
 // The lifecycle tests create, archive and delete books. A third book, even for a moment,
 // changes what other specs see (the book switcher, the core Settings book picker, search
-// meta), so these tests run here, on one worker, after every other Books test.
+// meta), so these tests run here, on one worker, after every other Books test. The project
+// is the teardown of the first setup project, which every other project depends on, so
+// Playwright starts it after all of them finish. It is not a dependent of `books`: a run
+// that names a lifecycle file would then run every `books` test, whatever files it names
+// (Playwright does not filter a dependency project by the files on the command line).
 const BOOK_LIFECYCLE = /books-lifecycle\.spec\.ts$/
 
 export default defineConfig({
@@ -55,6 +59,7 @@ export default defineConfig({
             name: 'purchase-lines-setting',
             grep: PURCHASE_LINES_SETTING,
             workers: 1,
+            teardown: 'book-lifecycle',
         },
         {
             name: 'books-access-level',
@@ -94,7 +99,6 @@ export default defineConfig({
             name: 'book-lifecycle',
             testMatch: BOOK_LIFECYCLE,
             workers: 1,
-            dependencies: ['books'],
         },
     ],
 })
