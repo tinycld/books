@@ -53,6 +53,10 @@ export async function openEntriesList(page: Page) {
     // screen the sidebar opens (the Chart, Banking, Taxes, …).
     const root = page.getByTestId('dashboard-screen')
     const dashboard = root.filter({ visible: true })
+    // Reports run on the Books route, so a fresh page of a context that last showed a
+    // report reopens Books on it, with no dashboard under it: the report is then the
+    // screen on top, and the desktop sidebar press below pushes the list over it.
+    const report = page.locator('[data-testid="report-screen"], [data-testid="report-builder"]')
     // Wait on a screen, never on a desktop sidebar item: it shows on every Books route,
     // so it cannot say which screen a lazy route is about to mount. The Lists hub keeps its
     // cards mounted but hidden on desktop, so there its attached card is the signal. The
@@ -61,9 +65,11 @@ export async function openEntriesList(page: Page) {
     // a pushed screen. A record opened from the list (an entry, transfer, bill or expense)
     // keeps the list mounted but hidden under it, ahead of the record's Back in the DOM, so
     // only the visible one of the two is the screen on top.
-    await expect(entries.or(back).or(listCard).or(root).first()).toBeAttached()
+    await expect(entries.or(back).or(listCard).or(root).or(report).first()).toBeAttached()
     if (!(await listCard.count()) && !(await root.count())) {
-        await expect(entries.or(back).or(dashboard).filter({ visible: true }).first()).toBeVisible()
+        await expect(
+            entries.or(back).or(dashboard).or(report).filter({ visible: true }).first()
+        ).toBeVisible()
     }
     const shown = shownEntries(page)
     if (await shown.isVisible()) return
