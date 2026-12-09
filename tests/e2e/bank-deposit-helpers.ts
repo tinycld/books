@@ -259,7 +259,7 @@ export async function postUndepositedPayment(
     if (!invoice) throw new Error('no invoice was posted')
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-receive-payment').click()
-    await expect(page).toHaveURL(bookUrl(`payments/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`payments/new\\?customerId=${customerId}$`))
     await page.getByTestId(`payment-row-tick-${invoice.id}`).click()
     await expect(page.getByTestId(`payment-row-amount-${invoice.id}`)).toHaveValue(input.amount)
     await page.getByTestId('payment-method').click()

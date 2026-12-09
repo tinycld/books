@@ -91,34 +91,34 @@ describe('transactionActions', () => {
 
 describe('transactionHref', () => {
     it('opens the new document with the customer', () => {
-        expect(transactionHref('customer', 'invoice', 'abc')).toBe('invoices/new?customer=abc')
-        expect(transactionHref('customer', 'estimate', 'abc')).toBe('estimates/new?customer=abc')
+        expect(transactionHref('customer', 'invoice', 'abc')).toBe('invoices/new?customerId=abc')
+        expect(transactionHref('customer', 'estimate', 'abc')).toBe('estimates/new?customerId=abc')
         expect(transactionHref('customer', 'sales_receipt', 'abc')).toBe(
-            'sales-receipts/new?customer=abc'
+            'sales-receipts/new?customerId=abc'
         )
         expect(transactionHref('customer', 'receive_payment', 'abc')).toBe(
-            'payments/new?customer=abc'
+            'payments/new?customerId=abc'
         )
-        expect(transactionHref('customer', 'invoice', 'c1')).toBe('invoices/new?customer=c1')
+        expect(transactionHref('customer', 'invoice', 'c1')).toBe('invoices/new?customerId=c1')
     })
 
     it('opens a new credit memo with the customer', () => {
         expect(transactionHref('customer', 'credit_memo', 'abc')).toBe(
-            'credit-memos/new?customer=abc'
+            'credit-memos/new?customerId=abc'
         )
     })
 
     it('opens a new refund receipt with the customer', () => {
         expect(transactionHref('customer', 'refund_receipt', 'abc')).toBe(
-            'refund-receipts/new?customer=abc'
+            'refund-receipts/new?customerId=abc'
         )
     })
 
     it('opens a vendor transaction with the vendor param', () => {
-        expect(transactionHref('vendor', 'pay_bills', 'v1')).toBe('pay-bills?vendor=v1')
-        expect(transactionHref('vendor', 'bill', 'v1')).toBe('bills/new?vendor=v1')
+        expect(transactionHref('vendor', 'pay_bills', 'v1')).toBe('pay-bills?vendorId=v1')
+        expect(transactionHref('vendor', 'bill', 'v1')).toBe('bills/new?vendorId=v1')
         expect(transactionHref('vendor', 'purchase_order', 'v1')).toBe(
-            'purchase-orders/new?vendor=v1'
+            'purchase-orders/new?vendorId=v1'
         )
     })
 

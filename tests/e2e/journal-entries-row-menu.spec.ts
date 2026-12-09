@@ -215,7 +215,7 @@ for (const [sizeName, size] of SIZES) {
             await backToList(page)
             await findItem(page, ENTRIES_SEED.posted)
             await chooseFromMenu(page, posted.id, 'edit')
-            await expect(page).toHaveURL(new RegExp(`/entries/new\\?replaces=${posted.id}$`))
+            await expect(page).toHaveURL(new RegExp(`/entries/new\\?replacesId=${posted.id}$`))
             await expect(page.getByTestId('entry-title')).toHaveText(`Edit ${number}`)
         })
     })

@@ -85,7 +85,7 @@ function shown(page: Page, testId: string): Locator {
 }
 
 function fromInvoiceUrlOf(invoiceId: string) {
-    return bookUrl(`credit-memos/new\\?(?:[^#]*&)?invoice=${invoiceId}(?:[&#]|$)`)
+    return bookUrl(`credit-memos/new\\?(?:[^#]*&)?invoiceId=${invoiceId}(?:[&#]|$)`)
 }
 
 // The section's rows: `invoice-credit-memo-<id>`, never the section's own
@@ -268,7 +268,7 @@ test.describe('credit-memo-form: from an invoice', () => {
 
         // A copy drops the link (spec §3.7, Q16).
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?copy=${posted.id}$`))
+        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?copyId=${posted.id}$`))
         await expect(page.getByTestId('credit-memo-title')).toHaveText('New credit memo')
         await expect(page.getByTestId('form-input-customer')).toContainText(HARBORVIEW.name)
         await expect(page.getByTestId('credit-memo-invoice-link')).toHaveCount(0)
@@ -405,7 +405,7 @@ test.describe('credit-memo-form: from an invoice', () => {
         await expectRecordUrl(page, 'credit-memos', posted.id)
         await expect(shown(page, 'credit-memo-invoice-link')).toHaveText(voidLink)
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?replaces=${posted.id}$`))
+        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?replacesId=${posted.id}$`))
         const rowId = await creditMemoLineRowId(page, 0)
         await page.getByTestId(lineCellTestId(rowId, 'rate')).fill('90')
         await page.getByTestId('credit-memo-post').click()

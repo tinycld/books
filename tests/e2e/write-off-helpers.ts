@@ -35,7 +35,7 @@ export async function invoiceToWriteOff(
     const customerId = await recordIdFromUrl(page, 'customers')
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customerId=${customerId}$`))
     await page.getByTestId('form-input-memo').fill(memo)
     await fillInvoice(page, { dueDate: await localDay(page, 30), rate: '400.00' })
     const { number } = await postInvoice(page)

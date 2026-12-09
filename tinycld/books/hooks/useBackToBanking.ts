@@ -9,6 +9,6 @@ export function useBackToBanking(connectionId: string | undefined, tab?: ReviewT
     const tabParam = tab ? `&tab=${tab}` : ''
     return () =>
         router.dismissTo(
-            bookHref(connectionId ? `banking?account=${connectionId}${tabParam}` : 'banking')
+            bookHref(connectionId ? `banking?connectionId=${connectionId}${tabParam}` : 'banking')
         )
 }

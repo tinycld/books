@@ -31,7 +31,7 @@ function seedReports(rows: SeedReport[], refuseOnceFor?: string) {
 describe('the Books report routes', () => {
     it('are under reports in the book, and only Books sources are Books reports', () => {
         expect(BOOKS_REPORT_BASE).toBe('reports')
-        expect(BOOKS_REPORT_ROUTE).toBe(`${BOOKS_REPORT_BASE}/[id]`)
+        expect(BOOKS_REPORT_ROUTE).toBe(`${BOOKS_REPORT_BASE}/[report]`)
         expect(BOOKS_NEW_REPORT_ROUTE).toBe(`${BOOKS_REPORT_BASE}/new`)
         expect(BOOKS_SOURCE_PREFIX).toBe('books.')
     })

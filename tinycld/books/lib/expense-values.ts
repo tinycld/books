@@ -62,7 +62,7 @@ type SourceExpense = Pick<
     'id' | 'vendor' | 'paid_from' | 'payment_method' | 'date' | 'reference_no' | 'memo'
 >
 
-// Read view "Copy" (`?copy=<id>`): a new draft for the same vendor, from the same Paid from
+// Read view "Copy" (`?copyId=<id>`): a new draft for the same vendor, from the same Paid from
 // account while it is still active (else empty, for the user to choose), with the payment
 // method, the lines of both tables and the memo, paid today; no Ref no., and it replaces
 // nothing.
@@ -83,7 +83,7 @@ export function copyExpenseValues(
     }
 }
 
-// Read view "Edit" (`?replaces=<id>`): a correction keeps every value of the posted
+// Read view "Edit" (`?replacesId=<id>`): a correction keeps every value of the posted
 // expense, its Ref no. included, with new line ids, and names the expense it replaces.
 export function expenseCorrectionValues(
     expense: SourceExpense,

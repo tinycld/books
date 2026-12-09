@@ -212,7 +212,7 @@ export function rowActionHref(row: DocumentListRow, action: RowMenuAction): stri
     const kind = TRANSACTION_DOC_KINDS[row.kind]
     switch (action) {
         case 'receive_payment':
-            return `payments/new?customer=${row.partyId}&invoice=${row.id}`
+            return `payments/new?customerId=${row.partyId}&invoiceId=${row.id}`
         case 'copy':
             return documentNewHref(kind, { copy: row.id })
         case 'credit_memo':

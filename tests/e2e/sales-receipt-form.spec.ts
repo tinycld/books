@@ -396,7 +396,7 @@ test.describe('sales-receipt-form: form and read view', () => {
         await page.getByTestId('sales-receipt-read-more').click()
         await expect(page.getByTestId('sales-receipt-read-void')).toHaveCount(0)
         await page.getByTestId('sales-receipt-read-copy').click()
-        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`sales-receipts/new\\?copyId=${id}$`))
         await expect(page.getByTestId('sales-receipt-title')).toHaveText('New sales receipt')
         await expect(page.getByTestId('form-input-customer')).toContainText(HARBORVIEW)
         const rowId = await receiptLineRowId(page, 0)

@@ -29,7 +29,7 @@ const NEW: Input = {
 // A writer on a saved draft.
 const DRAFT: Input = { ...NEW, isNew: false, status: 'draft' }
 
-// A writer at `books/inventory-adjustments/new?replaces=<id>` of a posted adjustment.
+// A writer at `books/inventory-adjustments/new?replacesId=<id>` of a posted adjustment.
 const CORRECTION: Input = { ...NEW, replacesStatus: 'posted', replacesKind: 'manual' }
 
 describe('adjustmentScreenState', () => {

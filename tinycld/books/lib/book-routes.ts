@@ -36,6 +36,23 @@ export function bookRelativePath(pathname: string): string {
     return `/${rest.join('/')}`
 }
 
+// The book-relative route pattern (`customers/[id]`, '' for the book root) of a route file
+// of the router's route tree, by its context key (`./a/(app)/books/[bookSlug]/customers/[id].tsx`).
+// Null for a layout and for a file that is not a book screen.
+export function bookRoutePattern(contextKey: string): string | null {
+    const segments = contextKey
+        .replace(/^\.\//, '')
+        .replace(/\.[jt]sx?$/, '')
+        .split('/')
+        .filter(segment => !/^\(.+\)$/.test(segment))
+    const book = segmentsUnderBooks(`/${segments.join('/')}`)
+    if (book?.[0] !== '[bookSlug]' || book.length < 2) return null
+    const rest = book.slice(1)
+    if (rest.at(-1)?.startsWith('_')) return null
+    if (rest.at(-1) === 'index') rest.pop()
+    return rest.join('/')
+}
+
 // A report row's open target, which the server builds with no book (`books/entries/1185`),
 // put in the book `slug`. A target that already names a book is left as it is.
 export function withBookSlug(path: string, slug: string): string {

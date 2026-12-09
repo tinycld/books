@@ -350,7 +350,7 @@ test.describe
             await openInvoiceBySearch(page, saleMemo)
             await expect(page.getByTestId('invoice-read-only')).toBeVisible()
             await page.keyboard.press('e')
-            await expect(page).toHaveURL(bookUrl('invoices/new\\?replaces=[^/?#]+$'))
+            await expect(page).toHaveURL(bookUrl('invoices/new\\?replacesId=[^/?#]+$'))
             await expect(page.getByTestId('invoice-title')).toHaveText(/^Edit \d+$/)
 
             // 3 on hand and the 2 this invoice already took: up to 5 fit.

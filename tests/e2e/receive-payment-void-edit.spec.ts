@@ -36,7 +36,7 @@ async function openBooks(page: Page) {
 async function receivePaymentFor(page: Page, customerId: string, name: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-receive-payment').click()
-    await expect(page).toHaveURL(bookUrl(`payments/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`payments/new\\?customerId=${customerId}$`))
     await expect(page.getByTestId('payment-customer')).toContainText(name)
 }
 
@@ -170,7 +170,7 @@ test.describe('receive-payment: void and edit', () => {
         await page.getByTestId(`entries-row-menu-${entryId}`).click()
         await expect(page.getByTestId('entries-menu-reverse')).toHaveCount(0)
         await page.getByTestId('entries-menu-edit').click()
-        await expect(page).toHaveURL(bookUrl(`payments/new\\?replaces=${original.id}$`))
+        await expect(page).toHaveURL(bookUrl(`payments/new\\?replacesId=${original.id}$`))
         await expect(shown(page, 'payment-title')).toHaveText(`Edit payment ${original.number}`)
 
         // A correction keeps its customer: Customer shows it and cannot open, so the

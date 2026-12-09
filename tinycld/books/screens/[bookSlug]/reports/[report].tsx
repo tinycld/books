@@ -37,9 +37,12 @@ function NotBooksReport({ reportId }: { reportId: string }) {
  * Edit runs core's report builder on this same route (`?edit=1`), and the builder keeps its
  * unsaved input in component state. So the view is drawn for every state but one: a loaded
  * row of another package. Do not put a loading, error or list check in front of it.
+ *
+ * The param is `report`, not `id`: a report row is shared by all books, so the book
+ * switcher keeps it (lib/switch-target.ts drops only the params that name a record).
  */
 export default function BooksReportRoute() {
-    const { id } = useLocalSearchParams<{ id: string }>()
+    const { report: id } = useLocalSearchParams<{ report: string }>()
     const { slug } = useBook()
     const state = useBooksReportState(id)
     if (state === 'foreign') return <NotBooksReport reportId={id} />

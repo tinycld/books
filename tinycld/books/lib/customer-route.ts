@@ -21,7 +21,7 @@ export function customerPath(id: string, params?: Record<string, string>): Custo
 }
 
 export function newCustomerPath(parentId?: string): CustomerRoute {
-    return newRecordPath(CUSTOMERS_PATH, parentId ? { parent: parentId } : undefined)
+    return newRecordPath(CUSTOMERS_PATH, parentId ? { parentId } : undefined)
 }
 
 export function openCustomerFromPath(pathname: string): OpenCustomer {

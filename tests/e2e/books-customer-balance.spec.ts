@@ -75,7 +75,7 @@ import { fakeReadOnlyAccess } from './tax-rates-helpers'
 async function startInvoice(page: Page, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customerId=${customerId}$`))
 }
 
 function openCustomerId(page: Page): Promise<string> {
@@ -431,7 +431,7 @@ test.describe('customer-balance: report', () => {
         await expect(page).toHaveURL(await customerPath(page, second.customerId))
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-invoice').click()
-        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${second.customerId}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?customerId=${second.customerId}$`))
         await fillInvoice(page, { dueDate, rate: '600.00' })
         await postInvoice(page)
 

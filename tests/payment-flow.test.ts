@@ -14,7 +14,7 @@ describe('PAYMENT_FLOW', () => {
         expect(PAYMENT_FLOW.testId).toBe('payment')
         expect(PAYMENT_FLOW.logContext).toBe('books.payment')
         expect(PAYMENT_FLOW.routeBase).toBe('payments')
-        expect(PAYMENT_FLOW.partyParam).toBe('customer')
+        expect(PAYMENT_FLOW.partyParam).toBe('customerId')
         expect(PAYMENT_FLOW.documentParam).toBe('invoice')
         expect(PAYMENT_FLOW.partyRoute).toBe('customers')
         expect(PAYMENT_FLOW.doc).toBe(INVOICE_OUTSTANDING)

@@ -172,7 +172,7 @@ test.describe('credit-memo-form: form and read view', () => {
 
         // `e` opens the correction with Customer focused.
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?replacesId=${id}$`))
         await expect(page.getByTestId('credit-memo-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('form-input-customer')).toBeFocused()
         const rowId = await creditMemoLineRowId(page, 0)
@@ -446,7 +446,7 @@ test.describe('credit-memo-form: form and read view', () => {
         await page.getByTestId('credit-memo-read-more').click()
         await expect(page.getByTestId('credit-memo-read-void')).toHaveCount(0)
         await page.getByTestId('credit-memo-read-copy').click()
-        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?copyId=${id}$`))
         await expect(page.getByTestId('credit-memo-title')).toHaveText('New credit memo')
         await expect(page.getByTestId('form-input-customer')).toContainText(HARBORVIEW)
         const rowId = await creditMemoLineRowId(page, 0)

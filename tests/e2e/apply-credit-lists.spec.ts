@@ -92,7 +92,7 @@ async function postMemoFromCustomer(
 ): Promise<{ id: string; number: string }> {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-credit-memo').click()
-    await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`credit-memos/new\\?customerId=${customerId}$`))
     const rowId = await pickCreditMemoLineProduct(page, 0, nonTaxableService())
     await page.getByTestId(lineCellTestId(rowId, 'rate')).fill(input.rate)
     await page.getByTestId('form-input-memo').fill(input.memo)

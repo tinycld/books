@@ -79,7 +79,7 @@ function ViewReportButton({
  * Report with this statement, reconciliation report spec §3), Reconcile another account
  * (back to `reconcile`) and View register (`accounts/<accountId>`); under them
  * the link "All reconciliations of <account>" to the account's history
- * (`reconcile/history?account=<accountId>`).
+ * (`reconcile/history?accountId=<accountId>`).
  */
 export function ReconcileFinished({ model }: { model: ReconcileScreenModel }) {
     const { reconciliation, totals, words, currency } = model

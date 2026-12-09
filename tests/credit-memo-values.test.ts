@@ -123,7 +123,7 @@ describe('newCreditMemoValues', () => {
         expect(values).not.toHaveProperty('due_date')
     })
 
-    it('with a customer (`?customer=`) fills the header as a customer pick does', () => {
+    it('with a customer (`?customerId=`) fills the header as a customer pick does', () => {
         const customer = harborview()
         const values = newCreditMemoValues({
             today: TODAY,

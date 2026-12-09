@@ -123,7 +123,7 @@ function ReplaceForm({ replaces }: { replaces: string }) {
 
 export default function NewEntryRoute() {
     const access = useBooksAccess()
-    const { replaces } = useLocalSearchParams<{ replaces?: string }>()
+    const { replacesId: replaces } = useLocalSearchParams<{ replacesId?: string }>()
     if (!access.isReady) return <LoadingState />
     if (!access.canWrite) return <NoAccess />
     if (replaces) return <ReplaceForm key={replaces} replaces={replaces} />

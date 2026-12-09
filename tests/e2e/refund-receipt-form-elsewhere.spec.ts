@@ -150,7 +150,7 @@ async function backToCustomerTransactions(page: Page, customerId: string) {
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId(item).click()
-    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customerId=${customerId}$`))
 }
 
 async function titleNumber(page: Page, testId: string, noun: string): Promise<string> {
@@ -381,7 +381,7 @@ test.describe('refund-receipt-form: elsewhere', () => {
         await expectRecordUrl(page, 'credit-memos', memoId)
         await visibleTestId(page, 'credit-memo-read-refund-credit').click()
         await expect(page).toHaveURL(
-            bookUrl(`refund-receipts/new\\?(?:[^#]*&)?credit_memo=${memoId}(?:[&#]|$)`)
+            bookUrl(`refund-receipts/new\\?(?:[^#]*&)?creditMemoId=${memoId}(?:[&#]|$)`)
         )
         const partRow = await refundLineRowId(page, 0)
         await page.getByTestId(lineCellTestId(partRow, 'rate')).fill('40.00')
@@ -441,7 +441,7 @@ test.describe('refund-receipt-form: elsewhere', () => {
         await searchEntries(page, memo)
         await page.getByTestId(`entries-row-menu-${entryId}`).click()
         await page.getByTestId('entries-menu-edit').click()
-        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`refund-receipts/new\\?replacesId=${id}$`))
         await expect(page.getByTestId('refund-receipt-title')).toHaveText(`Edit ${number}`)
         await page.keyboard.press('Escape')
         await expect(page).not.toHaveURL(bookUrl('refund-receipts/new'))

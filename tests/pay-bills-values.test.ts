@@ -16,8 +16,8 @@ import {
     newPayBillsValues,
 } from '../tinycld/books/lib/pay-bills-values'
 
-// The Pay Bills form's start values (spec §3.2–§3.6): a new screen with `?bill=`, and a
-// correction (`?replaces=<id>`) that starts from its posted original.
+// The Pay Bills form's start values (spec §3.2–§3.6): a new screen with `?billId=`, and a
+// correction (`?replacesId=<id>`) that starts from its posted original.
 
 const PAID_FROM = 'acctfix1000chk1'
 
@@ -153,7 +153,7 @@ describe('correctionReferenceNo', () => {
 })
 
 describe('newPayBillsValues', () => {
-    it('pays the bill of `?bill=` for its open amount', () => {
+    it('pays the bill of `?billId=` for its open amount', () => {
         const bill = billOf(PAY_BILLS_BILL_IDS.officePartly)
         const row: PayBillsRow = {
             id: bill.id,

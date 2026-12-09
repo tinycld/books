@@ -35,7 +35,7 @@ interface CopyToBillState {
 }
 
 // The Copy to bill dialog's open state, and the hand-off from the dialog to the bill form
-// (purchase order spec §3.7): Create bill puts the chosen lines here and opens `bills/new?purchase_order=<id>`,
+// (purchase order spec §3.7): Create bill puts the chosen lines here and opens `bills/new?purchaseOrderId=<id>`,
 // and the bill's data source takes them once. Nothing is written to the server.
 export const useCopyToBillStore = create<CopyToBillState>()((set, get) => ({
     openFor: null,

@@ -162,7 +162,7 @@ test.describe('for-review: lists', () => {
         await checking.click()
         await expect(checking).toHaveAttribute('aria-selected', 'true')
         const checkingId = await connectionIdOf(checking)
-        await expect(page).toHaveURL(new RegExp(`[?&]account=${checkingId}(&|$)`))
+        await expect(page).toHaveURL(new RegExp(`[?&]connectionId=${checkingId}(&|$)`))
 
         await page.route(TRANSACTIONS_URL, (route: Route) =>
             decodeURIComponent(route.request().url()).includes('excluded')

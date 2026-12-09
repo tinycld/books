@@ -150,7 +150,7 @@ describe('entryActions for a payment entry', () => {
         expect(actions).toEqual(['open', 'edit', 'void'])
         expect(actions).not.toContain('reverse')
         expect(entryHref(entry)).toBe('payments/pmntpinpayment1')
-        expect(entryEditHref(entry)).toBe('payments/new?replaces=pmntpinpayment1')
+        expect(entryEditHref(entry)).toBe('payments/new?replacesId=pmntpinpayment1')
     })
 })
 

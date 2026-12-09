@@ -74,7 +74,7 @@ function copyDepositTo(source: string, deposit: CopyDeposit): string {
     return deposit.activeIds.has(source) ? source : deposit.defaultId
 }
 
-// Read view "Copy" (`?copy=<id>`): a new draft for the same customer (or none) with the
+// Read view "Copy" (`?copyId=<id>`): a new draft for the same customer (or none) with the
 // same lines, tax, payment method and message, dated the day given; no reference no., no
 // memo, and it replaces nothing. Bill to and Email come from the customer's current
 // record as a pick fills them (the source's are a snapshot taken for that receipt).
@@ -102,7 +102,7 @@ export function copySalesReceiptValues(
     }
 }
 
-// Read view "Edit" (`?replaces=<id>`): a correction keeps every value of the posted
+// Read view "Edit" (`?replacesId=<id>`): a correction keeps every value of the posted
 // receipt, with new line ids, and names the receipt it replaces.
 export function salesReceiptCorrectionValues(
     receipt: SourceReceipt,

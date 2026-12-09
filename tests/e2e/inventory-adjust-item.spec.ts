@@ -274,7 +274,7 @@ test.describe('inventory-adjust: item page', () => {
         await expect(itemTab(page, 'Stock')).toHaveAttribute('aria-selected', 'true')
         await page.keyboard.press('a')
         await expect(page).toHaveURL(NEW_ADJUSTMENT_URL)
-        await expect(page).toHaveURL(/[?&]product=[^&#]+/)
+        await expect(page).toHaveURL(/[?&]productId=[^&#]+/)
         await expect(shown(page, 'inventory-adjustment-form')).toBeVisible()
         await expect.poll(() => adjustmentLineCount(page)).toBe(1)
         await expect(adjustmentLineCell(page, 0, 'item')).toContainText(LABELS.name)

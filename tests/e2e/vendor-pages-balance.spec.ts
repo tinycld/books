@@ -171,7 +171,7 @@ test.describe('vendor-pages: vendor balance', () => {
         // A vendor credit above the bills, from the page's own menu: Credit. Overdue keeps
         // the past-due bill, as the credit is not applied to it.
         await chooseNew(page, 'vendor-new-vendor-credit')
-        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?vendor=${vendor.id}$`))
+        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?vendorId=${vendor.id}$`))
         await expect(page.getByTestId('form-input-vendor')).toContainText(vendor.name)
         const line = await pickCreditLineAccount(page, 0, REFUND_CREDIT_ACCOUNT)
         await page.getByTestId(creditCellTestId('account_lines', line, 'amount')).fill('1000.00')
@@ -297,7 +297,7 @@ test.describe('vendor-pages: vendor balance', () => {
         await page.keyboard.press('Enter')
 
         // The bill form for this vendor; no leave question, the notes being dirty.
-        await expect(page).toHaveURL(bookUrl(`bills/new\\?vendor=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?vendorId=${id}$`))
         await expect(page.getByTestId('form-input-vendor')).toContainText(name)
         await expect(discardDialog(page).title).toHaveCount(0)
 
@@ -323,7 +323,7 @@ test.describe('vendor-pages: vendor balance', () => {
 
         // The bill form's Edit vendor opens this vendor's page on Details.
         await chooseNew(page, 'vendor-new-bill')
-        await expect(page).toHaveURL(bookUrl(`bills/new\\?vendor=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?vendorId=${id}$`))
         await page.getByTestId('bill-edit-vendor').click()
         await expect(page).toHaveURL(
             bookUrl(`vendors/${await codeRouteKeys(page, 'vendors', id)}\\?tab=details$`)
@@ -332,7 +332,7 @@ test.describe('vendor-pages: vendor balance', () => {
             page.getByTestId('vendor-tab-details').filter({ visible: true })
         ).toHaveAttribute('aria-selected', 'true')
         await page.goBack()
-        await expect(page).toHaveURL(bookUrl(`bills/new\\?vendor=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`bills/new\\?vendorId=${id}$`))
         await backToVendor(page, id)
 
         // Every other item opens its route for this vendor; Back returns to the page.
@@ -344,7 +344,7 @@ test.describe('vendor-pages: vendor balance', () => {
             ['vendor-new-vendor-refund', 'vendor-refunds/new'],
         ] as const) {
             await chooseNew(page, item)
-            await expect(page).toHaveURL(bookUrl(`${route}\\?vendor=${id}$`))
+            await expect(page).toHaveURL(bookUrl(`${route}\\?vendorId=${id}$`))
             await backToVendor(page, id)
         }
     })

@@ -214,8 +214,8 @@ export async function makePurchaseOrder(
 // Copy to bill (purchase order spec §3.7, §3.8), checkpoint 4. The dialog is a core
 // Dialog (a Sheet on a phone): it is found by its test id at both widths.
 
-// The bill form started from an order: `…/books/main/bills/new?purchase_order=<id>`.
-export const BILL_FROM_ORDER_URL = bookUrl('bills/new\\?purchase_order=[^&#]+$')
+// The bill form started from an order: `…/books/main/bills/new?purchaseOrderId=<id>`.
+export const BILL_FROM_ORDER_URL = bookUrl('bills/new\\?purchaseOrderId=[^&#]+$')
 
 export function copyToBillDialog(page: Page): Locator {
     return visibleOrderPart(page, 'copy-to-bill-dialog')

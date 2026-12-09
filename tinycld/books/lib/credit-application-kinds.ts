@@ -113,12 +113,12 @@ export const VENDOR_CREDIT_APPLICATION: CreditApplicationKind = {
         {
             testId: 'apply-credit-new-bill',
             label: 'New bill',
-            href: ({ party }) => `bills/new?vendor=${party}`,
+            href: ({ party }) => `bills/new?vendorId=${party}`,
         },
         {
             testId: 'apply-credit-record-refund',
             label: 'Record refund',
-            href: ({ party, id }) => `vendor-refunds/new?vendor=${party}&credit=${id}`,
+            href: ({ party, id }) => `vendor-refunds/new?vendorId=${party}&creditId=${id}`,
         },
     ],
 }
@@ -173,12 +173,12 @@ export const CREDIT_MEMO_APPLICATION: CreditApplicationKind = {
         {
             testId: 'apply-credit-new-invoice',
             label: 'New invoice',
-            href: ({ party }) => `invoices/new?customer=${party}`,
+            href: ({ party }) => `invoices/new?customerId=${party}`,
         },
         {
             testId: 'apply-credit-refund-credit',
             label: 'Refund credit',
-            href: ({ id }) => `refund-receipts/new?credit_memo=${id}`,
+            href: ({ id }) => `refund-receipts/new?creditMemoId=${id}`,
         },
     ],
 }

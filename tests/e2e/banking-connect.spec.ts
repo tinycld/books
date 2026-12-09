@@ -88,7 +88,7 @@ test.describe('bank-connection: connect', () => {
         await page.getByTestId('bank-connect-submit').click()
 
         await expect(dialog).toHaveCount(0)
-        await expect(page).toHaveURL(/[?&]account=[^&]+/)
+        await expect(page).toHaveURL(/[?&]connectionId=[^&]+/)
         const card = bankCard(page, name)
         await expect(card).toHaveAttribute('aria-selected', 'true')
         await expect(card.getByText('First Test Bank ••1234', { exact: true })).toBeVisible()
@@ -132,7 +132,7 @@ test.describe('bank-connection: connect', () => {
         await expect(selectedCard(page)).toHaveCount(1)
         await expect(bankCards(page).first()).toHaveAttribute('aria-selected', 'true')
         await expect
-            .poll(() => new URL(page.url()).searchParams.get('account'))
+            .poll(() => new URL(page.url()).searchParams.get('connectionId'))
             .not.toBe(connectionId)
     })
 

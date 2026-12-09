@@ -192,9 +192,9 @@ export function purchaseRowActionHref(
     if (isSalesKind(kind)) return null
     switch (action) {
         case 'pay_bill':
-            return `pay-bills?bill=${row.id}`
+            return `pay-bills?billId=${row.id}`
         case 'record_refund':
-            return `vendor-refunds/new?vendor=${row.partyId}&credit=${row.id}`
+            return `vendor-refunds/new?vendorId=${row.partyId}&creditId=${row.id}`
         case 'edit':
             return kind === 'purchase_order' ? documentEditPath(PURCHASE_ORDER_KIND, row.key) : null
         case 'copy':

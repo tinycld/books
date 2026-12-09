@@ -1,15 +1,19 @@
-import { expect, type Page, test } from '@playwright/test'
-import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { expect, type Page } from '@playwright/test'
+import { login, navigateToPackage, test } from '@tinycld/core/e2e-helpers'
 import { CUSTOMER_IDS, CUSTOMERS } from '../../tinycld/books/lib/customer-form-fixture'
 import { SECOND_BOOK, SECOND_BOOK_CUSTOMER } from '../../tinycld/books/lib/second-book-fixture'
 import { BOOK_SLUG, booksPath, bookUrl, secondBookUrl } from './book-path'
+import { accessRow, userIdOf } from './books-access-helpers'
 import { pressBooksNav } from './books-nav-helpers'
+import { chooseRows, openTrialBalance } from './books-report-helpers'
 import {
     customerEntry,
     DESKTOP,
     isPhone,
     openBooks,
+    openCustomer,
     openCustomersList,
+    openNewCustomer,
     PHONE,
     searchCustomers,
 } from './customer-form-helpers'
@@ -20,8 +24,9 @@ import { bookStacks, openSearchHit, switchToBook } from './two-books-helpers'
 // Two books stay separate, and moving between them never stacks a second copy of a book.
 // The second book is the seeded fixture (lib/second-book-fixture.ts). Phase 3 ledger,
 // "Phase 4 needs": P9 not-found; the cross-book search notice; Back from B to A; a pop
-// back to a held book lands on its dashboard; the stack never holds two copies of a book.
-// The tests create and change no record, so they share the seeded books with parallel specs.
+// back to a held book; the stack never holds two copies of a book. The switcher keeps the
+// page when it can (lib/switch-target.ts). The tests create and change no record, so they
+// share the seeded books with parallel specs; the read-only test changes only its own member.
 
 function harborviewName() {
     const row = CUSTOMERS.find(c => c.id === CUSTOMER_IDS.harborview)
@@ -49,17 +54,23 @@ async function expectDrawerClosed(page: Page) {
         .toBeLessThanOrEqual(0)
 }
 
+// The Customers list is the shown screen.
+async function expectCustomersList(page: Page) {
+    await expect(shownTestId(page, 'customers-title')).toHaveText('Customers')
+}
+
 // Each book's Customers list holds only its own customers: rows on a wide window, cards
-// on a phone.
+// on a phone. The switch keeps the list open.
 async function expectSeparateCustomerLists(page: Page) {
     await openCustomersList(page)
     await expectCustomerCount(page, SECOND_BOOK_CUSTOMER.display_name, 0)
 
     await switchToBook(page, SECOND_BOOK.slug)
-    await expect(page).toHaveURL(secondBookUrl('dashboard$'))
+    await expect(page).toHaveURL(secondBookUrl('customers$'))
     await expectDrawerClosed(page)
-    await expect(shownTestId(page, 'dashboard-screen')).toBeVisible()
-    await openCustomersList(page)
+    await expectCustomersList(page)
+    await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(1)
+    await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(0)
     await expectCustomerCount(page, SECOND_BOOK_CUSTOMER.display_name, 1)
     await expectCustomerCount(page, harborviewName(), 0)
 }
@@ -141,15 +152,114 @@ test.describe('two books', () => {
         await expect(notices.filter({ hasNotText: SECOND_BOOK.name })).toHaveCount(0)
     })
 
-    test('the switcher back to a held book pops to its dashboard', async ({ page }) => {
+    // The search hit built the second book's stack at the customer alone, so the switch
+    // trims the record route to its list, and opens that list in the held book.
+    test('the switcher back to a held book pops to it and opens the list of the record', async ({
+        page,
+    }) => {
         await searchIntoSecondBook(page)
 
         await switchToBook(page, BOOK_SLUG)
-        await expect(page).toHaveURL(bookUrl('dashboard$'))
-        await expect(shownTestId(page, 'dashboard-screen')).toBeVisible()
+        await expect(page).toHaveURL(bookUrl('customers$'))
+        await expectCustomersList(page)
         await expect(shownTestId(page, 'entries-screen')).toHaveCount(0)
         await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(1)
         await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(0)
+    })
+
+    test('on a new form, the switch opens the same form in the other book', async ({ page }) => {
+        await openBooks(page, DESKTOP)
+        await openNewCustomer(page)
+        await expect(page).toHaveURL(bookUrl('customers/new$'))
+
+        await switchToBook(page, SECOND_BOOK.slug)
+        await expect(page).toHaveURL(secondBookUrl('customers/new$'))
+        await expect(shownTestId(page, 'customer-title')).toHaveText('New customer')
+        await expect(bookStacks(page, SECOND_BOOK.slug)).toHaveCount(1)
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(0)
+    })
+
+    test('on a record opened from its list, the switch opens the list', async ({ page }) => {
+        await openBooks(page, DESKTOP)
+        await openCustomer(page, harborviewName())
+        await expect(page).not.toHaveURL(bookUrl('customers$'))
+
+        await switchToBook(page, SECOND_BOOK.slug)
+        await expect(page).toHaveURL(secondBookUrl('customers$'))
+        await expectCustomersList(page)
+        await expectCustomerCount(page, SECOND_BOOK_CUSTOMER.display_name, 1)
+    })
+
+    test('on a deep link to a record, the switch opens the list', async ({ page }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+        // The test is about a deep link: the record is the only screen of the book's stack.
+        await page.goto(booksPath(`customers/${CUSTOMER_IDS.harborview}`))
+        await expect(shownTestId(page, 'customer-title')).toBeVisible()
+        const name = page.getByText(harborviewName(), { exact: true }).filter({ visible: true })
+        await expect(name.first()).toBeVisible()
+
+        await switchToBook(page, SECOND_BOOK.slug)
+        await expect(page).toHaveURL(secondBookUrl('customers$'))
+        await expectCustomersList(page)
+    })
+
+    // A report row is shared by all books, so it opens in the other book. Its params can name
+    // records of the first book, so it opens with its own defaults.
+    test('on a report, the switch keeps the report and drops its params', async ({ page }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+        await openTrialBalance(page)
+        await chooseRows(page, 'all')
+        const reportPath = new URL(page.url()).pathname.replace(/^.*\/reports\//, '')
+        expect(reportPath).not.toBe('')
+
+        await switchToBook(page, SECOND_BOOK.slug)
+        await expect(page).toHaveURL(secondBookUrl(`reports/${reportPath}$`))
+        // The second book holds almost no balance, so its run may have no row.
+        const shown = page
+            .getByTestId('report-table')
+            .or(page.getByTestId('report-empty'))
+            .filter({ visible: true })
+        await expect(shown.first()).toBeVisible()
+        await expect(bookStacks(page, BOOK_SLUG)).toHaveCount(0)
+    })
+
+    // The member is the test's own (core's freshMember), so its role needs no restore and no
+    // one-worker project: a bookkeeper in the e2e book (a member's default there), read-only
+    // in the second book (a role in that book). A new form there is a write, so the list
+    // opens.
+    test('a read-only member on a new form: the switch opens the list', async ({
+        page,
+        freshMember,
+    }) => {
+        await openBooks(page, DESKTOP)
+        await switchToBook(page, SECOND_BOOK.slug)
+        await pressBooksNav(page, 'settings')
+        await shownTestId(page, 'books-settings-section-access').click()
+        await expect(page).toHaveURL(secondBookUrl('settings/access$'))
+        const row = accessRow(page, freshMember.user.email)
+        await expect(row).toBeVisible()
+        const userId = await userIdOf(row)
+        await shownTestId(page, `books-settings-access-book-role-${userId}`).click()
+        await shownTestId(page, `books-settings-access-book-role-${userId}-read_only`).click()
+        const source = shownTestId(page, `books-settings-access-source-${userId}`)
+        await expect(source).toHaveText('Role in this book')
+
+        const member = freshMember.page
+        await member.setViewportSize(DESKTOP)
+        // The member's page signed in before the role. A new member row sends no change of a
+        // books_books row, so the member's read of the books takes the second book at its
+        // next load; the test reloads, as the member would sign in again.
+        await member.reload()
+        await navigateToPackage(member, 'books')
+        await openNewCustomer(member)
+        await expect(member).toHaveURL(bookUrl('customers/new$'))
+
+        await switchToBook(member, SECOND_BOOK.slug)
+        await expect(member).toHaveURL(secondBookUrl('customers$'))
+        await expectCustomersList(member)
+        await expect(shownTestId(member, 'customer-new-header')).toHaveCount(0)
     })
 
     test('Members of another book keeps one copy of each book', async ({ page }) => {

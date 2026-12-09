@@ -9,7 +9,17 @@ Each book is a separate set of accounts, customers, vendors, products and docume
 
 ## Switch between books
 
-If you can open more than one book, the book name shows at the top of the Books sidebar. To switch, choose it and then choose another book in Switch book. Books opens the Dashboard of that book. The web address shows the short name of the book (the slug). Archived books are in the Archived group (see Archived books).
+If you can open more than one book, the book name shows at the top of the Books sidebar. To switch, choose it and then choose another book in Switch book. The web address shows the short name of the book (the slug). Archived books are in the Archived group (see Archived books).
+
+Books keeps your page when it can:
+
+- A list, a report, a settings page or a new form opens again in the other book.
+- A record (a customer, an invoice, an entry) is only in its own book. Books opens the page that you opened the record from, or the list of that record type.
+- A report opens with its default filters, because a filter can name a record of the first book.
+- If you cannot change records in the other book (you are read-only there, or the book is archived), a new form opens as its list.
+- If Books cannot find a match, it opens the Dashboard.
+
+Books does not keep text that you typed in a form and did not save.
 
 ## Create a book
 

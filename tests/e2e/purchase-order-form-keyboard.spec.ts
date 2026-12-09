@@ -322,7 +322,7 @@ test.describe('purchase-orders: keyboard', () => {
 
         // C copies the order: today's date, the same vendor, lines and message.
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(bookUrl('purchase-orders/new\\?copy=[^&#]+$'))
+        await expect(page).toHaveURL(bookUrl('purchase-orders/new\\?copyId=[^&#]+$'))
         await expect(visibleOrderPart(page, 'purchase-order-title')).toHaveText(
             'New purchase order'
         )

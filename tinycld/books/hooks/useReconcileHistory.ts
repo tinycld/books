@@ -57,8 +57,8 @@ function relayTo(
  * `books.reconcile.history.open`, `openRows`). The filter's accounts, the latest row of each
  * account, the rows under the filter and their order come from the first query's rows
  * (lib/reconcile-history.ts), so the filter sends no request. One more query reads the
- * picked account's label only when the history has no row of it (an `?account=` with none).
- * The Account filter and the sort are in the reconcile store: `?account=` sets the filter
+ * picked account's label only when the history has no row of it (an `?accountId=` with none).
+ * The Account filter and the sort are in the reconcile store: `?accountId=` sets the filter
  * once, at the first focus of this screen, and both reset when the screen loses focus. The
  * keys ↓ / J, ↑ / K, ↵ / O and R are registered in the screen's `list` scope, each while its
  * action is offered and no menu is open. Realtime needs no code: both reads are live.
@@ -213,12 +213,12 @@ export function useReconcileHistory() {
     // The keyboard's row focus: local to this screen, and dropped when its row leaves.
     const [focusedId, setFocusedId] = useState('')
 
-    // books/reconcile/history?account=<id>: set once, at this screen's first focus. The
+    // books/reconcile/history?accountId=<id>: set once, at this screen's first focus. The
     // only link that sets it is on a finished summary, so an earlier history screen lost
     // focus (and reset) when that summary was pushed, before this one focuses. A lost focus
     // resets the filter, the sort and the focused row, so a return starts over.
-    const params = useLocalSearchParams<{ account?: string }>()
-    const paramAccount = typeof params.account === 'string' ? params.account : ''
+    const params = useLocalSearchParams<{ accountId?: string }>()
+    const paramAccount = typeof params.accountId === 'string' ? params.accountId : ''
     const hasReadParam = useRef(false)
     useFocusEffect(
         useCallback(() => {

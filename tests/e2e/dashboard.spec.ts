@@ -236,7 +236,7 @@ async function expectWidgetLinks(page: Page) {
     }
     const reviews = bank.locator('[data-testid^="dashboard-bank-review-"]')
     for (const review of await reviews.all()) {
-        await expect(review).toHaveAttribute('href', bookUrl('banking\\?account='))
+        await expect(review).toHaveAttribute('href', bookUrl('banking\\?connectionId='))
     }
     for (const [id, testId] of [
         ['expenses', 'dashboard-expenses-report'],

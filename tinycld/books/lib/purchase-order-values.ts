@@ -75,7 +75,7 @@ type SourceOrder = Pick<
     'vendor' | 'mailing_address' | 'email' | 'ship_to' | 'message'
 >
 
-// Read view "Copy" (`?copy=<id>`, spec §3.7): a new order for the same vendor with its
+// Read view "Copy" (`?copyId=<id>`, spec §3.7): a new order for the same vendor with its
 // mailing address, email, Ship to, the lines of both tables (new ids, so nothing is
 // received or billed on them) and the message, dated today. The memo is not copied.
 export function copyPurchaseOrderValues(

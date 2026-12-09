@@ -45,7 +45,10 @@ function NewTransferScreen({ from }: { from?: string }) {
 
 export default function NewTransferRoute() {
     const access = useBooksAccess()
-    const { from, replaces } = useLocalSearchParams<{ from?: string; replaces?: string }>()
+    const { fromAccountId: from, replacesId: replaces } = useLocalSearchParams<{
+        fromAccountId?: string
+        replacesId?: string
+    }>()
     if (access.isError) return <TransferLoadError onRetry={access.retry} />
     if (!access.isReady) return <TransferLoading />
     if (!access.canWrite) {
@@ -56,7 +59,7 @@ export default function NewTransferRoute() {
             />
         )
     }
-    // A correction never falls back to the blank form, not even for an empty `replaces`: that
+    // A correction never falls back to the blank form, not even for an empty `replacesId`: that
     // could post a second transfer beside the original.
     if (replaces !== undefined) return <TransferReplaceForm key={replaces} replaces={replaces} />
     return <NewTransferScreen from={from} />

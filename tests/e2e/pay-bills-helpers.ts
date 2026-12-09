@@ -198,9 +198,9 @@ export async function billPaymentIdFromUrl(page: Page): Promise<string> {
     return recordIdFromUrl(page, 'bill-payments')
 }
 
-// Pay Bills editing a posted bill payment: `…/books/main/pay-bills?replaces=<id>`.
+// Pay Bills editing a posted bill payment: `…/books/main/pay-bills?replacesId=<id>`.
 export function replacesUrl(paymentId: string): RegExp {
-    return bookUrl(`pay-bills\\?replaces=${paymentId}$`)
+    return bookUrl(`pay-bills\\?replacesId=${paymentId}$`)
 }
 
 // A screen opened over another keeps the one below mounted and hidden, with the same test

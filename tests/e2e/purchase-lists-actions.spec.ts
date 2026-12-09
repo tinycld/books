@@ -123,7 +123,7 @@ test.describe('purchase-lists: row menus', () => {
         // Pay bill opens Pay Bills for this bill; its back link returns to the list (the
         // filled payment asks to be discarded first).
         await visible(page, 'purchases-row-action-pay-bill').click()
-        await expect(page).toHaveURL(bookUrl(`pay-bills\\?bill=${BILL_1057}$`))
+        await expect(page).toHaveURL(bookUrl(`pay-bills\\?billId=${BILL_1057}$`))
         await visible(page, 'entry-back').click()
         await page.getByTestId('discard-confirm').click()
         await expect(page).toHaveURL(purchaseTabUrl('all'))

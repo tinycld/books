@@ -88,7 +88,10 @@ describe('Books reports screen', () => {
         fireEvent.click(byTestId(container, `${ROW}${PROFIT_AND_LOSS.id}`) as HTMLElement)
 
         expect(vi.mocked(router.navigate).mock.calls.map(call => call[0])).toEqual([
-            { pathname: '/a/books/fixture-books/reports/[id]', params: { id: PROFIT_AND_LOSS.id } },
+            {
+                pathname: '/a/books/fixture-books/reports/[report]',
+                params: { report: PROFIT_AND_LOSS.id },
+            },
         ])
     })
 

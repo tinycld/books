@@ -22,7 +22,7 @@ const NEW: Input = {
 // A writer on a saved draft.
 const DRAFT: Input = { ...NEW, isNew: false, status: 'draft' }
 
-// A writer at `books/payments/new?replaces=<id>`.
+// A writer at `books/payments/new?replacesId=<id>`.
 const CORRECTION: Input = { ...NEW, replacesStatus: 'posted' }
 
 describe('paymentScreenState', () => {

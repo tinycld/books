@@ -43,7 +43,7 @@ function creditMemoSourceOf<R extends BooksCreditMemos>(
 }
 
 /**
- * The invoice a credit memo is made from (`?invoice=<id>`), or that a new correction of a
+ * The invoice a credit memo is made from (`?invoiceId=<id>`), or that a new correction of a
  * linked memo keeps, and its lines in position order, for the credit memo's data source:
  * this module holds the invoice collections' `useStore` for it. The invoice is the form's
  * `invoice` link source. Both reads are idle (ready and empty) with no id.

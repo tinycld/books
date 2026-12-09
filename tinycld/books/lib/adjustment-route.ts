@@ -8,7 +8,7 @@ import {
 
 // The inventory adjustments list and its records (inventory-adjust spec §2): the list at
 // `inventory-adjustments`, an adjustment at `…/<id>`, the form at `…/new` with its
-// query (`product`, `copy`, `replaces`, `fresh`).
+// query (`productId`, `copyId`, `replacesId`, `fresh`).
 export const ADJUSTMENTS_PATH = 'inventory-adjustments'
 
 export function adjustmentPath(id: string): RecordRoute {
@@ -16,9 +16,9 @@ export function adjustmentPath(id: string): RecordRoute {
 }
 
 export type NewAdjustmentQuery = {
-    product?: string
-    copy?: string
-    replaces?: string
+    productId?: string
+    copyId?: string
+    replacesId?: string
     fresh?: string
 }
 

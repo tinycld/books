@@ -36,8 +36,9 @@ function bankingState(input: {
 }
 
 export function useBankingScreen() {
-    const params = useLocalSearchParams<{ account?: string; tab?: string | string[] }>()
-    const account = params.account
+    // `connectionId` names the selected bank connection.
+    const params = useLocalSearchParams<{ connectionId?: string; tab?: string | string[] }>()
+    const account = params.connectionId
     const tab = reviewTabFromParam(params.tab)
     const [accessCollection] = useStore('books_access')
     const access = useBooksAccess()
@@ -169,7 +170,7 @@ export function useBankingScreen() {
     })
     const onReconcile = () => {
         if (!selected) return
-        router.push(bookHref(`reconcile?account=${encodeURIComponent(selected.account)}`))
+        router.push(bookHref(`reconcile?accountId=${encodeURIComponent(selected.account)}`))
     }
     const onEditDetails = () => {
         if (selectedId) openDialog({ kind: 'edit', connectionId: selectedId })
@@ -193,7 +194,7 @@ export function useBankingScreen() {
         // Only the account changes: the tab stays as it was.
         onSelect: (id: string) => {
             leaveRows()
-            router.setParams({ account: id })
+            router.setParams({ connectionId: id })
         },
         batch,
         drawer,

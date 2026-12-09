@@ -18,7 +18,7 @@ export type DepositReadRecord = Pick<BooksDeposits, 'id' | 'status' | 'number' |
  * spec §3.8), and its Void dialog. A writer on a posted deposit gets Edit (E), Void (V)
  * and View journal entry (J); a writer on a void deposit and a reader get View journal
  * entry only. Edit replaces the read view with the correction form
- * (`deposits/new?replaces=<id>`, useOpenFromReadView). Void writes
+ * (`deposits/new?replacesId=<id>`, useOpenFromReadView). Void writes
  * `status: 'void'` on the deposit (the server posts the reversing entry and releases the
  * items); a deposit has no list kind, so the write is its own and not useVoidPayment's.
  * Void waits for the server and for writes to be available; Edit and View journal entry
@@ -40,7 +40,7 @@ export function useDepositReadActions(deposit: DepositReadRecord, canWrite: bool
     const writesAvailable = useWritesAvailable().available
     const offered = depositReadActions(deposit.status, canWrite, deposit.entry !== '', true)
     const run: Record<DepositReadAction, () => void> = {
-        edit: () => openFromReadView(`deposits/new?replaces=${deposit.id}`),
+        edit: () => openFromReadView(`deposits/new?replacesId=${deposit.id}`),
         void: voidDialogState.open,
         entry: () => router.push(bookHref(`entries/${deposit.entry}`)),
     }

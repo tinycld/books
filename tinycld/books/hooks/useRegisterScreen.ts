@@ -168,7 +168,7 @@ export function useRegisterScreen(accountId: string) {
             inactive: account?.inactive ?? false,
         }),
         onTransfer: () =>
-            router.push(bookHref(`transfers/new?from=${encodeURIComponent(accountId)}`)),
+            router.push(bookHref(`transfers/new?fromAccountId=${encodeURIComponent(accountId)}`)),
         isReconcileVisible: reconcileButtonVisible({
             canWrite: access.canWrite,
             accountType: account?.type,
@@ -176,7 +176,7 @@ export function useRegisterScreen(accountId: string) {
             hasInProgress: reconciliations.hasInProgress,
         }),
         onReconcile: () =>
-            router.push(bookHref(`reconcile?account=${encodeURIComponent(accountId)}`)),
+            router.push(bookHref(`reconcile?accountId=${encodeURIComponent(accountId)}`)),
         // "Reconciled through Oct 31, 2026", or '' when the account has no finished one.
         reconciledThrough: reconciledThrough === '' ? '' : reconciledThroughText(reconciledThrough),
         // "Statement of Oct 31, 2026" for each reconciled line of the open entry, by line id.

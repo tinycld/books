@@ -415,7 +415,7 @@ export function useReconcileScreen(id: string) {
     }
     // The account's history (reconciliation report spec §3 "The finished summary").
     const onOpenHistory = () =>
-        router.push(bookHref('reconcile/history', { account: statementAccount }))
+        router.push(bookHref('reconcile/history', { accountId: statementAccount }))
     // Undo reconciliation (spec §3 "The finished summary", "Undo"): a Books admin, on the
     // latest finished reconciliation of its account. The More menu that holds it is open
     // (`isMenuOpen`): View report's key R is off under it, as a core Menu pushes no scope.

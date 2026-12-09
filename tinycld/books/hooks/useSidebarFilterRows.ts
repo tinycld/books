@@ -57,7 +57,7 @@ export function useSidebarFilterRows() {
         tag: 'Report',
         isActive: pathname === `/${BOOKS_REPORT_BASE}/${report.id}`,
         testID: `books-sidebar-match-report-${report.id}`,
-        onPress: () => router.navigate(bookHref(BOOKS_REPORT_ROUTE, { id: report.id })),
+        onPress: () => router.navigate(bookHref(BOOKS_REPORT_ROUTE, { report: report.id })),
     }))
 
     const rows = [...navRows, ...newRows, ...reportRows].filter(row =>

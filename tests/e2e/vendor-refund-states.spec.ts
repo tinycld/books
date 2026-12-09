@@ -81,7 +81,7 @@ test.describe('vendor-refund: list states', () => {
 
         // New vendor credit opens the vendor credit form with that vendor chosen.
         await page.getByTestId('vendor-refund-new-credit').click()
-        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?vendor=${noCreditId}$`))
+        await expect(page).toHaveURL(bookUrl(`vendor-credits/new\\?vendorId=${noCreditId}$`))
         await expect(page.getByTestId('vendor-credit-form')).toBeVisible()
         await expect(page.getByTestId('form-input-vendor')).toContainText(noCredit)
         await expect(page).not.toHaveURL(VENDOR_CREDIT_URL)

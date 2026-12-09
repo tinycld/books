@@ -47,7 +47,7 @@ test.describe('transfer: entry points', () => {
         await expect(page).toHaveURL(bookUrl('accounts/[^/?#]+$'))
         const accountId = accountIdFromUrl(page)
         const registerUrl = bookUrl(`accounts/${accountId}$`)
-        const fromUrl = bookUrl(`transfers/new\\?from=${accountId}$`)
+        const fromUrl = bookUrl(`transfers/new\\?fromAccountId=${accountId}$`)
 
         const button = page.getByTestId('register-new-transfer')
         await expect(button).toHaveText('Transfer')
@@ -97,7 +97,7 @@ test.describe('transfer: entry points', () => {
             amount: '6.00',
             memo,
         })
-        const editUrl = bookUrl(`transfers/new\\?replaces=${id}$`)
+        const editUrl = bookUrl(`transfers/new\\?replacesId=${id}$`)
 
         await page.getByTestId('transfer-view-entry').click()
         await expectRecordUrl(page, 'entries', id)

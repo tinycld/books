@@ -46,7 +46,7 @@ type SourceCreditMemo = Pick<
     'id' | 'customer' | 'bill_to' | 'email' | 'date' | 'tax_rate' | 'message' | 'memo' | 'invoice'
 >
 
-// Read view "Copy" (`?copy=<id>`, Q16): a new draft for the same customer with the same
+// Read view "Copy" (`?copyId=<id>`, Q16): a new draft for the same customer with the same
 // lines, tax and message, dated the day given; no memo, no invoice link, and it replaces
 // nothing. Bill to and Email come from the customer's current record as a customer pick
 // fills them (the source's are a snapshot taken for that memo).
@@ -70,7 +70,7 @@ export function copyCreditMemoValues(
     }
 }
 
-// Read view "Create credit memo" on a posted invoice (`?invoice=<id>`, Q20): a new draft
+// Read view "Create credit memo" on a posted invoice (`?invoiceId=<id>`, Q20): a new draft
 // with the invoice's customer, Bill to, Email and Tax and a copy of every line (kind,
 // product, description, quantity, rate or percent, taxable) under new ids, dated the day
 // given, with an empty message and an empty memo. It names the invoice in `invoice`; it
@@ -97,7 +97,7 @@ export function creditMemoValuesFromInvoice(
     }
 }
 
-// Read view "Edit" (`?replaces=<id>`): a correction keeps every value of the posted memo,
+// Read view "Edit" (`?replacesId=<id>`): a correction keeps every value of the posted memo,
 // its memo and its invoice link included, with new line ids, and names the memo it
 // replaces. It keeps a customer that has become inactive (the server lets a correction
 // keep its original's).

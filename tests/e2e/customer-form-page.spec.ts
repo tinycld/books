@@ -436,7 +436,7 @@ test.describe('customer-form: customer page and form', () => {
             const seattleId = await customerIdOf(page, SEATTLE)
             const cancel = page.getByTestId('customer-cancel')
 
-            await navigateInApp(page, `${customersBase()}/new?parent=${northwindId}`)
+            await navigateInApp(page, `${customersBase()}/new?parentId=${northwindId}`)
             await expect(surface).toBeVisible()
             await expect(title).toHaveText('New sub-customer')
             await expect(parent).toContainText(NORTHWIND)
@@ -449,7 +449,7 @@ test.describe('customer-form: customer page and form', () => {
             await cancel.click()
             await expectListShown(page)
 
-            await navigateInApp(page, `${customersBase()}/new?parent=${seattleId}`)
+            await navigateInApp(page, `${customersBase()}/new?parentId=${seattleId}`)
             await expect(surface).toBeVisible()
             await expect(title).toHaveText('New customer')
             await expect(parent).toContainText('None (top level)')

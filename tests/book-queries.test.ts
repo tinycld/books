@@ -25,6 +25,8 @@ const isPerBook = (collection: string) => PER_BOOK.has(camel(collection))
 // books_invoice_public and books_estimate_public views carry no book).
 const CROSS_BOOK_READS: Record<string, string> = {
     'hooks/useBooksSection.ts': "the user's level in every book, to show the actions per book",
+    'hooks/useWritableBooks.ts':
+        "the user's level in every book, so the switcher opens a write page only where it can",
 }
 
 // Files whose useStore names its collection with an expression the scanner cannot read.

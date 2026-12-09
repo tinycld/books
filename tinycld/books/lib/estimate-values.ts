@@ -53,7 +53,7 @@ export function newEstimateValues(input: {
     }
 }
 
-// Read view "Copy" (`?copy=<id>`): a new Pending estimate for the same customer with the
+// Read view "Copy" (`?copyId=<id>`): a new Pending estimate for the same customer with the
 // same lines (every kind, in order, with new ids), tax and message, dated the day given;
 // no expiration date, no acceptance and no memo. Bill to and Email come from the
 // customer's current record as a customer pick fills them, as an invoice copy's do (the

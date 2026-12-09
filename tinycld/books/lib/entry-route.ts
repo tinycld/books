@@ -41,12 +41,12 @@ export function entryHref(entry: RoutedEntry): string {
 export function entryEditHref(entry: RoutedEntry): string {
     const route = documentRoute(entry)
     if (route && entry.doc_type === 'bill_payment') {
-        return `pay-bills?replaces=${entry.document}`
+        return `pay-bills?replacesId=${entry.document}`
     }
-    if (route) return `${route}/new?replaces=${entry.document}`
-    if (entry.doc_type === 'transfer') return `transfers/new?replaces=${entry.id}`
+    if (route) return `${route}/new?replacesId=${entry.document}`
+    if (entry.doc_type === 'transfer') return `transfers/new?replacesId=${entry.id}`
     if (entry.origin === 'opening_balance') return 'opening-balances?edit=1'
-    return `entries/new?replaces=${entry.id}`
+    return `entries/new?replacesId=${entry.id}`
 }
 
 // The link of a row from a view that holds only posted entries that are not a void

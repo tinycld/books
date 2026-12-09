@@ -36,7 +36,7 @@ export async function postedInvoiceWithEmail(
     const id = await recordIdFromUrl(page, 'customers')
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${id}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customerId=${id}$`))
     const memo = uniqueMemo('Send invoice')
     await page.getByTestId('form-input-memo').fill(memo)
     await fillInvoice(page, { dueDate: await localDay(page, 30), rate: INVOICE_RATE })

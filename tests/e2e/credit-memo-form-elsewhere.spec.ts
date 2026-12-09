@@ -125,7 +125,7 @@ async function memoNumberOf(page: Page) {
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
     await shownTestId(page, 'customer-new-transaction').click()
     await shownTestId(page, item).click()
-    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customerId=${customerId}$`))
 }
 
 // `openCustomer` ends on the Details tab: open the Transactions tab and wait for it.
@@ -336,7 +336,7 @@ test.describe('credit-memo-form: elsewhere in Books', () => {
         await expect(shownTestId(page, 'form-input-memo')).toHaveValue('')
         await expect(shownTestId(page, 'credit-memo-title')).toHaveText('New credit memo')
         await expect(page).toHaveURL(
-            bookUrl(`credit-memos/new\\?(?:[^#]*&)?customer=${customerId}(?:&|$)`)
+            bookUrl(`credit-memos/new\\?(?:[^#]*&)?customerId=${customerId}(?:&|$)`)
         )
         await expect(shownTestId(page, 'form-input-customer')).toContainText(name)
 

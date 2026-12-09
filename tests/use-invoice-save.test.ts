@@ -418,7 +418,9 @@ describe('useInvoiceSave post & new', () => {
         await waitFor(() => expect(router.replace).toHaveBeenCalled())
         const href = lastReplace()
         expect(String(href)).toMatch(
-            new RegExp(`/books/fixture-books/invoices/new\\?fresh=[^&]+&customer=${HARBORVIEW.id}$`)
+            new RegExp(
+                `/books/fixture-books/invoices/new\\?fresh=[^&]+&customerId=${HARBORVIEW.id}$`
+            )
         )
         expect(withoutNonce(href)).toBe(
             withoutNonce(

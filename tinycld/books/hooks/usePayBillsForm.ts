@@ -59,9 +59,9 @@ export type PayBillsFormInput = {
     currency: string
     // ISO day: the default Payment date and the Due filters' today.
     today: string
-    // `?bill=`: that bill paid for its open balance and its vendor filtered.
+    // `?billId=`: that bill paid for its open balance and its vendor filtered.
     startBill: string | null
-    // `?vendor=`: the Vendor filter's vendor.
+    // `?vendorId=`: the Vendor filter's vendor.
     startVendor: string | null
     mode: 'new' | 'replaces'
     // `?replaces`: the posted payment the form corrects; null on a new screen.
@@ -163,7 +163,7 @@ function refusedRowIds(errors: unknown, rows: readonly PayBillsRow[]): string[] 
 }
 
 // The vendor the screen filters to: a correction's own vendor (fixed); on a new screen
-// `?bill=`'s vendor, else `?vendor=`.
+// `?billId=`'s vendor, else `?vendorId=`.
 function startFilterVendor(input: PayBillsFormInput): string {
     if (input.original) return input.original.payment.vendor
     const bill = input.startBill ? input.rows.find(row => row.id === input.startBill) : undefined

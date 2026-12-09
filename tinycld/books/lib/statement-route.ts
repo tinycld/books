@@ -24,5 +24,5 @@ export function customerStatementsRoute(customerId: string): CustomerRoute {
 export function newStatementHref(customerId?: string): string {
     const path = `${STATEMENTS_PATH}/new`
     if (customerId === undefined || customerId === '') return path
-    return `${path}?customer=${encodeURIComponent(customerId)}`
+    return `${path}?customerId=${encodeURIComponent(customerId)}`
 }

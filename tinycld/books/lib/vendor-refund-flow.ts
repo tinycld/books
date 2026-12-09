@@ -42,7 +42,7 @@ export const VENDOR_REFUND_FLOW: PaymentFlow = {
     testId: 'vendor-refund',
     logContext: 'books.vendorRefund',
     routeBase: 'vendor-refunds',
-    partyParam: 'vendor',
+    partyParam: 'vendorId',
     documentParam: 'credit',
     partyRoute: 'vendors',
     doc: REFUND_OUTSTANDING,
@@ -87,7 +87,7 @@ export const VENDOR_REFUND_FLOW: PaymentFlow = {
         noDocuments: name =>
             `${name} has no unapplied vendor credit. Record the vendor credit first, then its refund.`,
         noDocumentsLabel: 'New vendor credit',
-        noDocumentsHref: vendorId => `vendor-credits/new?vendor=${vendorId}`,
+        noDocumentsHref: vendorId => `vendor-credits/new?vendorId=${vendorId}`,
         clearLabel: 'Clear refunds',
         aboveOpen: open => `More than the unapplied credit of ${open}`,
         datedAfter: number => `Vendor credit ${number} is dated after the refund date.`,

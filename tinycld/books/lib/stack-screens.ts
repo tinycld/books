@@ -372,17 +372,26 @@ type TopBook = { slug: string | null; key: string | undefined; isShown: boolean 
 // The focused route of Books' outer stack (its book and its key), and whether that stack is
 // on the focused path.
 function topBook(root: StackState): TopBook | null {
-    let state: StackState | undefined = root
-    while (state) {
-        const focused: StackRoute | undefined = state.routes[focusedIndex(state)]
-        if (!focused) break
-        if (focused.name === '[bookSlug]')
-            return { slug: bookSlugOf(focused.params), key: focused.key, isShown: true }
-        state = focused.state
-    }
+    const shown = shownBookRoute(root)
+    if (shown) return { slug: bookSlugOf(shown.params), key: shown.key, isShown: true }
     const found = booksStack(root)
     const top = found?.stack.routes[focusedIndex(found.stack)]
     return top ? { slug: bookSlugOf(top.params), key: top.key, isShown: false } : null
+}
+
+/**
+ * The book route (`[bookSlug]`) on the focused path of the root state: the book whose
+ * screen is shown. Null when Books is not shown or the navigation is not ready.
+ */
+export function shownBookRoute(root: StackState | undefined): StackRoute | null {
+    let state = root
+    while (state) {
+        const focused: StackRoute | undefined = state.routes[focusedIndex(state)]
+        if (!focused) break
+        if (focused.name === '[bookSlug]') return focused
+        state = focused.state
+    }
+    return null
 }
 
 /**

@@ -126,7 +126,7 @@ test.describe('invoice-form: post and read', () => {
         await expect.poll(() => names.count()).toBeGreaterThanOrEqual(2)
         await expect.poll(async () => [...new Set(await names.allInnerTexts())]).toEqual([customer])
 
-        const editUrl = bookUrl(`invoices/new\\?replaces=${id}$`)
+        const editUrl = bookUrl(`invoices/new\\?replacesId=${id}$`)
         await page.getByTestId('entry-edit').click()
         await expect(page).toHaveURL(editUrl)
         await expect(page.getByTestId('invoice-title')).toHaveText(`Edit ${number}`)
@@ -214,7 +214,7 @@ test.describe('invoice-form: post and read', () => {
         await expect(page.getByTestId('invoice-read-copy')).toHaveCount(0)
 
         await page.keyboard.press('c')
-        await expect(page).toHaveURL(bookUrl(`invoices/new\\?copy=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?copyId=${id}$`))
         await expect(page.getByTestId('invoice-title')).toHaveText('New invoice')
         await expect(page.getByTestId('form-input-customer')).toContainText(customer)
         const rowId = await lineRowId(page, 0)
@@ -235,7 +235,7 @@ test.describe('invoice-form: post and read', () => {
         const number = await invoiceNumber(page)
 
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(bookUrl(`invoices/new\\?replaces=${id}$`))
+        await expect(page).toHaveURL(bookUrl(`invoices/new\\?replacesId=${id}$`))
         await expect(page.getByTestId('invoice-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('invoice-replace-note')).toBeVisible()
         await expect(page.getByTestId('form-input-customer')).toBeFocused()
@@ -323,7 +323,7 @@ test.describe('invoice-form: post and read', () => {
         await page.getByTestId('invoice-title').click()
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
         await expect(page).toHaveURL(bookUrl('invoices/new\\?fresh=[^&]+$'))
-        expect(new URL(page.url()).searchParams.has('customer')).toBe(false)
+        expect(new URL(page.url()).searchParams.has('customerId')).toBe(false)
         await expect(page.getByTestId('invoice-title')).toHaveText('New invoice')
         await expect(lineRows(page)).toHaveCount(1)
         const freshRow = await lineRowId(page, 0)

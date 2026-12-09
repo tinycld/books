@@ -144,7 +144,7 @@ describe('documentScreenState', () => {
         expect(documentScreenState({ ...NEW, replacesStatus: 'posted' })).toBe('form')
     })
 
-    // Convert to invoice (spec §3.7): `books/invoices/new?estimate=<id>`. `estimateStatus`
+    // Convert to invoice (spec §3.7): `books/invoices/new?estimateId=<id>`. `estimateStatus`
     // is the estimate's status, null when it does not exist. Only a pending or accepted
     // estimate converts; a rejected or closed one shows the cannot-convert notice.
     it('an invoice from an estimate is the form only while the estimate is pending or accepted', () => {
@@ -278,7 +278,7 @@ describe('documentScreenState for a credit memo', () => {
         expect(documentScreenState(draft())).toBe('form')
     })
 
-    // Create credit memo (spec §3.2, §3.9): `books/credit-memos/new?invoice=<id>`.
+    // Create credit memo (spec §3.2, §3.9): `books/credit-memos/new?invoiceId=<id>`.
     // `sourceAllowed` is true for a posted invoice, false for a draft or void one, and null
     // when the invoice does not exist or cannot be read. Only a posted invoice can be credited.
     it('a new memo from a posted invoice is the form for a writer', () => {

@@ -174,7 +174,7 @@ test.describe('receive-payment: form', () => {
         await page.route(INVOICES_URL, route => route.fulfill({ status: 400 }))
         await page.getByTestId('customer-new-transaction').click()
         await page.getByTestId('customer-new-receive-payment').click()
-        await expect(page).toHaveURL(bookUrl(`payments/new\\?customer=${customerId}$`))
+        await expect(page).toHaveURL(bookUrl(`payments/new\\?customerId=${customerId}$`))
         await expect(customer).toContainText(name)
         await expect(page.getByTestId('payment-list-error')).toContainText(
             'Books could not load the open invoices.'
@@ -191,8 +191,8 @@ test.describe('receive-payment: form', () => {
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
         await expect(page).toHaveURL(bookUrl('payments/new\\?.*fresh='))
         const fresh = new URL(page.url())
-        expect(fresh.searchParams.get('customer')).toBe(customerId)
-        expect(fresh.searchParams.has('invoice')).toBe(false)
+        expect(fresh.searchParams.get('customerId')).toBe(customerId)
+        expect(fresh.searchParams.has('invoiceId')).toBe(false)
         await expect(customer).toBeFocused()
         await expect(customer).toContainText(name)
         await expect(paymentRow(page, second.id)).toBeVisible()

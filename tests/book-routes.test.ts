@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
     bookPath,
     bookRelativePath,
+    bookRoutePattern,
     bookSlugFromPathname,
     defaultBook,
     landingSlug,
@@ -10,6 +11,28 @@ import {
     scopeBook,
     withBookSlug,
 } from '~/tinycld/books/lib/book-routes'
+
+describe('bookRoutePattern', () => {
+    it.each([
+        ['./a/(app)/books/[bookSlug]/customers/[id].tsx', 'customers/[id]'],
+        ['./a/(app)/books/[bookSlug]/customers/index.tsx', 'customers'],
+        ['./a/(app)/books/[bookSlug]/settings/[section].tsx', 'settings/[section]'],
+        ['./a/(app)/books/[bookSlug]/dashboard.tsx', 'dashboard'],
+        ['./a/(app)/books/[bookSlug]/index.tsx', ''],
+    ])('gives the book-relative pattern of %s', (contextKey, pattern) => {
+        expect(bookRoutePattern(contextKey)).toBe(pattern)
+    })
+
+    it.each([
+        './a/(app)/books/[bookSlug]/_layout.tsx',
+        './a/(app)/books/[bookSlug]/customers/_layout.tsx',
+        './a/(app)/books/index.tsx',
+        './a/(app)/books/[...legacy].tsx',
+        './a/(app)/other/[id].tsx',
+    ])('gives null for %s, which is not a book screen', contextKey => {
+        expect(bookRoutePattern(contextKey)).toBeNull()
+    })
+})
 
 describe('withBookSlug', () => {
     it.each([

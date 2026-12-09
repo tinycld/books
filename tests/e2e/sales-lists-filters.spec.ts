@@ -112,7 +112,7 @@ async function parentAndSubCustomer(page: Page) {
 async function newInvoiceFromCustomerPage(page: Page, customerId: string) {
     await page.getByTestId('customer-new-transaction').click()
     await page.getByTestId('customer-new-invoice').click()
-    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`invoices/new\\?customerId=${customerId}$`))
 }
 
 // The open customer page's posted invoice (150.00, due today) and draft invoice, each with

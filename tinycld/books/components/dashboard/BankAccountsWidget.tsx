@@ -37,7 +37,7 @@ function balanceClass(balance: number | null, hideAmounts: boolean): string {
 function ReviewLink({ row }: { row: BankRow }) {
     const bookHref = useBookHref()
     if (row.reviewCount <= 0 || !row.connectionId) return null
-    const href = bookHref('banking', { account: row.connectionId })
+    const href = bookHref('banking', { connectionId: row.connectionId })
     return (
         <Link href={href} asChild>
             <Pressable

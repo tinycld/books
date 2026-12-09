@@ -42,7 +42,7 @@ vi.mock('@tinycld/core/lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } 
 
 silenceLog()
 
-// A correction (`?replaces=`) of a posted refund receipt keeps its source link (spec §3.8,
+// A correction (`?replacesId=`) of a posted refund receipt keeps its source link (spec §3.8,
 // "Edit (a correction) keeps the original's link"): the correction's insert writes
 // `sales_receipt` / `credit_memo`, as a credit memo's insert writes its `invoice`. The
 // collections are the harness's real local-only ones and the form hooks are the real ones.

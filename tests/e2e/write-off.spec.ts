@@ -216,7 +216,7 @@ test.describe('write-off: dialog', () => {
         await expect(shown(page, 'invoice-badge')).toHaveText('Written off')
 
         // Edit: the correction's Post is refused into the form's error summary.
-        const editUrl = bookUrl(`invoices/new\\?replaces=${id}$`)
+        const editUrl = bookUrl(`invoices/new\\?replacesId=${id}$`)
         await shown(page, 'invoice-read-edit').click()
         await expect(page).toHaveURL(editUrl)
         await expect(page.getByTestId('invoice-title')).toHaveText(`Edit ${number}`)

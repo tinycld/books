@@ -372,7 +372,7 @@ test.describe('customer-pages: customer page', () => {
 
         // Add sub-customer from P's More menu; Save opens S's page.
         await chooseMore(page, 'customer-more-add-sub')
-        await expect(page).toHaveURL(bookUrl(`customers/new\\?parent=${idP}$`))
+        await expect(page).toHaveURL(bookUrl(`customers/new\\?parentId=${idP}$`))
         await expect(title).toHaveText('New sub-customer')
         await field(page, 'display_name').fill(nameS)
         await page.getByTestId('customer-save').click()

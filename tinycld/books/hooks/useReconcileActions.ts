@@ -164,7 +164,7 @@ export function useReconcileActions(input: ReconcileActionsInput) {
         const action = hint.action
         if (!action) return
         if (action.kind === 'banking') {
-            router.push(bookHref(`banking?account=${input.connectionId}&tab=review`))
+            router.push(bookHref(`banking?connectionId=${input.connectionId}&tab=review`))
             return
         }
         if (action.kind === 'show-row') {

@@ -1,6 +1,6 @@
 // The pure rules of the reconcile screens (reconcile spec §3): which accounts can be
 // reconciled, the words of each side, the band's sums, the start form's rules, the target
-// of `reconcile?account=<id>`, and the texts. All money is integer cents. Kept apart
+// of `reconcile?accountId=<id>`, and the texts. All money is integer cents. Kept apart
 // from the components so tests/reconcile.test.ts can run them over the case table the Go
 // test runs too (server/testdata/reconcile_cases.json).
 import { z } from '@tinycld/core/ui/form'
@@ -263,7 +263,7 @@ export type AccountParamTarget =
     | { kind: 'start'; accountId: string }
     | { kind: 'none' }
 
-// Where `reconcile?account=<id>` goes: the work screen of the account's reconciliation
+// Where `reconcile?accountId=<id>` goes: the work screen of the account's reconciliation
 // in progress, else the start dialog of a listed account. A reader, an unknown id and an
 // account that cannot be reconciled stay on the accounts screen. `paramInProgress` is the
 // reconciliation in progress read for an account the rows do not list (an inactive one).

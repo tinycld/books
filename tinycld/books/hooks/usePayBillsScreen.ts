@@ -18,11 +18,11 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 const NO_LINES: readonly BillPaymentLineRow[] = []
 
 export type PayBillsScreenInput = {
-    // `?vendor=`: the Vendor filter's vendor.
+    // `?vendorId=`: the Vendor filter's vendor.
     vendor?: string
-    // `?bill=`: that bill paid for its open balance, its vendor filtered.
+    // `?billId=`: that bill paid for its open balance, its vendor filtered.
     bill?: string
-    // `?replaces=`: the posted bill payment a correction replaces (spec §3.6).
+    // `?replacesId=`: the posted bill payment a correction replaces (spec §3.6).
     replaces?: string
 }
 

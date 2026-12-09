@@ -210,7 +210,7 @@ describe('newRefundReceiptValues', () => {
         expect(none.refund_from).toBe('')
     })
 
-    it('with a customer (`?customer=`) fills Bill to, Email and Tax as a pick does', () => {
+    it('with a customer (`?customerId=`) fills Bill to, Email and Tax as a pick does', () => {
         const customer = harborview()
         const values = newRefundReceiptValues({
             today: TODAY,

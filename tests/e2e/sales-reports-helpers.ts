@@ -151,7 +151,7 @@ async function lineAmount(page: Page, rowId: string): Promise<number> {
 async function startTransaction(page: Page, item: string, path: string, customerId: string) {
     await shownTestId(page, 'customer-new-transaction').click()
     await shownTestId(page, item).click()
-    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customer=${customerId}$`))
+    await expect(page).toHaveURL(bookUrl(`${path}/new\\?customerId=${customerId}$`))
 }
 
 // Back from a document to the customer page kept under it.

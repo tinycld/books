@@ -148,7 +148,7 @@ test.describe('customer-form: inactive and delete', () => {
 
             await menuItem(page, 'add-sub').click()
             await expect(customerSurface(page)).toBeVisible()
-            const newSubUrl = bookUrl(`customers/new\\?parent=${parentId}$`)
+            const newSubUrl = bookUrl(`customers/new\\?parentId=${parentId}$`)
             await expect(page).toHaveURL(newSubUrl)
             await expect(title).toHaveText('New sub-customer')
             await expect(parentPicker).toContainText(parentName)

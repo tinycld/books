@@ -25,7 +25,7 @@ export function useVendorRefundReadActions(
     const offered = paymentReadActions(refund.status, canWrite, hasEntry, isDeposited)
     const target: PaymentReadTarget = {
         collection: 'books_vendor_refunds',
-        editHref: `${FLOW.routeBase}/new?replaces=${refund.id}`,
+        editHref: `${FLOW.routeBase}/new?replacesId=${refund.id}`,
         voidBody: FLOW.texts.voidBody,
         confirmLabel: FLOW.texts.voidConfirm,
         entryNoun: FLOW.texts.voidNoun,
