@@ -29,7 +29,7 @@ function modeOf(isDraft: boolean, hasOriginal: boolean): PaymentFormMode {
     return hasOriginal ? 'correction' : 'new'
 }
 
-// The form of a new payment, a correction (`?replaces` of a posted payment) or a draft (a
+// The form of a new payment, a correction (`?replacesId` of a posted payment) or a draft (a
 // saved correction is a draft that replaces a posted payment).
 function PaymentFormRoute({
     screen,

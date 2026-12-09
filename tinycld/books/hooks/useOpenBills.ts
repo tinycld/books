@@ -31,11 +31,11 @@ export type ReplacedLine = {
 export type ReplacedPayment = { vendorName: string; lines: readonly ReplacedLine[] }
 
 export type OpenBillsInput = {
-    // The only vendor listed: on `?replaces` the payment's (null until it is read), in the
+    // The only vendor listed: on `?replacesId` the payment's (null until it is read), in the
     // apply dialog and its notice the credit's. null lists every vendor's bills (a new Pay
     // Bills screen).
     vendor: string | null
-    // `?replaces`: the payment being corrected, its vendor's display name, and the lines
+    // `?replacesId`: the payment being corrected, its vendor's display name, and the lines
     // whose amounts it still holds (none once it is no longer posted). null or absent
     // elsewhere.
     replaces?: ReplacedPayment | null

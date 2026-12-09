@@ -101,7 +101,7 @@ describe('depositFormKeysOffered', () => {
         }
     })
 
-    // `?replaces`: the shared DocumentBar with Cancel and Save (⌘↵); no draft is saved and
+    // `?replacesId`: the shared DocumentBar with Cancel and Save (⌘↵); no draft is saved and
     // nothing posts and starts a new one.
     it('offers ⌘↵, Esc, ⌥A, ⌥⌫, ⌥↵ and ⌘⌥⌫ on a correction, and not ⌘S, ⌘⇧↵ or ⌘⌫', () => {
         expect(offered({ mode: 'replaces', lineCount: 1, isLineFocused: true })).toEqual(
@@ -113,7 +113,7 @@ describe('depositFormKeysOffered', () => {
         expect(keys).not.toContain('deleteDraft')
     })
 
-    // A stored correction draft (a `?replaces` save whose post was refused after the header
+    // A stored correction draft (a `?replacesId` save whose post was refused after the header
     // was written) opens as a correction; it can still be deleted (spec §3.2 ⌘⌫, §3.6 More).
     it('offers Delete draft (⌘⌫) on a saved correction draft, and not on an unsaved correction', () => {
         expect(offered({ mode: 'replaces', isSavedDraft: true })).toContain('deleteDraft')

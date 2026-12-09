@@ -357,7 +357,7 @@ export type DocumentKind = {
             source: DocumentSource,
             lines: readonly DocumentStoredLine[]
         ) => DocumentStartValues
-        // Convert to invoice (`?estimate`): the invoice's only. `message` is the
+        // Convert to invoice (`?estimateId`): the invoice's only. `message` is the
         // estimate's.
         fromEstimate?: (
             estimate: EstimateSource,
@@ -366,8 +366,8 @@ export type DocumentKind = {
             party: DocumentPartyRow,
             message: string
         ) => DocumentStartValues
-        // A new form made from its source link (Create credit memo's `?invoice`, Refund's
-        // `?sales_receipt`, Refund credit's `?credit_memo`): a kind with `sourceLinkKeys`
+        // A new form made from its source link (Create credit memo's `?invoiceId`, Refund's
+        // `?salesReceiptId`, Refund credit's `?creditMemoId`): a kind with `sourceLinkKeys`
         // only, and only for those keys. `party` is the source's customer row, null for a
         // source saved without one (a walk-in sales receipt).
         fromSource?: (
@@ -382,8 +382,8 @@ export type DocumentKind = {
     // (sourceLinkOf); the save writes the one its link names. A kind without them keeps no
     // link.
     sourceLinkKeys?: readonly SourceLinkKey[]
-    // Whether a new form may be made from the source the screen read (`?invoice` a posted
-    // invoice; `?sales_receipt` a posted receipt; `?credit_memo` a posted memo with
+    // Whether a new form may be made from the source the screen read (`?invoiceId` a posted
+    // invoice; `?salesReceiptId` a posted receipt; `?creditMemoId` a posted memo with
     // unapplied credit). Any other answer shows `sourceNotice` (DocumentScreen).
     sourceAllowed?: (source: LinkSource) => boolean
     // The notice of a source the kind refuses (documentScreenState's cannot-start), by the
@@ -737,7 +737,7 @@ export const ESTIMATE_DOCUMENT: DocumentKind = {
                 estimateCustomerOf(party)
             ),
         // A quote is edited in place while it is open and never posts, so it has no
-        // correction route (`?replaces`) to start one.
+        // correction route (`?replacesId`) to start one.
         correction: () => {
             throw new Error('an estimate has no correction')
         },
@@ -877,7 +877,7 @@ const PURCHASE_FORM_NOUNS = {
 } as const
 
 // A purchase document's start: the Purchase lines setting a new form starts from and whether
-// the Account picker lists the `?vendor` vendor's default expense account. A form given no
+// the Account picker lists the `?vendorId` vendor's default expense account. A form given no
 // start (a unit test's) shows both tables, the setting's default, and lists no vendor account.
 function purchaseStartOf(
     start: DocumentStart | undefined,
@@ -907,7 +907,7 @@ export const BILL_DOCUMENT: DocumentKind = {
     columnsFrom: billColumnsFrom,
     emptyColumns: EMPTY_BILL_COLUMNS,
     values: {
-        // `?vendor` fills Mailing address, Terms and Due date as a pick does, and the first
+        // `?vendorId` fills Mailing address, Terms and Due date as a pick does, and the first
         // account line's Account with the vendor's default expense account when the
         // Account picker lists it (the start read it, BILL_DATA).
         new: ({ party, today, start }) =>
@@ -925,7 +925,7 @@ export const BILL_DOCUMENT: DocumentKind = {
             ),
         correction: (source, lines) =>
             billCorrectionValues(billRowOf(source), lines.filter(isPurchaseLine)),
-        // Copy to bill (`?purchase_order`): the lines the dialog chose, or every open line
+        // Copy to bill (`?purchaseOrderId`): the lines the dialog chose, or every open line
         // when no choice is stored (billLinesFromChoice); the order's vendor and mailing
         // address, and the vendor's terms (billValuesFromOrder).
         fromSource: (source, _lines, today, party) => {
@@ -1008,7 +1008,7 @@ export const PURCHASE_ORDER_DOCUMENT: DocumentKind = {
     columnsFrom: purchaseOrderColumnsFrom,
     emptyColumns: EMPTY_PURCHASE_ORDER_COLUMNS,
     values: {
-        // `?vendor` fills Mailing address and Email as a pick does, and the first account
+        // `?vendorId` fills Mailing address and Email as a pick does, and the first account
         // line's Account with the vendor's default expense account when the Account picker
         // lists it (the start read it, PURCHASE_ORDER_DATA).
         new: ({ party, today, start }) =>
@@ -1025,7 +1025,7 @@ export const PURCHASE_ORDER_DOCUMENT: DocumentKind = {
                 today
             ),
         // An order is edited in place while it is open and never posts, so it has no
-        // correction route (`?replaces`) to start one.
+        // correction route (`?replacesId`) to start one.
         correction: () => {
             throw new Error('a purchase order has no correction')
         },
@@ -1057,7 +1057,7 @@ function expenseRowOf(source: DocumentSource) {
 }
 
 // The expense's start: the Purchase lines setting a new form starts from, whether the
-// Account picker lists the `?vendor` vendor's default expense account, and the active
+// Account picker lists the `?vendorId` vendor's default expense account, and the active
 // Paid from accounts a copy may keep. A form given no start (a unit test's) shows both
 // tables, the setting's default, lists no vendor account and keeps no Paid from.
 function expenseStartOf(start: DocumentStart | undefined): {
@@ -1082,7 +1082,7 @@ export const EXPENSE_DOCUMENT: DocumentKind = {
     columnsFrom: expenseColumnsFrom,
     emptyColumns: EMPTY_EXPENSE_COLUMNS,
     values: {
-        // `?vendor` fills the first account line's Account with the vendor's default
+        // `?vendorId` fills the first account line's Account with the vendor's default
         // expense account when the Account picker lists it (the start read it,
         // EXPENSE_DATA).
         new: ({ party, today, start }) => {
@@ -1162,7 +1162,7 @@ export const VENDOR_CREDIT_DOCUMENT: DocumentKind = {
     columnsFrom: vendorCreditColumnsFrom,
     emptyColumns: EMPTY_VENDOR_CREDIT_COLUMNS,
     values: {
-        // `?vendor` fills the first account line's Account with the vendor's default
+        // `?vendorId` fills the first account line's Account with the vendor's default
         // expense account when the Account picker lists it (the start read it,
         // VENDOR_CREDIT_DATA).
         new: ({ party, today, start }) =>

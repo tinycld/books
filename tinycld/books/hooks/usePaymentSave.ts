@@ -30,7 +30,7 @@ interface PaymentSaveInput {
     storedLines: readonly { id: string; document: string; amount: number }[]
     // The posted payment a new form corrects.
     replaces?: string
-    // The party a new form opened with (`?customer`, `?vendor`): Post & new keeps it, and
+    // The party a new form opened with (`?customerId`, `?vendorId`): Post & new keeps it, and
     // only it.
     openedWithParty?: string
     // This form started from a refusal a new payment's save handed off (the store's

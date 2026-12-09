@@ -50,7 +50,7 @@ export const NO_PURCHASE_TAX_LINES: DocumentScreenReads['taxLines'] = {
     recovery: NO_RECOVERY,
 }
 
-// On a new form opened with `?vendor`: that vendor's default expense account, as one
+// On a new form opened with `?vendorId`: that vendor's default expense account, as one
 // query (the vendor with its account), which says whether the Account picker lists it.
 function useVendorAccountQuery(keyBase: string, vendorId: string) {
     const bookId = useBookId()
@@ -82,9 +82,9 @@ function useVendorAccountQuery(keyBase: string, vendorId: string) {
 /**
  * What every purchase kind's form starts from: the Purchase lines setting (Settings →
  * Purchases), which decides the tables a new form shows, and on a new form opened with
- * `?vendor` whether the Account picker lists the vendor's default expense account
+ * `?vendorId` whether the Account picker lists the vendor's default expense account
  * (isPurchaseAccountListed), which then starts the first account line (undefined without
- * `?vendor`). The settings row is the screen's own read (its readiness, its error and its
+ * `?vendorId`). The settings row is the screen's own read (its readiness, its error and its
  * Retry are there, useDocumentScreen); the vendor's account is this read's own
  * (`vendorRead`), so its loading, its error and its Retry join the screen's. `keyBase` is
  * the kind's query key prefix (`books.bill`).

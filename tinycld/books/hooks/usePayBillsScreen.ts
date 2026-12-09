@@ -26,7 +26,7 @@ export type PayBillsScreenInput = {
     replaces?: string
 }
 
-// The payment `?replaces` names, with its lines and their bills: its status (null when no
+// The payment `?replacesId` names, with its lines and their bills: its status (null when no
 // row has the id) and the read's state for the screen's merged Retry.
 function useReplacedPayment(id: string) {
     const record = useBillPaymentRecord(id)
@@ -45,7 +45,7 @@ function useReplacedPayment(id: string) {
  * Every read of the Pay Bills screen (spec §3.5 States, §4.4): access, settings (the
  * currency), the open bills (useOpenBills) and the vendors (usePayBillsVendors), the Paid from accounts with
  * their balances, the unapplied vendor credits of the notice (useUnappliedVendorCredits,
- * vendor credit spec §3.10) and, on `?replaces`, the payment. Returns the surface to show
+ * vendor credit spec §3.10) and, on `?replacesId`, the payment. Returns the surface to show
  * (`payBillsScreenState`: no access, one error with one Retry over every failed read,
  * loading, not found, cannot edit, or the form), and what the form starts from. The form's
  * list state (rows, empty, filtered-empty) is the form's own (usePayBillsForm `list`),
@@ -131,7 +131,7 @@ export function usePayBillsScreen(input: PayBillsScreenInput) {
         chrome: PAY_BILLS_CHROME,
         mode: replacesId === '' ? ('new' as const) : ('replaces' as const),
         title: isReplacing ? editTitleText(original.number) : PAY_BILLS_MESSAGES.title,
-        // `?replaces`: the posted payment the form corrects and its lines (the form's start
+        // `?replacesId`: the posted payment the form corrects and its lines (the form's start
         // values, the fixed vendor, the "Payment 1004 now" line); null on a new screen.
         original: isReplacing ? { payment: original, lines: heldLines } : null,
         canWrite: access.canWrite,

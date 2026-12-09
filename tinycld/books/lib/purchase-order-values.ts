@@ -46,7 +46,7 @@ export function vendorOrderFills(
 }
 
 // A new form: dated today, with the setting's starting lines and Ship to from the Company
-// settings (`shipTo`, shipToStartOf). With a vendor (the `?vendor` route param) the header
+// settings (`shipTo`, shipToStartOf). With a vendor (the `?vendorId` route param) the header
 // is filled as a pick fills it.
 export function newPurchaseOrderValues(input: {
     today: string

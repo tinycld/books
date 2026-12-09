@@ -245,7 +245,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await expect(open).toHaveText('Open Banking')
         await open.click()
         await expect(page).toHaveURL(
-            bookUrl(`banking\\?(?=.*account=${connectionId})(?=.*tab=review)`)
+            bookUrl(`banking\\?(?=.*connectionId=${connectionId})(?=.*tab=review)`)
         )
 
         // The work screen stays mounted under Banking, whose own `list` scope now holds the
@@ -262,7 +262,7 @@ test.describe('reconcile: finish and statement edits', () => {
         await page.keyboard.press('ControlOrMeta+s')
         await page.keyboard.press('2')
         await expect(page).toHaveURL(
-            bookUrl(`banking\\?(?=.*account=${connectionId})(?=.*tab=reviewed)`)
+            bookUrl(`banking\\?(?=.*connectionId=${connectionId})(?=.*tab=reviewed)`)
         )
         await expect(visible(page, 'reconcile-accounts-screen')).toHaveCount(0)
         await visibleScreen(page, 'banking-screen')

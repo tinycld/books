@@ -17,7 +17,7 @@ export type CreditMemoFormValues = DocumentFormValuesBase & {
 
 // A new form: dated today with one empty Item line and an empty message (Q8: the
 // "Default message to customer" setting does not fill a credit memo). With a customer
-// (the `?customer` route param) the header is filled as a pick fills it, and an exempt
+// (the `?customerId` route param) the header is filled as a pick fills it, and an exempt
 // customer's line is not taxable.
 export function newCreditMemoValues(input: {
     today: string

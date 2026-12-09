@@ -329,7 +329,7 @@ test.describe('estimate-form: convert and delete', () => {
         await page.unrouteAll({ behavior: 'wait' })
 
         // That write made a draft that names the estimate. Cancel goes back to the closed
-        // estimate; a later mount of the same `?estimate` route did not write the draft, so
+        // estimate; a later mount of the same `?estimateId` route did not write the draft, so
         // it cannot convert the estimate again.
         await page.getByTestId('invoice-cancel').click()
         await expectRecordUrl(page, 'estimates', id)

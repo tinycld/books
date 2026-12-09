@@ -12,7 +12,7 @@ import type { PaymentScreenReads } from './usePaymentScreen'
 
 const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 
-// The invoice `?invoice` names, which a new form ticks for its open balance, as the
+// The invoice `?invoiceId` names, which a new form ticks for its open balance, as the
 // shared start helpers read it.
 function useStartInvoice(invoiceId: string) {
     const bookId = useBookId()

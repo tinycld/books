@@ -38,7 +38,7 @@ describe('withBookSlug', () => {
     it.each([
         ['books/entries/1185', 'books/main/entries/1185'],
         ['books/history/books_products/p1', 'books/main/history/books_products/p1'],
-        ['books/invoices/new?customer=c1', 'books/main/invoices/new?customer=c1'],
+        ['books/invoices/new?customerId=c1', 'books/main/invoices/new?customerId=c1'],
         ['books', 'books/main'],
         ['books?x=1', 'books/main?x=1'],
     ])('puts the book in a slug-less target %s', (path, expected) => {
@@ -80,8 +80,8 @@ describe('bookRelativePath', () => {
 
 describe('legacyTargetHref', () => {
     it('keeps the rest and the query', () => {
-        expect(legacyTargetHref('/a/books/invoices/new?customer=c1', 'main')).toBe(
-            'books/main/invoices/new?customer=c1'
+        expect(legacyTargetHref('/a/books/invoices/new?customerId=c1', 'main')).toBe(
+            'books/main/invoices/new?customerId=c1'
         )
         expect(legacyTargetHref('/a/books/sales/invoices', 'acme')).toBe(
             'books/acme/sales/invoices'
@@ -97,8 +97,8 @@ describe('legacyTargetHref', () => {
 
 describe('legacyRedirect', () => {
     it('moves a slug-less or reserved first segment into the landing book', () => {
-        expect(legacyRedirect('/a/books/invoices/new?customer=c1', 'main')).toBe(
-            'books/main/invoices/new?customer=c1'
+        expect(legacyRedirect('/a/books/invoices/new?customerId=c1', 'main')).toBe(
+            'books/main/invoices/new?customerId=c1'
         )
         expect(legacyRedirect('/a/books/sales/invoices', 'main')).toBe('books/main/sales/invoices')
         expect(legacyRedirect('/a/books/Bad_Slug/x', 'main')).toBe('books/main/Bad_Slug/x')

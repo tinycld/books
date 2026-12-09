@@ -17,7 +17,7 @@ export type SalesReceiptFormValues = DocumentFormValuesBase & {
 
 // A new form: dated today, on the default deposit account, with one empty Item line, the
 // default message (`defaultMessageFor`; none when not given) and no customer. With a
-// customer (the `?customer` route param) the header is filled as a pick fills it, and an
+// customer (the `?customerId` route param) the header is filled as a pick fills it, and an
 // exempt customer's line is not taxable.
 export function newSalesReceiptValues(input: {
     today: string

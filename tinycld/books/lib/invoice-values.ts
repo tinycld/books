@@ -15,7 +15,7 @@ export type InvoiceFormValues = DocumentFormValuesBase & {
 }
 
 // A new form: dated and due today with one empty Item line and the default message
-// (`defaultMessageFor`; none when not given). With a customer (the `?customer` route
+// (`defaultMessageFor`; none when not given). With a customer (the `?customerId` route
 // param) the header is filled as a pick fills it.
 export function newInvoiceValues(input: {
     today: string

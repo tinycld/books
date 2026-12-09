@@ -38,7 +38,7 @@ export function refundFromStart(accounts: readonly DepositAccountRow[]): CopyDep
 
 // A new form: dated today, from the default Refund from account, with one empty Item line,
 // no message (Q8: "Default message to customer" does not fill a refund), no customer and
-// no link. With a customer (the `?customer` route param) the header is filled as a pick
+// no link. With a customer (the `?customerId` route param) the header is filled as a pick
 // fills it, and an exempt customer's line is not taxable.
 export function newRefundReceiptValues(input: {
     today: string

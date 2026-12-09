@@ -92,7 +92,7 @@ export function useInvoiceSourceReads(
  * The credit memo's reads: the memo with the people who posted and voided it, its tax
  * rate and the invoice it is for, its lines in order with their products, the memo a
  * correction replaces or a copy starts from with its lines, the invoice a new memo is
- * made from (`?invoice`, or the one a new correction keeps) with its lines, and the tax
+ * made from (`?invoiceId`, or the one a new correction keeps) with its lines, and the tax
  * lines of a posted or void memo.
  */
 function useCreditMemoScreenReads(
@@ -199,7 +199,7 @@ function useCreditMemoScreenReads(
         () => (sourceRow ? creditMemoSourceOf(sourceRow) : undefined),
         [sourceRow]
     )
-    // Only a new form reads it: the invoice it is made from (`?invoice`), or, on a new
+    // Only a new form reads it: the invoice it is made from (`?invoiceId`), or, on a new
     // correction, the one the posted memo names (the correction keeps the link, and the
     // link row names its number). A stored memo names its invoice through `invoiceRow`.
     const correctedInvoice = input.replaces ? (sourceRow?.invoice ?? '') : ''

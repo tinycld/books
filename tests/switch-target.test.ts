@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { shownBookRoute } from '../tinycld/books/lib/stack-screens'
 import {
+    type BookGates,
     bookScreensOf,
     isRecordIdName,
     type SwitchScreen,
@@ -39,8 +40,13 @@ function screen(pattern: string, params: Record<string, unknown> = {}): SwitchSc
     return { pattern, params }
 }
 
+// A bookkeeper (writes, no admin flag); `canWrite` false is a reader.
+function gatesOf(canWrite: boolean, admin: Partial<BookGates> = {}): BookGates {
+    return { canWrite, isAdmin: false, isBooksAdmin: false, isBookAdmin: false, ...admin }
+}
+
 function target(screens: SwitchScreen[], canWrite = true) {
-    return switchTarget({ screens, routes: ROUTES, canWrite })
+    return switchTarget({ screens, routes: ROUTES, gates: gatesOf(canWrite) })
 }
 
 describe('isRecordIdName', () => {
@@ -93,7 +99,7 @@ describe('switchTarget: no usable screen on the stack', () => {
     it('trims a nested record route to the list', () => {
         const routes = new Set([...ROUTES, 'bills', 'bills/[id]/edit'])
         const screens = [screen('bills/[id]/edit', { id: 'b1' })]
-        expect(switchTarget({ screens, routes, canWrite: true })).toBe('bills')
+        expect(switchTarget({ screens, routes, gates: gatesOf(true) })).toBe('bills')
     })
 
     it('opens the dashboard when no part of the route is a route', () => {
@@ -134,7 +140,44 @@ describe('switchTarget: write pages', () => {
     it('opens the list of a trimmed record edit page when the user cannot write', () => {
         const routes = new Set([...ROUTES, 'bills', 'bills/[id]/edit'])
         const screens = [screen('bills/[id]/edit', { id: 'b1' })]
-        expect(switchTarget({ screens, routes, canWrite: false })).toBe('bills')
+        expect(switchTarget({ screens, routes, gates: gatesOf(false) })).toBe('bills')
+    })
+})
+
+describe('switchTarget: Settings sections', () => {
+    const access = screen('settings/[section]', { section: 'access' })
+    const books = screen('settings/[section]', { section: 'books' })
+
+    function settingsTarget(screens: SwitchScreen[], gates: BookGates) {
+        return switchTarget({ screens, routes: ROUTES, gates })
+    }
+
+    it('keeps a section that the gate of the Settings screen opens', () => {
+        expect(settingsTarget([access], gatesOf(true, { isBookAdmin: true }))).toBe(
+            'settings/access'
+        )
+        expect(settingsTarget([books], gatesOf(true, { isBooksAdmin: true }))).toBe(
+            'settings/books'
+        )
+        expect(settingsTarget([access], gatesOf(true, { isAdmin: true }))).toBe('settings/access')
+        expect(target([screen('settings/[section]', { section: 'company' })], false)).toBe(
+            'settings/company'
+        )
+    })
+
+    it('opens Settings for a section that the user cannot open in the target book', () => {
+        expect(settingsTarget([access], gatesOf(true))).toBe('settings')
+        expect(settingsTarget([books], gatesOf(true, { isBookAdmin: true }))).toBe('settings')
+    })
+
+    it('opens Settings, not a screen below it, for a refused section', () => {
+        expect(settingsTarget([screen('customers'), access], gatesOf(true))).toBe('settings')
+    })
+
+    it('opens the dashboard when Settings is not a route either', () => {
+        const routes = new Set(['dashboard', 'settings/[section]'])
+        const gates = gatesOf(true)
+        expect(switchTarget({ screens: [access], routes, gates })).toBe('dashboard')
     })
 })
 
@@ -164,7 +207,7 @@ describe('switchTarget: params', () => {
     it('keeps a dynamic segment above the trimmed part of a route', () => {
         const routes = new Set([...ROUTES, 'settings/[section]/rows/[id]'])
         const screens = [screen('settings/[section]/rows/[id]', { section: 'tax', id: 'r1' })]
-        expect(switchTarget({ screens, routes, canWrite: true })).toBe('settings/tax')
+        expect(switchTarget({ screens, routes, gates: gatesOf(true) })).toBe('settings/tax')
     })
 
     it('fills a dynamic segment that names no record', () => {

@@ -11,11 +11,20 @@ import {
     shownBookRoute,
     shownPath,
 } from '../lib/stack-screens'
-import { bookScreensOf, switchTarget } from '../lib/switch-target'
+import { type BookGates, bookScreensOf, switchTarget } from '../lib/switch-target'
 import { useBook, useOptionalBook } from './useBook'
+import { useBookGates } from './useBookGates'
 import { useReadableBooks } from './useReadableBooks'
 import { dispatchOpenSteps } from './useStackScreens'
-import { useWritableBooks } from './useWritableBooks'
+
+// A book whose gates are not read yet: every gate closed, so the switch opens no page the
+// user may not use.
+const CLOSED_GATES: BookGates = {
+    canWrite: false,
+    isAdmin: false,
+    isBooksAdmin: false,
+    isBookAdmin: false,
+}
 
 // Opens `path` in the book `slug`, so Books' outer stack never holds two copies of one book
 // (D7). When that stack holds a copy of the book below its focused route, it pops back to
@@ -94,7 +103,7 @@ export function useBookSwitcher() {
     const container = useNavigationContainerRef()
     const sitemap = useSitemap()
     const isVisible = isSwitcherVisible(books.length)
-    const writable = useWritableBooks(isVisible)
+    const gatesByBook = useBookGates(isVisible)
 
     const choose = (slug: string) => {
         if (slug === current.slug) return
@@ -103,7 +112,7 @@ export function useBookSwitcher() {
         const path = switchTarget({
             screens: bookScreensOf(shownBookRoute(root)),
             routes: bookRoutes(sitemap),
-            canWrite: target !== undefined && writable.has(target.id),
+            gates: (target && gatesByBook.get(target.id)) ?? CLOSED_GATES,
         })
         switchBook(slug, path)
     }

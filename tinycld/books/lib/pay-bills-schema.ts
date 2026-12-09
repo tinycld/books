@@ -4,7 +4,7 @@
 //
 // `mode` is a plan decision: on a new screen `reference_no` is Starting check no. (digits,
 // at most 9, checked only while the method is Check, the only time the field shows); on
-// `?replaces` it is the payment's Check no. (any text up to 40 characters, as the
+// `?replacesId` it is the payment's Check no. (any text up to 40 characters, as the
 // expense's Ref no.).
 
 import { z } from '@tinycld/core/ui/form'

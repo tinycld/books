@@ -195,8 +195,8 @@ export function AdjustmentsList({ openId }: { openId: string }) {
         if (action === 'open') navigation.open(row.id)
         // A draft's Edit is its form; a posted one's is its correction.
         else if (action === 'edit' && row.status === 'draft') navigation.open(row.id)
-        else if (action === 'edit') navigation.openNew({ replaces: row.id })
-        else if (action === 'copy') navigation.openNew({ copy: row.id })
+        else if (action === 'edit') navigation.openNew({ replacesId: row.id })
+        else if (action === 'copy') navigation.openNew({ copyId: row.id })
         else if (action === 'void') voiding.open(target)
         else deleting.open(target)
     }

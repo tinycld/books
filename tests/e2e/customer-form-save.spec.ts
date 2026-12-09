@@ -167,7 +167,7 @@ test.describe('customer-form: save and discard', () => {
             await page.getByTestId('customer-back').click()
             await expectListShown(page)
 
-            // Save and new on a new sub-customer keeps its parent (`?parent`).
+            // Save and new on a new sub-customer keeps its parent (`?parentId`).
             const parentPicker = page.getByTestId('customer-parent')
             await navigateInApp(page, `${customersBase()}/new?parentId=${id}`)
             await expect(customerSurface(page)).toBeVisible()

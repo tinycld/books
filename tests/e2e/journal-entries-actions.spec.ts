@@ -342,7 +342,7 @@ test.describe('journal-entries: edit, reverse, void (desktop)', () => {
         // E is the read view's Edit key.
         await expect(page.getByTestId('entry-edit')).toBeVisible()
         await page.keyboard.press('e')
-        await expect(page).toHaveURL(/\/entries\/new\?.*replaces=/)
+        await expect(page).toHaveURL(/\/entries\/new\?.*replacesId=/)
         await expect(page.getByTestId('entry-title')).toHaveText(`Edit ${number}`)
         await expect(page.getByTestId('entry-number')).toHaveText(number)
         await expect(
@@ -576,7 +576,7 @@ test.describe('journal-entries: edit, reverse, void (desktop)', () => {
         await hopTo(other, booksPath('entries'))
         await expect(other.getByTestId('entries-screen')).toBeVisible()
         await hopTo(other, booksPath(`entries/new?replacesId=${originalId}`))
-        await expect(other).toHaveURL(new RegExp(`replaces=${originalId}`))
+        await expect(other).toHaveURL(new RegExp(`replacesId=${originalId}`))
         await expect(other.getByTestId('entry-not-found')).toBeVisible()
         await other.close()
     })

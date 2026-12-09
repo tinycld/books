@@ -64,7 +64,7 @@ function useExcluded(start: AdjustmentStart | null): readonly ExcludedChange[] {
 }
 
 // The items the form's first stock read covers: a draft's lines, a source's lines, or
-// `?product`.
+// `?productId`.
 function startIdsOf(screen: AdjustmentScreenData, product: string): string[] {
     const { record, start } = screen
     if (record.adjustment) return record.lines.map(line => line.product)
@@ -113,9 +113,9 @@ function AdjustmentNotFound() {
 }
 
 // What a form mounts with: a hand-off's submitted values, a draft's (New quantity from the
-// On hand now), the adjustment a new form starts from (`?replaces`, `?copy`: useAdjustmentForm
+// On hand now), the adjustment a new form starts from (`?replacesId`, `?copyId`: useAdjustmentForm
 // builds its values), or a new adjustment's: today, the chart's Inventory shrinkage, and one
-// line of `?product`'s Inventory item (with its default bin while that bin is active) or 2
+// line of `?productId`'s Inventory item (with its default bin while that bin is active) or 2
 // empty lines.
 function formStartOf(input: {
     record: AdjustmentScreenData['record']
@@ -171,7 +171,7 @@ function newValuesOf(input: {
 
 /**
  * The form's own first reads: the stock of the items it starts with (a draft's lines, or
- * `?product`), the chart and the active bins. Until they are in, the page loads; a failure
+ * `?productId`), the chart and the active bins. Until they are in, the page loads; a failure
  * before then is the screen's load error with Retry. Once the form has mounted it stays,
  * and a later failure shows in the form with Retry. A draft's stored lines stay live, so
  * the save plans against them.
@@ -291,7 +291,7 @@ function AdjustmentScreenBody({
         )
     }
     if (state === 'cannot-edit') {
-        // `?replaces` of an adjustment that is not a posted manual one, or a stored
+        // `?replacesId` of an adjustment that is not a posted manual one, or a stored
         // correction draft whose original was voided or corrected since.
         return (
             <AdjustmentStateNotice

@@ -24,8 +24,8 @@ const NO_RECOVERY: LiveRecovery = { queries: [], sources: [] }
 // The party a new form starts with: a copy's source party, the estimate's customer on an
 // invoice made from one, the source's party on a form made from its source link (the
 // customer of a credit memo's invoice or a refund's sales receipt or credit memo, the
-// vendor of a bill's purchase order), else the route's party param (`?customer`, or
-// `?vendor` on a kind whose party is a vendor).
+// vendor of a bill's purchase order), else the route's party param (`?customerId`, or
+// `?vendorId` on a kind whose party is a vendor).
 function newPartyIdOf(
     input: DocumentScreenInput,
     partyField: DocumentPartyKey,
@@ -49,8 +49,8 @@ function newFormKey(input: DocumentScreenInput): string {
     return `new:${starts.map(start => start ?? '').join(':')}`
 }
 
-// The source a new form's route starts it from (`?invoice`, `?sales_receipt`,
-// `?credit_memo`): only a kind that keeps that link (DocumentKind.sourceLinkKeys) starts
+// The source a new form's route starts it from (`?invoiceId`, `?salesReceiptId`,
+// `?creditMemoId`): only a kind that keeps that link (DocumentKind.sourceLinkKeys) starts
 // from it, and its cannot-start notice is the kind's (DocumentKind.sourceNotice).
 function routeSourceOf(documentKind: DocumentKind, input: DocumentScreenInput, isNew: boolean) {
     const { key, id } = sourceParamOf(input)
@@ -68,7 +68,7 @@ function sourceAllowedOf(documentKind: DocumentKind, linkSource: LinkSource | un
     return documentKind.sourceAllowed?.(linkSource) ?? false
 }
 
-// The source start check (`?invoice`, `?sales_receipt`, `?credit_memo`) runs until the form
+// The source start check (`?invoiceId`, `?salesReceiptId`, `?creditMemoId`) runs until the form
 // shows. Once it has, a later change of that source (voided in another session) keeps the
 // form and what is typed in it, as a stored draft keeps its link (credit memo spec §3.2,
 // Q18): the save then shows the server's refusal under the link row. Kept per source id,
@@ -119,12 +119,12 @@ export function useDocumentScreen(documentKind: DocumentKind, input: DocumentScr
     const reads = documentKind.data.useScreenReads({ ...input, isHeld })
     const record = reads.record.data
     const source = reads.source.data
-    // The estimate a new invoice is made from (`?estimate`), or the one a correction's
+    // The estimate a new invoice is made from (`?estimateId`), or the one a correction's
     // posted invoice was made from (its number names it); undefined otherwise.
     const estimateSource = reads.estimateSource.data
     const isFromEstimate = isNew && Boolean(input.estimate)
-    // The source a new form is made from (a credit memo's `?invoice`, a refund's
-    // `?sales_receipt` or `?credit_memo`), or the one a correction's posted document links
+    // The source a new form is made from (a credit memo's `?invoiceId`, a refund's
+    // `?salesReceiptId` or `?creditMemoId`), or the one a correction's posted document links
     // to (its number labels the link row); undefined otherwise. Only a kind that keeps the
     // route's link starts from it.
     const linkSource = reads.linkSource.data
@@ -340,7 +340,7 @@ export function useDocumentScreen(documentKind: DocumentKind, input: DocumentScr
         attachments,
         canWrite: access.canWrite,
         currency: settings.settings?.currency ?? 'USD',
-        // A new blank form's message (new, Post & new, `?customer`). The form reads it once
+        // A new blank form's message (new, Post & new, `?customerId`). The form reads it once
         // at mount, so a changed setting never touches an open form.
         defaultMessage: defaultMessageFor(settings.settings),
         formKey: id || newFormKey(input),

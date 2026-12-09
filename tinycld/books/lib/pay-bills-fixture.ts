@@ -496,7 +496,7 @@ export interface PayBillsFormFixture {
     rowErrors: Record<string, string>
     checkError: string
     summaryError: string
-    // The posted payment a `?replaces` form corrects.
+    // The posted payment a `?replacesId` form corrects.
     replaces: string
 }
 
@@ -582,7 +582,7 @@ export const PAY_BILLS_FORM_STATES = {
         method: 'credit_card',
         payments: { [BILL.summitPartly]: 48_000, [BILL.pacificLater]: 31_000 },
     },
-    // Edit payment 1005 (`?replaces`): Pacific Power only, 1012 at its original amount,
+    // Edit payment 1005 (`?replacesId`): Pacific Power only, 1012 at its original amount,
     // 1011 in part added.
     edit: {
         ...BLANK,

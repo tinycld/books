@@ -17,7 +17,7 @@ export const PAY_BILLS_KEY_DESCRIPTIONS: Record<
     toggleRow: 'Pay this row in full, or clear it',
 }
 
-// On `?replaces` the primary action is Save.
+// On `?replacesId` the primary action is Save.
 export const PAY_BILLS_SAVE_DESCRIPTION = 'Save'
 
 export type PayBillsKeyState = {

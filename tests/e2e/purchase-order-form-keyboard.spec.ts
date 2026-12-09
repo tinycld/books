@@ -343,7 +343,7 @@ test.describe('purchase-orders: keyboard', () => {
         // ⌘⇧↵ saves the copy and opens a blank form with focus in Vendor.
         await page.keyboard.press('ControlOrMeta+Shift+Enter')
         await expect(page).toHaveURL(NEW_PURCHASE_ORDER_URL)
-        await expect(page).not.toHaveURL(/copy=/)
+        await expect(page).not.toHaveURL(/copyId=/)
         await expect(visibleOrderPart(page, 'purchase-order-title')).toHaveText(
             'New purchase order'
         )

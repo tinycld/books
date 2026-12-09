@@ -91,7 +91,7 @@ beforeAll(async () => {
     await import('../tinycld/books/forms/ui')
 })
 
-// The `?customer` customer as the screen's customer query publishes it.
+// The `?customerId` customer as the screen's customer query publishes it.
 const HARBORVIEW = (() => {
     const row = CUSTOMERS.find(c => c.id === CUSTOMER_IDS.harborview)
     if (!row) throw new Error('no Harborview in the customer fixture')
@@ -137,7 +137,7 @@ type ProbeProps = {
     seen: { current: Seen | null }
 }
 
-// The new invoice form as the screen builds it (`?customer` gives it a customer), and its
+// The new invoice form as the screen builds it (`?customerId` gives it a customer), and its
 // save. The surface view is what the save's presence check reads.
 function Probe({ customer, seen }: ProbeProps) {
     const state = useDocumentForm(INVOICE_DOCUMENT, {
@@ -155,7 +155,7 @@ function Probe({ customer, seen }: ProbeProps) {
 let invoices: ReturnType<typeof guardedStore<BooksInvoices>>
 let lines: ReturnType<typeof guardedStore<BooksInvoiceLines>>
 
-// `null` opens the form with no `?customer`; a default parameter would replace `undefined`.
+// `null` opens the form with no `?customerId`; a default parameter would replace `undefined`.
 async function openNew(opened: typeof HARBORVIEW | null = HARBORVIEW) {
     const customer = opened ?? undefined
     const seen: { current: Seen | null } = { current: null }
@@ -409,7 +409,7 @@ describe('useInvoiceSave post: a refused status write', () => {
 })
 
 describe('useInvoiceSave post & new', () => {
-    it('on a form opened with ?customer, replaces with a fresh form that keeps the customer', async () => {
+    it('on a form opened with ?customerId, replaces with a fresh form that keeps the customer', async () => {
         const probe = await openNew(HARBORVIEW)
         fill(probe, [LINE_A])
 

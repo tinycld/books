@@ -145,7 +145,7 @@ export interface PaymentReadBarProps {
 /**
  * The read view bar from the flow's descriptor alone (the received payment): the actions
  * the read rule allows (no Edit or Void while a posted deposit holds the payment, or while
- * that read is not ready: depositedOffer), Edit on the flow's `?replaces` route, the flow's
+ * that read is not ready: depositedOffer), Edit on the flow's `?replacesId` route, the flow's
  * Void texts, and no Audit history row.
  */
 export function PaymentFlowReadBar({

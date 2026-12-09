@@ -522,7 +522,7 @@ test.describe('refund-receipt-form: sources', () => {
         await expect(dialog).toHaveCount(0)
         await expect(shown(page, 'credit-memo-badge')).toHaveText('Void')
 
-        // `?sales_receipt` of a draft receipt cannot be refunded.
+        // `?salesReceiptId` of a draft receipt cannot be refunded.
         await openNewSalesReceipt(page)
         await pickReceiptCustomer(page, HARBORVIEW)
         await pickReceiptLineProduct(page, 0, ACCESS_POINT)

@@ -17,6 +17,7 @@ Books keeps your page when it can:
 - A record (a customer, an invoice, an entry) is only in its own book. Books opens the page that you opened the record from, or the list of that record type.
 - A report opens with its default filters, because a filter can name a record of the first book.
 - If you cannot change records in the other book (you are read-only there, or the book is archived), a new form opens as its list.
+- If you cannot open a settings page in the other book (for example Access, when you are not an admin of that book), Settings opens.
 - If Books cannot find a match, it opens the Dashboard.
 
 Books does not keep text that you typed in a form and did not save.

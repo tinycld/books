@@ -191,13 +191,15 @@ test.describe('two books', () => {
     })
 
     test('on a deep link to a record, the switch opens the list', async ({ page }) => {
-        await login(page)
-        await navigateToPackage(page, 'books')
-        // The test is about a deep link: the record is the only screen of the book's stack.
-        await page.goto(booksPath(`customers/${CUSTOMER_IDS.harborview}`))
+        await openBooks(page, DESKTOP)
+        await openCustomer(page, harborviewName())
+        const recordPath = new URL(page.url()).pathname
+        await expect(page).not.toHaveURL(bookUrl('customers$'))
+        // The test is about a deep link: a load of the record's URL builds the book's stack
+        // with the record as its only screen.
+        await page.goto(recordPath)
         await expect(shownTestId(page, 'customer-title')).toBeVisible()
-        const name = page.getByText(harborviewName(), { exact: true }).filter({ visible: true })
-        await expect(name.first()).toBeVisible()
+        await expect(shownTestId(page, 'customer-not-found')).toHaveCount(0)
 
         await switchToBook(page, SECOND_BOOK.slug)
         await expect(page).toHaveURL(secondBookUrl('customers$'))

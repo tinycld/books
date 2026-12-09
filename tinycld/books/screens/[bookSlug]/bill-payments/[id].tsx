@@ -3,7 +3,7 @@ import { BillPaymentReadScreen } from '../../../components/pay-bills/BillPayment
 import { BillPaymentStateNotice } from '../../../components/pay-bills/BillPaymentStateNotice'
 import { useDocumentRouteId } from '../../../hooks/useRouteRecordId'
 
-// A bill payment only reads (there is no draft); Edit opens Pay Bills on `?replaces`. A
+// A bill payment only reads (there is no draft); Edit opens Pay Bills on `?replacesId`. A
 // failed read of its number shows the screen's load error with Retry.
 export default function BillPaymentRoute() {
     const { id: key } = useLocalSearchParams<{ id: string }>()

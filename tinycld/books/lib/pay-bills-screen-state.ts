@@ -18,9 +18,9 @@ type PayBillsRead = { isReady: boolean; isError: boolean; recovery: LiveRecovery
 export type PayBillsScreenInput = {
     canWrite: boolean
     // Every read the screen waits on (open bills, vendors, accounts with balances, the
-    // settings and, on `?replaces`, the payment).
+    // settings and, on `?replacesId`, the payment).
     reads: readonly PayBillsRead[]
-    // `?replaces`: null without it; else the payment's status, null when no row has the id.
+    // `?replacesId`: null without it; else the payment's status, null when no row has the id.
     replaces: null | { status: 'posted' | 'void' | null }
     // Every open bill listed, and the rows the filters keep.
     rowCount: number
@@ -30,7 +30,7 @@ export type PayBillsScreenInput = {
 
 /**
  * A non-writer gets the no-access state before anything loads; then a failed read the
- * error with one recovery over every failed read; then loading; then a `?replaces` payment
+ * error with one recovery over every failed read; then loading; then a `?replacesId` payment
  * that does not exist or is not posted; else the form, whose list is the rows, the empty
  * state (no open bill at all) or the filtered-empty state (the filters hide every bill).
  */

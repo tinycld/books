@@ -111,7 +111,7 @@ describe('newVendorCreditValues', () => {
         for (const key of BILL_ONLY_KEYS) expect(values, key).not.toHaveProperty(key)
     })
 
-    it('puts the ?vendor vendor and its listed 6200 on the first account line, and nothing else', () => {
+    it('puts the ?vendorIdvendor and its listed 6200 on the first account line, and nothing else', () => {
         const blank = newVendorCreditValues({ today: VENDOR_CREDIT_TODAY, purchaseLines: 'both' })
         const values = newVendorCreditValues({
             today: VENDOR_CREDIT_TODAY,
@@ -128,7 +128,7 @@ describe('newVendorCreditValues', () => {
         expect(Object.keys(values).sort()).toEqual(Object.keys(blank).sort())
     })
 
-    it('leaves the first account line empty for a ?vendor whose account is not listed', () => {
+    it('leaves the first account line empty for a ?vendorIdwhose account is not listed', () => {
         expect(isListed(PACIFIC_POWER.expense_account)).toBe(false)
         const values = newVendorCreditValues({
             today: VENDOR_CREDIT_TODAY,

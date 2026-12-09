@@ -27,7 +27,7 @@ type PurchaseAccountRow = Pick<BooksAccounts, 'id' | 'name' | 'number' | 'parent
 }
 
 // Whether the Account picker of an account line lists the account: active, and of a type
-// an account line may charge. A vendor pick, and a new form opened with `?vendor`, put the
+// an account line may charge. A vendor pick, and a new form opened with `?vendorId`, put the
 // vendor's default expense account on the first account line only when this holds.
 export function isPurchaseAccountListed(
     account: Pick<PurchaseAccountRow, 'inactive' | 'type'> | undefined

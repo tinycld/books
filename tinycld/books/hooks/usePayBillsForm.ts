@@ -64,7 +64,7 @@ export type PayBillsFormInput = {
     // `?vendorId=`: the Vendor filter's vendor.
     startVendor: string | null
     mode: 'new' | 'replaces'
-    // `?replaces`: the posted payment the form corrects; null on a new screen.
+    // `?replacesId`: the posted payment the form corrects; null on a new screen.
     original: PayBillsOriginal | null
 }
 
@@ -130,7 +130,7 @@ function sortLabelOf(sort: PayBillsSort): string {
 export type PayBillsBalances = {
     isVisible: boolean
     current: string
-    // `?replaces`, paid from the original's account: "Payment 1004 now" and the original
+    // `?replacesId`, paid from the original's account: "Payment 1004 now" and the original
     // total it puts back ("+$920.00"; "−$920.00" on a credit card account).
     originalNow: { isVisible: boolean; label: string; amount: string }
     totalPayment: string
@@ -218,7 +218,7 @@ export function usePayBillsForm(input: PayBillsFormInput) {
         name: ['paid_from', 'payment_method', 'reference_no', 'payments'],
     })
 
-    // The filters start from the route (`?bill`'s vendor, else `?vendor`) when the form
+    // The filters start from the route (`?billId`'s vendor, else `?vendorId`) when the form
     // mounts; the screen mounts it once its reads are ready.
     const [filters, setFilters] = useState<PayBillsFilterState>(() => ({
         vendor: startFilterVendor(input),
@@ -420,11 +420,11 @@ export function usePayBillsForm(input: PayBillsFormInput) {
         hasPaidRows: paidRows.length > 0,
         isAllShownPaid: isEveryRowPaid(shown, payments, currency),
         isCheckNoVisible: paymentMethod === 'check',
-        // Starting check no. on a new screen; the payment's own Check no. on `?replaces`.
+        // Starting check no. on a new screen; the payment's own Check no. on `?replacesId`.
         checkNoLabel: mode === 'new' ? 'Starting check no.' : 'Check no.',
         // Starting check no. takes digits only; a payment's Check no. any text.
         isCheckNoDigits: mode === 'new',
-        // `?replaces`: the vendor is the payment's own, so its filter is fixed.
+        // `?replacesId`: the vendor is the payment's own, so its filter is fixed.
         isVendorLocked: mode === 'replaces',
         // Texts and figures.
         figureText: totalFigureText(listedPayments, currency),
@@ -483,7 +483,7 @@ type BalancesInput = {
 }
 
 // Current balance, Total payment and New balance once Paid from is picked and its balance
-// is exact (spec §3.4). On `?replaces` paid from the original's own account, Current
+// is exact (spec §3.4). On `?replacesId` paid from the original's own account, Current
 // balance already holds the original payment, so "Payment 1004 now" puts it back first;
 // from another account the original never touched that balance, so there is nothing to
 // put back.

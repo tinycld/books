@@ -36,7 +36,7 @@ type ExpenseVendorFill = Pick<BooksVendors, 'id' | 'expense_account'>
 export const expenseVendorFills = vendorAccountLineFills
 
 // A new form: an empty band paid today, with the setting's starting lines. With a vendor
-// (the `?vendor` route param) the first account line is filled as a pick fills it.
+// (the `?vendorId` route param) the first account line is filled as a pick fills it.
 export function newExpenseValues(input: {
     today: string
     purchaseLines: PurchaseLines

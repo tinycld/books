@@ -88,7 +88,7 @@ export function originalApplicationsOf(lines: readonly LineAmount[]) {
     }))
 }
 
-// A start document (`?invoice`, `?credit`) as the screen reads it, with its party.
+// A start document (`?invoiceId`, `?creditId`) as the screen reads it, with its party.
 export type StartDocument = Pick<BooksInvoices, 'id' | 'number' | 'date' | 'total' | 'balance'> & {
     status: string
     party: string

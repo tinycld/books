@@ -27,7 +27,7 @@ const OPEN_STATUS_ROW = {
 } as const
 
 // A new form: Pending, dated today, with one empty Item line and the default message
-// (`defaultMessageFor`). With a customer (the `?customer` route param) the header is
+// (`defaultMessageFor`). With a customer (the `?customerId` route param) the header is
 // filled as a pick fills it, and an exempt customer's line is not taxable.
 export function newEstimateValues(input: {
     today: string

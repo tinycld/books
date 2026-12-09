@@ -9,8 +9,21 @@
 // dashboard.
 
 import { BOOKS_REPORT_ROUTE } from './books-report-route'
+import { canOpenSection, SETTINGS_SECTIONS, type SectionId } from './settings-sections'
 
 export type SwitchScreen = { pattern: string; params: Readonly<Record<string, unknown>> }
+
+// The user's access in the target book: write access (its level, capped when archived) and
+// the admin flags of canOpenSection.
+export type BookGates = {
+    canWrite: boolean
+    isAdmin: boolean
+    isBooksAdmin: boolean
+    isBookAdmin: boolean
+}
+
+// One Settings section; the user may lack its gate in the target book.
+const SETTINGS_SECTION_ROUTE = 'settings/[section]'
 
 const DASHBOARD = 'dashboard'
 
@@ -46,21 +59,39 @@ function namesRecord(segment: string): boolean {
     return name !== null && isRecordIdName(name)
 }
 
-// The pattern the switcher opens for `pattern`, or null when it cannot open it.
-function openable(pattern: string, routes: ReadonlySet<string>, canWrite: boolean): string | null {
-    if (DASHBOARD_ALIASES.has(pattern)) return DASHBOARD
-    if (!routes.has(pattern)) return null
-    const segments = segmentsOf(pattern)
-    if (segments.some(namesRecord)) return null
-    if (canWrite || !WRITE_PAGES.has(segments.at(-1) ?? '')) return pattern
-    const list = segments.slice(0, -1).join('/')
-    return list === '' ? null : openable(list, routes, canWrite)
-}
-
 function textValues(value: unknown): string[] {
     if (typeof value === 'string') return [value]
     if (Array.isArray(value)) return value.filter(item => typeof item === 'string')
     return []
+}
+
+function isSectionId(value: string | undefined): value is SectionId {
+    return SETTINGS_SECTIONS.some(section => section.id === value)
+}
+
+// Whether the user may use the page `pattern` in the target book: a write page needs write
+// access, and a Settings section the same gate the Settings screen uses (canOpenSection).
+function allows(pattern: string, params: SwitchScreen['params'], gates: BookGates): boolean {
+    if (WRITE_PAGES.has(segmentsOf(pattern).at(-1) ?? '')) return gates.canWrite
+    if (pattern !== SETTINGS_SECTION_ROUTE) return true
+    const [section] = textValues(params.section)
+    return !isSectionId(section) || canOpenSection(section, gates)
+}
+
+// The pattern the switcher opens for `pattern`, or null when it cannot open it. A page the
+// user may not use gives the page one level up (a form its list, a section Settings).
+function openable(
+    pattern: string,
+    params: SwitchScreen['params'],
+    input: SwitchInput
+): string | null {
+    if (DASHBOARD_ALIASES.has(pattern)) return DASHBOARD
+    if (!input.routes.has(pattern)) return null
+    const segments = segmentsOf(pattern)
+    if (segments.some(namesRecord)) return null
+    if (allows(pattern, params, input.gates)) return pattern
+    const parent = segments.slice(0, -1).join('/')
+    return parent === '' ? null : openable(parent, params, input)
 }
 
 function fill(pattern: string, params: SwitchScreen['params']): string | null {
@@ -95,7 +126,7 @@ function pathOf(target: string, screen: SwitchScreen): string | null {
 
 function fromStack(input: SwitchInput): string | null {
     for (const screen of [...input.screens].reverse()) {
-        const target = openable(screen.pattern, input.routes, input.canWrite)
+        const target = openable(screen.pattern, screen.params, input)
         const path = target === null ? null : pathOf(target, screen)
         if (path !== null) return path
     }
@@ -111,7 +142,7 @@ function fromTrim(input: SwitchInput): string | null {
     const firstRecord = segments.findIndex(namesRecord)
     const end = firstRecord === -1 ? segments.length : firstRecord
     for (let length = end; length > 0; length--) {
-        const target = openable(segments.slice(0, length).join('/'), input.routes, input.canWrite)
+        const target = openable(segments.slice(0, length).join('/'), top.params, input)
         const path = target === null ? null : pathOf(target, top)
         if (path !== null) return path
     }
@@ -123,8 +154,8 @@ type SwitchInput = {
     screens: readonly SwitchScreen[]
     // The book-relative patterns of every Books route (the router's route tree).
     routes: ReadonlySet<string>
-    // Whether the user can write in the target book (its level, capped when archived).
-    canWrite: boolean
+    // The user's gates in the target book.
+    gates: BookGates
 }
 
 // The book-relative path to open in the target book.

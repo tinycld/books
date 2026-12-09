@@ -48,7 +48,7 @@ import { uniqueName } from './products-services-helpers'
 // Not covered here: the no-access notice (no in-app link leads to `/new` for a reader;
 // tests/adjustment-screen-state.test.ts), writes unavailable (unit cases of
 // adjustmentFormKeysOffered), the 500-line limit (tests/adjustment-schema.test.ts), the
-// average-cost book (the shared book is FIFO), Delete draft, `?copy` and `?replaces`
+// average-cost book (the shared book is FIFO), Delete draft, `?copyId` and `?replacesId`
 // (checkpoint 5), and native-only behavior.
 
 const MINUS = '−'

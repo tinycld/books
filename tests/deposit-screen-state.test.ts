@@ -59,14 +59,14 @@ describe('depositScreenState', () => {
         expect(depositScreenState({ ...NEW, canWrite: false })).toBe('no-access')
     })
 
-    it('gives ?replaces of a deposit that is not posted the cannot-edit state', () => {
+    it('gives ?replacesIdof a deposit that is not posted the cannot-edit state', () => {
         expect(depositScreenState(CORRECTION)).toBe('form')
         expect(depositScreenState({ ...CORRECTION, replacesStatus: 'draft' })).toBe('cannot-edit')
         expect(depositScreenState({ ...CORRECTION, replacesStatus: 'void' })).toBe('cannot-edit')
         expect(depositScreenState({ ...CORRECTION, replacesStatus: null })).toBe('cannot-edit')
     })
 
-    it('is loading while the ?replaces original loads, and the error when it failed', () => {
+    it('is loading while the ?replacesIdoriginal loads, and the error when it failed', () => {
         expect(
             depositScreenState({ ...CORRECTION, replacesStatus: null, replacesReady: false })
         ).toBe('loading')

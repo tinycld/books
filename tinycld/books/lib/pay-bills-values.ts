@@ -12,7 +12,7 @@ export type PayBillsFormValues = {
     paid_from: string
     date: string
     payment_method: PaymentMethodKey | ''
-    // Starting check no. on a new screen; Check no. on `?replaces`.
+    // Starting check no. on a new screen; Check no. on `?replacesId`.
     reference_no: string
     // By bill id; a row with no entry is at zero. An entry's `number` is the bill number.
     payments: Record<string, PaymentEntry>

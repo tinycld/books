@@ -221,7 +221,7 @@ describe('paymentScreenState with the vendor refund', () => {
         expect(paymentScreenState(NEW)).toBe('form')
     })
 
-    it('gives the cannot-edit state for ?replaces of a draft or void refund', () => {
+    it('gives the cannot-edit state for ?replacesId of a draft or void refund', () => {
         expect(paymentScreenState({ ...NEW, replacesStatus: 'draft' })).toBe('cannot-edit')
         expect(paymentScreenState({ ...NEW, replacesStatus: 'void' })).toBe('cannot-edit')
         expect(paymentScreenState({ ...NEW, replacesStatus: 'posted' })).toBe('form')

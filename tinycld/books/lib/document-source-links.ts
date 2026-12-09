@@ -10,11 +10,11 @@ import type { CopyToBillChoice, CopyToBillOrderLine } from './copy-to-bill'
 import { invoiceLinkLabel } from './credit-memo-link'
 import { formatMoney } from './money'
 
-// The column a link is stored in, which is also its route param (`?invoice`,
-// `?sales_receipt`, `?credit_memo`, `?purchase_order`).
+// The column a link is stored in. Its route param is the same name as a record id
+// (`?invoiceId`, `?salesReceiptId`, `?creditMemoId`, `?purchaseOrderId`).
 export type SourceLinkKey = 'invoice' | 'sales_receipt' | 'credit_memo' | 'purchase_order'
 
-// The purchase order a new bill is made from (`?purchase_order`, purchase order spec §3.7):
+// The purchase order a new bill is made from (`?purchaseOrderId`, purchase order spec §3.7):
 // its row with its lines (what is open on each), and the Copy to bill dialog's choice that
 // the bill takes once (stores/copy-to-bill-store.ts; undefined after a reload or a typed
 // URL, so the bill starts from every open line).
@@ -58,8 +58,8 @@ export function sourceLinkOf(
     return NO_SOURCE_LINK
 }
 
-// The source a new form's route names (`?credit_memo`, `?sales_receipt`, `?invoice`,
-// `?purchase_order`), as the link it starts with; NO_SOURCE_LINK when it names none. The
+// The source a new form's route names (`?creditMemoId`, `?salesReceiptId`, `?invoiceId`,
+// `?purchaseOrderId`), as the link it starts with; NO_SOURCE_LINK when it names none. The
 // route passes one at most; the order only makes the answer one.
 export function sourceParamOf(input: {
     invoice?: string

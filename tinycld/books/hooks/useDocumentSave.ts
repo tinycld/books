@@ -86,7 +86,7 @@ type SaveTexts = ReturnType<typeof saveTexts>
 
 /**
  * Where Post & new goes: a fresh new form of the kind (its `fresh` nonce mounts a new one
- * even from `new`), keeping the party param (`?customer`, `?vendor`) only when this form
+ * even from `new`), keeping the party param (`?customerId`, `?vendorId`) only when this form
  * was opened with it.
  */
 export function postAndNewHref(
@@ -450,7 +450,7 @@ function hasFieldErrors(state: DocumentFormState): boolean {
  *   replaces the route with the document's own) and stays; Save & close writes it and
  *   leaves (`options.leave`), also when nothing changed; Save & new writes it and opens a
  *   fresh form; Convert writes it when it has changes and opens the invoice form made
- *   from it (`?estimate`). The save store holds the document through every quote write,
+ *   from it (`?estimateId`). The save store holds the document through every quote write,
  *   so the optimistic row never swaps the form. Accepted by and Accepted date, hidden
  *   while Status is not Accepted, are saved empty then.
  * - A bill's or an expense's form has an attachments step (`attachmentSession`, spec

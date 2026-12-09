@@ -58,7 +58,7 @@ interface AdjustmentSaveInput {
     // `refused`); the hand-off is cleared when this form goes, so a later open of the draft
     // starts from the stored rows.
     holdsHandOff: boolean
-    // The posted adjustment this form corrects ('' for none): `?replaces` of a new form, or
+    // The posted adjustment this form corrects ('' for none): `?replacesId` of a new form, or
     // a stored correction draft's `replaces`. A correction posts only (spec §3.4). '' when
     // not given.
     replaces?: string

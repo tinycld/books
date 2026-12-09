@@ -50,7 +50,7 @@ export type DocumentScreenInput = {
     id: string | null
     replaces?: string
     copy?: string
-    // The party a new form is opened with (`?customer`, or `?vendor` on a kind whose party
+    // The party a new form is opened with (`?customerId`, or `?vendorId` on a kind whose party
     // is a vendor): the screen reads the one its kind's party names.
     customer?: string
     vendor?: string
@@ -282,9 +282,9 @@ export function copyNeedsPartyRow(
 // A kind's own input to its new form's values and to a copy's, which its data source
 // reads: none for an invoice or an estimate; for a sales receipt, how Deposit to is
 // chosen; for a bill, the Purchase lines setting (which tables a new form shows) and,
-// on a new form opened with `?vendor`, whether the Account picker lists that vendor's
+// on a new form opened with `?vendorId`, whether the Account picker lists that vendor's
 // default expense account (only then does the first account line start with it;
-// undefined without `?vendor`); for an expense, the same and the ids of the active bank
+// undefined without `?vendorId`); for an expense, the same and the ids of the active bank
 // and credit card accounts (a copy keeps its source's Paid from only when it is one of
 // them); for a vendor credit and a purchase order, the bill's; for a refund receipt, how
 // Refund from is chosen and what a payout correction's original pays out.
@@ -423,10 +423,10 @@ export type DocumentRead<T> = {
     recovery: LiveRecovery
 }
 
-// The estimate an invoice is made from (`?estimate`), as its own row.
+// The estimate an invoice is made from (`?estimateId`), as its own row.
 export type EstimateSource = BooksEstimates
 
-// The invoice a credit memo is made from (`?invoice`), as its own row.
+// The invoice a credit memo is made from (`?invoiceId`), as its own row.
 export type InvoiceSource = BooksInvoices
 
 export type DocumentScreenReads = {
@@ -436,12 +436,12 @@ export type DocumentScreenReads = {
     lines: DocumentRead<DocumentReadLine[]>
     source: DocumentRead<DocumentSource | undefined>
     sourceLines: DocumentRead<DocumentStoredLine[]>
-    // On an invoice's new form with `?estimate`: the estimate it is made from and its
+    // On an invoice's new form with `?estimateId`: the estimate it is made from and its
     // lines in order. Idle (ready and empty) on every other form and kind.
     estimateSource: DocumentRead<EstimateSource | undefined>
     estimateSourceLines: DocumentRead<DocumentLineRow[]>
-    // The source a new form is made from (`?invoice` on a credit memo, `?sales_receipt` or
-    // `?credit_memo` on a refund receipt, `?purchase_order` on a bill), or that a new
+    // The source a new form is made from (`?invoiceId` on a credit memo, `?salesReceiptId` or
+    // `?creditMemoId` on a refund receipt, `?purchaseOrderId` on a bill), or that a new
     // correction of a linked document names, and its lines in order (a purchase order's
     // lines are in its row, PurchaseOrderLinkSource). Idle (ready and empty) on every other
     // form and kind.
@@ -628,7 +628,7 @@ export function useHeldRecord<T>(data: T | undefined, isHeld: boolean): T | unde
 }
 
 // The ids of the reads that follow from the record. The source: on a new form, the one
-// `?replaces` corrects or `?copy` copies (its lines give the form's values); on a saved
+// `?replacesId` corrects or `?copyId` copies (its lines give the form's values); on a saved
 // correction draft, the one it replaces (its number titles the form). `postedReadsId`
 // keys the reads that exist only once a document posts: the tax lines (the posting
 // snapshot) and the payments applied to an invoice or a bill. Only the posting lifecycle

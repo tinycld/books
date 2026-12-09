@@ -31,7 +31,7 @@ import { localToday } from './invoice-helpers'
 import { uniqueName } from './products-services-helpers'
 
 // Void, Edit as a correction, Copy and Delete draft of an inventory adjustment
-// (inventory-adjust spec §3.2 `?copy`, §3.4, §3.5), checkpoint 5.
+// (inventory-adjust spec §3.2 `?copyId`, §3.4, §3.5), checkpoint 5.
 //
 // Each test first makes its own Inventory item through the product form (opening quantity
 // 10, opening value $50.00, dated today, so its one FIFO layer costs $5.00 a unit) and

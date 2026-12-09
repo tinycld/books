@@ -43,15 +43,34 @@ function dynamicSegments(): { file: string; name: string }[] {
     })
 }
 
-// The keys of each `useLocalSearchParams<{ … }>()` read in the Books source.
-function queryKeys(): { file: string; name: string }[] {
+// A search-params read the scanner reads: `useLocalSearchParams<{ a?: string; … }>()` or the
+// same of useGlobalSearchParams, with one flat object literal as its type. Any other form (no
+// type, a type alias, a nested object) hides its keys, so the scanner names it unread.
+const READ = /\buse(?:Local|Global)SearchParams\b(<\{([^{}]*)\}>\(\))?/g
+
+// The keys of each read in `source`; null for a read the scanner cannot read.
+function readsOf(source: string): (string[] | null)[] {
+    return [...source.matchAll(READ)]
+        .filter(m => !/^\s*(import|export)\b/.test(lineAt(source, m.index ?? 0)))
+        .map(m => (m[1] ? [...m[2].matchAll(/(\w+)\??\s*:/g)].map(key => key[1]) : null))
+}
+
+function reads(): { file: string; keys: string[] | null }[] {
     return files(books).flatMap(path => {
         const file = relative(books, path)
-        const source = readFileSync(path, 'utf8')
-        return [...source.matchAll(/useLocalSearchParams<\{([^}]*)\}>/g)].flatMap(m =>
-            [...m[1].matchAll(/(\w+)\??\s*:/g)].map(key => ({ file, name: key[1] }))
-        )
+        return readsOf(readFileSync(path, 'utf8')).map(keys => ({ file, keys }))
     })
+}
+
+function lineAt(source: string, index: number): string {
+    const start = source.lastIndexOf('\n', index) + 1
+    const end = source.indexOf('\n', index)
+    return source.slice(start, end === -1 ? undefined : end)
+}
+
+// The keys of each search-params read in the Books source.
+function queryKeys(): { file: string; name: string }[] {
+    return reads().flatMap(({ file, keys }) => (keys ?? []).map(name => ({ file, name })))
 }
 
 const segmentNames = new Set(dynamicSegments().map(segment => segment.name))
@@ -71,6 +90,25 @@ describe('Books route params', () => {
             .filter(({ name }) => !isRecordIdName(name) && !BOOK_NEUTRAL_QUERY[name])
             .map(({ file, name }) => `${file}: ?${name}=`)
         expect(bad).toEqual([])
+    })
+
+    it('read the search params only in a form the scanner can read', () => {
+        const unread = reads()
+            .filter(({ file }) => !file.startsWith('public-screens/'))
+            .filter(({ keys }) => keys === null)
+            .map(({ file }) => file)
+        expect(unread).toEqual([])
+    })
+
+    it('reads an inline object type, and names any other form unread', () => {
+        const source = [
+            "import { useLocalSearchParams } from 'expo-router'",
+            'const a = useLocalSearchParams<{ id: string; tab?: string }>()',
+            'const b = useLocalSearchParams<Params>()',
+            'const c = useLocalSearchParams()',
+            'const d = useGlobalSearchParams<{ x: { y: string } }>()',
+        ].join('\n')
+        expect(readsOf(source)).toEqual([['id', 'tab'], null, null, null])
     })
 
     it('list no book-neutral name that reads as a record id', () => {

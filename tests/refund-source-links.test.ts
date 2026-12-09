@@ -85,7 +85,7 @@ describe('the purchase order source link', () => {
         })
     })
 
-    it('reads ?purchase_order as the link a new bill starts with', () => {
+    it('reads ?purchaseOrderId as the link a new bill starts with', () => {
         expect(sourceParamOf({ purchaseOrder: 'po1004offsup001' })).toEqual({
             key: 'purchase_order',
             id: 'po1004offsup001',

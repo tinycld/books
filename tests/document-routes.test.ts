@@ -32,11 +32,11 @@ describe('documentNewHref', () => {
         expect(href).not.toContain('customer')
     })
 
-    it('starts a copy from ?copy', () => {
+    it('starts a copy from ?copyId', () => {
         expect(documentNewHref(INVOICE_KIND, { copy: 'i1' })).toBe('invoices/new?copyId=i1')
     })
 
-    it('starts a correction from ?replaces', () => {
+    it('starts a correction from ?replacesId', () => {
         expect(documentNewHref(INVOICE_KIND, { replaces: 'i1' })).toBe('invoices/new?replacesId=i1')
     })
 
@@ -48,7 +48,7 @@ describe('documentNewHref', () => {
     })
 
     // Convert to invoice (spec §3.7) opens the invoice form started from the estimate.
-    it('starts an invoice from an estimate with ?estimate', () => {
+    it('starts an invoice from an estimate with ?estimateId', () => {
         expect(documentNewHref(INVOICE_KIND, { estimate: 'e1' })).toBe('invoices/new?estimateId=e1')
     })
 
@@ -62,8 +62,8 @@ describe('documentNewHref', () => {
     })
 
     // Save & new on an estimate carries the customer it was opened with; no screen of
-    // this unit links to `?customer`, so this is its coverage. The layer's order holds:
-    // `fresh` first, then `customer`.
+    // this unit links to `?customerId`, so this is its coverage. The layer's order holds:
+    // `fresh` first, then `customerId`.
     it('starts a new estimate with its customer under books/estimates', () => {
         expect(documentNewHref(ESTIMATE_KIND, { customer: 'c1', fresh: 'f1' })).toBe(
             'estimates/new?fresh=f1&customerId=c1'

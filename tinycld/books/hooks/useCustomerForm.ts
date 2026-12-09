@@ -24,7 +24,7 @@ export type CustomerFormTarget =
 export type CustomerPageSave = Pick<RecordSaveFollowUps, 'afterEdit' | 'afterWrite' | 'onRefused'>
 
 /**
- * The open customer's form. A new customer starts with the parent from `?parent` and
+ * The open customer's form. A new customer starts with the parent from `?parentId` and
  * its shipping address folded into billing (null); its Save opens the new customer's
  * page (a replace of `customers/new`). An existing customer's form is the customer
  * page's Details, which passes what follows its save (`page`).
@@ -39,7 +39,7 @@ export function useCustomerForm(target: CustomerFormTarget, page: CustomerPageSa
         record,
         createValues: { ...EMPTY_CUSTOMER_FIELDS, parent: parentId },
     })
-    // A new customer's title follows the Parent customer field, not `?parent`.
+    // A new customer's title follows the Parent customer field, not `?parentId`.
     const chosenParent = useWatch({ control: base.form.control, name: 'parent' })
     const navigation = useCustomerNavigation()
     const [customersCollection] = useStore('books_customers')

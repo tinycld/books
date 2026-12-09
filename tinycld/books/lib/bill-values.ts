@@ -68,7 +68,7 @@ export function vendorBillFills(
 }
 
 // A new form: dated and due today with the setting's starting lines. With a vendor (the
-// `?vendor` route param) the header is filled as a pick fills it.
+// `?vendorId` route param) the header is filled as a pick fills it.
 export function newBillValues(input: {
     today: string
     purchaseLines: PurchaseLines

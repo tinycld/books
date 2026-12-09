@@ -17,7 +17,7 @@ interface PayBillsVendorFilterProps {
  * read the screen waits on, so it has no loading or error state of its own.
  */
 export function PayBillsVendorFilter({ payForm, isDisabled }: PayBillsVendorFilterProps) {
-    // `?replaces`: the vendor is the payment's own, so the chip shows it and is fixed.
+    // `?replacesId`: the vendor is the payment's own, so the chip shows it and is fixed.
     const disabled = isDisabled || payForm.isVendorLocked
     return (
         <View style={WIDTH}>

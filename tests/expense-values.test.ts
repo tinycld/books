@@ -109,7 +109,7 @@ describe('newExpenseValues', () => {
         expect(itemLines(values)[0]).toMatchObject({ kind: 'item', product: '' })
     })
 
-    it('puts the ?vendor vendor and its listed 6200 on the first account line, and nothing else', () => {
+    it('puts the ?vendorIdvendor and its listed 6200 on the first account line, and nothing else', () => {
         const blank = newExpenseValues({ today: EXPENSE_TODAY, purchaseLines: 'both' })
         const values = newExpenseValues({
             today: EXPENSE_TODAY,

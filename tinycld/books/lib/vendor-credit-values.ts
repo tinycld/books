@@ -31,7 +31,7 @@ export type VendorCreditFormValues = FormValues & {
 export const vendorCreditVendorFills = vendorAccountLineFills
 
 // A new form: an empty band dated today, with the setting's starting lines. With a vendor
-// (the `?vendor` route param) the first account line is filled as a pick fills it.
+// (the `?vendorId` route param) the first account line is filled as a pick fills it.
 export function newVendorCreditValues(input: {
     today: string
     purchaseLines: PurchaseLines

@@ -66,7 +66,7 @@ interface CheckNoFieldProps {
     style?: object
 }
 
-// Starting check no. (digits, at most 9) or, on `?replaces`, the payment's Check no. (any
+// Starting check no. (digits, at most 9) or, on `?replacesId`, the payment's Check no. (any
 // text up to 40): shown only while Payment method is Check (the schema's rules); its error
 // under it by its own test id.
 function CheckNoField({
@@ -108,7 +108,7 @@ interface PayBillsBandProps {
 
 /**
  * The band (spec §3.2): Paid from with its balance, Payment date, Payment method and,
- * while the method is Check, Starting check no. (Check no. on `?replaces`). One row on a
+ * while the method is Check, Starting check no. (Check no. on `?replacesId`). One row on a
  * wide screen, stacked on a
  * phone. Paid from takes the focus on web when it mounts; Pay & new remounts it (its key)
  * so it takes the focus again. Picking it sets the method (`defaultMethodFor`).

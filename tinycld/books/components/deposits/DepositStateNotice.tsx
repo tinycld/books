@@ -30,7 +30,7 @@ function RetryButton({ isVisible, onRetry }: { isVisible: boolean; onRetry(): vo
 /**
  * The deposit screen in place of the form or the read view (bank deposit spec §3.9): a
  * failed read ("Books could not load this deposit.") with Retry, a deposit that does not
- * exist, no write access, and `?replaces` of a deposit that is not posted. Each has the
+ * exist, no write access, and `?replacesId` of a deposit that is not posted. Each has the
  * back link to Journal entries.
  */
 export function DepositStateNotice({

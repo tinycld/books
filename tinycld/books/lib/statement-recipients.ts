@@ -60,7 +60,7 @@ export function sortRecipients(rows: readonly RecipientRow[]): RecipientRow[] {
 
 // The form's field array for the rows now listed, in their order. A customer that stays
 // keeps its tick and its address (typed or not); a new one is ticked with the customer's
-// email; one that left the list is dropped. With `only` (the `?customer` of the first
+// email; one that left the list is dropped. With `only` (the `?customerId` of the first
 // load), a new customer is ticked only when it is that one.
 export function mergeRecipients(
     previous: readonly StatementRecipientValue[],
