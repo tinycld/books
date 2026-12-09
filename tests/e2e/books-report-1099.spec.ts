@@ -28,30 +28,31 @@ import {
     expectTableFits,
     MANUAL_NOTE,
     manualBand,
-    openEntriesFromSidebar,
     refreshReport,
     reportSnapshot,
     snapshotWhen,
 } from './books-report-helpers'
 import { EXPENSE_URL } from './expense-helpers'
-import { expectLabelsWrapWhole, postBillOnAccounts, runLanded } from './expenses-by-vendor-helpers'
+import { expectLabelsWrapWhole, runLanded } from './expenses-by-vendor-helpers'
+import {
+    seedExpenseAccount,
+    seedPostedBill,
+    seedPostedExpense,
+    seedVendor,
+} from './ledger-seed-helpers'
 import { CLASSIC_SCROLLBARS, openBooks, uniqueName } from './record-form-helpers'
 import {
-    boxAccounts,
     boxRows,
     chooseForm,
     chooseForm1099Order,
     chooseShow,
-    createUntrackedVendor,
     expectForm1099RowsFit,
-    expenseFor,
     FORM_1099_PHONE_LINES,
     figures,
     filterTo1099Vendors,
     LEDGER_TOPICS,
     openBox,
     openForm1099Report,
-    ownBoxedAccount,
     paymentLines,
     realtimeTopics,
     thresholdOf,
@@ -61,19 +62,19 @@ import {
 } from './report-1099-helpers'
 import { expectSalesPhoneLines } from './sales-reports-helpers'
 import { shownTestId } from './shown-test-id'
-import {
-    createExpenseAccount,
-    createTrackedVendor,
-    openForm1099,
-    visible,
-} from './vendor-1099-helpers'
+import { openForm1099, visible } from './vendor-1099-helpers'
 import { openVendorsList, vendorEntries } from './vendor-form-helpers'
 
 // The 1099 Summary and Detail (report-1099 checkpoint 2): the shipped report from the
-// Books hub. Each test creates its own vendors and accounts through the UI, posts expenses
-// dated today (the form's default), sets Show, filters the report to its vendors and sets a
-// Custom period of today, so every figure it asserts is its own. No test changes the shared
-// threshold: test 3 reads it from the heading.
+// Books hub. Each test creates its own vendors and accounts and posts expenses dated today,
+// sets Show, filters the report to its vendors and sets a Custom period of today, so every
+// figure it asserts is its own. No test changes the shared threshold: test 3 reads it from
+// the heading. The vendors, accounts, expenses and the bill are written with REST calls as
+// the test user (ledger-seed-helpers.ts): the report is under test here, not the forms that
+// make them (the vendor-form, vendor-1099, expense-form and bill-form specs cover those), and
+// made through the forms they took most of the 30 s budget of a test on a slow CI runner.
+// The bill payment, which the bill test reads the report before and after, is made through
+// the Pay bills form.
 
 const NEC_1 = 'NEC 1 · Nonemployee compensation'
 const MISC_1 = 'MISC 1 · Rents'
@@ -108,10 +109,6 @@ async function expectNoRows(page: Page): Promise<void> {
     await expect(
         shownReport(page).locator('[data-testid^="report-row-g:"], [data-testid^="report-row-d:"]')
     ).toHaveCount(0)
-}
-
-function centsText(cents: number): string {
-    return (cents / 100).toFixed(2)
 }
 
 test.describe('report-1099: report', () => {
@@ -178,12 +175,11 @@ test.describe('report-1099: report', () => {
     }) => {
         await openBooks(page, DESKTOP)
         const vendor = uniqueName('Form1099 Check Co')
-        await createTrackedVendor(page, { name: vendor })
-        const noBox = uniqueName('Team Meals')
-        await createExpenseAccount(page, noBox)
-        const boxed = await ownBoxedAccount(page, uniqueName('Contract Labor'), NEC_1)
-        await expenseFor(page, { vendor, account: boxed.name, amount: '2400.00' })
-        await expenseFor(page, { vendor, account: noBox, amount: '310.00' })
+        const vendorId = await seedVendor(page, vendor)
+        const noBox = await seedExpenseAccount(page, uniqueName('Team Meals'))
+        const boxed = await seedExpenseAccount(page, uniqueName('Contract Labor'), 'nec_1')
+        await seedPostedExpense(page, { vendor: vendorId, account: boxed, cents: 240000 })
+        await seedPostedExpense(page, { vendor: vendorId, account: noBox, cents: 31000 })
 
         await openFor(page, 'tracked', [vendor])
         const shown = await snapshotWhen(
@@ -214,20 +210,16 @@ test.describe('report-1099: report', () => {
         await openForm1099Report(page)
         const threshold = await thresholdOf(page)
         // The report covers the Books screens; go back to Books from the rail, as a user
-        // does, so the vendor and expense helpers start on the screen they need.
+        // does, so openFor starts from the Books hub.
         await navigateToPackage(page, 'books')
 
         const under = uniqueName('Form1099 Under Co')
         const at = uniqueName('Form1099 At Co')
-        await createTrackedVendor(page, { name: under })
-        await createTrackedVendor(page, { name: at })
-        const boxed = await ownBoxedAccount(page, uniqueName('Edge Labor'), NEC_1)
-        await expenseFor(page, {
-            vendor: under,
-            account: boxed.name,
-            amount: centsText(threshold - 1),
-        })
-        await expenseFor(page, { vendor: at, account: boxed.name, amount: centsText(threshold) })
+        const underId = await seedVendor(page, under)
+        const atId = await seedVendor(page, at)
+        const boxed = await seedExpenseAccount(page, uniqueName('Edge Labor'), 'nec_1')
+        await seedPostedExpense(page, { vendor: underId, account: boxed, cents: threshold - 1 })
+        await seedPostedExpense(page, { vendor: atId, account: boxed, cents: threshold })
 
         await openFor(page, 'below', [under, at])
         const below = await snapshotWhen(
@@ -254,16 +246,12 @@ test.describe('report-1099: report', () => {
     test('an untracked vendor shows only under Not tracked for 1099', async ({ page }) => {
         await openBooks(page, DESKTOP)
         const untracked = uniqueName('Form1099 Untracked Co')
-        await createUntrackedVendor(page, untracked)
-        const boxed = await ownBoxedAccount(page, uniqueName('Untracked Labor'), NEC_1)
+        const untrackedId = await seedVendor(page, untracked, { track1099: false })
+        const boxed = await seedExpenseAccount(page, uniqueName('Untracked Labor'), 'nec_1')
         // Reportable in a box and at or above the threshold (checked below): a tracked vendor
         // with this payment would show under At or above the threshold.
         const amount = 9_900_000
-        await expenseFor(page, {
-            vendor: untracked,
-            account: boxed.name,
-            amount: centsText(amount),
-        })
+        await seedPostedExpense(page, { vendor: untrackedId, account: boxed, cents: amount })
 
         await openFor(page, 'untracked', [untracked])
         expect(amount).toBeGreaterThanOrEqual(await thresholdOf(page))
@@ -287,17 +275,11 @@ test.describe('report-1099: report', () => {
     test('Form 1099-NEC leaves out a MISC box, and Form 1099-MISC an NEC box', async ({ page }) => {
         await openBooks(page, DESKTOP)
         const vendor = uniqueName('Form1099 Form Co')
-        await createTrackedVendor(page, { name: vendor })
-        const nec = { name: uniqueName('Form Labor') }
-        const misc = { name: uniqueName('Form Rent') }
-        const necId = await createExpenseAccount(page, nec.name)
-        const miscId = await createExpenseAccount(page, misc.name)
-        await boxAccounts(page, [
-            { id: necId, boxLabel: NEC_1 },
-            { id: miscId, boxLabel: MISC_1 },
-        ])
-        await expenseFor(page, { vendor, account: nec.name, amount: '300.00' })
-        await expenseFor(page, { vendor, account: misc.name, amount: '200.00' })
+        const vendorId = await seedVendor(page, vendor)
+        const nec = await seedExpenseAccount(page, uniqueName('Form Labor'), 'nec_1')
+        const misc = await seedExpenseAccount(page, uniqueName('Form Rent'), 'misc_1')
+        await seedPostedExpense(page, { vendor: vendorId, account: nec, cents: 30000 })
+        await seedPostedExpense(page, { vendor: vendorId, account: misc, cents: 20000 })
 
         await openFor(page, 'tracked', [vendor])
         await snapshotWhen(
@@ -338,9 +320,9 @@ test.describe('report-1099: report', () => {
     test('a vendor with no payment in a box of the chosen form has no row', async ({ page }) => {
         await openBooks(page, DESKTOP)
         const vendor = uniqueName('Form1099 NecOnly Co')
-        await createTrackedVendor(page, { name: vendor })
-        const boxed = await ownBoxedAccount(page, uniqueName('NecOnly Labor'), NEC_1)
-        await expenseFor(page, { vendor, account: boxed.name, amount: '300.00' })
+        const vendorId = await seedVendor(page, vendor)
+        const boxed = await seedExpenseAccount(page, uniqueName('NecOnly Labor'), 'nec_1')
+        await seedPostedExpense(page, { vendor: vendorId, account: boxed, cents: 30000 })
 
         await openFor(page, 'tracked', [vendor])
         const shown = await snapshotWhen(
@@ -361,11 +343,11 @@ test.describe('report-1099: report', () => {
         // A sorts after B by name and before it by Reportable.
         const vendorA = uniqueName('Yarrow Form1099')
         const vendorB = uniqueName('Aspen Form1099')
-        await createTrackedVendor(page, { name: vendorA })
-        await createTrackedVendor(page, { name: vendorB })
-        const boxed = await ownBoxedAccount(page, uniqueName('Order Labor'), NEC_1)
-        await expenseFor(page, { vendor: vendorA, account: boxed.name, amount: '500.00' })
-        await expenseFor(page, { vendor: vendorB, account: boxed.name, amount: '400.00' })
+        const vendorAId = await seedVendor(page, vendorA)
+        const vendorBId = await seedVendor(page, vendorB)
+        const boxed = await seedExpenseAccount(page, uniqueName('Order Labor'), 'nec_1')
+        await seedPostedExpense(page, { vendor: vendorAId, account: boxed, cents: 50000 })
+        await seedPostedExpense(page, { vendor: vendorBId, account: boxed, cents: 40000 })
 
         await openFor(page, 'tracked', [vendorA, vendorB])
         const byName = await snapshotWhen(
@@ -396,14 +378,19 @@ test.describe('report-1099: payments', () => {
         await openBooks(page, DESKTOP)
         const today = await browserToday(page)
         const vendor = uniqueName('Form1099 Card Co')
-        await createTrackedVendor(page, { name: vendor })
-        const boxed = await ownBoxedAccount(page, uniqueName('Card Labor'), NEC_1)
-        const checkNo = await expenseFor(page, { vendor, account: boxed.name, amount: '500.00' })
-        const cardNo = await expenseFor(page, {
-            vendor,
-            account: boxed.name,
-            amount: '120.00',
-            method: 'Credit card',
+        const vendorId = await seedVendor(page, vendor)
+        const boxedName = uniqueName('Card Labor')
+        const boxed = await seedExpenseAccount(page, boxedName, 'nec_1')
+        const checkNo = await seedPostedExpense(page, {
+            vendor: vendorId,
+            account: boxed,
+            cents: 50000,
+        })
+        const cardNo = await seedPostedExpense(page, {
+            vendor: vendorId,
+            account: boxed,
+            cents: 12000,
+            method: 'credit_card',
         })
 
         await openFor(page, 'tracked', [vendor])
@@ -422,8 +409,8 @@ test.describe('report-1099: payments', () => {
         await openBox(page, vendor, NEC_1)
         const lines = paymentLines(await reportSnapshot(page), vendor, NEC_1)
         expect(lines.map(line => line.label)).toEqual([
-            `${today} · Expense ${checkNo} · ${boxed.name}`,
-            `${today} · Expense ${cardNo} · ${boxed.name} · paid by card`,
+            `${today} · Expense ${checkNo} · ${boxedName}`,
+            `${today} · Expense ${cardNo} · ${boxedName} · paid by card`,
         ])
         expect(lines.map(figures)).toEqual([
             { reportable: 50000, excluded: null, all: 50000 },
@@ -434,20 +421,15 @@ test.describe('report-1099: payments', () => {
     test('a bill shows nothing until it is paid, then the paid share', async ({ page }) => {
         await openBooks(page, DESKTOP)
         const vendor = uniqueName('Form1099 Bill Co')
-        const vendorId = await createTrackedVendor(page, { name: vendor })
-        const boxed = await ownBoxedAccount(page, uniqueName('Bill Labor'), NEC_1)
-        // postBillOnAccounts starts from the entries list (openNewBill).
-        await openEntriesFromSidebar(page)
-        const bill = await postBillOnAccounts(page, vendor, [
-            { account: boxed.name, amount: '400.00' },
-        ])
+        const vendorId = await seedVendor(page, vendor)
+        const boxed = await seedExpenseAccount(page, uniqueName('Bill Labor'), 'nec_1')
+        const bill = await seedPostedBill(page, { vendor: vendorId, account: boxed, cents: 40000 })
 
         await openFor(page, 'tracked', [vendor])
         await expectNoRows(page)
 
         // The report stays open on `page`; a second window of the same session pays the
-        // bill. It reopens Books at the bill, whose Back leads to the entries list that
-        // payPartOfBill starts from.
+        // bill through the Pay bills form.
         const poster = await page.context().newPage()
         let paymentNo = ''
         try {
@@ -484,9 +466,13 @@ test.describe('report-1099: payments', () => {
     test('a press on a payment lands on its document', async ({ page }) => {
         await openBooks(page, DESKTOP)
         const vendor = uniqueName('Form1099 Press Co')
-        await createTrackedVendor(page, { name: vendor })
-        const boxed = await ownBoxedAccount(page, uniqueName('Press Labor'), NEC_1)
-        const expenseNo = await expenseFor(page, { vendor, account: boxed.name, amount: '250.00' })
+        const vendorId = await seedVendor(page, vendor)
+        const boxed = await seedExpenseAccount(page, uniqueName('Press Labor'), 'nec_1')
+        const expenseNo = await seedPostedExpense(page, {
+            vendor: vendorId,
+            account: boxed,
+            cents: 25000,
+        })
 
         await openFor(page, 'tracked', [vendor])
         await openBox(page, vendor, NEC_1)
@@ -534,9 +520,9 @@ test.describe('report-1099: payments', () => {
 
         await openBooks(page, DESKTOP)
         const vendor = uniqueName('Form1099 Refresh Co')
-        await createTrackedVendor(page, { name: vendor })
-        const boxed = await ownBoxedAccount(page, uniqueName('Refresh Labor'), NEC_1)
-        await expenseFor(page, { vendor, account: boxed.name, amount: '300.00' })
+        const vendorId = await seedVendor(page, vendor)
+        const boxed = await seedExpenseAccount(page, uniqueName('Refresh Labor'), 'nec_1')
+        await seedPostedExpense(page, { vendor: vendorId, account: boxed, cents: 30000 })
 
         await openFor(page, 'tracked', [vendor])
         await snapshotWhen(
@@ -555,14 +541,9 @@ test.describe('report-1099: payments', () => {
         expect(openBody, 'the open report sent its run').toBeTruthy()
         const runsBeforePost = runs.length
 
-        // A second window of the same session posts the expense.
-        const poster = await page.context().newPage()
-        try {
-            await openBooks(poster, DESKTOP)
-            await expenseFor(poster, { vendor, account: boxed.name, amount: '200.00' })
-        } finally {
-            await poster.close()
-        }
+        // The same session posts another expense while the report is open. The server posts
+        // it as it posts one from the form, so its ledger rows are what a form post writes.
+        await seedPostedExpense(page, { vendor: vendorId, account: boxed, cents: 20000 })
 
         // The report follows no ledger topic, so no signal of the post can reach it, and it
         // sent no run of its own body again: its rows are those of the run before the post.
@@ -826,19 +807,19 @@ test.describe('report-1099: entry points and phone rows', () => {
 async function openPhoneVendor(page: Page): Promise<string> {
     await openBooks(page, DESKTOP)
     const vendor = uniqueName('Form1099 Phone Co')
-    await createTrackedVendor(page, { name: vendor })
-    const boxed = await ownBoxedAccount(page, uniqueName('Phone Labor'), NEC_1)
-    await expenseFor(page, {
-        vendor,
-        account: boxed.name,
-        amount: '640152.50',
+    const vendorId = await seedVendor(page, vendor)
+    const boxed = await seedExpenseAccount(page, uniqueName('Phone Labor'), 'nec_1')
+    await seedPostedExpense(page, {
+        vendor: vendorId,
+        account: boxed,
+        cents: 64015250,
         description: CHECK_DESCRIPTION,
     })
-    await expenseFor(page, {
-        vendor,
-        account: boxed.name,
-        amount: '66100.00',
-        method: 'Credit card',
+    await seedPostedExpense(page, {
+        vendor: vendorId,
+        account: boxed,
+        cents: 6610000,
+        method: 'credit_card',
         description: CARD_DESCRIPTION,
     })
 

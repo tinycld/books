@@ -27,15 +27,15 @@ import {
     snapshotWhen,
     windowForRows,
 } from './books-report-helpers'
-import { createCustomer } from './customer-form-helpers'
 import { ACCOUNT_LABELS } from './journal-entries-helpers'
+import { seedAccount, seedCustomer, seedPostedEntry } from './ledger-seed-helpers'
 import { uniqueName } from './record-form-helpers'
 import { shownTestId } from './shown-test-id'
-import { createPostedTransfer } from './transfer-helpers'
 
 // The shipped General Ledger in core's report view (/a/reports/<id>), read by the e2e
 // user, who is not the first admin and so reaches it through the viewer share Books keeps.
-// Every test makes its own accounts, customer and entries through the UI, names them with
+// Every test makes its own accounts, customer and entries (through the UI, except the
+// columns test, which writes them with REST calls as the test user), names them with
 // `uniqueName`, narrows the report to them with the Accounts filter, and reads rows in ONE
 // snapshot (`glSnapshot`). Entries are dated GL_DAY_1, GL_DAY_2 or today: never before
 // 2026-07-01, so the close date and the fiscal start month books-settings.spec.ts sets on
@@ -620,47 +620,51 @@ test.describe('general-ledger: report', () => {
         const lineMemo = uniqueName('GL line memo')
         const entryMemo = uniqueName('GL entry memo')
         const splitMemo = uniqueName('GL three lines')
-        // The customer first, from the Books landing (the dashboard): from the chart, the Lists hub that
-        // createCustomer passes through stays mounted hidden under the chart's screen, and its
-        // first Customers card is that hidden one.
-        await createCustomer(page, { name: customer })
-        await createAccounts(page, [
-            { name: from, kind: BANK },
-            { name: to, kind: BANK },
-            { name: supplies, kind: EXPENSE },
-            { name: postage, kind: EXPENSE },
-        ])
-        await openEntriesFromSidebar(page)
-        await postEntryOn(page, {
+        // The rows the report reads are written with REST calls as the test user
+        // (ledger-seed-helpers.ts): the report's columns are under test here, not the forms
+        // that make the rows (the account, customer, journal entry and transfer specs cover
+        // those), and made through the forms they took most of the 30 s budget of this test
+        // on a slow CI runner.
+        const customerId = await seedCustomer(page, customer)
+        const fromId = await seedAccount(page, from, 'bank')
+        const toId = await seedAccount(page, to, 'bank')
+        const suppliesId = await seedAccount(page, supplies, 'expense')
+        const postageId = await seedAccount(page, postage, 'expense')
+        await seedPostedEntry(page, {
+            docType: 'journal',
             date: GL_DAY_1,
             memo: splitMemo,
             lines: [
-                { account: supplies, debit: '30.00' },
-                { account: postage, debit: '20.00' },
-                { account: from, credit: '50.00' },
+                { account: suppliesId, debit: 3000 },
+                { account: postageId, debit: 2000 },
+                { account: fromId, credit: 5000 },
             ],
         })
-        await postEntryOn(page, {
+        await seedPostedEntry(page, {
+            docType: 'journal',
             date: GL_DAY_1,
             memo: entryMemo,
             lines: [
-                { account: supplies, debit: '12.00', memo: lineMemo },
-                { account: from, credit: '12.00' },
+                { account: suppliesId, debit: 1200, memo: lineMemo },
+                { account: fromId, credit: 1200 },
             ],
         })
-        await postEntryOn(page, {
+        await seedPostedEntry(page, {
+            docType: 'journal',
             date: GL_DAY_2,
             memo: uniqueName('GL sold to a customer'),
             lines: [
-                { account: postage, debit: '7.00', name: customer },
-                { account: from, credit: '7.00' },
+                { account: postageId, debit: 700, customer: customerId },
+                { account: fromId, credit: 700 },
             ],
         })
-        const transfer = await createPostedTransfer(page, {
-            from,
-            to,
-            amount: '25.00',
+        const transferNumber = await seedPostedEntry(page, {
+            docType: 'transfer',
             memo: uniqueName('GL transfer'),
+            lines: [
+                { account: fromId, credit: 2500 },
+                { account: toId, debit: 2500 },
+            ],
         })
 
         await openGeneralLedger(page)
@@ -686,7 +690,7 @@ test.describe('general-ledger: report', () => {
 
         const toLine = line(to, 'debit', '25.00')
         expect(toLine.type).toBe('Transfer')
-        expect(toLine.number).toBe(transfer.number)
+        expect(toLine.number).toBe(transferNumber)
         expect(toLine.number).toMatch(/^TR-\d+$/)
         expect(toLine.split).toBe(from)
         expect(line(from, 'credit', '25.00').split).toBe(to)
