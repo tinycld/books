@@ -963,15 +963,15 @@ describe('resolveRows: work on self-named rows with self parents', () => {
         return stats
     }
 
-    it('looks each row up a constant number of times and scans at most quadratically', () => {
+    it('looks each row up a constant number of times and scans a constant number of rows per lookup', () => {
         const small = work(500)
         const large = work(2000)
         expect(small.lookups).toBeLessThanOrEqual(3 * 500)
         expect(large.lookups).toBeLessThanOrEqual(3 * 2000)
-        // Measured: 3.5 * n^2 scans (the cycle pass compares every same-named row).
-        expect(large.scanned).toBeLessThanOrEqual(5 * 2000 * 2000)
-        // 4x the rows may cost about 16x the scans, never the exponential or worse.
-        expect(large.scanned / small.scanned).toBeLessThanOrEqual(20)
+        // The bare-name pass reads only the next open row and the first two parents, so
+        // the scans grow with the rows, not with their square.
+        expect(large.scanned).toBeLessThanOrEqual(10 * 2000)
+        expect(large.scanned / small.scanned).toBeLessThanOrEqual(5)
     })
 })
 

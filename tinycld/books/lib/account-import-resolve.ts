@@ -141,12 +141,20 @@ export function resolveRows(
 ): ResolvedRow[] {
     const index = indexExisting(existing)
     const fileByName = new Map<string, number[]>()
+    // A row's path is its bare name when it has no parent text, and ends in ':' + name
+    // when it has one. A path lookup finds the first kind by the whole text and the
+    // second by a proper suffix of it, so each pass reads only rows that could match.
+    const topByName = new Map<string, number[]>()
+    const childByName = new Map<string, number[]>()
     rows.forEach((row, i) => {
-        addTo(fileByName, foldName(row.name), i)
+        const folded = foldName(row.name)
+        addTo(fileByName, folded, i)
+        addTo(row.parentRaw === '' ? topByName : childByName, folded, i)
     })
 
     const lastSegment = (t: string) => foldName(t.slice(t.lastIndexOf(':') + 1))
     const foldedNames = rows.map(row => foldName(row.name))
+    const foldedParents = rows.map(row => foldName(row.parentRaw))
     const parentSegments = rows.map(row => lastSegment(row.parentRaw))
     // Segments in the row's own path, when its parent text fixes them: none (1) or a
     // full path of s >= 2 segments (s + 1). A single bare name leaves it open.
@@ -161,9 +169,20 @@ export function resolveRows(
     const stack: number[] = []
     const stackPos: number[] = new Array(rows.length).fill(-1)
     const inCycle = new Set<number>()
+    // Every stack position from markedFrom to the top is in inCycle, so a cycle that
+    // reaches an already marked part of the stack marks only the rows below that part.
+    let markedFrom = 0
+    // The stack positions of the rows on the stack, by folded name, lowest first.
+    const onStackByName = new Map<string, number[]>()
+    // Per folded name, the position in its fileByName list of the first row that is
+    // neither resolved nor on the stack. A row only moves from open to the stack and from
+    // the stack to resolved, so the position only moves forward.
+    const firstOpenByName = new Map<string, number>()
 
     function markCycle(from: number) {
-        for (let p = stackPos[from]; p < stack.length; p++) inCycle.add(stack[p])
+        const start = stackPos[from]
+        for (let p = start; p < markedFrom && p < stack.length; p++) inCycle.add(stack[p])
+        markedFrom = Math.min(markedFrom, start)
     }
 
     function candidateFor(j: number, done: Resolved | undefined): Candidate {
@@ -193,15 +212,6 @@ export function resolveRows(
         return lastSegment(text.slice(0, cut - 1)) === parentSegments[j]
     }
 
-    // A waiting row closes a cycle through the row above it on the stack only if its
-    // parent text can name that row, by full path or by bare name.
-    function waitsOnNext(j: number): boolean {
-        const next = stack[stackPos[j] + 1]
-        if (next === undefined) return false
-        const text = rows[j].parentRaw
-        return foldName(text) === foldedNames[next] || couldHavePath(next, text)
-    }
-
     // Collects file rows among `indexes` that `accept` approves; an unresolved row counts
     // only if `couldMatch` allows it. Returns an unresolved row off the stack, which must
     // be resolved before the answer is known. Rows on the
@@ -227,6 +237,34 @@ export function resolveRows(
             found.set(candidate.key, candidate)
         }
         if (lowest !== -1) markCycle(lowest)
+        return null
+    }
+
+    // The bare-name pass of scanFile over the rows named `wanted`, without a scan of all of
+    // them. Each row on the stack waits on the row above it: that row is the pending row
+    // its own lookup returned, which its parent text names by bare name or could name by
+    // path. So every row on the stack below the top counts as a candidate, and the top
+    // is `self`. The answer is then: the first open row, else the first two parents in
+    // file order, and a cycle from the lowest same-named row on the stack.
+    function scanByName(self: number, wanted: string, found: Map<string, Candidate>) {
+        const named = fileByName.get(wanted) ?? []
+        let at = firstOpenByName.get(wanted) ?? 0
+        while (at < named.length && (resolved[named[at]] || stackPos[named[at]] !== -1)) {
+            if (stats) stats.scanned++
+            at++
+        }
+        firstOpenByName.set(wanted, at)
+        if (at < named.length) return named[at]
+        for (const j of named) {
+            // Two distinct parents already make the answer ambiguous.
+            if (found.size >= 2) break
+            if (stats) stats.scanned++
+            if (j === self) continue
+            const candidate = candidateFor(j, resolved[j])
+            found.set(candidate.key, candidate)
+        }
+        const lowest = onStackByName.get(wanted)?.[0]
+        if (lowest !== undefined && stack[lowest] !== self) markCycle(stack[lowest])
         return null
     }
 
@@ -259,11 +297,13 @@ export function resolveRows(
         if (stats) stats.lookups++
         const text = rows[i].parentRaw
         if (text === '') return { link: { kind: 'none' } }
-        const wanted = foldName(text)
+        const wanted = foldedParents[i]
 
         const byPath = new Map<string, Candidate>()
         addExisting(index.byPath.get(wanted), byPath)
-        const fileNamed = pathSuffixes(text).flatMap(s => fileByName.get(foldName(s)) ?? [])
+        const fileNamed = pathSuffixes(text).flatMap(
+            (suffix, k) => (k === 0 ? topByName : childByName).get(foldName(suffix)) ?? []
+        )
         const pathMatch = (done: Resolved) =>
             done.path.length === text.length && foldName(done.path) === wanted
         const pendingForPath = scanFile(
@@ -278,13 +318,7 @@ export function resolveRows(
 
         const byName = new Map<string, Candidate>()
         addExisting(index.byName.get(wanted), byName)
-        const pendingForName = scanFile(
-            i,
-            fileByName.get(wanted) ?? [],
-            () => true,
-            j => stackPos[j] === -1 || waitsOnNext(j),
-            byName
-        )
+        const pendingForName = scanByName(i, wanted, byName)
         if (pendingForName !== null) return { pending: pendingForName }
         return { link: decide(i, byName, wanted) }
     }
@@ -357,7 +391,16 @@ export function resolveRows(
     // overflow the call stack.
     function push(i: number) {
         stackPos[i] = stack.length
+        addTo(onStackByName, foldedNames[i], stack.length)
         stack.push(i)
+        markedFrom = stack.length
+    }
+
+    function pop(i: number) {
+        stackPos[i] = -1
+        onStackByName.get(foldedNames[i])?.pop()
+        stack.pop()
+        markedFrom = Math.min(markedFrom, stack.length)
     }
 
     for (let start = 0; start < rows.length; start++) {
@@ -371,8 +414,7 @@ export function resolveRows(
                 continue
             }
             resolved[i] = finalize(i, result.link)
-            stackPos[i] = -1
-            stack.pop()
+            pop(i)
         }
     }
 
