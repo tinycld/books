@@ -349,7 +349,7 @@ test.describe('credit-memo-form: from an invoice', () => {
         await expect(page.getByTestId('invoice-credit-memos')).toHaveCount(0)
     })
 
-    test('a void invoice keeps its credit memos', async ({ page, context }) => {
+    test('a void invoice keeps its credit memos', async ({ page }) => {
         const invoiceMemo = uniqueMemo('Credit memo void invoice')
         const postedMemo = uniqueMemo('Credit memo of a void invoice')
         const draftMemo = uniqueMemo('Credit memo draft of a void invoice')
@@ -424,10 +424,19 @@ test.describe('credit-memo-form: from an invoice', () => {
         await expect(after.getByTestId(`invoice-credit-memo-${correctionId}`)).toBeVisible()
         await expect(after.getByTestId(`invoice-credit-memo-${draftId}`)).toBeVisible()
         await expect(after.getByTestId(`invoice-credit-memo-${posted.id}`)).toHaveCount(0)
+    })
 
-        // A failed read of the section: a fresh page (on this one pbtsdb's grace window
-        // serves the held rows with no request), realtime cut before login (lesson 22). The
-        // rest of the invoice shows; Retry loads the rows.
+    test("a failed read of an invoice's credit memos shows Retry", async ({ page, context }) => {
+        const invoiceMemo = uniqueMemo('Credit memo failed read invoice')
+        await openBooks(page)
+        const invoice = await postInvoice(page, invoiceMemo)
+        await createCreditMemoFromInvoice(page)
+        await expect(page).toHaveURL(fromInvoiceUrlOf(invoice.id))
+        const posted = await postMemo(page, uniqueMemo('Credit memo of a failed read'))
+
+        // A fresh page (on this one pbtsdb's grace window serves the held rows with no
+        // request), realtime cut before login (lesson 22). The rest of the invoice shows;
+        // Retry loads the rows.
         const second = await context.newPage()
         await second.route('**/api/realtime*', route => route.abort())
         await second.route('**/api/collections/books_credit_memos/records*', route =>
@@ -437,7 +446,6 @@ test.describe('credit-memo-form: from an invoice', () => {
         await openAnyInvoiceBySearch(second, invoiceMemo)
         await expectRecordUrl(second, 'invoices', invoice.id)
         await expect(shown(second, 'invoice-title')).toHaveText(`Invoice ${invoice.number}`)
-        await expect(shown(second, 'invoice-badge')).toHaveText('Void')
         const failed = shown(second, 'invoice-credit-memos')
         await expect(failed.getByTestId('invoice-credit-memos-error')).toBeVisible()
         await expect(failed.getByTestId('invoice-credit-memos-retry')).toBeVisible()
@@ -446,8 +454,8 @@ test.describe('credit-memo-form: from an invoice', () => {
         await second.route('**/api/realtime*', route => route.abort())
         await failed.getByTestId('invoice-credit-memos-retry').click()
         await expect(failed.getByTestId('invoice-credit-memos-error')).toHaveCount(0)
-        await expect(sectionRows(failed)).toHaveCount(2)
-        await expect(failed.getByTestId(`invoice-credit-memo-${correctionId}`)).toBeVisible()
+        await expect(sectionRows(failed)).toHaveCount(1)
+        await expect(failed.getByTestId(`invoice-credit-memo-${posted.id}`)).toBeVisible()
     })
 
     test('Create credit memo from More, and the section as cards, on a phone', async ({ page }) => {
