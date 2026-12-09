@@ -14,10 +14,13 @@ type bookDefaults struct {
 	Contexts map[string]contextDefault `toml:"contexts"`
 }
 
-// contextDefault keeps the book's id and the server's origin with the slug. A
-// context that is pointed at another server, or a slug that a deleted book
-// freed and a new book took, then does not match: the default is stale, not
-// quietly another book.
+// contextDefault keeps the book's id and the server's origin with the slug.
+// When the context now points at another origin, loadDefault gives no default,
+// so chooseBook acts as if `books use` was never run (the only readable book,
+// else exit 2). When the origin is the same but the slug now names another
+// book (a deleted book freed it and a new book took it) or no readable book,
+// chooseBook refuses the stale default (exit 5) and never quietly uses
+// another book.
 type contextDefault struct {
 	Book   string `toml:"book"`
 	ID     string `toml:"id"`

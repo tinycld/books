@@ -24,7 +24,7 @@ Each command acts in one book. If you can open only one book, the commands use i
 If you can open more than one book, choose the book in one of two ways:
 
 - Add `--book <slug>` to the command: `tinycld books customers list --book second`.
-- Set a default book for this server: `tinycld books use second`. The tool keeps the default of each server in `books.toml`, in the folder of its settings.
+- Set a default book for the current context: `tinycld books use second`. The tool keeps one default for each context in `books.toml`, in the folder of its settings. If you point the context at another server, the default no longer applies.
 
 `--book` has priority over the default. To see the books that you can open, run `tinycld books list`. It shows the slug of each book and marks the default book.
 

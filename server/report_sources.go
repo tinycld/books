@@ -375,8 +375,9 @@ func basisLinesSource() reports.Source {
 	}
 }
 
-// settingsSource is the one Books settings row (books_settings), read under
-// its own list rule (Books readers): the 1099 threshold, which the 1099 report
+// settingsSource is the Books settings rows (books_settings, one row per book;
+// the source is book-scoped, so a report reads the row of its book), read
+// under its own list rule (readers of the book): the 1099 threshold, which the 1099 report
 // reads through a lookup, and the currency it is in. No other settings column
 // is a field.
 func settingsSource() reports.Source {

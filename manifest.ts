@@ -43,7 +43,7 @@ const manifest = {
     // source in server/search.go. The adapter only handles selection.
     search: { adapter: 'search-adapter' },
     // Forms hosts: `forms` is the data the generator reads in Node
-    // (server/form_hosts.json), `forms-ui` the components the forms render.
+    // (it writes the app shell's tinycld/server/form_hosts.json), `forms-ui` the components the forms render.
     forms: { hosts: 'forms', ui: 'forms-ui' },
     peerVersions: { '@tinycld/core': '>=0.13.0 <0.14.0' },
     server: { package: 'server', module: 'tinycld.org/packages/books' },

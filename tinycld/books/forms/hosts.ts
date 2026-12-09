@@ -395,7 +395,8 @@ const PURCHASE_LINE_BUILTINS = [
     },
 ] satisfies FormHostDefInput['builtin']
 
-// Pure data: the generator imports this in Node (server/form_hosts.json). Keys of
+// Pure data: the generator imports this in Node and writes the app shell's
+// tinycld/server/form_hosts.json from it. Keys of
 // column built-ins ARE the column names; their order is the default form's field
 // order. Later Books units append their hosts here.
 const hosts: FormHostDefInput[] = [
