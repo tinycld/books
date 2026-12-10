@@ -415,7 +415,7 @@ function useSplitLines(form: CategorizeForm, model: BankCategorizeModel) {
 
     // The index of the split line whose card holds the focus, on web; null elsewhere.
     const focusedLine = useCallback((): number | null => {
-        if (typeof document === 'undefined') return null
+        if (Platform.OS !== 'web' || typeof document === 'undefined') return null
         const active = document.activeElement
         for (const [index, node] of cardNodes.current) {
             if (node.contains(active)) return index
@@ -568,7 +568,7 @@ export type BankTransferFormModel = ReturnType<typeof useBankTransferForm>
 // trigger, Memo), on web: the section registers its wrapper node (attachWayForm), and the
 // check is `contains`. Null elsewhere and on native.
 function focusedWayField(formNode: RefObject<HTMLElement | null>): HTMLElement | null {
-    if (typeof document === 'undefined') return null
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return null
     const node = formNode.current
     const active = document.activeElement
     if (!node || !isHtmlElement(active) || !node.contains(active)) return null

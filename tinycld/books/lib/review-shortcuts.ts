@@ -1,5 +1,6 @@
 import type { Shortcut } from '@tinycld/core/lib/shortcuts'
 import type { MoveKind, ReviewTab } from './bank-review'
+import { activeElementMatches } from './dom-focus'
 
 // The keys of the three transaction tabs (For review, Reviewed, Excluded). Pure, so the key
 // map and when each key may fire are unit-tested. The Banking page's own keys (N, U, I)
@@ -135,13 +136,7 @@ const PRESSABLE_SELECTOR =
     '[data-testid^="bank-review-row-"], [data-testid^="bank-review-check-"], [data-testid^="bank-match-box-"]'
 
 export function focusPressesKey(key: string): boolean {
-    if (!PRESS_KEYS.has(key) || typeof document === 'undefined') return false
-    const active = document.activeElement
-    return (
-        active !== null &&
-        typeof active.matches === 'function' &&
-        active.matches(PRESSABLE_SELECTOR)
-    )
+    return PRESS_KEYS.has(key) && activeElementMatches(PRESSABLE_SELECTOR)
 }
 
 // Traced from every element that can hold focus when a key is pressed (lesson 25):
