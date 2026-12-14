@@ -256,18 +256,19 @@ const ESTIMATE_LAYOUT = {
 export const BILL_HOST_KEY = 'books:bill'
 
 // The default Bill form (spec §3.3): one page. Vendor and Mailing address share the
-// first row of the header band; Terms, Bill date, Due date and Vendor's bill no. share
-// the second, a quarter each (core draws a quarter as a half below 640 px). Custom
-// fields follow Vendor's bill no.; the account lines, the product lines and the
+// first row of the header band; Bill date, Due date, Terms and Vendor's bill no. share
+// the second, a quarter each (core draws a quarter as a half below 640 px, so a phone
+// shows the two dates together, then Terms and Vendor's bill no.). Custom fields follow
+// Vendor's bill no.; the account lines, the product lines and the
 // internal memo follow. A bill has no message.
 const BILL_LAYOUT = {
     pages: [{ key: 'main', title: 'Bill' }],
     fields: {
         vendor: { width: 'half' },
         mailing_address: { width: 'half' },
-        terms: { width: 'quarter' },
         date: { width: 'quarter' },
         due_date: { width: 'quarter' },
+        terms: { width: 'quarter' },
         ref_no: { width: 'quarter', description: VENDOR_REF_HINT },
         memo: { description: MEMO_HINT },
     },
@@ -1739,16 +1740,6 @@ const hosts: FormHostDefInput[] = [
                 chrome: 'cell',
             },
             {
-                key: 'terms',
-                label: 'Terms',
-                kind: 'custom',
-                storage: 'column',
-                required: false,
-                locked: true,
-                component: 'DocumentTermsField',
-                chrome: 'cell',
-            },
-            {
                 key: 'date',
                 label: 'Bill date',
                 kind: 'custom',
@@ -1765,6 +1756,16 @@ const hosts: FormHostDefInput[] = [
                 storage: 'column',
                 required: true,
                 component: 'DueDateField',
+                chrome: 'cell',
+            },
+            {
+                key: 'terms',
+                label: 'Terms',
+                kind: 'custom',
+                storage: 'column',
+                required: false,
+                locked: true,
+                component: 'DocumentTermsField',
                 chrome: 'cell',
             },
             {

@@ -196,21 +196,21 @@ test.describe('bill-form: keyboard', () => {
         await page.keyboard.press('Enter')
         await expect(vendor).toContainText(SUMMIT)
 
-        // A pick moves focus to Terms; the band's links sit between Vendor and Terms.
-        const terms = page.getByTestId('form-input-terms')
-        await expect(terms).toBeFocused()
-        await expect(terms).toContainText('Net 30')
-        await shiftTabTo(page, page.getByTestId('bill-edit-vendor'))
-        await tabTo(page, terms)
-
+        // A pick moves focus to Bill date; the band's links sit between Vendor and Bill date.
         const date = page.getByTestId('form-input-date')
-        await tabTo(page, date)
+        await expect(date).toBeFocused()
         await expect(date).toHaveValue(today)
+        await shiftTabTo(page, page.getByTestId('bill-edit-vendor'))
+        await tabTo(page, date)
+
         await tabTo(page, page.getByTestId('form-input-date-open'))
         const dueDate = page.getByTestId('form-input-due_date')
         await tabTo(page, dueDate)
         await expect(dueDate).toHaveValue(due)
         await tabTo(page, page.getByTestId('form-input-due_date-open'))
+        const terms = page.getByTestId('form-input-terms')
+        await tabTo(page, terms)
+        await expect(terms).toContainText('Net 30')
         await tabTo(page, page.getByTestId('form-input-ref_no'))
         await page.keyboard.type(ref)
 
@@ -864,8 +864,8 @@ test.describe('bill-form: phone', () => {
         await page.setViewportSize(PHONE)
         await openNewBill(page)
 
-        // The band stacks Vendor over Mailing address, then Terms / Bill date / Due date /
-        // Vendor's bill no. in rows of halves.
+        // The band stacks Vendor over Mailing address, then the two dates side by side, then
+        // Terms beside Vendor's bill no.
         const boxOf = async (testId: string) => {
             const box = await page.getByTestId(testId).boundingBox()
             if (!box) throw new Error(`${testId} has no box`)
@@ -886,12 +886,12 @@ test.describe('bill-form: phone', () => {
                 const due = await boxOf('form-field-due_date')
                 const ref = await boxOf('form-field-ref_no')
                 return {
-                    termsBesideDate: Math.abs(terms.y - date.y) < 2 && date.x > terms.x,
-                    dueBesideRef: Math.abs(due.y - ref.y) < 2 && ref.x > due.x,
-                    dueBelowTerms: due.y > terms.y + terms.height - 1,
+                    dueBesideDate: Math.abs(date.y - due.y) < 2 && due.x > date.x,
+                    refBesideTerms: Math.abs(terms.y - ref.y) < 2 && ref.x > terms.x,
+                    termsBelowDate: terms.y > date.y + date.height - 1,
                 }
             })
-            .toEqual({ termsBesideDate: true, dueBesideRef: true, dueBelowTerms: true })
+            .toEqual({ dueBesideDate: true, refBesideTerms: true, termsBelowDate: true })
 
         // Account line 1 is a card: kind label, then Account, Description and Amount
         // stacked, with the row menu at the top right.
