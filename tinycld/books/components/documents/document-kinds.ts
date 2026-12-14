@@ -410,7 +410,7 @@ export type DocumentKind = {
     // without it draws the band in one piece.
     FormBandRow?: ComponentType
     // The band field the FormBandRow is drawn before: 'date' when absent; a bill's is
-    // 'terms', the first field of its ruled row.
+    // 'date' too, the first field of its ruled row.
     formBandRowBefore?: string
     // Each line table's spec, keyed by the table's key (`doc.lineTables`).
     lineSpecs: Record<string, DocumentLineSpec>
@@ -950,10 +950,10 @@ export const BILL_DOCUMENT: DocumentKind = {
     }),
     ReadDetails: BillReadDetails,
     // "From purchase order <n>" under the Posted-by stamp, and in the form's band before
-    // Terms (spec §3.8).
+    // Bill date (spec §3.8).
     ReadStampRow: BillFromOrderLink,
     FormBandRow: BillOrderLinkRow,
-    formBandRowBefore: 'terms',
+    formBandRowBefore: 'date',
     ReadLines: PurchaseReadLines,
     lineSpecs: PURCHASE_LINE_SPECS,
     // Mailing address, Terms and Due date, and the first account line's empty Account.

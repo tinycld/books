@@ -360,8 +360,8 @@ export const BILL_KIND: SalesDocumentKind & { messages: typeof BILL_MESSAGES } =
     messages: BILL_MESSAGES,
     // Never called: a bill has no PDF (`features.pdf`); kept so the type holds.
     pdfStem: number => (number ? `bill-${number}` : 'draft-bill'),
-    // The second band row: Terms, Bill date, Due date and Vendor's bill no.
-    bandSplitAt: 'terms',
+    // The second band row: Bill date, Due date, Terms and Vendor's bill no.
+    bandSplitAt: 'date',
     helpTopic: 'books:bills',
     party: 'vendor',
     lineTables: PURCHASE_LINE_TABLES,

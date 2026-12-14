@@ -56,9 +56,9 @@ describe('books:bill forms host', () => {
         expect(billHost().builtin.map(b => b.key)).toEqual([
             'vendor',
             'mailing_address',
-            'terms',
             'date',
             'due_date',
+            'terms',
             'ref_no',
             'account_lines',
             'item_lines',
