@@ -1,3 +1,4 @@
+import { carryIntoOverlays } from '@tinycld/core/ui/overlay/carried-contexts'
 import { createContext, type ReactNode, use } from 'react'
 import type { ReadableBook } from './useReadableBooks'
 
@@ -5,6 +6,8 @@ import type { ReadableBook } from './useReadableBooks'
 export type CurrentBook = Pick<ReadableBook, 'id' | 'slug' | 'name' | 'archived' | 'default_level'>
 
 const BookContext = createContext<CurrentBook | null>(null)
+// A dialog or a phone sheet drawn on native reads the book of the screen that opened it.
+carryIntoOverlays(BookContext)
 
 // The book the screens below work in: the URL's book under screens/[bookSlug], or the
 // one BookScope picks for a surface outside the book routes.

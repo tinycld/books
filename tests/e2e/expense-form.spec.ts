@@ -603,12 +603,14 @@ test.describe('expense-form: form', () => {
     })
 
     test('shows server refusals under their fields', async ({ page }) => {
-        await openBooks(page)
-
-        // A refused accounts-with-balances read is the screen's load error, with Retry.
+        // A refused accounts-with-balances read is the screen's load error, with Retry. The
+        // refusal starts before Books opens: the first Books screen reads the same balances,
+        // and while its live query holds them the expense screen is served from the store
+        // with no read to refuse.
         await page.route('**/api/collections/books_account_balances/records*', route =>
             route.fulfill({ status: 400 })
         )
+        await openBooks(page)
         await clickNewExpense(page)
         await expect(page.getByTestId('expense-error')).toBeVisible()
         await page.unrouteAll({ behavior: 'wait' })
