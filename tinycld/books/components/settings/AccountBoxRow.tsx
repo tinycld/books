@@ -97,11 +97,13 @@ export function AccountBoxRow({
     const dim = row.inactive ? 'opacity-60' : ''
     // Wide rows indent the label only, so the selects stay one column; a stacked row
     // indents the select with its label. A wide row wraps its select under the label
-    // when the pane is too narrow for both: the 160 px basis decides the wrap, so the
+    // when the pane is too narrow for both: the 160 px width decides the wrap, so the
     // label never collapses, and min-w-0 lets it shrink to a narrower pane, so it never
-    // runs past the card padding.
+    // runs past the card padding. A width, not a basis: React Native does not apply a
+    // changed flex-basis to a view that is already laid out, so the row would keep its
+    // old layout when it switches between stacked and wide.
     const line = isStacked ? `gap-2 ${indent}` : 'flex-row flex-wrap items-center gap-3'
-    const labelBlock = isStacked ? 'min-w-0' : `min-w-0 shrink grow basis-40 ${indent}`
+    const labelBlock = isStacked ? 'min-w-0' : `min-w-0 shrink grow w-40 ${indent}`
     return (
         <View
             className={`gap-1 border-b border-border py-3 ${dim}`}
