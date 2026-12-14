@@ -196,21 +196,21 @@ test.describe('bill-form: keyboard', () => {
         await page.keyboard.press('Enter')
         await expect(vendor).toContainText(SUMMIT)
 
-        // A pick moves focus to Terms; the band's links sit between Vendor and Terms.
-        const terms = page.getByTestId('form-input-terms')
-        await expect(terms).toBeFocused()
-        await expect(terms).toContainText('Net 30')
-        await shiftTabTo(page, page.getByTestId('bill-edit-vendor'))
-        await tabTo(page, terms)
-
+        // A pick moves focus to Bill date; the band's links sit between Vendor and Bill date.
         const date = page.getByTestId('form-input-date')
-        await tabTo(page, date)
+        await expect(date).toBeFocused()
         await expect(date).toHaveValue(today)
+        await shiftTabTo(page, page.getByTestId('bill-edit-vendor'))
+        await tabTo(page, date)
+
         await tabTo(page, page.getByTestId('form-input-date-open'))
         const dueDate = page.getByTestId('form-input-due_date')
         await tabTo(page, dueDate)
         await expect(dueDate).toHaveValue(due)
         await tabTo(page, page.getByTestId('form-input-due_date-open'))
+        const terms = page.getByTestId('form-input-terms')
+        await tabTo(page, terms)
+        await expect(terms).toContainText('Net 30')
         await tabTo(page, page.getByTestId('form-input-ref_no'))
         await page.keyboard.type(ref)
 

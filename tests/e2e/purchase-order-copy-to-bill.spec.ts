@@ -236,13 +236,13 @@ test.describe('purchase-orders: copy to bill', () => {
         await expect(billItem('rate')).toHaveValue('121.40')
 
         // The link is a Tab stop after Vendor: back from the band's fields to it, and on
-        // to Terms.
+        // to Bill date.
         const link = bill.getByTestId('bill-from-purchase-order')
-        const terms = bill.getByTestId('form-input-terms')
+        const date = bill.getByTestId('form-input-date')
         await tabTo(page, link, { key: 'Shift+Tab', max: 10 })
         await expect(link).toBeFocused()
-        await tabTo(page, terms, { max: 3 })
-        await expect(terms).toBeFocused()
+        await tabTo(page, date, { max: 3 })
+        await expect(date).toBeFocused()
 
         // ⌥↵ adds an account line of the bill's own, with a free picker.
         await page.keyboard.press('Alt+Enter')
