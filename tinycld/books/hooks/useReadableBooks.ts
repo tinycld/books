@@ -1,13 +1,17 @@
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/lib/logger'
-import { useStore } from '@tinycld/core/lib/pocketbase'
+import { stores, useStore } from '@tinycld/core/lib/pocketbase'
+import { findCollectionCached } from '@tinycld/core/lib/read-collection-cached'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useEffect } from 'react'
+import { reportReadFailure } from '../lib/books-registry-detail'
 import { createFailureReporter, type ReadState } from '../lib/readable-books-failure'
 
-const readFailure = createFailureReporter<Restartable>(() =>
-    log.error('books.books', 'the readable books did not load')
-)
+const readFailure = createFailureReporter<Restartable>(() => {
+    void reportReadFailure(() =>
+        findCollectionCached(stores.pkg_registry, row => row.slug === 'books')
+    )
+})
 
 function readStateOf({ isError, isReady }: { isError: boolean; isReady: boolean }): ReadState {
     if (isError) return 'failed'
