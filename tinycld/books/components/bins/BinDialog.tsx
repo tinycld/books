@@ -73,6 +73,7 @@ function BinFields({
                 label="Name"
                 testID="bin-name"
                 inputRef={nameRef}
+                wrapperProps={{ testID: 'bin-name-field' }}
             />
             <TextAreaInput control={control} name="note" label="Note" testID="bin-note" />
             <InactiveField isVisible={dialog.isEdit} dialog={dialog} />

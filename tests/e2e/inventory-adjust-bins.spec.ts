@@ -129,7 +129,7 @@ test.describe('inventory-adjust: bins', () => {
         // The server's words, with the name as typed, under Name (the field's own error
         // line), and once only: the form's summary holds root refusals, not this one.
         const taken = binMessage('nameTaken', main.toUpperCase())
-        const nameField = page.getByTestId('bin-name').locator('xpath=../..')
+        const nameField = page.getByTestId('bin-name-field')
         await expect(nameField.getByText(taken, { exact: true })).toBeVisible()
         await expect(binDialog(page).getByText(taken, { exact: true })).toHaveCount(1)
         await expect(page.getByTestId('bin-form-errors').getByText(taken)).toHaveCount(0)

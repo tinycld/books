@@ -23,6 +23,7 @@ function ThresholdForm({ settings }: { settings: BooksSettings }) {
                     label="1099 reporting threshold"
                     keyboardType="decimal-pad"
                     testID="books-1099-threshold"
+                    wrapperProps={{ testID: 'books-1099-threshold-field' }}
                 />
             </View>
             <FieldNote text={THRESHOLD_NOTE} />

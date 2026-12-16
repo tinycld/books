@@ -984,7 +984,7 @@ test.describe('vendor-1099: Settings → 1099s', () => {
         const save = id(page, 'books-1099-threshold-save')
         const summary = page.getByTestId('books-1099-threshold-errors')
         // Core TextInput draws a field error inside the input's wrapper, under the input.
-        const underInput = threshold.locator('xpath=../..')
+        const underInput = id(page, 'books-1099-threshold-field')
         await expect(threshold).toBeVisible()
         const start = await threshold.inputValue()
 
