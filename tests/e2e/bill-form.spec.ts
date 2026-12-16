@@ -507,12 +507,13 @@ test.describe('bill-form: form', () => {
     })
 
     test('shows server refusals under their fields', async ({ page }) => {
-        await openBooks(page)
-
-        // The Account cell's own load error, with Retry.
+        // The Account cell's own load error, with Retry. The route goes in before Books
+        // loads anything: the landing screen reads the accounts too, and a row already in
+        // the store sends no request, so a later route would never fail the picker's read.
         await page.route('**/api/collections/books_accounts/records*', route =>
             route.fulfill({ status: 400 })
         )
+        await openBooks(page)
         await openNewBill(page)
         const line1 = await billLineRowId(page, 'account_lines', 0)
         await page.getByTestId(billCellTestId('account_lines', line1, 'account')).click()
