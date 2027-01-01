@@ -25,6 +25,7 @@ import {
 } from '@tinycld/books/shared/account-messages'
 import { maxAccountDepth } from '@tinycld/books/shared/account-tree'
 import { accountTypeDef } from '@tinycld/books/shared/account-types'
+import { FIELD_FIXED } from '@tinycld/books/shared/messages'
 import { accountUses, countLines } from './account-uses'
 import { levelsFrom, setFullNames } from './sql'
 
@@ -214,6 +215,8 @@ hooks.before('books/accounts', 'create', async ({ record, db }) => {
 })
 
 hooks.before('books/accounts', 'update', async ({ record, old, db }) => {
+    // The update rule asks for the right in the old and the new book, and an account stays in its book
+    if (record.book !== old.book) throw reject('field_fixed', FIELD_FIXED, { field: 'book' })
     normalize(record)
     if (record.currency !== old.currency) {
         throw refuse('currency', ACCOUNT_CURRENCY_FIXED, 'currency')

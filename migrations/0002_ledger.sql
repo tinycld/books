@@ -60,7 +60,7 @@ CREATE TABLE "books_journal_entries" (
     "date" TEXT NOT NULL,
     "doc_type" TEXT NOT NULL CONSTRAINT "ck_books_journal_entries_doc_type" CHECK ("doc_type" IN ('journal', 'transfer', 'invoice', 'sales_receipt', 'bill', 'expense', 'payment', 'bill_payment', 'credit_memo', 'vendor_credit', 'vendor_refund', 'refund_receipt', 'write_off', 'deposit', 'inventory_adjustment')),
     "document" TEXT,
-    "lines_note" TEXT CONSTRAINT "ck_books_journal_entries_lines_note" CHECK (json_valid("lines_note") AND octet_length("lines_note") <= 32768),
+    "lines_note" TEXT CONSTRAINT "ck_books_journal_entries_lines_note" CHECK (json_valid("lines_note") AND octet_length("lines_note") <= 65536),
     "memo" TEXT,
     "number" TEXT,
     "number_key" INTEGER CONSTRAINT "ck_books_journal_entries_number_key" CHECK ("number_key" BETWEEN -9007199254740991 AND 9007199254740991),
