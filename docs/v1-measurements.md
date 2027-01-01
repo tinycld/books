@@ -109,6 +109,17 @@ margin of `beforeCommit` of one collection, at 1,000 lines on 50 accounts. Load 
 "6 or less": below this limit the fixture does not pass, because the limit holds for the save of its drafts too. The
 budget is 16 ms. Wall time of a void on the empty table: 26 / 29 / 44 ms.
 
+### Opening entry (M8)
+
+A post of an opening entry with one line on each of 1,000 accounts. A book has one opening entry, so each draft becomes
+it by SQL directly before its post; the wall time has those two writes too. 500,000 lines, no restart. Load (1 min) was
+9 to 26.
+
+| Table | Wall | Margin |
+|---|---|---|
+| empty | 48 / 50 / 57 | 29 |
+| 500,000 | 51 / 55 / 63 | 30 |
+
 ### Post, old and new binary
 
 | Case | Old: wall | Margin | New: wall | Margin |
