@@ -91,6 +91,7 @@ const FUNCTIONS: Record<keyof typeof functions, Case> = {
     },
     openingEquityAccount: {
         refusal: readOnly,
+        allowed: 'manager',
         run: by => call(by, 'books.openingEquityAccount', { book: ledger.books.main }),
     },
 }

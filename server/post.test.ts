@@ -637,7 +637,6 @@ describe('an opening entry', () => {
         )
         await drop(draft.id)
     })
-
 })
 
 describe('a transfer', () => {

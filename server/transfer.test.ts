@@ -71,7 +71,7 @@ async function expectNoPost(draft: { id: string; revision: number }, refusal: ob
 
 /** An account of a type that `ledger.account` has no short name for. */
 const accountOf = (type: string, set: Row = {}) => {
-    const detail_type = ACCOUNT_TYPES.find(each => each.key === type)?.detailTypes[0]?.key
+    const detail_type = String(ACCOUNT_TYPES.find(each => each.key === type)?.detailTypes[0]?.key)
     return ledger.account('bank', { type, detail_type, ...set })
 }
 

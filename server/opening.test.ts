@@ -170,11 +170,12 @@ describe('one opening entry for a book', () => {
     test('a correction keeps the origin', async () => {
         const { book, pair, opening, posted } = await world()
         const original = await posted()
-        const message = 'An opening balance entry can be edited only on the Opening balances screen.'
+        const message =
+            'An opening balance entry can be edited only on the Opening balances screen.'
         const notHere = refused('correct_target', message)
-        await expect(
-            ledger.draft(pair(), { replaces: original.id }, book)
-        ).rejects.toMatchObject(notHere)
+        await expect(ledger.draft(pair(), { replaces: original.id }, book)).rejects.toMatchObject(
+            notHere
+        )
         const manual = await ledger.draft(pair(), {}, book)
         await ledger.post(manual)
         await expect(opening(5000, { replaces: manual.id })).rejects.toMatchObject(notHere)
@@ -365,9 +366,7 @@ describe('the account that takes the difference', () => {
         const log = (await rows(ledger.owner, 'core/audit_logs')).filter(
             row => row.resource_id === account
         )
-        expect(log).toMatchObject([
-            { verb: 'created', actor: ledger.owner.id, metadata: { book } },
-        ])
+        expect(log).toMatchObject([{ verb: 'created', actor: ledger.owner.id, metadata: { book } }])
     })
 
     test('two calls at one time make one account', async () => {
