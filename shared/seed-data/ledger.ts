@@ -20,6 +20,13 @@ export const SEEDED_ACCOUNTS: readonly SeededAccount[] = [
         detail_type: 'checking',
     },
     {
+        key: 'savings',
+        name: 'Business Savings',
+        number: '1010',
+        type: 'bank',
+        detail_type: 'savings',
+    },
+    {
         key: 'petty',
         name: 'Old Petty Cash',
         number: '1005',
@@ -61,7 +68,16 @@ export const SEEDED_ACCOUNTS: readonly SeededAccount[] = [
 
 const line = (account: string, debit: number, credit: number) => ({ account, debit, credit })
 
-export const SEEDED_ENTRIES = [
+interface SeededEntry {
+    key: string
+    date: string
+    /** A journal entry with none */
+    doc_type?: 'transfer'
+    memo?: string
+    lines: readonly ReturnType<typeof line>[]
+}
+
+export const SEEDED_ENTRIES: readonly SeededEntry[] = [
     {
         key: 'capital',
         date: '2026-03-05',
@@ -77,7 +93,15 @@ export const SEEDED_ENTRIES = [
         date: '2026-04-02',
         lines: [line('design', 4_500, 0), line('checking', 0, 4_500)],
     },
-] as const
+    // Line 1 is the account that the money leaves
+    {
+        key: 'transfer',
+        date: '2026-04-03',
+        doc_type: 'transfer',
+        memo: 'Seed transfer to savings',
+        lines: [line('checking', 0, 25_000), line('savings', 25_000, 0)],
+    },
+]
 
 interface Sum {
     debit_total: number

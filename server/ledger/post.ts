@@ -10,18 +10,11 @@ import { applyToBalances } from './balances'
 import { requireOpenPeriod } from './close'
 import { ensureAccount } from './ensure-account'
 import { entryLabel, entryName } from './entry-name'
+import { checkOpening, checkOpeningLines, openingKeyOf } from './opening'
 import { stampLines } from './sql'
 import { postSteps } from './steps'
-import {
-    checkAutoReverse,
-    checkDate,
-    checkLines,
-    checkOpening,
-    checkOpeningLines,
-    checkReplaced,
-    checkTransfer,
-    type Entry,
-} from './validate'
+import { checkTransfer } from './transfer'
+import { checkAutoReverse, checkDate, checkLines, checkReplaced, type Entry } from './validate'
 import { voidPosted } from './void'
 
 const ENTRIES = 'books/journal_entries'
@@ -112,6 +105,8 @@ export async function postEntry(tx: Tx, input: PostInput): Promise<PostResult> {
             sequence,
             number,
             number_key: sequence,
+            // A correction of the opening entry takes the key here, after the void of its original
+            opening_key: openingKeyOf(entry),
             total,
             posted_at: now,
             posted_by: actor,

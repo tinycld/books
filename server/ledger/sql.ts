@@ -134,6 +134,18 @@ export async function firstBadLine(db: Tx, { entry, book, currency, allowInactiv
     return row
 }
 
+/**
+ * The opening entry that holds the key of a book, or nothing: at most one entry that is not void has it. It reads one
+ * row of the unique index, and no entry of the book.
+ */
+export async function openingOf(db: Tx, book: string) {
+    const [row] = await db.sql<{ id: string; doc_type: string; number: string | null }>`
+        SELECT "id" AS "id", "doc_type" AS "doc_type", "number" AS "number"
+        FROM "books_journal_entries" INDEXED BY "ix_books_journal_entries:opening_key"
+        WHERE "opening_key" = ${book}`
+    return row
+}
+
 /** The first line that an opening entry cannot hold: one line for each account of the balance sheet. It reads only. */
 export async function firstBadOpeningLine(db: Tx, entry: string) {
     const [row] = await db.sql<{ n: number; kind: 'repeated' | 'profit_and_loss'; name: string }>`

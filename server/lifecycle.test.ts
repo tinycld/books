@@ -702,7 +702,12 @@ describe('the life of a book', () => {
             const source = readFileSync(new URL('./rpc.ts', import.meta.url), 'utf8')
             const defined = [...source.matchAll(/rpc\.define\(\s*'([^']+)'/g)].map(([, n]) => n)
             // The functions of the ledger have their cases in `ledger-access.test.ts`
-            const ledger = ['books.postEntry', 'books.reverseEntry', 'books.voidEntry']
+            const ledger = [
+                'books.openingEquityAccount',
+                'books.postEntry',
+                'books.reverseEntry',
+                'books.voidEntry',
+            ]
             expect([...Object.keys(calls), ...ledger].sort()).toEqual(defined.sort())
         })
 

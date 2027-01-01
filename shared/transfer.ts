@@ -11,3 +11,6 @@ export const TRANSFER_ACCOUNT_TYPES: readonly string[] = [
     'long_term_liability',
     'equity',
 ]
+
+export const isTransferAccount = ({ type }: { type: string }) =>
+    TRANSFER_ACCOUNT_TYPES.includes(type)

@@ -89,6 +89,11 @@ const FUNCTIONS: Record<keyof typeof functions, Case> = {
         run: (by, { id }) =>
             call(by, 'books.reverseEntry', { id, newId: newId(), date: '2030-06-01' }),
     },
+    openingEquityAccount: {
+        refusal: readOnly,
+        allowed: 'manager',
+        run: by => call(by, 'books.openingEquityAccount', { book: ledger.books.main }),
+    },
 }
 
 test.each(Object.entries(FUNCTIONS))('%s refuses a reader', async (_name, { refusal, run }) => {

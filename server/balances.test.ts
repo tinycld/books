@@ -129,7 +129,7 @@ test('the total of an account is the sum of all its months, also of the next yea
     expect(totalsOf(unused)).toEqual([])
 })
 
-test('after 200 random writes the month rows are the sums of the lines', async () => {
+test('after 260 random writes the month rows are the sums of the lines', async () => {
     const accounts: string[] = []
     for (let n = 0; n < 5; n++) accounts.push(await ledger.account('bank'))
     // A linear congruential generator with a fixed seed: the same entries at each run
@@ -152,9 +152,50 @@ test('after 200 random writes the month rows are the sums of the lines', async (
     // The posted entries that nothing reverses: each can be voided, reversed or corrected one time
     const open: string[] = []
     const take = () => open.splice(random(open.length), 1)[0] as string
-    const counts = { post: 0, void: 0, reverse: 0, correct: 0, refused: 0 }
+    const counts = { post: 0, void: 0, reverse: 0, correct: 0, refused: 0, transfer: 0, opening: 0 }
+    // The opening entry that is posted now, and how many of them a correction or a void replaced
+    let opening = ''
+    const replaced = { correct: 0, void: 0 }
+
+    // One line for each account, as an opening entry has
+    const openingDraft = (set: Row = {}) => {
+        const amounts = accounts.slice(1).map(() => 1 + random(1_000_000))
+        const total = amounts.reduce((sum, amount) => sum + amount, 0)
+        const lines = amounts.map((amount, at): LineOf => [accounts[at + 1] as string, amount, 0])
+        return ledger.draft([...lines, [accounts[0] as string, 0, total]], {
+            date: '2029-12-31',
+            origin: 'opening_balance',
+            ...set,
+        })
+    }
 
     const writes: Record<keyof typeof counts, () => Promise<void>> = {
+        async transfer() {
+            const from = random(accounts.length)
+            const to = (from + 1 + random(accounts.length - 1)) % accounts.length
+            const amount = 1 + random(1_000_000)
+            const made = await ledger.draft(
+                [
+                    [accounts[from] as string, 0, amount],
+                    [accounts[to] as string, amount, 0],
+                ],
+                { doc_type: 'transfer', date: '2030-03-15' }
+            )
+            await ledger.post(made)
+            if (random(2) === 0) await connection.call('books.voidEntry', { id: made.id })
+        },
+        async opening() {
+            if (opening && random(2) === 0) {
+                await connection.call('books.voidEntry', { id: opening })
+                opening = ''
+                replaced.void++
+                return
+            }
+            if (opening) replaced.correct++
+            const made = await openingDraft(opening ? { replaces: opening } : {})
+            await ledger.post(made)
+            opening = made.id
+        },
         async post() {
             const made = await draft()
             await ledger.post(made)
@@ -177,15 +218,26 @@ test('after 200 random writes the month rows are the sums of the lines', async (
             await expect(posted).rejects.toMatchObject({ reason: 'post_balance' })
         },
     }
-    const kinds = ['post', 'post', 'post', 'void', 'reverse', 'correct', 'refused'] as const
+    const kinds = [
+        'post',
+        'post',
+        'post',
+        'void',
+        'reverse',
+        'correct',
+        'refused',
+        'transfer',
+        'opening',
+    ] as const
 
-    for (let n = 0; n < 200; n++) {
+    for (let n = 0; n < 260; n++) {
         const kind = open.length === 0 ? 'post' : (kinds[random(kinds.length)] ?? 'post')
         counts[kind]++
         await writes[kind]()
     }
     // Each kind of write came often enough to say something
     for (const count of Object.values(counts)) expect(count).toBeGreaterThan(10)
+    for (const count of Object.values(replaced)) expect(count).toBeGreaterThan(0)
 
     expectBalanced(ledger)
 })
