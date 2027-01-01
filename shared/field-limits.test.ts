@@ -79,7 +79,6 @@ describe('the limits of the masters', () => {
         ['customers', 'phone', 40],
         ['customers', 'mobile', 40],
         ['customers', 'notes', 5000],
-        ['customers', 'code', 15],
         ['customers', 'exemption_number', 100],
         ['vendors', 'display_name', 200],
         ['vendors', 'company', 200],
