@@ -7,11 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { connect, newId, type Row } from '@ferrobase/client'
-import {
-    type Client,
-    rows,
-    startCoreServer,
-} from '@tinycld/core/server-test-helpers'
+import { type Client, rows, startCoreServer } from '@tinycld/core/server-test-helpers'
 import { expect, vi } from 'vitest'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from '../server/test-books'
 import { accountRow, lineRow } from '../server/test-ledger'
@@ -46,23 +42,27 @@ const DETAIL_TYPES = {
 } as const
 
 /** A server whose directory is in one of our own, so that a test can open its database file. */
-async function startInOwnDirectory() {
+async function startInOwnDirectory(settings?: Record<string, string>) {
     const directory = mkdtempSync(join(tmpdir(), 'books-ledger-'))
     const before = process.env.TMPDIR
     process.env.TMPDIR = directory
     try {
-        const server = await startCoreServer(TEST_ENV)
+        const server = await startCoreServer(TEST_ENV, settings)
         const [path] = globSync(join(directory, '*/db/data.sqlite'))
         if (path === undefined) throw new Error('the server has no database file')
         return { server, path, directory }
+    } catch (error) {
+        rmSync(directory, { recursive: true, force: true })
+        throw error
     } finally {
         if (before === undefined) delete process.env.TMPDIR
         else process.env.TMPDIR = before
     }
 }
 
-export async function startLedger() {
-    const { server, path, directory } = await startInOwnDirectory()
+/** `settings` are settings of the server, such as a limit of a measurement. */
+export async function startLedger(settings?: Record<string, string>) {
+    const { server, path, directory } = await startInOwnDirectory(settings)
     const clients = new Map<string, Client>()
     const books = { main: '', second: '', third: '' }
 
@@ -135,7 +135,7 @@ export async function startLedger() {
         rmSync(directory, { recursive: true, force: true })
     }
 
-    return { server, books, owner, person, account, draft, post, open, raw, stop }
+    return { server, database: path, books, owner, person, account, draft, post, open, raw, stop }
 }
 
 export type Ledger = Awaited<ReturnType<typeof startLedger>>
