@@ -34,7 +34,7 @@ A guest with no level set for Books opens only the books where they have a role 
 
 When an owner or an admin of the organization sets a level other than None for a guest, also on the Access screen, the default access of each book counts for the guest too, also in books where they have no role.
 
-A guest is at most a bookkeeper: never an admin of a book and never a Books admin. A member who becomes a guest loses these rights at once. They come back when the person is a member again.
+A guest is at most a bookkeeper: never an admin of a book and never a Books admin. A member who becomes a guest loses these rights at once. They come back when the person is a member again. The Books admin right does not come back if somebody chose a level for the guest on the Access screen.
 
 ## Rename, archive or delete a book
 

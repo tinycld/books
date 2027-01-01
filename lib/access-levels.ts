@@ -47,19 +47,25 @@ export function roleOptions(input: {
     orgRole: OrgRole
     /** Undefined also when the viewer cannot read the rows of core */
     coreAccess: CoreAccess | undefined
+    canReadCore: boolean
+    /** Where the present level of the person comes from */
+    source: LevelSource | null
     memberRole: MemberRole | undefined
     defaultLevel: string
 }): { value: RoleChoice; label: string }[] {
-    const { orgRole, coreAccess, memberRole, defaultLevel } = input
+    const { orgRole, coreAccess, canReadCore, source, memberRole, defaultLevel } = input
     const isGuest = orgRole === 'guest'
     // For a guest with no level, only a role in the book counts
-    const hasDefault = !isGuest || coreAccess === 'full' || coreAccess === 'readonly'
+    const hasDefault =
+        !isGuest || coreAccess === 'full' || coreAccess === 'readonly' || source === 'default'
+    // A member of the book hides the level that a viewer without the rows of core cannot read
+    const isUnknown = !canReadCore && memberRole !== undefined && defaultLevel !== 'none'
+    const defaultLabel = () => {
+        if (hasDefault) return `Book default (${levelLabel(defaultLevel)})`
+        return isUnknown ? 'No role (default can apply)' : 'No role in this book'
+    }
     const labelOf = (choice: RoleChoice) => {
-        if (choice === 'default') {
-            return hasDefault
-                ? `Book default (${levelLabel(defaultLevel)})`
-                : 'No role in this book'
-        }
+        if (choice === 'default') return defaultLabel()
         // Only a role from before the person became a guest
         if (choice === 'admin' && isGuest) return 'Admin (no effect for a guest)'
         return levelLabel(choice)
@@ -109,19 +115,39 @@ const LOCKED_ROLES: Partial<Record<OrgRole, string>> = {
     manager: 'Organization owner or admin',
 }
 
+// The screen is of one book, and the level of core is not
+const GUEST_LEVEL_HINT =
+    'For all books: Bookkeeper and Read-only also open each book with a default access, Read-only allows no changes, and None closes all. For one book only, use Role in this book.'
+
 export function accessRowControl(input: {
     viewerOrgRole: string
     viewerIsBooksAdmin: boolean
     viewerIsSelf: boolean
     targetOrgRole: OrgRole
     level: BooksLevel
-}): { lockedText: string | null; options: BooksLevel[]; disabledText: string | null } {
+}): {
+    lockedText: string | null
+    options: BooksLevel[]
+    disabledText: string | null
+    /** What a choice of a level does that the screen of one book does not show */
+    hint: string | null
+} {
     const { viewerOrgRole, viewerIsBooksAdmin, viewerIsSelf, targetOrgRole, level } = input
-    const locked = (lockedText: string) => ({ lockedText, options: [], disabledText: null })
+    const locked = (lockedText: string) => ({
+        lockedText,
+        options: [],
+        disabledText: null,
+        hint: null,
+    })
     const lockedRole = LOCKED_ROLES[targetOrgRole]
     if (lockedRole) return locked(lockedRole)
     if (viewerIsSelf) return locked('You cannot change your own access.')
-    const open = (options: BooksLevel[]) => ({ lockedText: null, options, disabledText: null })
+    const open = (options: BooksLevel[]) => ({
+        lockedText: null,
+        options,
+        disabledText: null,
+        hint: targetOrgRole === 'guest' ? GUEST_LEVEL_HINT : null,
+    })
     if (viewerOrgRole === 'owner' || viewerOrgRole === 'admin') {
         return open(levelsFor(targetOrgRole).map(option => option.value))
     }
@@ -132,6 +158,7 @@ export function accessRowControl(input: {
         lockedText: null,
         options: [],
         disabledText: 'Ask an organization owner or admin to change this.',
+        hint: null,
     }
 }
 

@@ -131,6 +131,21 @@ describe('a guest in a book', () => {
         expect(levelInBook({ ...MEMBER, ...change, isArchived: true })).toBe(level && 'read_only')
     })
 
+    // As in core: a role that is not known has the rights of a guest
+    it.each<Case>([
+        ['open book, no membership', { role: 'vendor', packageAccess: 'shared' }, null],
+        ['an admin member', { role: 'vendor', memberRole: 'admin' }, 'bookkeeper'],
+        [
+            'an admins row, private book',
+            { role: 'vendor', isBooksAdmin: true, defaultLevel: 'none' },
+            null,
+        ],
+    ])('a role that is not known, %s', (_name, change, level) => {
+        const input = { ...MEMBER, ...change }
+        expect(levelInBook(input)).toBe(level)
+        expect(isBooksAdminPerson(input)).toBe(false)
+    })
+
     it.each<[string, Partial<AccessInput>, string]>([
         ['a member with no level', shared({ memberRole: 'admin' }), 'member'],
         ['full with no membership', guest({}), 'default'],

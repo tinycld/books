@@ -15,6 +15,7 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
+import { staleAccess } from '../tests/stale-access'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
 import { agencyRow, bundleItemRow, productRow, serviceRow, writeMasters } from './test-masters'
@@ -665,6 +666,37 @@ describe('the writes of a guest with no level', () => {
         else await expect(answer).rejects.toSatisfy(refused)
     })
 
+    // A stale row passes the rules, so the share of the guard decides: the membership of the book, with its role. The
+    // lines have no guard, and the live check refuses them
+    describe.each([
+        { name: 'no membership', slugs: [], role: '', line: noAccess },
+        {
+            name: 'a membership that reads',
+            slugs: ['main', 'second'],
+            role: 'read_only',
+            line: readOnlyBook,
+        },
+        {
+            name: 'a membership of another book',
+            slugs: ['third'],
+            role: 'bookkeeper',
+            line: noAccess,
+        },
+    ] as const)('with a stale row and $name', ({ slugs, role, line }) => {
+        test.each(Object.entries(WRITES))('%s', async (key, { write }) => {
+            const used = await write()
+            const user = await clients.signIn('guest')
+            for (const slug of slugs) await join(user, slug, role)
+            for (const slug of ['main', 'second'] as const) {
+                await staleAccess(server, owner, user.id, bookId(slug))
+            }
+            const reason = key.startsWith('books/journal_lines')
+                ? line
+                : { code: 'rejected', reason: 'package_no_access' }
+            await expect(sendWrites(user, [used])).rejects.toMatchObject(reason)
+        })
+    })
+
     // The share is asked for the row before and after: a row goes neither into a book of the guest nor out of one
     const moves = Object.entries(WRITES).filter(
         ([key, { needs }]) => key.endsWith(' update') && needs === 'admin of the second book'
@@ -678,6 +710,24 @@ describe('the writes of a guest with no level', () => {
             const editor = await clients.signIn('guest')
             await join(editor, slug, 'bookkeeper')
             await expect(sendWrites(editor, [moved])).rejects.toSatisfy(refused)
+        }
+    })
+
+    // The lines have no guard, so no share is asked for them
+    test.each(
+        moves.filter(([key]) => !key.startsWith('books/journal_lines'))
+    )('%s cannot move the row with a stale row of the other book', async (_key, { write }) => {
+        const used = await write()
+        if (used.op !== 'update') throw new Error('not an update')
+        const moved = { ...used, set: { ...used.set, book: bookId('main') } }
+        for (const slug of ['second', 'main'] as const) {
+            const editor = await clients.signIn('guest')
+            await join(editor, slug, 'bookkeeper')
+            const other = slug === 'second' ? 'main' : 'second'
+            await staleAccess(server, owner, editor.id, bookId(other))
+            await expect(sendWrites(editor, [moved])).rejects.toMatchObject({
+                reason: 'package_no_access',
+            })
         }
     })
 })

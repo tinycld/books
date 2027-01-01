@@ -104,6 +104,7 @@ function useAccessRow({
         errors: rootErrorOnly(errors),
         note: control.lockedText ?? control.disabledText ?? levelOption(person.level)?.description,
         sourceText: source && sourceLabel(source),
+        hint: book.isArchived ? null : control.hint,
         level: {
             isVisible: control.lockedText === null && !book.isArchived,
             value: person.level,
@@ -122,6 +123,8 @@ function useAccessRow({
             options: roleOptions({
                 orgRole: person.orgRole,
                 coreAccess: person.core?.access,
+                canReadCore: isSelf || isViewerManager,
+                source: person.source ?? null,
                 memberRole: person.member?.role,
                 defaultLevel: book.defaultLevel,
             }),
@@ -159,9 +162,21 @@ function SourceLine({
     )
 }
 
+function LevelHint({ text, userId }: { text: string | null; userId: string }) {
+    if (!text) return null
+    return (
+        <Text
+            className="max-w-72 text-xs text-muted-foreground"
+            testID={`books-settings-access-level-hint-${userId}`}
+        >
+            {text}
+        </Text>
+    )
+}
+
 export function AccessRow(props: AccessRowProps) {
     const { book, person } = props
-    const { errors, note, sourceText, level, role } = useAccessRow(props)
+    const { errors, note, sourceText, hint, level, role } = useAccessRow(props)
     return (
         <View
             className="flex-row flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-3"
@@ -202,6 +217,7 @@ export function AccessRow(props: AccessRowProps) {
                         </Text>
                     </View>
                 </View>
+                <LevelHint text={hint} userId={person.id} />
                 <Choice
                     {...role}
                     className="w-56"

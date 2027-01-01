@@ -122,9 +122,33 @@ describe('the choices for a guest', () => {
     const facts = {
         orgRole: 'member',
         coreAccess: undefined,
+        canReadCore: true,
+        source: null,
         memberRole: undefined,
         defaultLevel: 'bookkeeper',
     } as const
+
+    // A Books admin who is a member reads no row of core: the row of the access says where the level comes from
+    test('name the default of the book for a viewer who reads no row of core', () => {
+        const first = (change: Partial<Parameters<typeof roleOptions>[0]>) =>
+            roleOptions({ ...facts, orgRole: 'guest', canReadCore: false, ...change })[0]?.label
+        expect(first({ source: 'default' })).toBe('Book default (Bookkeeper)')
+        expect(first({})).toBe('No role in this book')
+        expect(first({ source: 'member', memberRole: 'read_only' })).toBe(
+            'No role (default can apply)'
+        )
+        expect(first({ memberRole: 'read_only', defaultLevel: 'none' })).toBe(
+            'No role in this book'
+        )
+    })
+
+    test('say for a guest that the level is of all books', () => {
+        expect(accessRowControl(guest).hint).toBe(
+            'For all books: Bookkeeper and Read-only also open each book with a default access, Read-only allows no changes, and None closes all. For one book only, use Role in this book.'
+        )
+        expect(accessRowControl(row).hint).toBeNull()
+        expect(accessRowControl({ ...guest, viewerOrgRole: 'member' }).hint).toBeNull()
+    })
 
     test('name the default of the book only when it counts', () => {
         const first = (change: Partial<Parameters<typeof roleOptions>[0]>) =>

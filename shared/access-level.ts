@@ -27,18 +27,17 @@ function levelOfGuest({ packageAccess, memberRole, defaultLevel }: AccessInput) 
 
 type Right = Pick<AccessInput, 'role' | 'disabled' | 'packageAccess' | 'isBooksAdmin'>
 
-/**
- * An admin of the whole package: an owner, an admin, or a user who is no guest, with full access and a row in `admins`.
- */
+/** An admin of the whole package: an owner, an admin, or a member with full access and a row in `admins`. */
 export function isBooksAdminPerson({ role, disabled, packageAccess, isBooksAdmin }: Right) {
     if (disabled) return false
     if (role === 'owner' || role === 'admin') return true
-    return role !== 'guest' && packageAccess === 'full' && isBooksAdmin
+    return role === 'member' && packageAccess === 'full' && isBooksAdmin
 }
 
 function levelOfOpenBook(input: AccessInput): AccessLevel | null {
     if (input.role === 'owner' || input.role === 'admin') return 'admin'
-    if (input.role === 'guest') return levelOfGuest(input)
+    // As in core: a role that is not known has the rights of a guest
+    if (input.role !== 'member') return levelOfGuest(input)
     if (input.packageAccess === 'none') return null
     const grant = input.memberRole ?? input.defaultLevel
     // `readonly` gives no book that the user has no grant for, also to a books admin

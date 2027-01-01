@@ -21,6 +21,9 @@ test('a guest opens only the book of the membership, and writes in it by the rol
     await openSettingsSection(page, 'access')
     const { userId } = await accessRow(page, guest.email)
 
+    await expect(shown(page, `books-settings-access-level-hint-${userId}`)).toContainText(
+        'For all books'
+    )
     // The menu offers no admin, as a level or as a role in the book
     const level = `books-settings-access-level-${userId}`
     await shown(page, level).click()

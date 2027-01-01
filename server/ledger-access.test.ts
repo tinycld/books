@@ -4,6 +4,7 @@ import { newId, type Row } from '@ferrobase/client'
 import { type Client, insert, rows, testClients, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { type Draft, ENTRIES, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
+import { staleAccess } from '../tests/stale-access'
 import type * as functions from './rpc'
 
 let ledger: Ledger
@@ -140,6 +141,38 @@ test.each(
     const answer = run(await guest('bookkeeper'), draft, book)
     if (isOfBookkeeper) await answer
     else await expect(answer).rejects.toMatchObject(noAccess)
+})
+
+// A stale row of the access gives the guest nothing: each function reads the membership
+describe.each([
+    { name: 'no membership', slug: null, role: '' },
+    { name: 'a membership that reads', slug: 'main', role: 'read_only' },
+    { name: 'a membership of another book', slug: 'second', role: 'bookkeeper' },
+] as const)('for a guest with a stale row and $name', ({ slug, role }) => {
+    test.each(Object.entries(FUNCTIONS))('%s is refused', async (_name, {
+        allowed,
+        onPosted,
+        run,
+    }) => {
+        const draft = await ledger.draft(lines)
+        if (onPosted) await ledger.post(draft)
+        const book = newId()
+        await newBook(await ledger.person('books'), book)
+        const client = await clients.signIn('guest')
+        if (slug) {
+            await insert(await ledger.person('owner'), 'books/book_members', {
+                id: newId(),
+                book: ledger.books[slug],
+                user: client.id,
+                role,
+            })
+        }
+        for (const target of [ledger.books.main, book]) {
+            await staleAccess(ledger.server, ledger.owner, client.id, target)
+        }
+        const reads = role === 'read_only' && allowed === 'manager'
+        await expect(run(client, draft, book)).rejects.toMatchObject(reads ? readOnly : noAccess)
+    })
 })
 
 // The row of the level with no hook, so the rows of `book_access` stay: the function reads the live rows
