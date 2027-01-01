@@ -12,12 +12,13 @@ import {
 import { DOC_TYPES } from '../shared/doc-types'
 import {
     book_access,
-    hasAnyBook,
     isBooksAdmin,
     isBooksAdminOf,
     mayAdmin,
     mayRead,
+    mayReadAsAdmin,
     mayReadBook,
+    mayReadWithAnyBook,
     ofServer,
 } from './shared'
 
@@ -56,7 +57,7 @@ const book_members = collection({
         role: enumOf(['read_only', 'bookkeeper', 'admin'], { required: true }),
     },
     indexes: [{ fields: ['book', 'user'], unique: true }, { fields: ['user'] }],
-    rules: { read: mayAdmin, create: mayAdmin, update: mayAdmin, delete: mayAdmin },
+    rules: { read: mayReadAsAdmin, create: mayAdmin, update: mayAdmin, delete: mayAdmin },
 })
 
 /** The admins of the whole package. */
@@ -65,7 +66,12 @@ const admins = collection({
         user: relation('users', { required: true, onDelete: 'cascade' }),
     },
     indexes: [{ fields: ['user'], unique: true }],
-    rules: { read: hasAnyBook, create: isBooksAdmin, update: isBooksAdmin, delete: isBooksAdmin },
+    rules: {
+        read: mayReadWithAnyBook,
+        create: isBooksAdmin,
+        update: isBooksAdmin,
+        delete: isBooksAdmin,
+    },
 })
 
 const settings = collection({
@@ -129,7 +135,7 @@ const close_overrides = collection({
     indexes: [{ fields: ['user', 'book', 'expires_at'] }, { fields: ['book'] }],
     // The server stamps it: a client cannot name another person
     fieldRules: { granted_by: ofServer },
-    rules: { read: mayAdmin, create: mayAdmin, update: mayAdmin },
+    rules: { read: mayReadAsAdmin, create: mayAdmin, update: mayAdmin },
 })
 
 export const bookCollections = {
