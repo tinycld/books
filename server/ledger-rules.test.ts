@@ -111,7 +111,7 @@ afterAll(async () => {
 const clientAccount = () => ({
     id: newId(),
     book,
-    name: 'Mine',
+    name: `Mine ${newId()}`,
     type: 'bank',
     detail_type: 'checking',
 })
@@ -149,7 +149,8 @@ describe('the fields', () => {
     })
 })
 
-// No rule of the ledger lets a user write yet: the rules come with the live check of each write
+// No rule of the entries and of their lines lets a user write yet: the rules come with the live check of each write.
+// A writer of the book writes an account, and `accounts.test.ts` has those cases
 describe('no client writes the ledger', () => {
     const rowsOfAll = () => ({
         accounts: clientAccount(),
@@ -167,7 +168,10 @@ describe('no client writes the ledger', () => {
         'reader',
     ] as const)('%s writes nothing', async name => {
         const client = name === 'owner' ? await owner() : await person(name)
-        for (const [collection, row] of Object.entries(rowsOfAll())) {
+        const refused = Object.entries(rowsOfAll()).filter(
+            ([collection]) => name === 'reader' || collection !== 'accounts'
+        )
+        for (const [collection, row] of refused) {
             const address = `books/${collection}`
             const there = ledger[collection as keyof typeof ledger]
             const before = await stored(address, there.id)
@@ -251,6 +255,27 @@ describe('no client writes a field of the server', () => {
             expect(await server.records.get(address, row.id), field).toBeNull()
         }
         expect(await stored(address, there.id)).toEqual(before)
+    })
+
+    // The control of each refusal above: the field is the one cause of it
+    test.each([
+        'name_key',
+        'full_name',
+        'currency',
+    ])('accounts: the same write without %s passes', async field => {
+        const admin = await owner()
+        const value = values(admin.id).accounts[field]
+        const row = clientAccount()
+        const withField = insertOf(ACCOUNTS, { ...row, [field]: value })
+        await expect(send(admin, [withField])).rejects.toMatchObject(denied)
+        await send(admin, [insertOf(ACCOUNTS, row)])
+        const before = await stored(ACCOUNTS, row.id)
+        const set = { description: 'changed' }
+        const refused = updateOf(ACCOUNTS, row.id, { ...set, [field]: value })
+        await expect(send(admin, [refused])).rejects.toMatchObject(denied)
+        expect(await stored(ACCOUNTS, row.id)).toEqual(before)
+        await send(admin, [updateOf(ACCOUNTS, row.id, set)])
+        expect(await stored(ACCOUNTS, row.id)).toMatchObject({ ...set, [field]: before[field] })
     })
 
     test('one write with a stamp on a line changes nothing', async () => {
@@ -342,7 +367,7 @@ describe('the keys of the ledger', () => {
             create(ACCOUNTS, accountRow(book, { ...row, number: '6001' }))
         ).rejects.toThrow(clash('book, name_key'))
         await expect(
-            create(ACCOUNTS, accountRow(book, { ...row, name_key: ':rent2' }))
+            create(ACCOUNTS, accountRow(book, { ...row, name: 'Rent 2' }))
         ).rejects.toThrow(clash('book, number'))
         await create(ACCOUNTS, accountRow(await otherBook(), row))
     })

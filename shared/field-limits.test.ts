@@ -25,6 +25,18 @@ describe('the limits of the fields', () => {
         expect(fieldOf(collection, { [field]: 'é'.repeat(max + 1) })).toBe(field)
     })
 
+    test('an account keeps the limits of its texts', () => {
+        expect(fieldOf('accounts', { name: 'é'.repeat(200) })).toBeNull()
+        expect(fieldOf('accounts', { name: 'é'.repeat(201) })).toBe('name')
+        expect(fieldOf('accounts', { description: 'd'.repeat(1001) })).toBe('description')
+        expect(fieldOf('accounts', { number: '1'.repeat(20) })).toBeNull()
+        expect(fieldOf('accounts', { number: '1'.repeat(21) })).toBe('number')
+    })
+
+    test.each(['10 00', '#1', '1_0', '1é'])('an account number is not %j', number => {
+        expect(fieldOf('accounts', { number })).toBe('number')
+    })
+
     test('a reason has at least 3 characters', () => {
         expect(fieldOf('close_overrides', { reason: 'no' })).toBe('reason')
     })

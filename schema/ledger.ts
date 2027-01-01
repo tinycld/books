@@ -2,7 +2,7 @@
 
 import { bool, collection, date, enumOf, int, json, relation, text } from '@ferrobase/client/schema'
 import { ACCOUNT_TYPES } from '../shared/account-types'
-import { mayAdmin, mayRead, ofServer } from './shared'
+import { mayAdmin, mayRead, mayWrite, ofServer } from './shared'
 
 // No rule of this file lets a user write. Each rule for a write comes with the live check of that write
 
@@ -69,7 +69,7 @@ const accounts = collection({
         { fields: ['book', 'detail_type'] },
     ],
     fieldRules: { name_key: ofServer, full_name: ofServer, currency: ofServer },
-    rules: { read: mayRead },
+    rules: { read: mayRead, create: mayWrite, update: mayWrite, delete: mayWrite },
 })
 
 const journal_entries = collection({
