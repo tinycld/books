@@ -34,7 +34,7 @@ export function switcherGroups<T extends ListedBook>(books: readonly T[]) {
 }
 
 /**
- * A link such as `/books/invoices/new` names no book: the part after the start of Books is a word that no book can have
+ * A link such as `invoices/new` below the start of Books names no book: its first part is a word that no book can have
  * as its slug. It gives the address of the same screen in the book `slug`, or null for a link that stays as it is.
  */
 export function bookPathRedirect(home: string, href: string, slug: string): string | null {

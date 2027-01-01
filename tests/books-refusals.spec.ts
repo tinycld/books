@@ -10,6 +10,7 @@ import {
     test,
 } from '@tinycld/core/e2e-helpers'
 import {
+    bookPath,
     bookToMake,
     createBook,
     deleteBook,
@@ -78,7 +79,9 @@ test('a book that became the last one is not deleted', async ({
 
 const OFFLINE = "You're offline — changes can't be saved right now"
 
-test('offline, a dialog says why and keeps the text', async ({ page }) => {
+test('offline, a dialog says why, keeps the text and sends nothing', async ({ page }) => {
+    // Each write of the page, and each delete of a book
+    const held = await holdWrites(page, { call: 'books.deleteBook' })
     await login(page)
     await openSettingsItem(page, 'Books', 'books')
     await shown(page, 'books-book-new').click()
@@ -98,12 +101,84 @@ test('offline, a dialog says why and keeps the text', async ({ page }) => {
     await name.fill('Typed offline')
     await page.context().setOffline(true)
     await expect(dialog.getByText(OFFLINE)).toBeVisible()
+    held.start()
     // The Enter key of the field must not send what the button cannot
     await name.press('Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(name).toHaveValue('Typed offline')
-    await expect(dialog.getByText(OFFLINE)).toBeVisible()
     await page.context().setOffline(false)
-    await expect(dialog.getByTestId('books-book-rename-submit')).toBeEnabled()
     await dialog.getByRole('button', { name: 'Cancel' }).click()
-    await expect(shown(page, `books-book-name-${MAIN_BOOK.slug}`)).toHaveText(MAIN_BOOK.name)
+
+    await shown(page, `books-book-archive-${MAIN_BOOK.slug}`).click()
+    const archive = page.getByTestId('books-book-archive-dialog')
+    await page.context().setOffline(true)
+    await expect(archive.getByText(OFFLINE)).toBeVisible()
+    await expect(archive.getByTestId('books-book-archive-submit')).toBeDisabled()
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await page.context().setOffline(false)
+    await archive.getByRole('button', { name: 'Cancel' }).click()
+
+    await shown(page, `books-book-delete-${SECOND_BOOK.slug}`).click()
+    const remove = page.getByTestId('books-book-delete-dialog')
+    await remove.getByTestId('books-book-delete-confirm').fill(SECOND_BOOK.name)
+    await page.context().setOffline(true)
+    await expect(remove.getByText(OFFLINE)).toBeVisible()
+    await expect(remove.getByTestId('books-book-delete-submit')).toBeDisabled()
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await page.context().setOffline(false)
+    await remove.getByRole('button', { name: 'Cancel' }).click()
+
+    // The writes go out in their order: one that a press above sent would be here before this one
+    await shown(page, `books-book-rename-${MAIN_BOOK.slug}`).click()
+    await name.fill('Renamed')
+    await dialog.getByTestId('books-book-rename-submit').click()
+    await held.arrived()
+    expect(held.count()).toBe(1)
+    await held.refuse('rule_denied')
+})
+
+test('a second Create after a lost answer gives the book of the first', async ({ page }) => {
+    const held = await holdWrites(page, { call: 'books.createBook' })
+    await openBooks(page)
+    await openSettingsSection(page, 'books')
+    const book = bookToMake('Lost')
+    await shown(page, 'books-book-new').click()
+    const dialog = page.getByTestId('books-book-new-dialog')
+    await dialog.getByTestId('books-book-new-name').fill(book.name)
+    held.start()
+    await dialog.getByTestId('books-book-new-submit').click()
+    await held.loseAnswer()
+    await expect(dialog.getByTestId('books-book-new-errors')).toContainText(
+        'The server did not answer.'
+    )
+    // The row of the book is here: its slug is the one of this attempt
+    await expect(page.getByTestId(`books-book-row-${book.slug}`)).toBeAttached()
+    held.stop()
+    await dialog.getByTestId('books-book-new-submit').click()
+    await expect(page).toHaveURL(bookPath('dashboard', book.slug))
+
+    await openSettingsSection(page, 'books')
+    await deleteBook(page, book)
+})
+
+test('a second Delete after a lost answer closes the dialog', async ({ page }) => {
+    const held = await holdWrites(page, { call: 'books.deleteBook' })
+    await openBooks(page)
+    await openSettingsSection(page, 'books')
+    const book = bookToMake('Gone')
+    await createBook(page, book)
+    await openSettingsItem(page, 'Books', 'books')
+    await shown(page, `books-book-delete-${book.slug}`).click()
+    const dialog = page.getByTestId('books-book-delete-dialog')
+    await dialog.getByTestId('books-book-delete-confirm').fill(book.name)
+    held.start()
+    await dialog.getByTestId('books-book-delete-submit').click()
+    await held.loseAnswer()
+    await expect(dialog.getByTestId('books-book-delete-errors')).toContainText(
+        'The server did not answer.'
+    )
+    await expect(page.getByTestId(`books-book-row-${book.slug}`)).toHaveCount(0)
+    held.stop()
+    await dialog.getByTestId('books-book-delete-submit').click()
+    await expect(dialog).toHaveCount(0)
 })

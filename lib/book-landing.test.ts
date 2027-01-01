@@ -61,21 +61,22 @@ describe('the switcher', () => {
     })
 })
 
-describe('a link with no slug', () => {
-    const redirect = (href: string) => bookPathRedirect('/books', href, 'main')
+// The build decides where Books is, so the function gets the start of Books
+describe.each(['/books', '/a/books'])('a link with no slug below %s', home => {
+    const redirect = (rest: string) => bookPathRedirect(home, `${home}${rest}`, 'main')
 
     test('opens the same screen and query in the book', () => {
-        expect(redirect('/books/invoices/new?customerId=x')).toBe(
-            '/books/main/invoices/new?customerId=x'
+        expect(redirect('/invoices/new?customerId=x')).toBe(
+            `${home}/main/invoices/new?customerId=x`
         )
-        expect(redirect('/books/settings')).toBe('/books/main/settings')
-        expect(redirect('/books/settings?a=1')).toBe('/books/main/settings?a=1')
+        expect(redirect('/settings')).toBe(`${home}/main/settings`)
+        expect(redirect('/settings?a=1')).toBe(`${home}/main/settings?a=1`)
     })
 
     test('a link with a slug stays', () => {
-        expect(redirect('/books/second/dashboard')).toBeNull()
-        expect(redirect('/books/no-such-book')).toBeNull()
-        expect(redirect('/books')).toBeNull()
-        expect(redirect('/other/settings')).toBeNull()
+        expect(redirect('/second/dashboard')).toBeNull()
+        expect(redirect('/no-such-book')).toBeNull()
+        expect(redirect('')).toBeNull()
+        expect(bookPathRedirect(home, '/other/settings', 'main')).toBeNull()
     })
 })

@@ -25,11 +25,8 @@ test('Members of another book keeps one copy of each book', async ({ page }) => 
     await expect(page).toHaveURL(bookPath('settings/access', SECOND_BOOK.slug))
     await shown(page, 'books-nav-dashboard').click()
     await switchToBook(page, MAIN_BOOK.slug)
-    for (const { slug } of [MAIN_BOOK, SECOND_BOOK]) {
-        await expect
-            .poll(() => page.getByTestId(`books-book-stack-${slug}`).count())
-            .toBeLessThan(2)
-    }
+    await expect(page.getByTestId(`books-book-stack-${MAIN_BOOK.slug}`)).toHaveCount(1)
+    await expect(page.getByTestId(`books-book-stack-${SECOND_BOOK.slug}`)).toHaveCount(0)
 })
 
 test('Books opens the book that was shown last', async ({ page }) => {

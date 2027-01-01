@@ -5,12 +5,22 @@ export { MAIN_BOOK, SECOND_BOOK }
 
 type Page = Parameters<typeof login>[0]
 
+// The build decides where Books is, and a spec cannot import `packageHref`: core can put each package below `/a`
+const HOME = ':\\d+(/a)?/books'
+
 /** The address of a screen of a book, from the port of the server to the end. */
 export const bookPath = (rest: string, slug: string = MAIN_BOOK.slug) =>
-    new RegExp(`:\\d+/books/${slug}/${rest}$`)
+    new RegExp(`${HOME}/${slug}/${rest}$`)
 
 /** An address of a screen of the book `slug`, whatever the screen. */
-export const inBook = (slug: string) => new RegExp(`:\\d+/books/${slug}(/|$)`)
+export const inBook = (slug: string) => new RegExp(`${HOME}/${slug}(/|$)`)
+
+/** The path of Books in this build, from the address that its link in the app opens. */
+export async function booksStart(page: Page) {
+    await navigateToPackage(page, 'books')
+    await expect(page).toHaveURL(bookPath('dashboard'))
+    return new URL(page.url()).pathname.replace(`/${MAIN_BOOK.slug}/dashboard`, '')
+}
 
 /** The stack keeps the pages behind the shown one, so a test id can be there more than one time. */
 export const shown = (page: Page, testId: string) =>

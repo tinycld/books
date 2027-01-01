@@ -86,7 +86,7 @@ test('a role in a book shows it to the member, at once', async ({ page, browser,
     const { userId } = await accessRow(page, member.email)
     const source = shown(page, `books-settings-access-source-${userId}`)
     const chip = shown(page, `books-settings-access-chip-${userId}`)
-    await expect(chip).toHaveText('None')
+    await expect(chip).toHaveText('No access')
     await shown(page, `books-settings-access-book-role-${userId}`).click()
     await page.getByTestId(`books-settings-access-book-role-${userId}-read_only`).click()
     await expect(source).toHaveText('Role in this book')
@@ -135,6 +135,12 @@ test('the settings of the app pick a book for the access', async ({ page }) => {
     await openBooks(page)
     await openSettingsItem(page, 'Access', 'books')
     const picker = shown(page, 'books-settings-book-picker')
+    await expect(
+        shown(page, 'books-settings-panel').getByText('Book', { exact: true })
+    ).toBeVisible()
+    await expect(
+        shown(page, 'books-settings-panel').getByRole('button', { name: 'Open help' })
+    ).toBeVisible()
     await expect(picker).toContainText(MAIN_BOOK.name)
     await picker.click()
     await page.getByRole('menuitem', { name: SECOND_BOOK.name, exact: true }).click()
