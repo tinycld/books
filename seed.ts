@@ -191,12 +191,40 @@ async function writePostedLine(ctx: SeedContext) {
             UPDATE "books_journal_entries" SET "status" = 'draft', "number" = NULL WHERE "id" = ${entry}`
     )
     const draft = await asUser('draft')
+    // The check at the commit sees one change, from draft to void
+    const other = ctx.newId()
+    const values = {
+        id: other,
+        book,
+        date: '2030-05-10',
+        status: 'draft',
+        doc_type: 'journal',
+        origin: 'manual',
+    } as const
+    await ctx.db.create('books/journal_entries', values)
+    const stamped = await answer(async tx => {
+        await tx.update('books/journal_entries', other, { status: 'posted', number: '2' })
+        await tx.update('books/journal_entries', other, { status: 'void' })
+    })
+    const gone = ctx.newId()
+    await ctx.db.create('books/journal_entries', { ...values, id: gone })
+    const remade = await answer(async tx => {
+        await tx.delete('books/journal_entries', gone)
+        await tx.create('books/journal_entries', { ...values, id: gone, status: 'void' })
+    })
     await ctx.db.delete('books/journal_entries', entry)
+    // A probe that passed left a void entry, which is not deleted: the test reads the answers
+    for (const [probe, result] of [
+        [other, stamped],
+        [gone, remade],
+    ] as const) {
+        if (result !== 'written') await ctx.db.delete('books/journal_entries', probe)
+    }
     await ctx.db.delete('books/accounts', account)
     await ctx.put('books/settings', {
         id: ctx.id('settings-second'),
         book: ctx.id('second'),
-        default_customer_message: JSON.stringify({ own, posted, again, draft }),
+        default_customer_message: JSON.stringify({ own, posted, again, draft, stamped, remade }),
     })
 }
 

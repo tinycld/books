@@ -283,3 +283,136 @@ export const addToTotals = (
     ON CONFLICT ("account") DO UPDATE SET
         "debit_total" = "debit_total" + excluded."debit_total",
         "credit_total" = "credit_total" + excluded."credit_total"`
+
+// The statements of a void and of a reversal
+
+/** The posted reversal of an entry, also the reversal of its void, or nothing. It reads only. */
+export async function reversalOf(db: Tx, entry: string) {
+    const [row] = await db.sql<{ id: string; number: string }>`
+        SELECT "id" AS "id", "number" AS "number"
+        FROM "books_journal_entries" INDEXED BY "ix_books_journal_entries:reversal_key"
+        WHERE "reversal_key" = ${entry}
+        LIMIT 1`
+    return row
+}
+
+/** The posted reversal that the void of an entry wrote in its book, or nothing. It reads only. */
+export async function voidReversalOf(db: Tx, { entry, book }: { entry: string; book: string }) {
+    const [row] = await db.sql<{ id: string; number: string }>`
+        SELECT "id" AS "id", "number" AS "number"
+        FROM "books_journal_entries" INDEXED BY "ix_books_journal_entries:reverses"
+        WHERE "reverses" = ${entry} AND "origin" = 'void_reversal' AND "status" = 'posted' AND "book" = ${book}
+        LIMIT 1`
+    return row
+}
+
+/**
+ * Whether the lines of a reversal are not the mirror of the lines of its source: for each account the same number of
+ * lines, and the debits of the one are the credits of the other. It reads only. A draft and a posted entry have at most
+ * 1,000 lines of at most 10^15, so no sum passes 64 bits.
+ */
+export async function unmirrored(
+    db: Tx,
+    { source, reversal }: { source: string; reversal: string }
+) {
+    const found = await db.sql`
+        SELECT 1 AS "off"
+        FROM (
+            SELECT l."account" AS account, 1 AS n, l."debit" AS debit, l."credit" AS credit
+            FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+            WHERE l."entry" = ${source}
+            UNION ALL
+            SELECT l."account", -1, -l."credit", -l."debit"
+            FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+            WHERE l."entry" = ${reversal})
+        GROUP BY account
+        HAVING sum(n) <> 0 OR sum(debit) <> 0 OR sum(credit) <> 0
+        LIMIT 1`
+    return found.length > 0
+}
+
+/**
+ * Writes the lines of a posted reversal: those of the source with the sides changed. Each copy names the first line of
+ * its chain of reversals.
+ *
+ * Raw SQL runs no rule, validation or hook of a line, and writes no log entry. That is safe: the source lines were
+ * validated at their post, each copy takes the book of its source, and the reversal has its own entry of the log.
+ */
+export const mirrorLines = (
+    db: Tx,
+    mirror: { source: string; reversal: string; day: string; prefix: string }
+) => db.sql`
+    INSERT INTO "books_journal_lines"
+        ("id", "book", "entry", "account", "debit", "credit", "memo", "position", "posted", "date", "currency",
+         "card_payment", "doc_type", "reverses_line")
+    SELECT substr(${mirror.prefix}, 1, 22)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 15) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 10) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 5) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + (n & 31), 1),
+        book, ${mirror.reversal}, account, credit, debit, memo, position, 1, ${mirror.day}, currency,
+        card_payment, doc_type, root
+    FROM (
+        SELECT l."book" AS book, l."account" AS account, l."debit" AS debit, l."credit" AS credit,
+               l."memo" AS memo, l."position" AS position, l."currency" AS currency,
+               l."card_payment" AS card_payment, l."doc_type" AS doc_type,
+               coalesce(l."reverses_line", l."id") AS root,
+               row_number() OVER (ORDER BY l."position", l."id") AS n
+        FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+        WHERE l."entry" = ${mirror.source})`
+
+// The automatic reversals. An entry waits for one while it is posted and no entry that is no draft reverses it: a
+// reversal that was posted settles it, also after the void of that reversal
+
+/** Where a run of the sweep goes on: after this entry, in the order of the day and the id. */
+export interface Due {
+    id: string
+    on: string
+}
+
+/**
+ * The next posted entries whose auto-reverse day has come, after `after`. An archived book is read-only, so its entries
+ * wait. It reads only.
+ */
+export const dueReversals = (db: Tx, today: string, after: Due, limit: number) => db.sql<Due>`
+    SELECT e."id" AS "id", e."auto_reverse_on" AS "on"
+    FROM "books_journal_entries" AS e INDEXED BY "ix_books_journal_entries:status,auto_reverse_on"
+    WHERE e."status" = 'posted' AND e."auto_reverse_on" <= ${today}
+        AND (e."auto_reverse_on", e."id") > (${after.on}, ${after.id})
+        AND NOT EXISTS (
+            SELECT 1 FROM "books_journal_entries" AS r INDEXED BY "ix_books_journal_entries:reverses"
+            WHERE r."reverses" = e."id" AND r."status" <> 'draft')
+        AND NOT EXISTS (
+            SELECT 1 FROM "books_books" AS b INDEXED BY "sqlite_autoindex_books_books_1"
+            WHERE b."id" = e."book" AND b."archived" = 1)
+    ORDER BY e."auto_reverse_on", e."id"
+    LIMIT ${limit}`
+
+/** Whether one entry still waits, for the transaction that reverses it. It reads only. */
+export async function isDue(db: Tx, today: string, entry: string) {
+    const found = await db.sql`
+        SELECT 1 AS "due"
+        FROM "books_journal_entries" AS e INDEXED BY "sqlite_autoindex_books_journal_entries_1"
+        WHERE e."id" = ${entry} AND e."status" = 'posted' AND e."auto_reverse_on" <= ${today}
+            AND NOT EXISTS (
+                SELECT 1 FROM "books_journal_entries" AS r INDEXED BY "ix_books_journal_entries:reverses"
+                WHERE r."reverses" = e."id" AND r."status" <> 'draft')
+            AND NOT EXISTS (
+                SELECT 1 FROM "books_books" AS b INDEXED BY "sqlite_autoindex_books_books_1"
+                WHERE b."id" = e."book" AND b."archived" = 1)`
+    return found.length > 0
+}
+
+/** The first entry of a book that waits for a reversal on or before a close date. It reads only. */
+export async function pendingBefore(db: Tx, book: string, closeDate: string) {
+    const [row] = await db.sql<{ doc_type: string; number: string | null; on: string }>`
+        SELECT e."doc_type" AS "doc_type", e."number" AS "number", e."auto_reverse_on" AS "on"
+        FROM "books_journal_entries" AS e INDEXED BY "ix_books_journal_entries:status,auto_reverse_on"
+        WHERE e."status" = 'posted' AND e."auto_reverse_on" <= ${closeDate} AND e."book" = ${book}
+            AND NOT EXISTS (
+                SELECT 1 FROM "books_journal_entries" AS r INDEXED BY "ix_books_journal_entries:reverses"
+                WHERE r."reverses" = e."id" AND r."status" <> 'draft')
+        ORDER BY e."auto_reverse_on", e."id"
+        LIMIT 1`
+    return row
+}

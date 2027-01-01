@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { COPY_KINDS } from './access/copy'
 import { makeBook, type NewBook, removeBook } from './access/lifecycle'
 import { postEntry } from './ledger/post'
+import { reverseEntry } from './ledger/reverse'
+import { voidEntry } from './ledger/void'
 
 // The types of the functions that a client calls come from the exports of this file
 export { importAccounts } from './ledger/import'
@@ -31,9 +33,20 @@ function parsed<T>(
     return result.data
 }
 
+const ulid = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/)
+
 const postArgs = z.object({
-    id: z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/),
+    id: ulid,
     revision: z.number().int().min(0),
+})
+
+const voidArgs = z.object({ id: ulid })
+
+const reverseArgs = z.object({
+    id: ulid,
+    newId: ulid,
+    date: z.string(),
+    memo: z.string().max(4000).optional(),
 })
 
 // The rules give no user a status or a stamp, so the post writes with full authority. `requireBook` on `tx` protects the
@@ -45,6 +58,35 @@ export const postJournalEntry = rpc.define(
         const via = viaOf(ctx.session)
         return ctx.admin.db.transaction(tx =>
             postEntry(tx, { entry: id, revision, actor: ctx.user.id, now: Date.now(), via })
+        )
+    }
+)
+
+export const voidJournalEntry = rpc.define(
+    'books.voidEntry',
+    async (args: z.input<typeof voidArgs>, ctx) => {
+        const { id } = parsed(voidArgs, args, REQUEST_NOT_VALID)
+        const via = viaOf(ctx.session)
+        return ctx.admin.db.transaction(tx =>
+            voidEntry(tx, { entry: id, actor: ctx.user.id, now: Date.now(), via })
+        )
+    }
+)
+
+export const reverseJournalEntry = rpc.define(
+    'books.reverseEntry',
+    async (args: z.input<typeof reverseArgs>, ctx) => {
+        const { id, ...reversal } = parsed(reverseArgs, args, REQUEST_NOT_VALID)
+        const via = viaOf(ctx.session)
+        return ctx.admin.db.transaction(tx =>
+            reverseEntry(tx, {
+                ...reversal,
+                entry: id,
+                origin: 'reversal',
+                actor: ctx.user.id,
+                now: Date.now(),
+                via,
+            })
         )
     }
 )

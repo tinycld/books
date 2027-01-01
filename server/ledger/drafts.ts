@@ -17,7 +17,7 @@ import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { noAccess, requireBook } from '../access/level'
 import { entryLabel, entryName, entryNouns } from './entry-name'
 import { type BookLink, checkLinks, MOST_IN_LIST, partsOf } from './scope'
-import { draftSum } from './sql'
+import { draftSum, unmirrored, voidReversalOf } from './sql'
 
 // A later kind of document adds its two collections to these unions
 type Parent = 'books/journal_entries'
@@ -61,6 +61,33 @@ function changedFields(record: object, old: object) {
         .sort()
 }
 
+/** The fields that the void of a document writes. */
+const VOID_FIELDS = new Set([
+    'status',
+    'voided_at',
+    'voided_by',
+    'number_key',
+    'reversal_key',
+    'opening_key',
+    'seen',
+    'revision',
+])
+
+/** The keys that a void takes from its entry: each is null after it. */
+const VOID_KEYS = ['number_key', 'reversal_key', 'opening_key']
+
+function isVoidWrite(
+    authority: string,
+    was: string,
+    record: { status: string },
+    changed: readonly string[]
+) {
+    if (authority === 'user' || was !== 'posted' || record.status !== 'void') return false
+    const values = new Map(Object.entries(record))
+    if (VOID_KEYS.some(key => values.get(key) !== null)) return false
+    return changed.every(field => VOID_FIELDS.has(field))
+}
+
 function verbOf(old: object | null, record: object | null) {
     if (old === null) return 'created'
     return record === null ? 'deleted' : 'updated'
@@ -101,11 +128,15 @@ export function bindDraft(draft: Draft): void {
 
     // For each authority: a record write changes no posted and no void document, because it leaves the sums of the
     // accounts as they are. A post starts from a draft. A function that changes a posted document must change the sums
-    // with it
+    // with it. The one change that passes is that of a void, and the journal asks for its reversal before the commit
     hooks.before(parent, 'update', ({ record, old, authority }) => {
+        if (old.status === 'draft' && record.status === 'void') {
+            const message = messages.entryCannotMessage(entryName(old), old.status, record.status)
+            throw reject('entry_not_posted', message)
+        }
         if (old.status !== 'draft') {
             const changed = changedFields(record, old)
-            if (changed.length === 0) return
+            if (changed.length === 0 || isVoidWrite(authority, old.status, record, changed)) return
             const name = entryName(old)
             // The statement of the writer is no field of the person
             const named = changed.filter(field => field !== 'seen')
@@ -314,6 +345,29 @@ bindDraft({
 
 // The journal only
 
+// The `restrict` of `reverses_line` refuses the delete of a line that a reversal names before the hook of the lines
+// runs, with no text. Only a posted line has such a name, so a draft pays no read. A posted line that nothing names gets
+// its text from that hook, which also knows a line that the same write makes again
+hooks.before(LINES, 'delete', async ({ record, authority, user, db }) => {
+    if (authority !== 'user' || !record.posted) return
+    if (user === null) throw noAccess()
+    await requireBook({ user, admin: { db } }, record.book, 'write')
+    const [reversed] = await db.find(LINES, {
+        where: { reverses_line: { _eq: record.id } },
+        fields: ['book'],
+        limit: 1,
+    })
+    if (reversed === undefined) return
+    const row = await db.get(ENTRIES, record.entry, { fields: ['status', 'doc_type', 'number'] })
+    if (row === null) return
+    const name = entryName(row)
+    const message =
+        row.status === 'void'
+            ? messages.linesOfVoidMessage(name)
+            : messages.linesOfPostedMessage(name)
+    throw reject('line_fixed', message)
+})
+
 interface Days {
     date: string
     auto_reverse_on: string | null
@@ -334,6 +388,7 @@ function checkDays(record: Days) {
 }
 
 interface Correction {
+    id: string
     book: string
     doc_type: string
     origin: string
@@ -346,6 +401,8 @@ const refuseCorrection = (message: string) =>
 /** A correction replaces a posted entry of its own kind. The post asks again. */
 async function checkReplaced(db: Tx, entry: Correction) {
     if (!entry.replaces) return
+    // The row is not there at this read, so the checks below would not see that it is a draft
+    if (entry.replaces === entry.id) throw reject('entry_start', messages.REPLACES_DRAFT)
     await checkLinks(db, [{ ...entry }], [{ field: 'replaces', collection: ENTRIES }])
     const target = await db.get(ENTRIES, entry.replaces, {
         fields: ['status', 'origin', 'doc_type', 'number'],
@@ -392,6 +449,19 @@ hooks.before(ENTRIES, 'create', async ({ record, authority, user, db }) => {
         limit: 1,
     })
     record.currency = settings?.currency ?? ''
+})
+
+// No code voids an entry whose amounts stay in the sums of the accounts. Each entry that is void at the commit, and was
+// not before the transaction, needs its posted reversal with the mirror of its lines: also a new row, and a draft that
+// was posted and voided in the same transaction
+hooks.beforeCommit(ENTRIES, async ({ changes, db }) => {
+    for (const { id, record, old } of changes) {
+        if (record?.status !== 'void' || old?.status === 'void') continue
+        const reversal = await voidReversalOf(db, { entry: id, book: record.book })
+        if (reversal && !(await unmirrored(db, { source: id, reversal: reversal.id }))) continue
+        const message = messages.entryPostedMessage(entryName(old ?? record), 'status')
+        throw reject('entry_fixed', message)
+    }
 })
 
 hooks.before(ENTRIES, 'update', ({ record, old, authority }) => {

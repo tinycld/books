@@ -8,6 +8,14 @@ export default defineManifest({
     server: 'server/index.ts',
     // A number of a document comes from one `UPDATE … RETURNING`
     capabilities: { sql: true },
+    config: {
+        autoReverseRunMs: {
+            type: 'int',
+            default: 5000,
+            description:
+                'The time, in milliseconds, after which a run of the automatic reversals goes on in a new job',
+        },
+    },
     client: {
         nav: { label: 'Books', icon: 'book-open', order: 30 },
         slots: { 'core.packageKey': 'client/package-key' },

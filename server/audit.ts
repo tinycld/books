@@ -1,6 +1,6 @@
 import { hooks } from 'ferrobase:server'
 import { type AuditHookDb, type AuditHooks, auditCollection } from '@tinycld/core/server/audit'
-import { AUDITED } from './audited'
+import { AUDITED, withBookIn } from './audited'
 import { takeCleared } from './masters/uses'
 
 // The history of a record finds its book in `metadata` of each entry, also when the record is gone.
@@ -34,12 +34,15 @@ const withBook = (field: 'id' | 'book'): AuditHooks => ({
                             create,
                             record: {
                                 ...record,
-                                metadata: {
-                                    book: bookOf.get(record.resource_id),
-                                    // The links that the delete of this record cleared
-                                    ...(record.verb === 'deleted' &&
-                                        cleared.get(record.resource_id)),
-                                },
+                                metadata: withBookIn(
+                                    {
+                                        ...(record.metadata as object | null | undefined),
+                                        // The links that the delete of this record cleared
+                                        ...(record.verb === 'deleted' &&
+                                            cleared.get(record.resource_id)),
+                                    },
+                                    bookOf.get(record.resource_id)
+                                ),
                             },
                         }))
                     ),
