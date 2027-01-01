@@ -9,7 +9,7 @@ To work with your books from a terminal or a script, use the `tinycld` tool. Its
 
 ## Before you start
 
-Download the tool and sign in: see [Command line tool](help://core:command-line).
+Download the tool and sign in:
 
 ```
 tinycld auth login {{server-host}}

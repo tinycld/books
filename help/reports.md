@@ -1,7 +1,7 @@
 ---
 title: Run and customize a report
 summary: Pick a report, set its period and filters, and change how its numbers look.
-tags: [reports, trial balance, general ledger, balance sheet, journal, profit and loss, transaction detail, sales tax liability, customer balance, a/r aging, vendor balance, expenses by vendor, 1099 summary and detail, Audit Log, reconciliation report, inventory valuation, stock status]
+tags: [reports, trial balance, general ledger, balance sheet, journal, profit and loss, transaction detail, sales tax liability, customer balance, a/r aging, vendor balance, expenses by vendor, 1099 summary and detail, reconciliation report, inventory valuation, stock status]
 order: 60
 ---
 
@@ -501,7 +501,7 @@ Each vendor row shows the vendor's name, then "(inactive)" when the vendor is in
 
 The threshold is the 1099 reporting threshold in Settings → 1099s, and only a Books admin can change it there. The report compares the threshold with each vendor's Reportable, added across the vendor's boxes, and a vendor at exactly the threshold is at or above it.
 
-To choose which vendors show, press the Show chip: At or above the threshold, the default, shows the 1099 vendors whose Reportable is equal to or more than the threshold. Below the threshold shows the 1099 vendors whose Reportable is less than it. All 1099 vendors shows every vendor that has Track payments for 1099 on. Not tracked for 1099 shows the vendors with tracking off that have payments, so you can find a vendor that you did not mark. To track a vendor, see [1099 tracking](help://books:1099-tracking).
+To choose which vendors show, press the Show chip: At or above the threshold, the default, shows the 1099 vendors whose Reportable is equal to or more than the threshold. Below the threshold shows the 1099 vendors whose Reportable is less than it. All 1099 vendors shows every vendor that has Track payments for 1099 on. Not tracked for 1099 shows the vendors with tracking off that have payments, so you can find a vendor that you did not mark. To track a vendor, see [1099 tracking](help://books:tracking-1099).
 
 To report one form, press the Form chip. NEC and MISC, the default, shows every box. With Form set to 1099-NEC the report shows only the box NEC 1, and with 1099-MISC only the MISC boxes; then the Not reported rows and the boxes of the other form do not show, and the threshold is compared with the Reportable of that form.
 

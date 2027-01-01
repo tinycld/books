@@ -1,264 +1,315 @@
+# The CI of a feature repo on `v1`. Copy this file to .github/workflows/ci.yml of the repo, then set the values
+# of `env`. The app is checked out first and the feature into its packages/ (docs/v1/workspace.md,
+# "The CI of a feature repo"). The required checks are `check` and `e2e-result`.
+#
+# Cost of the Ferrobase build: this repo cannot read the cache of tinycld/tinycld, so it builds Ferrobase itself,
+# in 20 to 50 minutes. The cache that a pull request saves is only for that pull request. So, after a change of the
+# pin, EACH pull request builds until a run on `v1` of this repo (a merge, or a run by hand) has saved the cache.
+# A run by hand is not proven (it may need the trigger on the default branch).
+# GitHub removes a cache after 7 days with no use, and then the same is true again.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [v1]
   pull_request:
-    branches: [main]
+  # To fill the Ferrobase cache of `v1` by hand (it may need the trigger on the default branch)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # The name of the directory in packages/. It is the repo name, but `gtakeout` for google-takeout-import.
   PACKAGE: books
-  TEST_USER_LOGIN: user@tinycld.org
-  TEST_USER_PW: TestUser1234!
-  ADMIN_USER_LOGIN: admin@tinycld.org
-  ADMIN_USER_PW: AdminPass1234!
+  # Repo names of the required peers, with a space between them
+  PEERS: ''
+  # 'false' only for a feature with no Playwright spec: the jobs `e2e` and `e2e-result` are then skipped
+  HAS_E2E: 'true'
 
 jobs:
-  check:
-    name: Typecheck & Unit
-    runs-on: ubuntu-latest
+  # One job finds each ref, so that all jobs of a run use the same commit of core and of each peer
+  ferrobase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      core: ${{ steps.refs.outputs.core }}
+      peers: ${{ steps.refs.outputs.peers }}
+      has_e2e: ${{ steps.refs.outputs.has_e2e }}
     steps:
-      # 1. This PR's code, checked out into the member slot.
-      - uses: actions/checkout@v5
-        with:
-          path: ws/${{ env.PACKAGE }}
-      # 2. Pin a Node that satisfies bootstrap's engines.node (>=24) so the
-      #    assemble step below doesn't depend on whatever ubuntu-latest ships.
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '26'
-      # 3. Assemble the workspace root: writes package.json + tinycld.packages.ts
-      #    from bootstrap's embedded templates, clones the tinycld member (app
-      #    shell + core + package-scripts) as a sibling. The PR's PACKAGE dir is
-      #    already there and is skipped.
-      - name: Resolve sibling refs
-        id: sibling
+      - name: Find the commits of core and of the peers
+        id: refs
+        shell: bash
         run: |
-          # Work that spans core and this package lives on the SAME branch name
-          # in every repo. Assembling core from its default branch would build
-          # this PR against a core that lacks the branch's own APIs.
-          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
-          for repo in tinycld; do
-            if [ -n "$BRANCH" ] && \
-               git ls-remote --exit-code --heads "https://github.com/tinycld/$repo" "$BRANCH" >/dev/null 2>&1; then
-              echo "${repo}_ref=@$BRANCH" >> "$GITHUB_OUTPUT"
-              echo "$repo -> $BRANCH"
-            else
-              echo "${repo}_ref=" >> "$GITHUB_OUTPUT"
-              echo "$repo -> (default branch)"
-            fi
-          done
-      - name: Assemble workspace (tinycld + this package)
-        working-directory: ws
-        run: |
-          TINYCLD_REPO_BASE=https://github.com/tinycld \
-            npx @tinycld/bootstrap@latest --assemble-only \
-            --with "tinycld${{ steps.sibling.outputs.tinycld_ref }}"
-      # 4. Now switch to the version the assembled workspace pins (ws/.node-version
-      #    is written by the assemble step above).
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: ws/.node-version
-      # The Books server module commits no go.sum: every dependency resolves
-      # through go.work replaces to local dirs, so its cache key is
-      # server/go.mod. The CLI module (cli/) has real dependencies and commits
-      # cli/go.sum. The modules the install's schema generation and the Go
-      # steps download are core's graph, so the tinycld go.sum files join the
-      # key. Without a cache-dependency-path, setup-go looks for a go.sum at
-      # the repo root, finds none, and warns on every run.
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: ws/tinycld/core/server/go.mod
-          cache-dependency-path: |
-            ws/books/server/go.mod
-            ws/books/cli/go.sum
-            ws/tinycld/server/go.sum
-            ws/tinycld/core/server/go.sum
-      # 5. Enable corepack so the pnpm version pinned in the workspace root's
-      #    package.json "packageManager" field is used. pnpm discovers members
-      #    from pnpm-workspace.yaml; node-linker=hoisted (set there) gives an
-      #    npm-like flat node_modules so member peerDeps resolve.
-      - name: Enable corepack (pnpm)
-        run: corepack enable
-      - name: Install (workspace root)
-        working-directory: ws
-        run: pnpm install --no-frozen-lockfile
-      - name: Typecheck + unit
-        working-directory: ws/${{ env.PACKAGE }}
-        run: pnpm exec tinycld-pkg check
-      # go mod download fills go.work.sum, which workspace-mode go builds need.
-      - name: Go build
-        working-directory: ws/${{ env.PACKAGE }}/server
-        run: |
-          go mod download
-          go build ./...
-      # The commands of cli/ are a Go module of their own. The install writes
-      # cli/go.work; go mod download fills go.work.sum, as for server/.
-      - name: Go CLI
-        working-directory: ws/${{ env.PACKAGE }}/cli
-        run: |
-          go mod download
-          test -z "$(gofmt -l .)"
-          go vet ./...
-          go test ./...
+          set -euo pipefail
+          # A job condition cannot read `env`
+          echo "has_e2e=$HAS_E2E" >> "$GITHUB_OUTPUT"
 
-  # The ledger's guarantees (rules, posting, immutability, numbering) are
-  # proven by the Go tests in server/; tinycld-pkg check runs no Go. One
-  # runner takes too long for the whole package: the Balance Sheet report
-  # compiles to one SQL statement of about 258 KB that SQLite takes about
-  # 0.3 s to prepare, the tests run it hundreds of times, and in one process
-  # those runs do not get faster in parallel. So the tests run in 4 shards
-  # (.github/scripts/go-test-shard.sh): the slow tests that
-  # .github/scripts/go-test-shard-slow.txt lists go to the shards first, then
-  # every fourth other test in name order. The install writes server/go.work,
-  # so each shard assembles and installs as the check job does.
-  go-test:
-    name: Go test (shard ${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          path: ws/${{ env.PACKAGE }}
-      # Pin a Node that satisfies bootstrap's engines.node (>=24) so the
-      # assemble step below doesn't depend on whatever ubuntu-latest ships.
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '26'
-      - name: Resolve sibling refs
-        id: sibling
-        run: |
-          # Work that spans core and this package lives on the SAME branch name
-          # in every repo. Assembling core from its default branch would build
-          # this PR against a core that lacks the branch's own APIs.
-          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
-          for repo in tinycld; do
-            if [ -n "$BRANCH" ] && \
-               git ls-remote --exit-code --heads "https://github.com/tinycld/$repo" "$BRANCH" >/dev/null 2>&1; then
-              echo "${repo}_ref=@$BRANCH" >> "$GITHUB_OUTPUT"
-              echo "$repo -> $BRANCH"
-            else
-              echo "${repo}_ref=" >> "$GITHUB_OUTPUT"
-              echo "$repo -> (default branch)"
-            fi
+          # `main` is the old stack, also when a pull request from a fork has that name for its branch. A failed
+          # `ls-remote` stops the run: the next name would be the wrong core or peer.
+          commit_of() {
+              for ref in "${GITHUB_HEAD_REF:-}" "${GITHUB_BASE_REF:-}" v1; do
+                  if [ -z "$ref" ] || [ "$ref" = main ]; then continue; fi
+                  found=$(git ls-remote --heads "https://github.com/tinycld/$1" "refs/heads/$ref") || return 1
+                  found=${found%%[[:space:]]*}
+                  if [ -n "$found" ]; then
+                      echo "$found"
+                      return
+                  fi
+              done
+              echo "no branch v1 in tinycld/$1" >&2
+              return 1
+          }
+          core=$(commit_of tinycld)
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          peers=''
+          for peer in $PEERS; do
+              commit=$(commit_of "$peer")
+              peers="$peers $peer:$commit"
           done
-      - name: Assemble workspace (tinycld + this package)
-        working-directory: ws
-        run: |
-          TINYCLD_REPO_BASE=https://github.com/tinycld \
-            npx @tinycld/bootstrap@latest --assemble-only \
-            --with "tinycld${{ steps.sibling.outputs.tinycld_ref }}"
-      # Switch to the version the assembled workspace pins.
-      - uses: actions/setup-node@v5
+          echo "peers=$peers" >> "$GITHUB_OUTPUT"
+
+      # The pin comes from this core, so core and the feature always use one Ferrobase
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: ws/.node-version
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: ws/tinycld/core/server/go.mod
-          cache-dependency-path: |
-            ws/books/server/go.mod
-            ws/tinycld/server/go.sum
-            ws/tinycld/core/server/go.sum
-      - name: Enable corepack (pnpm)
-        run: corepack enable
-      - name: Install (workspace root)
-        working-directory: ws
-        run: pnpm install --no-frozen-lockfile
-      # go mod download fills go.work.sum, which workspace-mode go test needs.
-      - name: Go test
-        working-directory: ws/${{ env.PACKAGE }}/server
+          repository: tinycld/tinycld
+          ref: ${{ steps.refs.outputs.core }}
+          path: ws/tinycld
+
+      - name: Read the pin
+        id: pin
+        working-directory: ws/tinycld
         run: |
-          go mod download
-          ../.github/scripts/go-test-shard.sh ${{ matrix.shard }} 4
+          commit=$(jq -er .commit ferrobase-version.json)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Look up the build of the pin
+        id: build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tinycld-ferrobase
+          # The same key as in .github/actions/ferrobase of the app, which reads this cache
+          key: ferrobase-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.commit }}-${{ hashFiles('ws/tinycld/scripts/get-ferrobase.mjs') }}
+          lookup-only: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.build.outputs.cache-hit != 'true'
+        with:
+          node-version-file: ws/tinycld/.node-version
+          package-manager-cache: false
+
+      - name: Install the build tools
+        if: steps.build.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build g++
+
+      - name: Build Ferrobase
+        if: steps.build.outputs.cache-hit != 'true'
+        working-directory: ws/tinycld
+        run: node scripts/get-ferrobase.mjs
+
+  # No `always()`: a newer commit must be able to cancel this job. The job `check` gives its result.
+  check-run:
+    needs: ferrobase
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tinycld/tinycld
+          ref: ${{ needs.ferrobase.outputs.core }}
+          path: ws/tinycld
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ws/tinycld/packages/${{ env.PACKAGE }}
+
+      - name: Clone the peers
+        working-directory: ws/tinycld/packages
+        env:
+          REFS: ${{ needs.ferrobase.outputs.peers }}
+        run: |
+          for entry in $REFS; do
+              peer=${entry%:*}
+              dir=$peer
+              [ "$peer" = google-takeout-import ] && dir=gtakeout
+              git clone "https://github.com/tinycld/$peer" "$dir"
+              git -C "$dir" checkout --detach "${entry#*:}"
+          done
+
+      # `HAS_E2E: 'false'` must not hide specs that exist
+      - name: Check that a feature with no e2e has no spec
+        if: env.HAS_E2E == 'false'
+        working-directory: ws/tinycld
+        run: |
+          specs=$(find "packages/$PACKAGE" -name '*.spec.ts' -not -path '*/node_modules/*')
+          if [ -n "$specs" ]; then
+              echo "HAS_E2E is 'false', but the feature has specs:"
+              echo "$specs"
+              exit 1
+          fi
+          echo "e2e is skipped: HAS_E2E is 'false' and packages/$PACKAGE has no *.spec.ts file"
+
+      - uses: ./ws/tinycld/.github/actions/ferrobase
+
+      # A normal install keeps the versions of core and adds those of the feature. pnpm freezes by default in CI.
+      - name: Install
+        working-directory: ws/tinycld
+        run: cp pnpm-lock.core.yaml pnpm-lock.yaml && pnpm install --no-frozen-lockfile
+
+      # Core isolation runs here with the name of this feature. The job `isolation` of core runs it with all of them.
+      - name: Check
+        working-directory: ws/tinycld
+        run: pnpm run check --package "$PACKAGE"
+
+      - name: Audit the npm packages that ship
+        working-directory: ws/tinycld
+        run: pnpm audit --prod --audit-level high
+
+  # The bundles of the app with the feature for iOS and Android. `pnpm run check` makes only the web build, so this job
+  # finds a wrong `.native` file and code that Hermes cannot compile. The compiler is in the Ferrobase binary, so Linux
+  # can make both, with no Xcode and no Android SDK.
+  native:
+    needs: ferrobase
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tinycld/tinycld
+          ref: ${{ needs.ferrobase.outputs.core }}
+          path: ws/tinycld
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ws/tinycld/packages/${{ env.PACKAGE }}
+
+      - name: Clone the peers
+        working-directory: ws/tinycld/packages
+        env:
+          REFS: ${{ needs.ferrobase.outputs.peers }}
+        run: |
+          for entry in $REFS; do
+              peer=${entry%:*}
+              dir=$peer
+              [ "$peer" = google-takeout-import ] && dir=gtakeout
+              git clone "https://github.com/tinycld/$peer" "$dir"
+              git -C "$dir" checkout --detach "${entry#*:}"
+          done
+
+      - uses: ./ws/tinycld/.github/actions/ferrobase
+
+      # The install also writes the pages of the native editors
+      - name: Install
+        working-directory: ws/tinycld
+        run: cp pnpm-lock.core.yaml pnpm-lock.yaml && pnpm install --no-frozen-lockfile
+
+      # A new clone has no `tsconfig.ferrobase.json`, which `ferrobase types` alone needs (G99)
+      - name: Write the type files
+        working-directory: ws/tinycld
+        run: node scripts/type-files.mjs
+
+      - name: Build the bundle for iOS
+        working-directory: ws/tinycld
+        run: ../ferrobase/ferrobase build-native --app . --platform ios --out ../tinycld-native/ios
+
+      - name: Build the bundle for Android
+        working-directory: ws/tinycld
+        run: ../ferrobase/ferrobase build-native --app . --platform android --out ../tinycld-native/android
+
+  # The required check. It always runs, because GitHub counts a skipped required check as passed, and the jobs that it
+  # needs are skipped after a failed build and after a cancel by hand.
+  check:
+    needs: [check-run, native]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: The check and the native bundles passed
+        env:
+          CHECK_RUN: ${{ needs.check-run.result }}
+          NATIVE: ${{ needs.native.result }}
+        run: |
+          echo "check-run: $CHECK_RUN"
+          echo "native: $NATIVE"
+          test "$CHECK_RUN" = success
+          test "$NATIVE" = success
 
   e2e:
-    name: E2E (shard ${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
-    # The suite grows by a screen at a time; one runner takes too long. Each
-    # shard builds its own bundle, so the shards share nothing. fail-fast off
-    # so one red shard does not hide the result of the others. The spec files
-    # are split by their CI time (.github/scripts/e2e-shard.mjs), not by
-    # Playwright's --shard, which gives each shard the same number of tests in
-    # name order and so put all the slow vendor-* specs on the last shard.
-    # Only shard 1 runs the setup projects of playwright.config.ts and the
-    # book-lifecycle teardown; the script gives the other shards
-    # --project=books --no-deps (see its header).
+    needs: ferrobase
+    if: needs.ferrobase.outputs.has_e2e != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ws/${{ env.PACKAGE }}
-      # Pin a Node that satisfies bootstrap's engines.node (>=24) so the
-      # assemble step below doesn't depend on whatever ubuntu-latest ships.
-      - uses: actions/setup-node@v5
+          repository: tinycld/tinycld
+          ref: ${{ needs.ferrobase.outputs.core }}
+          path: ws/tinycld
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '26'
-      - name: Resolve sibling refs
-        id: sibling
-        run: |
-          # Work that spans core and this package lives on the SAME branch name
-          # in every repo. Assembling core from its default branch would build
-          # this PR against a core that lacks the branch's own APIs.
-          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
-          for repo in tinycld; do
-            if [ -n "$BRANCH" ] && \
-               git ls-remote --exit-code --heads "https://github.com/tinycld/$repo" "$BRANCH" >/dev/null 2>&1; then
-              echo "${repo}_ref=@$BRANCH" >> "$GITHUB_OUTPUT"
-              echo "$repo -> $BRANCH"
-            else
-              echo "${repo}_ref=" >> "$GITHUB_OUTPUT"
-              echo "$repo -> (default branch)"
-            fi
-          done
-      - name: Assemble workspace (tinycld + this package)
-        working-directory: ws
-        run: |
-          TINYCLD_REPO_BASE=https://github.com/tinycld \
-            npx @tinycld/bootstrap@latest --assemble-only \
-            --with "tinycld${{ steps.sibling.outputs.tinycld_ref }}"
-      # Switch to the version the assembled workspace pins.
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: ws/.node-version
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: ws/tinycld/core/server/go.mod
-          cache-dependency-path: |
-            ws/books/server/go.mod
-            ws/tinycld/server/go.sum
-            ws/tinycld/core/server/go.sum
-      - name: Enable corepack (pnpm)
-        run: corepack enable
-      - name: Install (workspace root)
-        working-directory: ws
-        run: pnpm install --no-frozen-lockfile
-      # Installs the Playwright browser and pre-builds the web bundle. The
-      # composite action lives in the tinycld member, assembled at ws/tinycld.
-      - name: Configure test env
-        uses: ./ws/tinycld/.github/actions/configure-test-env
-      - name: E2E
-        working-directory: ws/${{ env.PACKAGE }}
+          path: ws/tinycld/packages/${{ env.PACKAGE }}
+
+      - name: Clone the peers
+        working-directory: ws/tinycld/packages
         env:
-          # The bundle was built by the action above; reuse it (the webServer
-          # still seeds + promotes + serves, just doesn't export a second time).
-          TINYCLD_E2E_SKIP_EXPORT: '1'
-        run: pnpm exec tinycld-pkg test:e2e -- $(node .github/scripts/e2e-shard.mjs ${{ matrix.shard }} 4)
-      # Capture Playwright's per-failure artifacts (trace, screenshot,
-      # video, error-context.md) so a CI failure can be diagnosed
-      # without a re-run. `if: failure()` skips the upload on green
-      # runs to save bandwidth + retention.
-      - name: Upload Playwright artifacts
-        if: failure()
-        uses: actions/upload-artifact@v4
+          REFS: ${{ needs.ferrobase.outputs.peers }}
+        run: |
+          for entry in $REFS; do
+              peer=${entry%:*}
+              dir=$peer
+              [ "$peer" = google-takeout-import ] && dir=gtakeout
+              git clone "https://github.com/tinycld/$peer" "$dir"
+              git -C "$dir" checkout --detach "${entry#*:}"
+          done
+
+      - uses: ./ws/tinycld/.github/actions/ferrobase
+
+      - name: Install
+        working-directory: ws/tinycld
+        run: cp pnpm-lock.core.yaml pnpm-lock.yaml && pnpm install --no-frozen-lockfile
+
+      - name: Write the type files
+        working-directory: ws/tinycld
+        run: node scripts/type-files.mjs
+
+      - uses: ./ws/tinycld/.github/actions/chromium
+
+      # A shard with no spec passes, so this fails when the feature has no spec at all
+      - name: List the specs of the feature
+        working-directory: ws/tinycld
+        run: pnpm exec playwright test --list "packages/$PACKAGE/"
+
+      - name: Run the e2e specs of the feature
+        working-directory: ws/tinycld
+        run: pnpm run e2e "packages/$PACKAGE/" -- --shard=${{ matrix.shard }}/2
+
+      # A page can freeze in a test that passes. The record of it is then the only file.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
-          name: playwright-artifacts-shard-${{ matrix.shard }}
-          path: |
-            ws/${{ env.PACKAGE }}/test-results/
-            ws/${{ env.PACKAGE }}/playwright-report/
-          retention-days: 14
+          name: e2e-results-${{ matrix.shard }}
+          path: ws/tinycld/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e-result:
+    needs: [ferrobase, e2e]
+    if: always() && needs.ferrobase.outputs.has_e2e != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Each shard passed
+        env:
+          RESULT: ${{ needs.e2e.result }}
+        run: |
+          echo "e2e: $RESULT"
+          test "$RESULT" = success

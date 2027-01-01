@@ -66,7 +66,7 @@ To set up 1099 reporting, open Settings and choose 1099s. The section has three 
 - Accounts reported on 1099s: the 1099 box of each expense account. A bookkeeper or an admin can change the boxes.
 - 1099 vendors: the vendors that you track for 1099, with the last four digits of each tax ID, or Missing tax ID. Choose a vendor to open it.
 
-For the full steps, see [1099 tracking](help://books:1099-tracking).
+For the full steps, see [1099 tracking](help://books:tracking-1099).
 
 ## Access levels
 
