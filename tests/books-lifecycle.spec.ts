@@ -11,9 +11,9 @@ import {
 } from '@tinycld/core/e2e-helpers'
 import {
     accessRow,
-    bookPath,
     bookToMake,
     createBook,
+    dashboardHeading,
     deleteBook,
     inBook,
     MAIN_BOOK,
@@ -40,7 +40,8 @@ test('a new book opens, and its delete on screen moves to another book', async (
     await openSettingsSection(page, 'books')
     await deleteBook(page, book)
 
-    await expect(page).toHaveURL(bookPath('dashboard'))
+    await expect(dashboardHeading(page)).toBeVisible()
+    await expect(shown(page, 'books-book-switcher')).toContainText(MAIN_BOOK.name)
     await expect(page.getByTestId(`books-book-stack-${book.slug}`)).toHaveCount(0)
     await shown(page, 'books-book-switcher').click()
     await expect(page.getByTestId(`books-book-switcher-item-${SECOND_BOOK.slug}`)).toBeVisible()
@@ -49,6 +50,7 @@ test('a new book opens, and its delete on screen moves to another book', async (
 
     // Back shows no screen of the deleted book
     await page.goBack()
+    // the address is the subject: Back gives no address of the deleted book
     await expect(page).not.toHaveURL(inBook(book.slug))
 })
 
@@ -62,7 +64,8 @@ test('a new book can copy another book', async ({ page }) => {
     await page.getByRole('menuitem', { name: MAIN_BOOK.name, exact: true }).click()
     await dialog.getByRole('checkbox', { name: 'Chart of accounts' }).click()
     await dialog.getByTestId('books-book-new-submit').click()
-    await expect(page).toHaveURL(bookPath('dashboard', book.slug))
+    await expect(dashboardHeading(page)).toBeVisible()
+    await expect(shown(page, 'books-book-switcher')).toContainText(book.name)
 
     await openSettingsSection(page, 'books')
     await deleteBook(page, book)
@@ -186,8 +189,8 @@ async function startHeldDelete(page: Page, book: MadeBook, held: Held) {
 }
 
 async function expectBooksLeftDeletedBook(page: Page, slug: string) {
-    await expect(page).toHaveURL(bookPath('dashboard'))
-    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+    await expect(dashboardHeading(page)).toBeVisible()
+    await expect(shown(page, 'books-book-switcher')).toContainText(MAIN_BOOK.name)
     await expect(page.getByTestId(`books-book-stack-${slug}`)).toHaveCount(0)
 }
 
@@ -200,7 +203,8 @@ test('Back inside the book while its delete is sent lands on another book', asyn
     const dialog = await startHeldDelete(page, book, held)
 
     await page.goBack()
-    await expect(page).toHaveURL(bookPath('dashboard', book.slug))
+    await expect(dashboardHeading(page)).toBeVisible()
+    await expect(shown(page, 'books-book-switcher')).toContainText(book.name)
     await held.accept()
     await expect(dialog).toHaveCount(0)
     await expectBooksLeftDeletedBook(page, book.slug)
@@ -216,14 +220,16 @@ test('leaving Books while a delete is sent does not hold the deleted book', asyn
     await openSettingsSection(page, 'books')
     await openSettings(page)
     await navigateToPackage(page, 'books')
-    await expect(page).toHaveURL(bookPath('settings/books', book.slug))
+    await expect(shown(page, 'books-books')).toBeVisible()
+    await expect(shown(page, 'books-book-switcher')).toContainText(book.name)
     const dialog = await startHeldDelete(page, book, held)
 
     // The dialog covers the rail, so the person leaves with Back
     await page.goBack()
-    await expect(page).toHaveURL(/\/a\/settings$/)
+    await expect(shown(page, 'settings-index')).toBeVisible()
     await held.accept()
     await expect(dialog).toHaveCount(0)
+    // the address is the subject: the answer of the delete does not move the person out of the settings
     await expect(page).toHaveURL(/\/a\/settings$/)
     await openSettingsItem(page, 'Books', 'books')
     await expect(shown(page, `books-book-row-${MAIN_BOOK.slug}`)).toBeVisible()
@@ -243,6 +249,7 @@ test('a delete in the settings of the app of the book that Books holds lands on 
 
     await openSettingsItem(page, 'Books', 'books')
     await deleteBook(page, book)
+    // the address is the subject: a delete in the settings of the app does not move the person to Books
     await expect(page).toHaveURL(/\/a\/settings\/books\/books$/)
 
     await navigateToPackage(page, 'books')

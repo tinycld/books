@@ -18,6 +18,7 @@ export const inBook = (slug: string) => new RegExp(`${HOME}/${slug}(/|$)`)
 /** The path of Books in this build, from the address that its link in the app opens. */
 export async function booksStart(page: Page) {
     await navigateToPackage(page, 'books')
+    // the address is the subject: the path of Books is read from it on the next line
     await expect(page).toHaveURL(bookPath('dashboard'))
     return new URL(page.url()).pathname.replace(`/${MAIN_BOOK.slug}/dashboard`, '')
 }
@@ -26,10 +27,16 @@ export async function booksStart(page: Page) {
 export const shown = (page: Page, testId: string) =>
     page.getByTestId(testId).filter({ visible: true })
 
+/** The title of the dashboard. Also found below a dialog, which hides the page from a screen reader. */
+export const dashboardHeading = (page: Page) =>
+    page
+        .getByRole('heading', { name: 'Dashboard', exact: true, includeHidden: true })
+        .filter({ visible: true })
+
 export async function openBooks(page: Page) {
     await login(page)
     await navigateToPackage(page, 'books')
-    await expect(page).toHaveURL(bookPath('dashboard'))
+    await expect(dashboardHeading(page)).toBeVisible()
 }
 
 /**
@@ -47,7 +54,7 @@ export async function openSettingsSection(page: Page, section: 'books' | 'access
 export async function switchToBook(page: Page, slug: string) {
     await shown(page, 'books-book-switcher').click()
     await page.getByTestId(`books-book-switcher-item-${slug}`).click()
-    await expect(page).toHaveURL(inBook(slug))
+    await expect(shown(page, `books-book-stack-${slug}`)).toBeVisible()
 }
 
 export interface MadeBook {
@@ -68,7 +75,7 @@ export async function createBook(page: Page, book: MadeBook) {
     await dialog.getByTestId('books-book-new-name').fill(book.name)
     await expect(dialog.getByTestId('books-book-new-slug')).toHaveValue(book.slug)
     await dialog.getByTestId('books-book-new-submit').click()
-    await expect(page).toHaveURL(bookPath('dashboard', book.slug))
+    await expect(dashboardHeading(page)).toBeVisible()
     await expect(shown(page, 'books-book-switcher')).toContainText(book.name)
 }
 
