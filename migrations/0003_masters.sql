@@ -169,6 +169,7 @@ CREATE TABLE "books_tax_rate_components" (
 ) STRICT;
 CREATE UNIQUE INDEX "ix_books_tax_rate_components:parent,rate" ON "books_tax_rate_components" ("parent", "rate");
 CREATE INDEX "ix_books_tax_rate_components:rate" ON "books_tax_rate_components" ("rate");
+CREATE INDEX "ix_books_tax_rate_components:book" ON "books_tax_rate_components" ("book");
 CREATE INDEX "ix_books_tax_rate_components:_seq" ON "books_tax_rate_components" ("_seq");
 CREATE TABLE "books_tax_rates" (
     "id" TEXT PRIMARY KEY NOT NULL,

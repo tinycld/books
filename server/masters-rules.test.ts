@@ -191,6 +191,12 @@ describe('the schema of the masters', () => {
         })
     })
 
+    // A live query of the rates of the groups of one book reads no other book
+    test('the rates of groups have an index on the book', () => {
+        const indexes = schema.compiled.collections.tax_rate_components?.indexes ?? []
+        expect(indexes.map(index => index.fields.join())).toContain('book')
+    })
+
     test('a delete of a linked row does this to each link', () => {
         const links = COLLECTIONS.flatMap(name =>
             fieldsOf(name).flatMap(([key, field]) =>
@@ -345,17 +351,17 @@ describe('on a server', () => {
         expect(await stored(name, there)).toEqual(before)
     })
 
-    // A bookkeeper of `main` has no row in `second`
-    test.each(COLLECTIONS)('%s: a person with no role in a book writes none', async name => {
-        const client = await person('keeper')
-        const row = await ROW[name](bookId('second'))
-        await expect(insert(client, address(name), row)).rejects.toMatchObject(denied)
+    // A bookkeeper of `main` has no row in `second`, and `other` is a member there. Only a delete is open, so only a
+    // delete can tell the two apart: A2.2 to A2.4 add the create and the update of each collection that they open
+    test.each(DELETED)('%s: a person with no role in a book deletes none', async name => {
         const id = await freshRow(name, 'second')
-        await expect(
-            update(client, address(name), id, { book: bookId('second') })
-        ).rejects.toMatchObject(unseen)
-        await expect(remove(client, address(name), id)).rejects.toMatchObject(unseen)
+        await expect(remove(await person('keeper'), address(name), id)).rejects.toMatchObject(
+            unseen
+        )
         expect(await stored(name, id)).not.toBeNull()
+        // The control: a member of that book
+        await remove(await person('other'), address(name), id)
+        expect(await stored(name, id)).toBeNull()
     })
 
     test.each(DELETED)('%s: a person who may write in the book deletes a row', async name => {
@@ -441,6 +447,10 @@ describe('on a server', () => {
                 await expect(remove(limited, address(name), id), name).rejects.toMatchObject(
                     readOnly
                 )
+                await expect(
+                    update(limited, address(name), id, { book: bookId('main') }),
+                    name
+                ).rejects.toMatchObject(readOnly)
                 expect(await stored(name, id), name).not.toBeNull()
             }
         } finally {

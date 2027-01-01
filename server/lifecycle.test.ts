@@ -621,18 +621,7 @@ describe('the life of a book', () => {
     const ONE_ROW: Record<string, (book: string, other: string) => Promise<string>> = {
         customers: async book => (await add('books/customers', customerRow(book))).id,
         vendors: async book => (await add('books/vendors', vendorRow(book))).id,
-        party_contacts: async (book, other) => {
-            const customer = await add('books/customers', customerRow(other))
-            const row = contactRow(book, { customer: customer.id })
-            return (await add('books/party_contacts', row)).id
-        },
         products: async book => (await add('books/products', productRow(book))).id,
-        bundle_items: async (book, other) => {
-            const bundle = await add('books/products', productRow(other, { type: 'bundle' }))
-            const item = await add('books/products', productRow(other))
-            const row = bundleItemRow(book, bundle.id, item.id)
-            return (await add('books/bundle_items', row)).id
-        },
         tax_agencies: async book => {
             const account = await add('books/accounts', accountRow(book))
             return (await add('books/tax_agencies', agencyRow(book, account.id))).id
@@ -646,6 +635,19 @@ describe('the life of a book', () => {
         },
     }
     const add = (collection: string, row: Row) => server.records.create(collection, row)
+
+    // A contact and an item of a bundle are of the book of their record, which holds the book
+    test('a book with a contact or a bundle item is not deleted', async () => {
+        const args = await made()
+        const customer = await add('books/customers', customerRow(args.id))
+        await add('books/party_contacts', contactRow(args.id, { customer: customer.id }))
+        const bundle = await add('books/products', productRow(args.id, { type: 'bundle' }))
+        const item = await add('books/products', productRow(args.id))
+        await add('books/bundle_items', bundleItemRow(args.id, bundle.id, item.id))
+        await expect(deleteBook(await owner(), args.id)).rejects.toMatchObject(
+            rejected('book_not_empty', 'Only an empty book can be deleted.')
+        )
+    })
 
     test.each(Object.keys(ONE_ROW))('a book with one of %s is not deleted', async name => {
         const args = await made()

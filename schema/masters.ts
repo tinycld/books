@@ -237,7 +237,11 @@ const tax_rate_components = collection({
         rate: relation('tax_rates', { required: true, onDelete: 'restrict' }),
         position: int({ default: 0 }),
     },
-    indexes: [{ fields: ['parent', 'rate'], unique: true }, { fields: ['rate'] }],
+    indexes: [
+        { fields: ['parent', 'rate'], unique: true },
+        { fields: ['rate'] },
+        { fields: ['book'] },
+    ],
     // A group keeps at least two rates, and no rule of the database says so
     rules: readOnly,
 })

@@ -36,6 +36,10 @@ export const ROWS_OF_A_BOOK = {
 /** Whether the book has a record of one kind, with one static `EXISTS`. */
 type HasRecords = (db: Tx, book: string) => Promise<boolean>
 
+// A contact is of the book of its customer or vendor, and an item of a bundle of that of its bundle. That record holds
+// the book, so these rows need no read. The check of the link holds that they are of one book
+const heldByAnotherRecord: HasRecords = async () => false
+
 // Each area adds its collections of records here, by the name of the collection
 export const RECORDS_OF_A_BOOK: Readonly<Record<string, HasRecords>> = {
     journal_entries: async (db, book) => {
@@ -50,8 +54,7 @@ export const RECORDS_OF_A_BOOK: Readonly<Record<string, HasRecords>> = {
                 (SELECT "id" FROM "books_journal_entries" WHERE "book" = ${book})) AS "there"`
         return found?.there !== 0
     },
-    // Each collection of the masters has its own `EXISTS`: a name of a table is never from a variable. Contacts, bundle
-    // items and the rates of groups have no index on `book`: they are small, and the delete of a book is rare
+    // Each `EXISTS` of the masters has its own text: a name of a table is never from a variable
     customers: async (db, book) => {
         const [found] = await db.sql<{ there: number }>`
             SELECT EXISTS (SELECT 1 FROM "books_customers" WHERE "book" = ${book}) AS "there"`
@@ -62,21 +65,13 @@ export const RECORDS_OF_A_BOOK: Readonly<Record<string, HasRecords>> = {
             SELECT EXISTS (SELECT 1 FROM "books_vendors" WHERE "book" = ${book}) AS "there"`
         return found?.there !== 0
     },
-    party_contacts: async (db, book) => {
-        const [found] = await db.sql<{ there: number }>`
-            SELECT EXISTS (SELECT 1 FROM "books_party_contacts" WHERE "book" = ${book}) AS "there"`
-        return found?.there !== 0
-    },
+    party_contacts: heldByAnotherRecord,
     products: async (db, book) => {
         const [found] = await db.sql<{ there: number }>`
             SELECT EXISTS (SELECT 1 FROM "books_products" WHERE "book" = ${book}) AS "there"`
         return found?.there !== 0
     },
-    bundle_items: async (db, book) => {
-        const [found] = await db.sql<{ there: number }>`
-            SELECT EXISTS (SELECT 1 FROM "books_bundle_items" WHERE "book" = ${book}) AS "there"`
-        return found?.there !== 0
-    },
+    bundle_items: heldByAnotherRecord,
     tax_agencies: async (db, book) => {
         const [found] = await db.sql<{ there: number }>`
             SELECT EXISTS (SELECT 1 FROM "books_tax_agencies" WHERE "book" = ${book}) AS "there"`

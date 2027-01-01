@@ -42,6 +42,8 @@ const party = {
     mobile: text(40),
     notes: text(5000),
     code: text(15),
+    email: text(200),
+    website: text(200),
 }
 
 const LIMITS = {
@@ -79,7 +81,7 @@ const LIMITS = {
     customers: { ...party, exemption_number: text(100) },
     // `tax_id` holds the dashed form
     vendors: { ...party, account_number: text(100), legal_name: text(200), tax_id: text(11) },
-    party_contacts: { name: text(200), role: text(100), phone: text(40) },
+    party_contacts: { name: text(200), role: text(100), phone: text(40), email: text(200) },
     products: {
         name: text(200),
         code: text(15),
