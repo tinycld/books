@@ -7,6 +7,9 @@ interface Broken {
 
 type Check = (value: unknown) => string | null
 
+/** The most lines of one journal entry. */
+export const MAX_ENTRY_LINES = 1000
+
 // The limits of the old app. The schema of Ferrobase cannot state them
 const text =
     (max: number, min = 0): Check =>
@@ -43,6 +46,8 @@ const LIMITS = {
         next_number: whole(1, 999_999_999, 'Enter a number from 1 to 999999999.'),
     },
     close_overrides: { reason: text(500, 3) },
+    journal_entries: { memo: text(4000) },
+    journal_lines: { memo: text(1000) },
 } satisfies Record<string, Record<string, Check>>
 
 /** The first field of the record that breaks its limit. An empty value breaks none. */

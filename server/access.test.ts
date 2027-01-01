@@ -16,7 +16,10 @@ import {
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
+import { accountRow, entryRow, lineRow } from './test-ledger'
 
+const ENTRIES = 'books/journal_entries'
+const LINES = 'books/journal_lines'
 const BOOKS = 'books/books'
 const MEMBERS = 'books/book_members'
 const ADMINS = 'books/admins'
@@ -296,7 +299,7 @@ const overrideRow = async () => ({
 type Write = Parameters<Client['connection']['write']>[0][number]
 interface LiveCase {
     /** The right that the write needs: a row of `book_members` or of `admins` gives it */
-    needs: 'admin of the book' | 'admin of books'
+    needs: 'admin of the book' | 'admin of the second book' | 'admin of books'
     write: () => Promise<Write>
 }
 
@@ -397,6 +400,66 @@ const WRITES: Record<string, LiveCase> = {
             return { op: 'update', collection: OVERRIDES, id, set: { expires_at: 1 } }
         },
     },
+    'books/journal_entries create': {
+        needs: 'admin of the second book',
+        write: async () => ({ op: 'insert', collection: ENTRIES, row: clientEntry() }),
+    },
+    'books/journal_entries update': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { id } = await serverEntry()
+            return { op: 'update', collection: ENTRIES, id, set: { seen: 0, memo: 'Mine' } }
+        },
+    },
+    'books/journal_entries delete': {
+        needs: 'admin of the second book',
+        write: async () => ({ op: 'delete', collection: ENTRIES, id: (await serverEntry()).id }),
+    },
+    // A draft of server code has no statement to make, so a write of its lines alone passes with the right
+    'books/journal_lines create': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { id, account } = await serverEntry()
+            const row = lineRow(bookId('second'), id, account)
+            return { op: 'insert', collection: LINES, row }
+        },
+    },
+    'books/journal_lines update': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { line } = await serverEntry()
+            return { op: 'update', collection: LINES, id: line, set: { memo: 'Mine' } }
+        },
+    },
+    'books/journal_lines delete': {
+        needs: 'admin of the second book',
+        write: async () => ({
+            op: 'delete',
+            collection: LINES,
+            id: (await serverEntry()).line,
+        }),
+    },
+}
+
+const clientEntry = () => ({
+    id: newId(),
+    book: bookId('second'),
+    date: '2030-05-10',
+    doc_type: 'journal',
+    origin: 'manual',
+})
+
+/** A draft with one line in the second book, which has no default level. */
+async function serverEntry() {
+    const book = bookId('second')
+    const name = `Held ${newId()}`
+    const account = await server.records.create(
+        'books/accounts',
+        accountRow(book, { name, name_key: `:${name}`, full_name: name })
+    )
+    const { id } = await server.records.create(ENTRIES, entryRow(book))
+    const line = await server.records.create(LINES, lineRow(book, id, account.id))
+    return { id, account: account.id, line: line.id }
 }
 
 /** A new member with the right, and the write that takes the right away again. */
@@ -405,7 +468,10 @@ async function withRight(needs: LiveCase['needs']) {
     const [collection, row] =
         needs === 'admin of books'
             ? [ADMINS, await makeBooksAdmin(user)]
-            : [MEMBERS, await join(user, 'main', 'admin')]
+            : [
+                  MEMBERS,
+                  await join(user, needs === 'admin of the book' ? 'main' : 'second', 'admin'),
+              ]
     const lose: Write = { op: 'delete', collection, id: row.id }
     return { user, lose }
 }

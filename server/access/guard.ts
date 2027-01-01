@@ -17,9 +17,9 @@ const serverOnly = 'The rules refuse each user. Only server code writes it.'
 
 export const unguardedCollections = {
     'books/book_access': serverOnly,
-    // The live check of a line asks the package access one time for each book of a write, and not for each line
+    // The guard of each line would be most of the time of a write, and it does not read the level in the book
     'books/journal_lines':
-        'The rules refuse each user until the write of lines has its live check.',
+        'The hook of the lines asks the live rows one time for each book of a write, and not for each line.',
     'books/account_balances': serverOnly,
     'books/account_totals': serverOnly,
     'books/repair_runs': serverOnly,

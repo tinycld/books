@@ -1,10 +1,21 @@
 // The chart of accounts, the journal and the balances. The longest text of each field is in `shared/field-limits.ts`
 
-import { bool, collection, date, enumOf, int, json, relation, text } from '@ferrobase/client/schema'
+import {
+    and,
+    bool,
+    collection,
+    date,
+    enumOf,
+    inList,
+    int,
+    json,
+    relation,
+    text,
+} from '@ferrobase/client/schema'
 import { ACCOUNT_TYPES } from '../shared/account-types'
-import { mayAdmin, mayRead, ofServer } from './shared'
+import { mayAdmin, mayRead, mayWrite, ofServer } from './shared'
 
-// No rule of this file lets a user write. Each rule for a write comes with the live check of that write
+// Each rule of this file for a write of a user comes with the live check of that write
 
 // Set SQL of `removeBook` deletes these rows before the book. An entry or a line blocks the delete instead
 const goesWithBook = () => relation('books', { required: true, onDelete: 'cascade' })
@@ -95,8 +106,9 @@ const journal_entries = collection({
         revision: int({ default: 0 }),
         // The revision that the writer saw
         seen: int({ default: 0 }),
-        // The changed lines, from one hook to the next in one transaction. Null in each committed row
-        lines_note: json({ maxBytes: 32 * 1024 }),
+        // The changed lines, from one hook to the next in one transaction. Null in each committed row.
+        // 50 lines with the old and the new memo of 80 characters can be above 32 KiB
+        lines_note: json({ maxBytes: 64 * 1024 }),
         currency: text(),
         memo: text(),
         auto_reverse_on: text(),
@@ -143,7 +155,19 @@ const journal_entries = collection({
         created_by: ofServer,
         close_override: ofServer,
     },
-    rules: { read: mayRead },
+    rules: {
+        read: mayRead,
+        // A reversal and the entry of a document are made by server code only
+        create: row =>
+            and(
+                mayWrite(row),
+                inList(row.origin, ['manual', 'opening_balance']),
+                inList(row.doc_type, ['journal', 'transfer'])
+            ),
+        // The hooks keep these to drafts
+        update: mayWrite,
+        delete: mayWrite,
+    },
 })
 
 // No index starts with `book`: a large write of lines would pay for it, and no read asks for the lines of a book
@@ -179,7 +203,7 @@ const journal_lines = collection({
         doc_type: ofServer,
         reverses_line: ofServer,
     },
-    rules: { read: mayRead },
+    rules: { read: mayRead, create: mayWrite, update: mayWrite, delete: mayWrite },
 })
 
 // The sums of the posted lines of one account in one month

@@ -149,7 +149,10 @@ describe('the fields', () => {
     })
 })
 
-// No rule of the ledger lets a user write yet: the rules come with the live check of each write
+/** A person with the right to write in the book writes these. */
+const WRITTEN = new Set(['journal_entries', 'journal_lines'])
+
+// A rule for a write comes with the live check of that write
 describe('no client writes the ledger', () => {
     const rowsOfAll = () => ({
         accounts: clientAccount(),
@@ -168,6 +171,7 @@ describe('no client writes the ledger', () => {
     ] as const)('%s writes nothing', async name => {
         const client = name === 'owner' ? await owner() : await person(name)
         for (const [collection, row] of Object.entries(rowsOfAll())) {
+            if (name !== 'reader' && WRITTEN.has(collection)) continue
             const address = `books/${collection}`
             const there = ledger[collection as keyof typeof ledger]
             const before = await stored(address, there.id)
@@ -205,7 +209,8 @@ describe('no client writes a field of the server', () => {
             number_key: 12,
             reversal_key: newId(),
             opening_key: book,
-            total: 100,
+            // Not 100: that is the stored total of the entry of `writeLedger`, and a field rule refuses a change only
+            total: 999,
             revision: 3,
             lines_note: { lines: [] },
             currency: 'EUR',
@@ -253,6 +258,28 @@ describe('no client writes a field of the server', () => {
         expect(await stored(address, there.id)).toEqual(before)
     })
 
+    // Without this, a write that something else refuses would pass each test above
+    test('the same writes with no field of the server pass', async () => {
+        const admin = await owner()
+        // A write of a draft states the revision that the writer saw
+        const statement = async (set: Values = {}) => {
+            const { revision } = await stored(ENTRIES, ledger.journal_entries.id)
+            return updateOf(ENTRIES, ledger.journal_entries.id, { ...set, seen: revision })
+        }
+        const entry = clientEntry()
+        await send(admin, [insertOf(ENTRIES, entry)])
+        await send(admin, [await statement({ memo: 'control' })])
+        const line = clientLine()
+        await send(admin, [await statement(), insertOf(LINES, line)])
+        await send(admin, [
+            await statement(),
+            updateOf(LINES, ledger.journal_lines.id, { memo: 'control' }),
+        ])
+        expect(await stored(ENTRIES, entry.id)).toMatchObject({ status: 'draft' })
+        expect(await stored(LINES, line.id)).toMatchObject({ posted: false })
+        expect(await stored(LINES, ledger.journal_lines.id)).toMatchObject({ memo: 'control' })
+    })
+
     test('one write with a stamp on a line changes nothing', async () => {
         const admin = await owner()
         const { id } = ledger.journal_lines
@@ -296,8 +323,54 @@ describe('no client writes a field of the server', () => {
             })
         )
         const line = lineRow(book, reversal.id, ledger.accounts.id)
-        await expect(send(admin, [insertOf(LINES, line)])).rejects.toMatchObject(denied)
+        await expect(send(admin, [insertOf(LINES, line)])).rejects.toMatchObject({
+            code: 'rejected',
+            reason: 'line_fixed',
+        })
         expect(await server.records.get(LINES, line.id)).toBeNull()
+    })
+})
+
+describe('what a client makes', () => {
+    const create = async (client: Client, set: Values) => {
+        const row = { ...clientEntry(), ...set }
+        await send(client, [insertOf(ENTRIES, row)])
+        return stored(ENTRIES, row.id)
+    }
+
+    test('a client makes only a journal or a transfer, manual or opening', async () => {
+        const admin = await owner()
+        const refused: Values[] = [
+            { origin: 'reversal' },
+            { origin: 'auto_reversal' },
+            { origin: 'void_reversal' },
+            { origin: 'document' },
+            { doc_type: 'invoice' },
+        ]
+        for (const set of refused) {
+            await expect(create(admin, set)).rejects.toMatchObject(denied)
+        }
+        const permitted: Values[] = [
+            { origin: 'manual' },
+            { origin: 'opening_balance' },
+            { doc_type: 'transfer' },
+        ]
+        for (const set of permitted) {
+            await expect(create(admin, set)).resolves.toMatchObject(set)
+        }
+    })
+
+    test('the right to write is the right in the book of the row', async () => {
+        const books = await rows(await owner(), 'books/books')
+        const second = String(books.find(row => row.slug === 'second')?.id)
+        const keeper = await person('keeper')
+
+        await expect(create(keeper, {})).resolves.toMatchObject({ book })
+        await expect(create(keeper, { book: second })).rejects.toMatchObject(denied)
+        await expect(create(await person('reader'), {})).rejects.toMatchObject(denied)
+        await expect(create(await person('other'), { book: second })).resolves.toMatchObject({
+            book: second,
+        })
     })
 })
 
