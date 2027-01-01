@@ -5,8 +5,8 @@ export { MAIN_BOOK, SECOND_BOOK }
 
 type Page = Parameters<typeof login>[0]
 
-// The build decides where Books is, and a spec cannot import `packageHref`: core can put each package below `/a`
-const HOME = ':\\d+(/a)?/books'
+// A spec cannot import `packageHref`
+const HOME = ':\\d+/a/books'
 
 /** The address of a screen of a book, from the port of the server to the end. */
 export const bookPath = (rest: string, slug: string = MAIN_BOOK.slug) =>

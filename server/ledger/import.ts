@@ -4,12 +4,10 @@
 import { type FerrobaseError, type RpcContext, reject, rpc, type Tx } from 'ferrobase:server'
 import { accountTypeMessage } from '@tinycld/books/shared/account-messages'
 import { accountTypeDef } from '@tinycld/books/shared/account-types'
+import { MAX_IMPORT_ROWS } from '@tinycld/books/shared/csv'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { z } from 'zod'
 import { requireBook } from '../access/level'
-
-// One write logs one entry for each account, and about 200 rows are the limit of one write (G199)
-export const MAX_IMPORT_ROWS = 200
 
 // A ULID, as `newId` makes it
 const id = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/)
