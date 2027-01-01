@@ -787,6 +787,16 @@ describe('the import', () => {
         )
     })
 
+    // The answer has no word on where the id is: the caller can have no right to read that book
+    test('refuses an id that a row of another book has, with no detail', async () => {
+        const used = await add(await freshBook())
+        const book = await freshBook()
+        await expect(importInto(book, [line(), line({ id: used })])).rejects.toMatchObject(
+            refused('bad_arguments', 'These accounts cannot be imported.')
+        )
+        expect(await ofBook(book)).toEqual([])
+    })
+
     // The live check alone, as for a client write: the row of `book_access` is not asked
     test('is refused to a person who lost the right before the rows follow', async () => {
         const reader = await person('reader')

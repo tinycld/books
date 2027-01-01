@@ -876,8 +876,8 @@ describe('a person whose right ended before the rows followed', () => {
     ) {
         const old = await accessOf(client, book)
         if (old === undefined) throw new Error('the person has no access row')
-        const { user, level, can_write, is_admin, is_books_admin } = old
-        const values = { user, book, level, can_write, is_admin, is_books_admin }
+        const { user, level, can_write, is_admin, is_books_admin, source } = old
+        const values = { user, book, level, can_write, is_admin, is_books_admin, source }
         await change()
         await settleJobs(server)
         const now = await accessOf(client, book)

@@ -1,3 +1,7 @@
+import { globSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { connect, newId, type Row } from '@ferrobase/client'
 import {
     type Client,
@@ -97,8 +101,26 @@ function send({ connection }: Client, writes: Write[]) {
 const stored = async (collection: string, id: string) =>
     (await server.records.get(collection, id)) as Row
 
+// The directory of the server, for the one test that opens its database file
+const serverTmp = mkdtempSync(join(tmpdir(), 'books-ledger-'))
+let databasePath = ''
+
+async function startInOwnDirectory() {
+    const before = process.env.TMPDIR
+    process.env.TMPDIR = serverTmp
+    try {
+        const started = await startCoreServer(TEST_ENV)
+        const [path] = globSync(join(serverTmp, '*/db/data.sqlite'))
+        databasePath = path ?? ''
+        return started
+    } finally {
+        if (before === undefined) delete process.env.TMPDIR
+        else process.env.TMPDIR = before
+    }
+}
+
 beforeAll(async () => {
-    server = await startCoreServer(TEST_ENV)
+    server = await startInOwnDirectory()
     book = String((await rows(await owner(), 'books/books')).find(row => row.slug === 'main')?.id)
     ledger = await writeLedger(server, book)
 })
@@ -106,6 +128,7 @@ beforeAll(async () => {
 afterAll(async () => {
     for (const { connection } of clients.values()) connection.close()
     await server?.stop()
+    rmSync(serverTmp, { recursive: true, force: true })
 })
 
 // A row that a client would send: with no field of the server, else a field rule refuses it first
@@ -441,6 +464,28 @@ describe('the keys of the ledger', () => {
             create(ACCOUNTS, accountRow(book, { ...row, name: 'Rent 2' }))
         ).rejects.toThrow(ACCOUNT_NUMBER_TAKEN)
         await create(ACCOUNTS, accountRow(await otherBook(), row))
+    })
+
+    // A write to the database file passes no hook, so only the indexes can refuse it
+    test('the unique indexes hold the name and the number also with no hook', async () => {
+        const held = { name: 'Held name', name_key: ':held name', full_name: 'Held name' }
+        await create(ACCOUNTS, accountRow(book, { ...held, number: '6100' }))
+        const other = accountRow(book, { name: 'Other', number: '6101' })
+        await create(ACCOUNTS, other)
+        const database = new DatabaseSync(databasePath)
+        try {
+            database.exec('PRAGMA busy_timeout = 20000')
+            const set = (column: 'name_key' | 'number') =>
+                database.prepare(`UPDATE "books_accounts" SET "${column}" = ? WHERE "id" = ?`)
+            expect(() => set('name_key').run(':held name', other.id)).toThrow(
+                'UNIQUE constraint failed: books_accounts.book, books_accounts.name_key'
+            )
+            expect(() => set('number').run('6100', other.id)).toThrow(
+                'UNIQUE constraint failed: books_accounts.book, books_accounts.number'
+            )
+        } finally {
+            database.close()
+        }
     })
 
     test('an account has one row for a month and one total', async () => {
