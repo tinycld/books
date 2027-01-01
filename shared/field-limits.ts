@@ -1,4 +1,5 @@
 import { isDay } from './days'
+import { ITEM_QUANTITY } from './product-messages'
 
 interface Broken {
     field: string
@@ -31,6 +32,13 @@ const day: Check = value => (isDay(String(value)) ? null : 'Enter a date.')
 const cents = whole(0, Number.MAX_SAFE_INTEGER, 'Enter an amount of zero or more.')
 const stock = whole(0, MAX_QUANTITY, 'Enter a quantity from 0 to 1,000,000.')
 const position = whole(0, Number.MAX_SAFE_INTEGER, 'Enter a position of zero or more.')
+
+// Above 0 with at most 2 decimals. The round trip through hundredths gives the same number only for such a value
+const itemQuantity: Check = value => {
+    const quantity = Number(value)
+    const inRange = quantity > 0 && quantity <= MAX_QUANTITY
+    return inRange && Math.round(quantity * 100) / 100 === quantity ? null : ITEM_QUANTITY
+}
 
 /** The texts of a customer and of a vendor. The party hooks check `code` and `tax_id`, which they normalize first. */
 const party = {
@@ -82,7 +90,6 @@ const LIMITS = {
     party_contacts: { name: text(200), role: text(100), phone: text(40), email: text(254) },
     products: {
         name: text(200),
-        code: text(15),
         vendor_part_no: text(100),
         sales_description: text(4000),
         purchase_description: text(4000),
@@ -94,7 +101,7 @@ const LIMITS = {
         opening_date: day,
     },
     bundle_items: {
-        quantity: whole(0.01, MAX_QUANTITY, 'Enter a quantity from 0.01 to 1,000,000.'),
+        quantity: itemQuantity,
         position,
     },
     tax_agencies: { name: text(200) },

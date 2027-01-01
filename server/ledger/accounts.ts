@@ -150,10 +150,18 @@ async function checkChange(db: Tx, record: Account, old: Account) {
         }
         const message = typeLockMessage(usage)
         if (message !== null) throw refuse('type', message, 'type')
+        for (const use of accountUses) {
+            const locked = await use.typeLock?.(db, record.id)
+            if (locked) throw refuse('type', locked, 'type')
+        }
     }
     if (record.inactive && !old.inactive) {
         const active = await countChildren(db, record.id, true)
         if (active > 0) throw refuse('inactive', inactiveRefusalMessage(active), 'inactive')
+        for (const use of accountUses) {
+            const locked = await use.inactiveLock?.(db, record.id)
+            if (locked) throw refuse('inactive', locked, 'inactive')
+        }
     }
 }
 

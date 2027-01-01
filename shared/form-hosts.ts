@@ -1,5 +1,5 @@
-// The form hosts of customers and vendors: their built-in fields and the layout of the first form. The server binds
-// them, and the app draws them
+// The form hosts of customers, vendors and products: their built-in fields and the layout of the first form. The
+// server binds them, and the app draws them
 
 import type { FormHostDefInput } from '@tinycld/core/shared/lib/forms/host'
 
@@ -188,6 +188,138 @@ export const vendorHost: FormHostDefInput = {
                     { action: 'hide', field: 'legal_name' },
                     { action: 'hide', field: 'tax_id_type' },
                     { action: 'hide', field: 'tax_id' },
+                ],
+            },
+        ],
+    },
+}
+
+const textarea = (key: string, label: string): Builtin => ({
+    key,
+    label,
+    kind: 'textarea',
+    storage: 'column',
+    required: false,
+})
+
+const money = (key: string, label: string) => custom(key, label, 'MoneyField')
+const third = { width: 'third' as const }
+
+export const productHost: FormHostDefInput = {
+    key: 'books:product',
+    label: 'Product or service',
+    collection: 'books/products',
+    formColumn: 'form',
+    fieldsColumn: 'fields',
+    columns: [
+        'id',
+        'book',
+        'type',
+        'name',
+        'code',
+        'vendor_part_no',
+        'sales_description',
+        'price',
+        'income_account',
+        'taxable',
+        'purchases',
+        'purchase_description',
+        'cost',
+        'expense_account',
+        'inactive',
+        'currency',
+        'form',
+        'fields',
+        'name_key',
+        'sort_key',
+        'items_note',
+        'asset_account',
+        'preferred_vendor',
+        'reorder_point',
+        'opening_quantity',
+        'opening_value',
+        'opening_date',
+        'quantity_on_hand',
+        'stock_value',
+        'quantity_on_po',
+        'low_stock',
+    ],
+    builtin: [
+        { ...custom('type', 'Type', 'ProductTypeField'), required: true },
+        { ...custom('name', 'Name', 'ProductNameField'), required: true },
+        custom('code', 'Code', 'ProductCodeField'),
+        text('vendor_part_no', 'Vendor part no.'),
+        textarea('sales_description', 'Sales description'),
+        {
+            key: 'items',
+            label: 'Bundle items',
+            kind: 'table',
+            storage: 'rows',
+            required: false,
+            columns: [
+                {
+                    key: 'product',
+                    label: 'Product or service',
+                    kind: 'text',
+                    required: true,
+                    component: 'BundleProductCell',
+                },
+                {
+                    key: 'quantity',
+                    label: 'Qty',
+                    kind: 'number',
+                    required: true,
+                    min: 0.01,
+                    max: 1_000_000,
+                },
+            ],
+        },
+        money('price', 'Sales price'),
+        custom('income_account', 'Income account', 'IncomeAccountField'),
+        toggle('taxable', 'Taxable'),
+        toggle('purchases', 'I purchase this from a vendor'),
+        textarea('purchase_description', 'Purchase description'),
+        money('cost', 'Cost'),
+        custom('expense_account', 'Expense account', 'ExpenseAccountField'),
+        custom('asset_account', 'Inventory asset account', 'AssetAccountField'),
+        custom('preferred_vendor', 'Preferred vendor', 'PreferredVendorField'),
+        custom('opening_quantity', 'Opening quantity', 'QuantityField'),
+        money('opening_value', 'Opening value'),
+        custom('opening_date', 'Opening stock as of', 'OpeningDateField'),
+        custom('reorder_point', 'Reorder point', 'QuantityField'),
+    ],
+    layout: {
+        pages: [{ key: 'main', title: 'Product or service' }],
+        fields: {
+            name: half,
+            code: { width: 'quarter' },
+            vendor_part_no: half,
+            price: half,
+            income_account: half,
+            taxable: { description: 'Charge sales tax on this item when it is sold.' },
+            cost: half,
+            expense_account: half,
+            asset_account: half,
+            preferred_vendor: half,
+            opening_quantity: third,
+            opening_value: third,
+            opening_date: {
+                ...third,
+                description: 'The date the opening quantity and value are counted on.',
+            },
+            reorder_point: {
+                ...half,
+                description: 'The quantity on hand at which you buy more.',
+            },
+        },
+        rules: [
+            {
+                key: 'purchase_fields',
+                when: [{ field: 'purchases', op: 'is_false' }],
+                actions: [
+                    { action: 'hide', field: 'purchase_description' },
+                    { action: 'hide', field: 'cost' },
+                    { action: 'hide', field: 'expense_account' },
                 ],
             },
         ],
