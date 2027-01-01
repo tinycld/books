@@ -546,6 +546,9 @@ describe('the rule and the live check of a write', () => {
         const log = await logOf(row.id)
         expect(log.map(entry => entry.verb).sort()).toEqual(['created', 'deleted', 'updated'])
         expect(log.every(entry => entry.actor === keeper.id)).toBe(true)
+        // The history of a record finds its book here
+        const book = { book: books.main }
+        expect(log.map(entry => entry.metadata)).toEqual([book, book, book])
     })
 
     // `mayWrite` alone: the live rows give the right, and the row of `book_access` does not

@@ -421,8 +421,8 @@ describe('the days', () => {
 
 describe('an entry on an income or expense account', () => {
     const retained = (book: string) =>
-        ledger.raw<{ number: string | null }>(
-            `SELECT number FROM books_accounts WHERE book = ? AND detail_type = 'retained_earnings'`,
+        ledger.raw<{ id: string; number: string | null }>(
+            `SELECT id, number FROM books_accounts WHERE book = ? AND detail_type = 'retained_earnings'`,
             book
         )
 
@@ -445,6 +445,35 @@ describe('an entry on an income or expense account', () => {
             await ledger.post(draft)
         }
         expect(retained(book).map(row => row.number)).toEqual(['3500'])
+    })
+
+    // The history of a record finds its book in the entry of the log
+    test('writes one entry of the log for the account, with the person and the book', async () => {
+        const book = ledger.books.second
+        const keeper = await ledger.person('other')
+        const till = await ledger.account('bank', {}, book)
+        const fees = await ledger.account('income', {}, book)
+        expect(retained(book)).toEqual([])
+        const draft = await ledger.draft(
+            [
+                [till, 100, 0],
+                [fees, 0, 100],
+            ],
+            {},
+            book
+        )
+        await ledger.post(draft, keeper)
+
+        const [made] = retained(book)
+        expect(await logOf(String(made?.id))).toMatchObject([
+            {
+                verb: 'created',
+                resource_type: ACCOUNTS,
+                resource_label: 'Retained earnings',
+                actor: keeper.id,
+                metadata: { book },
+            },
+        ])
     })
 
     test('a refused post makes no account', async () => {
