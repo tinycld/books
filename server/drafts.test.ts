@@ -115,9 +115,12 @@ const logOf = async (id: string) =>
         .sort((a, b) => String(a.id).localeCompare(String(b.id)))
 const lastOf = async (id: string) => (await logOf(id)).at(-1) as Row
 
-/** Puts a draft that a client made in the state of a posted or a void entry, with no hook of a user. */
+/** Puts a draft that a client made in the state of a posted or a void entry. Only the void makes an entry void. */
 async function stamp(id: string, status: 'posted' | 'void', number: string) {
-    await server.records.update(ENTRIES, id, { status, number })
+    await server.records.update(ENTRIES, id, { status: 'posted', number })
+    if (status === 'posted') return
+    const owner = await signedInAs('owner')
+    await owner.connection.call('books.voidEntry', { id })
 }
 
 beforeAll(async () => {
@@ -486,7 +489,8 @@ describe('what a client may start and change', () => {
         const keeper = await signedInAs('keeper')
         const target = async (set: Row = {}) => {
             const { id } = await draft(keeper)
-            await server.records.update(ENTRIES, id, set)
+            if (set.status === 'void') await stamp(id, 'void', String(set.number))
+            else await server.records.update(ENTRIES, id, set)
             return id
         }
         const refusals: [Row, Row, string, string][] = [
@@ -607,11 +611,73 @@ describe.each([
             updateLine(lines[0] as string, { memo: 'x' }),
             deleteLine(lines[0] as string),
         ]) {
-            await expect(send(keeper, [write])).rejects.toMatchObject(
-                rejected('line_fixed', messages.lines)
+            // A line that a line of the void reversal names stays also by that relation, which refuses first
+            const isNamed = status === 'void' && write.op === 'delete'
+            await expect(send(keeper, [write]), write.op).rejects.toMatchObject(
+                isNamed ? { code: 'conflict' } : rejected('line_fixed', messages.lines)
             )
         }
         expect(await linesOf(id)).toEqual(before)
+    })
+})
+
+describe('a record write of the status', () => {
+    /** A posted entry, with no reversal. */
+    async function postedEntry(number: string) {
+        const { id } = await draft(await signedInAs('keeper'))
+        await stamp(id, 'posted', number)
+        return id
+    }
+    const reversalFor = (id: string) =>
+        server.records.create(
+            ENTRIES,
+            entryRow(books.main, { status: 'posted', origin: 'void_reversal', reverses: id })
+        )
+    const voidWrite = (id: string, set: Row = {}) =>
+        server.records.update(ENTRIES, id, { status: 'void', ...set })
+    const refused = (text: string) => ({ message: expect.stringContaining(text) })
+
+    test('makes no posted entry void without its reversal', async () => {
+        const id = await postedEntry('41')
+
+        await expect(voidWrite(id)).rejects.toMatchObject(
+            refused('Journal entry 41 is posted and cannot change (status).')
+        )
+        expect(await stored(id)).toMatchObject({ status: 'posted' })
+    })
+
+    test('makes a posted entry void with its reversal, and changes no other value', async () => {
+        const id = await postedEntry('42')
+        await reversalFor(id)
+
+        await expect(voidWrite(id, { memo: 'rewritten' })).rejects.toMatchObject(
+            refused('Journal entry 42 is posted and cannot change (memo, status).')
+        )
+        await voidWrite(id)
+
+        expect(await stored(id)).toMatchObject({ status: 'void' })
+        await expect(
+            server.records.update(ENTRIES, id, { status: 'posted' })
+        ).rejects.toMatchObject(refused('Journal entry 42 is void and cannot change.'))
+    })
+
+    test('makes no draft void', async () => {
+        const { id } = await draft(await signedInAs('keeper'))
+        await reversalFor(id)
+
+        await expect(voidWrite(id)).rejects.toMatchObject(refused('cannot go from draft to void'))
+        expect(await stored(id)).toMatchObject({ status: 'draft' })
+    })
+
+    test('of a client is refused', async () => {
+        const keeper = await signedInAs('keeper')
+        const id = await postedEntry('43')
+        await reversalFor(id)
+
+        await expect(
+            send(keeper, [updateEntry(id, { seen: 1, status: 'void' })])
+        ).rejects.toMatchObject(denied)
+        expect(await stored(id)).toMatchObject({ status: 'posted' })
     })
 })
 

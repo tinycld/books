@@ -252,10 +252,11 @@ describe('a second call and a stale call', () => {
 
     test('a post of a void entry is refused', async () => {
         const draft = await ledger.draft(pair())
-        await ledger.server.records.update(ENTRIES, draft.id, { status: 'void', number: '900' })
+        const { number } = await ledger.post(draft)
+        await ledger.owner.connection.call('books.voidEntry', { id: draft.id })
         await expectRefusal(
             draft,
-            refused('entry_not_draft', 'Journal entry 900 cannot go from void to posted.')
+            refused('entry_not_draft', `Journal entry ${number} cannot go from void to posted.`)
         )
     })
 })

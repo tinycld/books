@@ -17,7 +17,7 @@ import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { noAccess, requireBook } from '../access/level'
 import { entryLabel, entryName, entryNouns } from './entry-name'
 import { type BookLink, checkLinks, MOST_IN_LIST, partsOf } from './scope'
-import { draftSum } from './sql'
+import { draftSum, voidReversalOf } from './sql'
 
 // A later kind of document adds its two collections to these unions
 type Parent = 'books/journal_entries'
@@ -61,6 +61,28 @@ function changedFields(record: object, old: object) {
         .sort()
 }
 
+/** The fields that the void of a document writes. */
+const VOID_FIELDS = new Set([
+    'status',
+    'voided_at',
+    'voided_by',
+    'number_key',
+    'reversal_key',
+    'opening_key',
+    'seen',
+    'revision',
+])
+
+function isVoidWrite(
+    authority: string,
+    was: string,
+    { status }: { status: string },
+    changed: readonly string[]
+) {
+    if (authority === 'user' || was !== 'posted' || status !== 'void') return false
+    return changed.every(field => VOID_FIELDS.has(field))
+}
+
 function verbOf(old: object | null, record: object | null) {
     if (old === null) return 'created'
     return record === null ? 'deleted' : 'updated'
@@ -101,11 +123,15 @@ export function bindDraft(draft: Draft): void {
 
     // For each authority: a record write changes no posted and no void document, because it leaves the sums of the
     // accounts as they are. A post starts from a draft. A function that changes a posted document must change the sums
-    // with it
+    // with it. The one change that passes is that of a void, and the journal asks for its reversal before the commit
     hooks.before(parent, 'update', ({ record, old, authority }) => {
+        if (old.status === 'draft' && record.status === 'void') {
+            const message = messages.entryCannotMessage(entryName(old), old.status, record.status)
+            throw reject('entry_not_posted', message)
+        }
         if (old.status !== 'draft') {
             const changed = changedFields(record, old)
-            if (changed.length === 0) return
+            if (changed.length === 0 || isVoidWrite(authority, old.status, record, changed)) return
             const name = entryName(old)
             // The statement of the writer is no field of the person
             const named = changed.filter(field => field !== 'seen')
@@ -392,6 +418,15 @@ hooks.before(ENTRIES, 'create', async ({ record, authority, user, db }) => {
         limit: 1,
     })
     record.currency = settings?.currency ?? ''
+})
+
+// No code voids an entry whose amounts stay in the sums of the accounts
+hooks.beforeCommit(ENTRIES, async ({ changes, db }) => {
+    for (const { id, record, old } of changes) {
+        if (record?.status !== 'void' || old?.status !== 'posted') continue
+        if ((await voidReversalOf(db, id)) !== undefined) continue
+        throw reject('entry_fixed', messages.entryPostedMessage(entryName(old), 'status'))
+    }
 })
 
 hooks.before(ENTRIES, 'update', ({ record, old, authority }) => {

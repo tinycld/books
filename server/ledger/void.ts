@@ -10,7 +10,7 @@ import { applyToBalances } from './balances'
 import { requireOpenPeriod } from './close'
 import { entryLabel, entryName, entryNouns } from './entry-name'
 import { idPrefix } from './id-prefix'
-import { markVoid, mirrorLines, reversalOf, voidReversalOf } from './sql'
+import { mirrorLines, reversalOf, voidReversalOf } from './sql'
 import { voidSteps } from './steps'
 
 const ENTRIES = 'books/journal_entries'
@@ -81,7 +81,24 @@ export async function voidPosted(
     )
     await mirrorLines(tx, { source: target.id, reversal, day, prefix: idPrefix(newId()) })
     await applyToBalances(tx, { entry: reversal, book, day, currency })
-    await markVoid(tx, target.id, { at: now, by: actor })
+    // A record write, so the hooks of the entry run. The guard of the drafts passes this change alone. The keys go, so
+    // the number and the reversal are free for another entry
+    const revision = target.revision ?? 0
+    await tx.update(
+        ENTRIES,
+        target.id,
+        {
+            status: 'void',
+            voided_at: now,
+            voided_by: actor,
+            number_key: null,
+            reversal_key: null,
+            opening_key: null,
+            seen: revision,
+            revision: revision + 1,
+        },
+        { record: false }
+    )
     await auditEvent(tx, {
         key: null,
         verb: 'voided',

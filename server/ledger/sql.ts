@@ -336,19 +336,6 @@ export const mirrorLines = (
         FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
         WHERE l."entry" = ${mirror.source})`
 
-/**
- * The state of an entry that is void now. Its keys go, so its number and its reversal are free for another entry.
- *
- * The guard of the drafts refuses each record write of a posted entry, so this is raw SQL: it runs no rule, validation
- * or hook, and writes no log entry. That is safe: the caller is verified in this transaction (`voidEntry`, or the post
- * of a correction), each value is a stamp or a null, and the void has its own entry of the log.
- */
-export const markVoid = (db: Tx, entry: string, stamp: { at: number; by: string | null }) => db.sql`
-    UPDATE "books_journal_entries" INDEXED BY "sqlite_autoindex_books_journal_entries_1"
-    SET "status" = 'void', "voided_at" = ${stamp.at}, "voided_by" = ${stamp.by}, "number_key" = NULL,
-        "reversal_key" = NULL, "opening_key" = NULL, "seen" = "revision", "revision" = "revision" + 1
-    WHERE "id" = ${entry}`
-
 // The automatic reversals. An entry waits for one while it is posted and no entry that is no draft reverses it: a
 // reversal that was posted settles it, also after the void of that reversal
 

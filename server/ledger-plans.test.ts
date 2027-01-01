@@ -68,7 +68,6 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
     voidReversalOf: db => statements.voidReversalOf(db, 'e'),
     mirrorLines: db =>
         statements.mirrorLines(db, { source: 'e', reversal: 'r', day: '2030-05-10', prefix: 'p' }),
-    markVoid: db => statements.markVoid(db, 'e', { at: 1, by: 'u' }),
     dueReversals: db => statements.dueReversals(db, '2030-05-10', { id: '', on: '' }, 200),
     isDue: db => statements.isDue(db, '2030-05-10', 'e'),
     pendingBefore: db => statements.pendingBefore(db, 'b', '2030-05-31'),
