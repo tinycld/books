@@ -1,7 +1,12 @@
 import { hooks } from 'ferrobase:server'
 import { auditCollection } from '@tinycld/core/server/audit'
 
-auditCollection({ hooks }, 'books/books', { label: 'name', typeName: 'Book' })
+// The request names the source of a copy, which a reader of the log need not know
+auditCollection({ hooks }, 'books/books', {
+    label: 'name',
+    redact: ['create_request'],
+    typeName: 'Book',
+})
 // A record of two ids has no name of its own
 auditCollection({ hooks }, 'books/book_members', { label: [], typeName: 'Book member' })
 auditCollection({ hooks }, 'books/admins', { label: [], typeName: 'Books admin' })
