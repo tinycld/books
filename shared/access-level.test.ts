@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { type AccessInput, type AccessLevel, levelInBook } from './access-level'
+import {
+    type AccessInput,
+    type AccessLevel,
+    isBooksAdminPerson,
+    levelInBook,
+    sourceOfLevel,
+} from './access-level'
 
 const MEMBER: AccessInput = {
     role: 'member',
@@ -60,16 +66,90 @@ const CASES: Case[] = [
         null,
     ],
     ['no package access, with an admin row', { packageAccess: 'none', memberRole: 'admin' }, null],
-    ['a guest with no grant in an open book', { role: 'guest', packageAccess: 'none' }, null],
-    ['a guest with full access', { role: 'guest' }, 'bookkeeper'],
-    ['a guest with readonly access', { role: 'guest', packageAccess: 'readonly' }, 'read_only'],
-    ['a guest who is a books admin', { role: 'guest', isBooksAdmin: true }, 'admin'],
+]
+
+const guest = (change: Partial<AccessInput>) => ({ role: 'guest', ...change })
+// A guest with no level set in Books: core calls this `shared`
+const shared = (change: Partial<AccessInput>) => guest({ packageAccess: 'shared', ...change })
+const readonly = (change: Partial<AccessInput>) => guest({ packageAccess: 'readonly', ...change })
+const closed = (change: Partial<AccessInput>) => guest({ packageAccess: 'none', ...change })
+
+// Each case of a guest that gives less than for a member has its control above or below
+const GUEST_CASES: Case[] = [
+    // No level: only the membership of the book counts
+    ['no level, no membership, open book', shared({}), null],
+    ['no level, no membership, read-only book', shared({ defaultLevel: 'read_only' }), null],
     [
-        'a guest books admin with no package access',
-        { role: 'guest', packageAccess: 'none', isBooksAdmin: true },
+        'no level, a read_only member',
+        shared({ defaultLevel: 'none', memberRole: 'read_only' }),
+        'read_only',
+    ],
+    [
+        'no level, a read_only member of an open book',
+        shared({ memberRole: 'read_only' }),
+        'read_only',
+    ],
+    [
+        'no level, a bookkeeper member',
+        shared({ defaultLevel: 'none', memberRole: 'bookkeeper' }),
+        'bookkeeper',
+    ],
+    ['no level, an admin member', shared({ memberRole: 'admin' }), 'bookkeeper'],
+    ['no level, an admins row, no membership', shared({ isBooksAdmin: true }), null],
+    [
+        'no level, an admins row and a membership',
+        shared({ isBooksAdmin: true, memberRole: 'read_only' }),
+        'read_only',
+    ],
+    // `full`: the default of the book counts too, and the cap stays
+    ['full, no membership, open book', guest({}), 'bookkeeper'],
+    ['full, no membership, read-only book', guest({ defaultLevel: 'read_only' }), 'read_only'],
+    ['full, no membership, private book', guest({ defaultLevel: 'none' }), null],
+    ['full, a read_only member', guest({ memberRole: 'read_only' }), 'read_only'],
+    ['full, an admin member', guest({ memberRole: 'admin' }), 'bookkeeper'],
+    ['full, an admins row, open book', guest({ isBooksAdmin: true }), 'bookkeeper'],
+    [
+        'full, an admins row, private book',
+        guest({ isBooksAdmin: true, defaultLevel: 'none' }),
         null,
     ],
+    // `readonly` and `none` as for each person
+    ['readonly, an admin member', readonly({ memberRole: 'admin' }), 'read_only'],
+    ['readonly, no membership, open book', readonly({}), 'read_only'],
+    [
+        'readonly, an admins row, private book',
+        readonly({ isBooksAdmin: true, defaultLevel: 'none' }),
+        null,
+    ],
+    ['none, an admin member', closed({ memberRole: 'admin' }), null],
+    ['none, an admins row', closed({ isBooksAdmin: true }), null],
 ]
+
+describe('a guest in a book', () => {
+    it.each(GUEST_CASES)('%s', (_name, change, level) => {
+        expect(levelInBook({ ...MEMBER, ...change })).toBe(level)
+        expect(levelInBook({ ...MEMBER, ...change, isArchived: true })).toBe(level && 'read_only')
+    })
+
+    it.each<[string, Partial<AccessInput>, string]>([
+        ['a member with no level', shared({ memberRole: 'admin' }), 'member'],
+        ['full with no membership', guest({}), 'default'],
+        ['full with an admins row and no membership', guest({ isBooksAdmin: true }), 'default'],
+        ['full with an admin member', guest({ memberRole: 'admin' }), 'member'],
+        ['readonly', readonly({ memberRole: 'admin' }), 'package'],
+    ])('the source of the level: %s', (_name, change, source) => {
+        expect(sourceOfLevel({ ...MEMBER, ...change })).toBe(source)
+    })
+
+    it.each<[string, Partial<AccessInput>, boolean]>([
+        ['a guest with full access and a row in admins', guest({}), false],
+        ['a guest with no level and a row in admins', shared({}), false],
+        ['a member with full access and a row in admins', {}, true],
+        ['a member with readonly access and a row in admins', { packageAccess: 'readonly' }, false],
+    ])('the right of a Books admin: %s', (_name, change, right) => {
+        expect(isBooksAdminPerson({ ...MEMBER, ...change, isBooksAdmin: true })).toBe(right)
+    })
+})
 
 describe('levelInBook', () => {
     it.each(CASES)('%s', (_name, change, level) => {

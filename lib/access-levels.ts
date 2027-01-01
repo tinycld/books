@@ -38,6 +38,37 @@ export const ROLE_CHOICES: readonly RoleChoice[] = ['default', 'read_only', 'boo
 export const levelOption = (value: string) => ACCESS_LEVELS.find(level => level.value === value)
 export const levelLabel = (value: string) => levelOption(value)?.label ?? value
 
+// A guest is never an admin of a book or of Books, and the server refuses it
+export const levelsFor = (orgRole: OrgRole) =>
+    ACCESS_LEVELS.filter(level => orgRole !== 'guest' || level.value !== 'admin')
+
+/** The choices of the role of a person in a book. */
+export function roleOptions(input: {
+    orgRole: OrgRole
+    /** Undefined also when the viewer cannot read the rows of core */
+    coreAccess: CoreAccess | undefined
+    memberRole: MemberRole | undefined
+    defaultLevel: string
+}): { value: RoleChoice; label: string }[] {
+    const { orgRole, coreAccess, memberRole, defaultLevel } = input
+    const isGuest = orgRole === 'guest'
+    // For a guest with no level, only a role in the book counts
+    const hasDefault = !isGuest || coreAccess === 'full' || coreAccess === 'readonly'
+    const labelOf = (choice: RoleChoice) => {
+        if (choice === 'default') {
+            return hasDefault
+                ? `Book default (${levelLabel(defaultLevel)})`
+                : 'No role in this book'
+        }
+        // Only a role from before the person became a guest
+        if (choice === 'admin' && isGuest) return 'Admin (no effect for a guest)'
+        return levelLabel(choice)
+    }
+    return ROLE_CHOICES.filter(
+        choice => !isGuest || choice !== 'admin' || memberRole === 'admin'
+    ).map(value => ({ value, label: labelOf(value) }))
+}
+
 const SOURCE_LABELS: Record<LevelSource, string> = {
     org_role: 'Organization role',
     package: 'Core access',
@@ -92,9 +123,11 @@ export function accessRowControl(input: {
     if (viewerIsSelf) return locked('You cannot change your own access.')
     const open = (options: BooksLevel[]) => ({ lockedText: null, options, disabledText: null })
     if (viewerOrgRole === 'owner' || viewerOrgRole === 'admin') {
-        return open(ACCESS_LEVELS.map(option => option.value))
+        return open(levelsFor(targetOrgRole).map(option => option.value))
     }
-    if (viewerIsBooksAdmin && LEVELS_WITHOUT_CORE.includes(level)) return open(LEVELS_WITHOUT_CORE)
+    // A Books admin changes only who is a Books admin, and a guest never is one
+    const canChoose = viewerIsBooksAdmin && targetOrgRole !== 'guest'
+    if (canChoose && LEVELS_WITHOUT_CORE.includes(level)) return open(LEVELS_WITHOUT_CORE)
     return {
         lockedText: null,
         options: [],
@@ -120,7 +153,10 @@ export function levelPlan(input: {
     const { level, targetOrgRole, canWriteCore, coreRow, adminRow } = input
     const access = CORE_ACCESS_OF[level]
     const writes: LevelWrite[] = []
-    if (canWriteCore && (coreRow?.access ?? defaultCoreAccess(targetOrgRole)) !== access) {
+    // A guest with no row has no level, which is not `none`: a membership counts for them. So each choice writes a row
+    const isUnset = targetOrgRole === 'guest' && coreRow === undefined
+    const now = isUnset ? undefined : (coreRow?.access ?? defaultCoreAccess(targetOrgRole))
+    if (canWriteCore && now !== access) {
         writes.push(
             coreRow
                 ? { table: 'org_pkg_access', op: 'update', id: coreRow.id, access }

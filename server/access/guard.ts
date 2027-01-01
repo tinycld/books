@@ -1,25 +1,10 @@
 import { hooks, reject } from 'ferrobase:server'
 import { guardPackageWrites } from '@tinycld/core/server/pkgaccess'
+import { SHARES, WRITES_OF } from './shares'
 
-// Each collection that a client writes. A user with read-only access to the package writes none
-guardPackageWrites({ hooks, reject }, 'books', [
-    'books/books',
-    'books/book_members',
-    'books/admins',
-    'books/settings',
-    'books/doc_sequences',
-    'books/close_overrides',
-    'books/accounts',
-    'books/journal_entries',
-    'books/customers',
-    'books/vendors',
-    'books/party_contacts',
-    'books/products',
-    'books/bundle_items',
-    'books/tax_agencies',
-    'books/tax_rates',
-    'books/tax_rate_components',
-])
+// Each collection that a client writes. A user with read-only access to the package writes none, and a guest with no
+// level writes what `shares.ts` names
+guardPackageWrites({ hooks, reject }, 'books', Object.keys(WRITES_OF), { ofShares: SHARES })
 
 const serverOnly = 'The rules refuse each user. Only server code writes it.'
 

@@ -1,16 +1,18 @@
 // Each function of books reads the live rows of the caller in its own transaction
 
 import { newId, type Row } from '@ferrobase/client'
-import { type Client, rows, update } from '@tinycld/core/server-test-helpers'
+import { type Client, insert, rows, testClients, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { type Draft, ENTRIES, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
 import type * as functions from './rpc'
 
 let ledger: Ledger
+let clients: ReturnType<typeof testClients>
 let lines: LineOf[] = []
 
 beforeAll(async () => {
     ledger = await startLedger()
+    clients = testClients(ledger.server)
     lines = [
         [await ledger.account('bank'), 100, 0],
         [await ledger.account('bank'), 0, 100],
@@ -18,6 +20,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+    clients?.close()
     await ledger?.stop()
 })
 
@@ -96,6 +99,42 @@ test.each(Object.entries(FUNCTIONS))('%s refuses a reader', async (_name, { refu
     const reader = await ledger.person('reader')
     await expect(run(reader, draft, ledger.books.main)).rejects.toMatchObject(refusal)
     expect(await ledger.server.records.get(ENTRIES, draft.id)).toMatchObject({ status: 'draft' })
+})
+
+/** A guest with no level, with a membership of `main` or with none. */
+async function guest(role: 'read_only' | 'bookkeeper' | null) {
+    const client = await clients.signIn('guest')
+    if (role) {
+        await insert(await ledger.person('owner'), 'books/book_members', {
+            id: newId(),
+            book: ledger.books.main,
+            user: client.id,
+            role,
+        })
+    }
+    return client
+}
+
+// A function writes with full authority, so no guard of core runs: it names the share of the book itself
+test.each(
+    Object.entries(FUNCTIONS)
+)('%s for a guest with no level: only a bookkeeper of the book, and no admin call', async (_name, {
+    allowed,
+    onPosted,
+    run,
+}) => {
+    const draft = await ledger.draft(lines)
+    if (onPosted) await ledger.post(draft)
+    const book = newId()
+    await newBook(await ledger.person('books'), book)
+    await expect(run(await guest(null), draft, book)).rejects.toMatchObject(noAccess)
+    const isOfBookkeeper = allowed === 'manager'
+    await expect(run(await guest('read_only'), draft, book)).rejects.toMatchObject(
+        isOfBookkeeper ? readOnly : noAccess
+    )
+    const answer = run(await guest('bookkeeper'), draft, book)
+    if (isOfBookkeeper) await answer
+    else await expect(answer).rejects.toMatchObject(noAccess)
 })
 
 // The row of the level with no hook, so the rows of `book_access` stay: the function reads the live rows

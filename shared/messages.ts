@@ -3,6 +3,9 @@
 export const NO_ACCESS = 'You do not have access to this book.'
 export const READ_ONLY_ACCESS = 'Your access to this book is read-only.'
 
+export const GUEST_BOOK_ADMIN = 'A guest cannot be an admin of a book.'
+export const GUEST_BOOKS_ADMIN = 'A guest cannot be a Books admin.'
+
 export const BOOK_NAME_REQUIRED = 'Name the book.'
 export const SLUG_NOT_USABLE = 'Choose another slug.'
 export const SLUG_FIXED = "A book's slug cannot change."

@@ -4,7 +4,7 @@
 import { reject, type Tx } from 'ferrobase:server'
 import * as messages from '@tinycld/books/shared/messages'
 import { auditEvent, type viaOf } from '@tinycld/core/server/audit'
-import { noAccess, requireBook } from '../access/level'
+import { noAccess, requireBookWrite } from '../access/level'
 import { allocateNumber } from '../access/sequences'
 import { applyToBalances } from './balances'
 import { requireOpenPeriod } from './close'
@@ -69,7 +69,7 @@ export async function postEntry(tx: Tx, input: PostInput): Promise<PostResult> {
     // An entry that is not there gives the answer of a book that the caller cannot read
     if (entry === null) throw noAccess()
     if (actor !== null) {
-        await requireBook({ user: { id: actor }, admin: { db: tx } }, entry.book, 'write')
+        await requireBookWrite({ user: { id: actor }, admin: { db: tx } }, entry.book)
     }
     const first = answered(entry, revision)
     if (first !== null) return first

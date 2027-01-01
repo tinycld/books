@@ -5,7 +5,7 @@
 import { newId, type Rec, reject, type Tx } from 'ferrobase:server'
 import * as messages from '@tinycld/books/shared/messages'
 import { auditEvent, type viaOf } from '@tinycld/core/server/audit'
-import { noAccess, requireBook } from '../access/level'
+import { noAccess, requireBookWrite } from '../access/level'
 import { applyToBalances } from './balances'
 import { requireOpenPeriod } from './close'
 import { entryLabel, entryName, entryNouns } from './entry-name'
@@ -118,7 +118,7 @@ export async function voidEntry(tx: Tx, input: VoidInput): Promise<VoidResult> {
     // An entry that is not there gives the answer of a book that the caller cannot read
     if (entry === null) throw noAccess()
     if (input.actor !== null) {
-        await requireBook({ user: { id: input.actor }, admin: { db: tx } }, entry.book, 'write')
+        await requireBookWrite({ user: { id: input.actor }, admin: { db: tx } }, entry.book)
     }
     // A void entry changes no more, so a second call, also after a lost answer, gives the first answer
     if (entry.status === 'void') {
