@@ -877,8 +877,8 @@ describe('the form and the fields', () => {
 async function found(address: string, text: string): Promise<string[]> {
     const { connection } = await owner()
     const query: SubscriptionQuery = {
-        where: { book: { _eq: main } },
-        search: { text },
+        where: null,
+        search: { text, prefix: true },
         orderBy: [{ field: 'id', direction: 'asc', nulls: 'last' }],
         limit: 50,
     }

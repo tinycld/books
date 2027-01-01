@@ -3,7 +3,7 @@
 
 import { loadavg } from 'node:os'
 import { newId } from '@ferrobase/client'
-import { insert, update } from '@tinycld/core/server-test-helpers'
+import { insert, rows, update } from '@tinycld/core/server-test-helpers'
 import { expect, test } from 'vitest'
 import { type Ledger, startLedger } from '../../tests/ledger-world'
 
@@ -11,10 +11,12 @@ const CUSTOMERS = 'books/customers'
 const RUNS = 5
 const SUB_CUSTOMERS = 1000
 const OTHERS = 10_000
+// Six custom fields of a form: almost the 60 KiB that `fields` can hold
+const CUSTOM = ['a', 'b', 'c', 'd', 'e', 'f']
 
 const LIMITS = {
     'before of one record (default 100)': (ms: number) => ({
-        'serverCode.beforeLimitMs': String(ms),
+        'serverCode.hookLimitMs': String(ms),
     }),
     'beforeCommit of one collection (default 100)': (ms: number) => ({
         'serverCode.beforeCommitLimitMs': String(ms),
@@ -34,7 +36,8 @@ function fill(ledger: Ledger, book: string, parent: string | null, count: number
              (id, book, display_name, name_key, sort_key, code, parent, inactive, tax_exempt)
          SELECT printf('%s%016d', ?, i), ?, 'Seeded ' || i, ? || ':seeded ' || i,
              'seeded ' || i, ? || '-' || (i + 1), ?, 0, 0 FROM n`,
-        `01${code}`.padEnd(10, '0'),
+        // 10 characters of a ULID, which has no U
+        `01${code === 'SUB' ? 'B' : 'C'}`.padEnd(10, '0'),
         book,
         parent ?? '',
         code,
@@ -59,17 +62,32 @@ async function world(settings: Record<string, string>) {
     const renamed = newId()
     await insert(ledger.owner, CUSTOMERS, { id: renamed, book, display_name: 'Renamed' })
     fill(ledger, book, renamed, SUB_CUSTOMERS, 'SUB')
+    // The default form of the customers is there after the first customer. Its custom fields hold the large value
+    const [form] = await rows(ledger.owner, 'core/forms')
+    const definition = form?.definition as { fields: object[] }
+    const custom = CUSTOM.map(key => ({
+        key,
+        kind: 'textarea',
+        label: key,
+        page: 'main',
+        width: 'full',
+        required: false,
+        hidden: false,
+    }))
+    await ledger.server.records.update('core/forms', String(form?.id), {
+        definition: { ...definition, fields: [...definition.fields, ...custom] },
+    })
     const create = async () => {
         const row = {
             id: newId(),
             book,
             // No letter of the code alphabet, so the code has the base of all seeded rows
-            display_name: `${'李'.repeat(180)} ${newId().slice(-12).replace(/./g, '明')}${Math.random()}`,
+            display_name: `${'李'.repeat(160)} ${newId().slice(-12).replace(/./g, '明')}${Math.random()}`,
             parent,
             notes: 'é'.repeat(5000),
             billing_address: ADDRESS,
             shipping_address: ADDRESS,
-            fields: { a: 'x'.repeat(59 * 1024) },
+            fields: Object.fromEntries(CUSTOM.map(key => [key, 'x'.repeat(9_900)])),
         }
         const started = performance.now()
         await insert(ledger.owner, CUSTOMERS, row)
