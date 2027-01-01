@@ -309,7 +309,7 @@ async function putLedger(ctx: SeedContext, book: string) {
             inactive,
         })
     }
-    for (const { key, date, lines } of SEEDED_ENTRIES) {
+    for (const { key, date, lines, doc_type = 'journal', memo = '' } of SEEDED_ENTRIES) {
         const entry = idOf('entry', key)
         const total = lines.reduce((sum, each) => sum + each.debit, 0)
         const values = {
@@ -318,7 +318,8 @@ async function putLedger(ctx: SeedContext, book: string) {
             date,
             origin: 'manual',
             total,
-            doc_type: 'journal',
+            doc_type,
+            memo,
             currency,
         }
         // The lines of a posted entry cannot change, so a new entry is a draft until its lines are there. A later run
@@ -337,7 +338,7 @@ async function putLedger(ctx: SeedContext, book: string) {
                 position: position + 1,
                 posted: true,
                 date,
-                doc_type: 'journal',
+                doc_type,
                 currency,
             })
         }

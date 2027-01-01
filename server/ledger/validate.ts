@@ -5,34 +5,14 @@ import { dayProblem } from '@tinycld/books/shared/days'
 import { MAX_ENTRY_LINES } from '@tinycld/books/shared/field-limits'
 import * as messages from '@tinycld/books/shared/messages'
 import { formatMinor, MAX_TOTAL } from '@tinycld/books/shared/money'
-import { TRANSFER_ACCOUNT_TYPES } from '@tinycld/books/shared/transfer'
 import { closeDateOf } from './close'
 import { entryName } from './entry-name'
-import { firstBadLine, firstBadOpeningLine, type LineKind, lineSums, transferLines } from './sql'
+import { firstBadLine, type LineKind, lineSums } from './sql'
 
 export type Entry = Rec<'books/journal_entries'>
 
 const ENTRIES = 'books/journal_entries'
 const line = (n: number) => ({ field: `lines.${n - 1}` })
-
-/** A book has one opening entry that is not void, also as a draft. */
-export async function checkOpening(tx: Tx, entry: Entry) {
-    if (entry.origin !== 'opening_balance') return
-    const own = [entry.id, ...(entry.replaces ? [entry.replaces] : [])]
-    const [other] = await tx.find(ENTRIES, {
-        where: {
-            book: { _eq: entry.book },
-            origin: { _eq: 'opening_balance' },
-            status: { _neq: 'void' },
-            id: { _nin: own },
-        },
-        fields: ['number', 'doc_type'],
-        limit: 1,
-    })
-    if (other === undefined) return
-    const name = other.number ? entryName(other) : messages.A_SAVED_DRAFT
-    throw reject('opening_exists', messages.openingExistsMessage(name))
-}
 
 export function checkDate(day: string) {
     const problem = dayProblem(day)
@@ -106,36 +86,6 @@ export async function checkLines(tx: Tx, entry: Entry, currency: string) {
         total: Number(sums.debits),
         touchesProfitAndLoss: Boolean(sums.touchesProfitAndLoss),
     }
-}
-
-export async function checkOpeningLines(tx: Tx, entry: Entry) {
-    if (entry.origin !== 'opening_balance') return
-    const bad = await firstBadOpeningLine(tx, entry.id)
-    if (bad === undefined) return
-    const say =
-        bad.kind === 'repeated'
-            ? messages.openingRepeatedMessage
-            : messages.openingProfitAndLossMessage
-    throw reject('opening_line', say(bad.n, bad.name), line(bad.n))
-}
-
-/** A transfer is from the account of line 1 to the account of line 2. A reversal of one is the mirror. */
-export async function checkTransfer(tx: Tx, entry: Entry) {
-    if (entry.doc_type !== 'transfer' || entry.reverses) return
-    const refuse = (message: string, n?: number) =>
-        reject('transfer_shape', message, n === undefined ? {} : line(n))
-    const [from, to, more] = await transferLines(tx, entry.id)
-    if (from === undefined || to === undefined || more !== undefined) {
-        throw refuse(messages.TRANSFER_TWO_LINES)
-    }
-    if (from.credit <= 0) throw refuse(messages.TRANSFER_FROM_CREDIT, 1)
-    if (to.debit <= 0) throw refuse(messages.TRANSFER_TO_DEBIT, 2)
-    if (from.account === to.account) throw refuse(messages.TRANSFER_SAME_ACCOUNT, 2)
-    for (const [at, { type, name }] of [from, to].entries()) {
-        if (TRANSFER_ACCOUNT_TYPES.includes(type)) continue
-        throw refuse(messages.transferTypeMessage(at + 1, name), at + 1)
-    }
-    if (entry.auto_reverse_on) throw refuse(messages.TRANSFER_AUTO_REVERSE)
 }
 
 /** A correction replaces a posted entry of its own kind. */

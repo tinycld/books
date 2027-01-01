@@ -63,7 +63,7 @@ test('a row opens the panel, and a used account keeps its type', async ({ page }
     await row.getByText('Business Checking').click()
     await expect(panel(page).getByLabel('Account name')).toHaveValue('Business Checking')
     await expect(panel(page)).toContainText(
-        'This account is used on 3 journal lines, so its type cannot change.'
+        'This account is used on 4 journal lines, so its type cannot change.'
     )
     await expect(panel(page).getByTestId('account-type')).toBeDisabled()
     await panel(page).getByRole('button', { name: 'Cancel' }).click()

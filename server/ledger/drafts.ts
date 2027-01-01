@@ -16,6 +16,7 @@ import { MAX_LINE_AMOUNT } from '@tinycld/books/shared/money'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { noAccess, requireBook } from '../access/level'
 import { entryLabel, entryName, entryNouns } from './entry-name'
+import { checkOpening, openingKeyOf } from './opening'
 import { type BookLink, checkLinks, MOST_IN_LIST, partsOf } from './scope'
 import { draftSum, unmirrored, voidReversalOf } from './sql'
 
@@ -442,6 +443,12 @@ hooks.before(ENTRIES, 'create', async ({ record, authority, user, db }) => {
         throw reject('entry_start', messages.OPENING_TRANSFER)
     }
     await checkReplaced(db, record)
+    // A replacement takes the key from its original at its post
+    const key = record.status === 'void' ? null : openingKeyOf(record)
+    if (key !== null) {
+        await checkOpening(db, record)
+        if (!record.replaces) record.opening_key = key
+    }
     if (record.currency) return
     const [settings] = await db.find('books/settings', {
         where: { book: { _eq: record.book } },

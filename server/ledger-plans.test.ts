@@ -52,6 +52,7 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
     firstBadLine: db => statements.firstBadLine(db, checked),
     firstBadOpeningLine: db => statements.firstBadOpeningLine(db, 'e'),
     transferLines: db => statements.transferLines(db, 'e'),
+    openingOf: db => statements.openingOf(db, 'b'),
     stampLines: db =>
         statements.stampLines(db, 'e', {
             day: '2030-05-10',
