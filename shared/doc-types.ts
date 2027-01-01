@@ -19,7 +19,6 @@ export const DOC_TYPES: Record<string, { label: string; noun: string }> = {
     statement: { label: 'Statements', noun: 'statement' },
 }
 
-// Documents that never post take their numbers when they are saved.
 const NUMBERED_ON_SAVE = new Set(['estimate', 'purchase_order', 'statement'])
 
 export function docTypeLabel(docType: string): string {
