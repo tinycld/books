@@ -142,6 +142,23 @@ test('the settings of the app pick a book for the access', async ({ page }) => {
     await expect(shown(page, 'books-settings-access')).toBeVisible()
 })
 
+test('the book choice of the app settings says which book is archived', async ({ page }) => {
+    await openBooksSection(page)
+    const book = bookToMake('Label')
+    await createBook(page, book)
+    await openSettingsSection(page, 'books')
+    await toggleArchive(page, book.slug)
+
+    await openSettingsItem(page, 'Access', 'books')
+    await shown(page, 'books-settings-book-picker').click()
+    await page.getByRole('menuitem', { name: `${book.name} (archived)`, exact: true }).click()
+    await expect(shown(page, 'books-settings-access-archived')).toBeVisible()
+
+    await navigateToPackage(page, 'books')
+    await openSettingsSection(page, 'books')
+    await deleteBook(page, book)
+})
+
 test('the Books section links its help', async ({ page }) => {
     await openBooksSection(page)
     await shown(page, 'books-books').getByRole('button', { name: 'Open help' }).click()
