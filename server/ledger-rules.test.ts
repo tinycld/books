@@ -9,6 +9,7 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
+import { ACCOUNT_NAME_TAKEN, ACCOUNT_NUMBER_TAKEN } from '../shared/account-messages'
 import { ACCOUNT_TYPES } from '../shared/account-types'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 import {
@@ -363,12 +364,13 @@ describe('the keys of the ledger', () => {
     test('an account number and a name are once in one book', async () => {
         const row = { name: 'Rent', name_key: ':rent', full_name: 'Rent', number: '6000' }
         await create(ACCOUNTS, accountRow(book, row))
+        // The hook refuses before the unique index, which no write of the server can thus reach
         await expect(
             create(ACCOUNTS, accountRow(book, { ...row, number: '6001' }))
-        ).rejects.toThrow(clash('book, name_key'))
+        ).rejects.toThrow(ACCOUNT_NAME_TAKEN)
         await expect(
             create(ACCOUNTS, accountRow(book, { ...row, name: 'Rent 2' }))
-        ).rejects.toThrow(clash('book, number'))
+        ).rejects.toThrow(ACCOUNT_NUMBER_TAKEN)
         await create(ACCOUNTS, accountRow(await otherBook(), row))
     })
 

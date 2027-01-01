@@ -16,6 +16,7 @@ import {
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import {
     ACCOUNT_CYCLE,
+    ACCOUNT_NAME_REQUIRED,
     ACCOUNT_NAME_TAKEN,
     ACCOUNT_NUMBER_TAKEN,
     ACCOUNT_PARENT_ACTIVE_FIRST,
@@ -144,10 +145,32 @@ describe('the name, the number and the type', () => {
 
     test('one name is once below one parent, and one number once in a book', async () => {
         const rent = await add(book, { name: 'Rent', number: '6000' })
-        await expect(add(book, { name: 'RENT' })).rejects.toMatchObject({ code: 'conflict' })
-        await expect(add(book, { number: '6000' })).rejects.toMatchObject({ code: 'conflict' })
-        await add(book, { name: 'Rent', parent: rent })
+        const name = refused('account_name', ACCOUNT_NAME_TAKEN, 'name')
+        const number = refused('account_number', ACCOUNT_NUMBER_TAKEN, 'number')
+        await expect(add(book, { name: 'RENT' })).rejects.toMatchObject(name)
+        await expect(add(book, { number: '6000' })).rejects.toMatchObject(number)
+        const other = await add(book, { name: 'Power' })
+        await expect(change(other, { name: 'rent' })).rejects.toMatchObject(name)
+        await expect(change(other, { number: '6000' })).rejects.toMatchObject(number)
+        const child = await add(book, { name: 'Rent', parent: rent })
+        await expect(change(child, { parent: null })).rejects.toMatchObject(name)
+        await change(rent, { name: 'RENT' })
         await add(await freshBook(), { name: 'Rent', number: '6000' })
+    })
+
+    test('an account has a name, also in the import', async () => {
+        const blank = refused('account_name', ACCOUNT_NAME_REQUIRED, 'name')
+        const id = await add(book)
+        for (const name of ['', '   ']) {
+            await expect(add(book, { name })).rejects.toMatchObject(blank)
+            await expect(change(id, { name })).rejects.toMatchObject(blank)
+        }
+        const line = { id: newId(), name: ' ', type: 'expense', detail_type: 'utilities' }
+        const { connection } = await owner()
+        expect(await connection.call('books.importAccounts', { book, rows: [line] })).toEqual({
+            created: 0,
+            problems: [{ row: 0, field: 'name', message: ACCOUNT_NAME_REQUIRED }],
+        })
     })
 
     test('a detail type belongs to its type', async () => {
@@ -456,7 +479,9 @@ describe('the 1099 box', () => {
         await add(book, { form_1099_box: 'nec_1' })
         const child = await add(book, { parent })
         expect((await stored(child))?.form_1099_box).toBeNull()
-        await expect(add(book, { form_1099_box: 'misc_7' })).rejects.toThrow()
+        await expect(add(book, { form_1099_box: 'misc_7' })).rejects.toMatchObject({
+            code: 'invalid_row',
+        })
     })
 })
 
@@ -617,7 +642,7 @@ describe('the copy of a chart', () => {
                 type: 'bank',
                 detail_type: 'checking',
             })
-        ).rejects.toMatchObject({ code: 'conflict' })
+        ).rejects.toMatchObject(refused('account_name', ACCOUNT_NAME_TAKEN, 'name'))
         const entries = (await logOf(id)).filter(entry => entry.verb === 'books.rows_copied')
         expect(entries).toEqual([
             expect.objectContaining({
@@ -717,9 +742,71 @@ describe('the import', () => {
         expect(await ofBook(books.main as string)).toHaveLength(before)
     })
 
-    test('a bookkeeper imports', async () => {
-        const answer = await importInto(books.main as string, [line()], 'keeper')
+    test('a bookkeeper imports, and the log names the writer and the book', async () => {
+        const book = books.main as string
+        const row = line()
+        const answer = await importInto(book, [row], 'keeper')
         expect(answer).toEqual({ created: 1, problems: [] })
+        const keeper = (await person('keeper')).id
+        expect(await logOf(row.id)).toEqual([
+            expect.objectContaining({ actor: keeper, verb: 'created' }),
+        ])
+        const entries = (await logOf(book)).filter(
+            entry => entry.verb === 'books.accounts_imported'
+        )
+        expect(entries.at(-1)).toMatchObject({
+            actor: keeper,
+            resource_type: 'books/books',
+            metadata: { book, accounts: 1 },
+        })
+    })
+
+    test('answers a second call of the same rows as the first one', async () => {
+        const book = await freshBook()
+        const parent = line({ number: '6000' })
+        const lines = [parent, line({ parent: parent.id })]
+        const first = await importInto(book, lines)
+        expect(await importInto(book, lines)).toEqual(first)
+        expect(await ofBook(book)).toHaveLength(2)
+        const done = (await logOf(book)).filter(entry => entry.verb === 'books.accounts_imported')
+        expect(done).toHaveLength(1)
+        // Some of the ids are saved: these are not the rows of the first call
+        await expect(importInto(book, [parent, line()])).rejects.toMatchObject(
+            refused('bad_arguments')
+        )
+        expect(await ofBook(book)).toHaveLength(2)
+    })
+
+    test('takes the id of a row only when it is an id', async () => {
+        const book = await freshBook()
+        const row = line({ id: 'not-an-id' })
+        await expect(importInto(book, [row])).rejects.toMatchObject(refused('bad_arguments'))
+        const twice = line()
+        await expect(importInto(book, [twice, twice])).rejects.toMatchObject(
+            refused('bad_arguments')
+        )
+    })
+
+    // The live check alone, as for a client write: the row of `book_access` is not asked
+    test('is refused to a person who lost the right before the rows follow', async () => {
+        const reader = await person('reader')
+        const row = String(
+            (await rows(await owner(), ACCESS)).find(
+                found => found.user === reader.id && found.book === books.main
+            )?.id
+        )
+        await server.records.update(ACCESS, row, { can_write: true })
+        await expect(importInto(books.main as string, [line()], 'reader')).rejects.toMatchObject(
+            refused('book_read_only')
+        )
+        await server.records.update(ACCESS, row, { can_write: false })
+    })
+
+    test('writes no account to an archived book', async () => {
+        const book = await freshBook()
+        await update(await owner(), 'books/books', book, { archived: true })
+        await expect(importInto(book, [line()])).rejects.toMatchObject(refused('book_read_only'))
+        expect(await ofBook(book)).toEqual([])
     })
 })
 

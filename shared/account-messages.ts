@@ -10,6 +10,7 @@ export const ACCOUNT_PARENT_ACTIVE_FIRST = 'Make the parent account active first
 export const ACCOUNT_CYCLE = 'An account cannot be placed inside its own sub-account.'
 export const ACCOUNT_PARENT_MISSING = 'The parent account does not exist.'
 export const ACCOUNT_CURRENCY_FIXED = "An account's currency cannot change."
+export const ACCOUNT_NAME_REQUIRED = 'Account name is required'
 export const ACCOUNT_NAME_TAKEN = 'An account with this name exists.'
 export const ACCOUNT_NUMBER_TAKEN = 'An account with this number exists.'
 export const BOX_NEEDS_EXPENSE_TYPE =
