@@ -24,12 +24,15 @@ export const FRESH_SEQUENCES: Record<string, { prefix: string; next_number: numb
     purchase_order: { prefix: '', next_number: 1001 },
 }
 
+/** A transaction, and no `db`: a `db` has `transaction`, and a number that it takes commits alone. */
+type OpenTransaction = Pick<Tx, 'sql'> & { transaction?: never }
+
 /**
  * Takes the next number of a document type of a book. Call it in the transaction that writes the document: a refused
  * write then takes no number.
  */
 export async function allocateNumber(
-    tx: Pick<Tx, 'sql'>,
+    tx: OpenTransaction,
     book: string,
     docType: string
 ): Promise<{ sequence: number; number: string }> {

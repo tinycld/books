@@ -13,6 +13,7 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
+import { RECORDS_OF_A_BOOK, ROWS_OF_A_BOOK } from './access/of-a-book'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 
 const BOOKS = 'books/books'
@@ -55,10 +56,22 @@ const rejected = (reason: string, message?: string, field?: string) => ({
 const noAccess = rejected('book_no_access')
 const lastBook = rejected('book_last', 'The last book cannot be deleted.')
 
-const newBook = (set: Record<string, unknown> = {}) => {
+interface CopyArgs {
+    copyFrom?: string
+    copyKinds?: string[]
+}
+
+const newBook = (set: Record<string, unknown> & CopyArgs = {}) => {
     const id = newId()
     const slug = `b-${id.slice(-12).toLowerCase()}`
-    return { id, name: 'Second', slug, defaultLevel: 'none', ...set }
+    const args: { id: string; name: string; slug: string; defaultLevel: string } & CopyArgs = {
+        id,
+        name: 'Second',
+        slug,
+        defaultLevel: 'none',
+        ...set,
+    }
+    return args
 }
 
 const create = (client: Client, args: ReturnType<typeof newBook>) =>
@@ -76,6 +89,182 @@ async function sequencesOf(client: Client, book: string) {
     const found = await ofBook(client, SEQUENCES, book)
     return Object.fromEntries(found.map(row => [row.doc_type, [row.prefix ?? '', row.next_number]]))
 }
+
+const ONE_PIXEL_PNG = Uint8Array.from(
+    atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpk5QAAAABJRU5ErkJggg=='
+    ),
+    char => char.charCodeAt(0)
+)
+
+/** The rows of the schema that are of one book: the field that names the book, of each such collection. */
+const FIELDS_OF_A_BOOK = Object.entries(schema.compiled.collections).flatMap(([name, { fields }]) =>
+    Object.entries(fields)
+        .filter(([, field]) => field.type === 'relation' && field.target === 'books')
+        .map(([field]) => ({ name, field }))
+)
+
+// A new collection with a relation to a book must be in one of the two lists of `server/access/of-a-book.ts`
+test('each collection of a book goes with it or blocks its delete', () => {
+    const goes = Object.keys(ROWS_OF_A_BOOK)
+    const open = FIELDS_OF_A_BOOK.filter(({ name, field }) => {
+        const found = schema.compiled.collections[name]?.fields[field]
+        if (goes.includes(name)) return found?.type !== 'relation' || found.onDelete !== 'cascade'
+        return !(name in RECORDS_OF_A_BOOK)
+    }).map(({ name, field }) => `${name}.${field}`)
+    expect(open).toEqual([])
+})
+
+/** The rows of a collection as this user has them now, kept up to date by a subscription. */
+function liveRows({ connection }: Client, address: string) {
+    const found = new Map<string, Row>()
+    return new Promise<Map<string, Row>>((resolve, reject) => {
+        const set = (row: Row) => found.set(String(row.id), row)
+        connection.subscribe(
+            address,
+            { where: null },
+            {
+                onSnapshot(all) {
+                    found.clear()
+                    all.forEach(set)
+                    resolve(found)
+                },
+                onDelta(changed, deletes) {
+                    changed.forEach(set)
+                    for (const id of deletes) found.delete(id)
+                },
+                onInsert: set,
+                onUpdate: set,
+                onDelete: id => found.delete(id),
+                onError: reject,
+            }
+        )
+    })
+}
+
+const inParts = <T>(values: readonly T[], size: number) =>
+    Array.from({ length: Math.ceil(values.length / size) }, (_, part) =>
+        values.slice(part * size, (part + 1) * size)
+    )
+
+describe('a book with many rows', () => {
+    const MANY_MEMBERS = 300
+    const MANY_OVERRIDES = 1_000
+    const MANY_BOOKS = 66
+    let server: TestServer
+    let clients: ReturnType<typeof testClients>
+    let owner: Client
+    /** An admin of the large book, who has it open. */
+    let watcher: Client
+    let book: string
+
+    async function insertAll(address: string, records: Row[], size: number) {
+        for (const part of inParts(records, size)) {
+            await owner.connection.write(
+                part.map(row => ({ op: 'insert' as const, collection: address, row })),
+                { jsonFields: new Set(Object.keys(part[0] ?? {})) }
+            )
+        }
+    }
+
+    beforeAll(async () => {
+        server = await startCoreServer(TEST_ENV)
+        clients = testClients(server)
+        const signedIn = async (email: string) => {
+            const { id, token } = await server.signInAs(email)
+            const url = `${server.url.replace(/^http/, 'ws')}/ws`
+            const connection = connect({ url, auth: () => token })
+            await vi.waitFor(() => expect(connection.status()).toBe('open'), { timeout: 5_000 })
+            return { id, connection }
+        }
+        owner = await signedIn(OWNER)
+        watcher = await signedIn(emailOf('keeper'))
+        const users = [watcher.id]
+        while (users.length < MANY_MEMBERS) {
+            users.push((await server.signIn({ role: 'member' })).id)
+        }
+        const there = (await rows(owner, BOOKS)).length
+        const made = newBook()
+        book = made.id
+        await create(owner, made)
+        for (let count = there + 1; count < MANY_BOOKS; count += 1) await create(owner, newBook())
+        await insertAll(
+            MEMBERS,
+            users.map(user => ({
+                id: newId(),
+                book,
+                user,
+                role: user === watcher.id ? 'admin' : 'read_only',
+            })),
+            25
+        )
+        await insertAll(
+            OVERRIDES,
+            Array.from({ length: MANY_OVERRIDES }, () => ({
+                id: newId(),
+                book,
+                user: watcher.id,
+                reason: 'A late bill',
+                expires_at: Date.now() + 3_600_000,
+            })),
+            100
+        )
+        await server.jobs.idle()
+    })
+
+    afterAll(async () => {
+        owner?.connection.close()
+        watcher?.connection.close()
+        clients?.close()
+        await server?.stop()
+    })
+
+    test('is deleted, leaves no row and gives one entry with the counts', async () => {
+        expect(await rows(owner, BOOKS)).toHaveLength(MANY_BOOKS)
+        const open = await Promise.all(
+            [{ name: 'books', field: 'id' }, ...FIELDS_OF_A_BOOK].map(async ({ name, field }) => ({
+                name,
+                field,
+                rows: await liveRows(watcher, `books/${name}`),
+            }))
+        )
+        const ofIt = ({ field, rows: live }: (typeof open)[number]) =>
+            [...live.values()].filter(row => row[field] === book).map(row => String(row.id))
+        const before = open.map(live => ({ name: live.name, ids: ofIt(live) }))
+        // Each collection has a row of the book, so that its delete is proved
+        for (const { name, ids } of before) expect(ids.length, name).toBeGreaterThan(0)
+        const countOf = (name: string) => before.find(found => found.name === name)?.ids.length
+        expect(countOf('book_members')).toBe(MANY_MEMBERS)
+        expect(countOf('close_overrides')).toBe(MANY_OVERRIDES)
+
+        await deleteBook(owner, book)
+
+        await untilPasses(async () => {
+            for (const live of open) expect(ofIt(live), live.name).toEqual([])
+        })
+        // A read with full authority: no rule hides a row that stayed
+        for (const { name, ids } of before) {
+            for (const part of inParts(ids, 50)) {
+                const left = await Promise.all(
+                    part.map(id => server.records.get(`books/${name}`, id))
+                )
+                expect(
+                    left.filter(row => row !== null),
+                    name
+                ).toEqual([])
+            }
+        }
+        const entries = (await rows(owner, 'core/audit_logs')).filter(
+            entry => entry.resource_id === book && entry.verb !== 'created'
+        )
+        expect(entries.map(entry => entry.verb).sort()).toEqual(['books.rows_removed', 'deleted'])
+        expect(entries.find(entry => entry.verb === 'books.rows_removed')).toMatchObject({
+            actor: owner.id,
+            resource_type: BOOKS,
+            metadata: { book, members: MANY_MEMBERS, overrides: MANY_OVERRIDES },
+        })
+    })
+})
 
 describe('a new installation', () => {
     let server: TestServer
@@ -164,7 +353,7 @@ describe('the life of a book', () => {
     const seedBook = async (slug: string) =>
         (await rows(await owner(), BOOKS)).find(row => row.slug === slug) as Row
 
-    async function made(set: Record<string, unknown> = {}) {
+    async function made(set: Record<string, unknown> & CopyArgs = {}) {
         const args = newBook(set)
         expect(await create(await owner(), args)).toEqual({ id: args.id })
         return args
@@ -313,19 +502,53 @@ describe('the life of a book', () => {
         }
     })
 
-    // A collection of records of a book needs its `EXISTS` in server/access/lifecycle.ts, so that a delete refuses.
-    // Each one that is here goes with the book
-    test('the delete of a book knows each collection of a book', () => {
-        const withBook = Object.entries(schema.compiled.collections)
-            .filter(([, collection]) => 'book' in collection.fields)
-            .map(([name]) => name)
-        expect(withBook.sort()).toEqual([
-            'book_access',
-            'book_members',
-            'close_overrides',
-            'doc_sequences',
-            'settings',
-        ])
+    test('a delete frees the logo of the book', async () => {
+        const args = await made()
+        const uploader = await server.signInAs(OWNER)
+        const upload = await uploader.fetch('/api/files', {
+            method: 'POST',
+            headers: { 'content-type': 'image/png', 'x-file-name': 'logo.png' },
+            body: ONE_PIXEL_PNG,
+        })
+        const { id: logo } = await upload.json()
+        const [settings] = await ofBook(await owner(), SETTINGS, args.id)
+        await server.records.update(SETTINGS, String(settings?.id), { logo })
+        expect((await uploader.fetch(`/api/files/${logo}`)).status).toBe(200)
+        await deleteBook(await owner(), args.id)
+        expect((await uploader.fetch(`/api/files/${logo}`)).status).toBe(404)
+    })
+
+    test.each(['', '   '])('the name "%s" is refused on its field', async name => {
+        const args = newBook({ name })
+        const noName = rejected('book_name', 'Name the book.', 'name')
+        await expect(create(await owner(), args)).rejects.toMatchObject(noName)
+        expect(await bookRow(await owner(), args.id)).toBeUndefined()
+        const there = await made()
+        await expect(update(await owner(), BOOKS, there.id, { name })).rejects.toMatchObject(noName)
+    })
+
+    test('a second call with another level or another source is another call', async () => {
+        const taken = rejected('book_id_taken', 'A book with this id is already there.')
+        const source = await made()
+        const plain = await made()
+        await expect(
+            create(await owner(), { ...plain, defaultLevel: 'read_only' })
+        ).rejects.toMatchObject(taken)
+        await expect(
+            create(await owner(), { ...plain, copyFrom: source.id })
+        ).rejects.toMatchObject(taken)
+        const copy = await made({ copyFrom: source.id, copyKinds: ['accounts'] })
+        const { copyFrom: _, ...noSource } = copy
+        await expect(create(await owner(), noSource)).rejects.toMatchObject(taken)
+        await expect(create(await owner(), { ...copy, copyFrom: plain.id })).rejects.toMatchObject(
+            taken
+        )
+        await expect(
+            create(await owner(), { ...copy, copyKinds: ['products'] })
+        ).rejects.toMatchObject(taken)
+        // The first call again, also after a change of the book
+        await update(await owner(), BOOKS, copy.id, { default_level: 'read_only', name: 'New' })
+        expect(await create(await owner(), copy)).toEqual({ id: copy.id })
     })
 
     describe('who may call', () => {

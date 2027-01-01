@@ -5,7 +5,7 @@ import {
     enumOf,
     file,
     int,
-    json,
+    or,
     relation,
     text,
 } from '@ferrobase/client/schema'
@@ -34,17 +34,17 @@ const books = collection({
         default_level: enumOf(['none', 'read_only', 'bookkeeper'], { required: true }),
         archived: bool({ default: false }),
         sort: int(),
-        copy_from: text(),
-        copy_kinds: json(),
-        // A second call of `createBook` after a lost answer is of the same person. Null: the server made the book
+        // A second call of `createBook` after a lost answer has the same person and the same arguments. Both are null:
+        // the server made the book
         created_by: relation('users', { onDelete: 'setNull' }),
+        create_request: text(),
     },
     indexes: [{ fields: ['slug'], unique: true }],
     fieldRules: {
         slug: ofServer,
-        copy_from: ofServer,
-        copy_kinds: ofServer,
         created_by: ofServer,
+        // The arguments name the source of a copy, which a reader of this book need not know
+        create_request: { read: () => or(), write: () => or() },
     },
     rules: { read: mayReadBook, update: isBooksAdminOf },
 })

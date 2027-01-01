@@ -5,6 +5,7 @@ import { makeBook, type NewBook, removeBook } from './access/lifecycle'
 
 const newBookArgs = z.object({
     id: z.string().min(1),
+    // A `before` hook refuses a blank name, on the field
     name: z.string(),
     slug: z.string(),
     defaultLevel: z.enum(['none', 'read_only', 'bookkeeper']),
@@ -32,5 +33,5 @@ export const createBook = rpc.define(
 
 export const deleteBook = rpc.define('books.deleteBook', async (args: { id: string }, ctx) => {
     const { id } = parsed(bookArgs, args)
-    await ctx.admin.db.transaction(db => removeBook(db, ctx.user, id))
+    await ctx.admin.db.transaction(db => removeBook(db, ctx, id))
 })

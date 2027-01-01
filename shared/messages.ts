@@ -3,6 +3,7 @@
 export const NO_ACCESS = 'You do not have access to this book.'
 export const READ_ONLY_ACCESS = 'Your access to this book is read-only.'
 
+export const BOOK_NAME_REQUIRED = 'Name the book.'
 export const SLUG_NOT_USABLE = 'Choose another slug.'
 export const SLUG_FIXED = "A book's slug cannot change."
 export const BOOK_NOT_EMPTY = 'Only an empty book can be deleted.'

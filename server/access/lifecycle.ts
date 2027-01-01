@@ -2,18 +2,21 @@
 // Each function runs in one transaction, and the server runs one write transaction at a time: of two calls, the second
 // sees what the first did
 
-import { hooks, newId, reject, type Tx, type User } from 'ferrobase:server'
+import { hooks, newId, type RpcContext, reject, type Tx, type User } from 'ferrobase:server'
 import { isUsableSlug } from '@tinycld/books/shared/book-slug'
 import {
     BOOK_ID_TAKEN,
+    BOOK_NAME_REQUIRED,
     BOOK_NOT_EMPTY,
     COPY_SOURCE_MISSING,
     LAST_BOOK,
     SLUG_FIXED,
     SLUG_NOT_USABLE,
 } from '@tinycld/books/shared/messages'
+import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { type CopyKind, copyBook } from './copy'
 import { noAccess, requireBooksAdmin } from './level'
+import { RECORDS_OF_A_BOOK, ROWS_OF_A_BOOK } from './of-a-book'
 import { FRESH_SEQUENCES } from './sequences'
 
 interface BookValues {
@@ -22,6 +25,7 @@ interface BookValues {
     slug: string
     default_level: 'none' | 'read_only' | 'bookkeeper'
     created_by?: string
+    create_request?: string
 }
 
 /** What a copy takes from the settings of its source. */
@@ -30,7 +34,13 @@ interface CopiedSettings {
     fiscal_year_start_month: number
 }
 
+// `required` of the schema permits a text of blanks
+function requireName(name: string) {
+    if (name.trim() === '') throw reject('book_name', BOOK_NAME_REQUIRED, { field: 'name' })
+}
+
 hooks.before('books/books', 'create', ({ record }) => {
+    requireName(record.name)
     if (!isUsableSlug(record.slug)) {
         throw reject('book_slug', SLUG_NOT_USABLE, { field: 'slug' })
     }
@@ -38,6 +48,7 @@ hooks.before('books/books', 'create', ({ record }) => {
 
 // The slug is the first part of each address of the book
 hooks.before('books/books', 'update', ({ record, old }) => {
+    requireName(record.name)
     if (record.slug !== old.slug) throw reject('book_slug_fixed', SLUG_FIXED, { field: 'slug' })
 })
 
@@ -86,40 +97,71 @@ async function copiedSettings(db: Tx, from: string): Promise<CopiedSettings> {
     }
 }
 
-/** The client gives the id, so a second call after a lost answer finds the book and gives the same answer. */
+/** What a call of `createBook` asked for, as one text. The order of the copied kinds says nothing. */
+const requestOf = ({ name, slug, defaultLevel, copyFrom, copyKinds }: NewBook) =>
+    JSON.stringify([name, slug, defaultLevel, copyFrom || null, [...new Set(copyKinds)].sort()])
+
+/**
+ * The client gives the id, so a second call after a lost answer finds the book and gives the same answer. It is
+ * compared with the first call, and not with the book: an admin can change the book between the two.
+ */
 export async function makeBook(db: Tx, user: Pick<User, 'id'>, book: NewBook) {
     await requireBooksAdmin({ user, admin: { db } })
     const { id, name, slug, defaultLevel, copyFrom, copyKinds } = book
-    const there = await db.get('books/books', id, { fields: ['name', 'slug', 'created_by'] })
+    const request = requestOf(book)
+    const there = await db.get('books/books', id, { fields: ['created_by', 'create_request'] })
     if (there !== null) {
-        if (there.created_by === user.id && there.name === name && there.slug === slug) {
-            return { id }
-        }
+        if (there.created_by === user.id && there.create_request === request) return { id }
         throw reject('book_id_taken', BOOK_ID_TAKEN)
     }
     const settings = copyFrom ? await copiedSettings(db, copyFrom) : undefined
-    const values = { id, name, slug, default_level: defaultLevel, created_by: user.id }
+    const values = {
+        id,
+        name,
+        slug,
+        default_level: defaultLevel,
+        created_by: user.id,
+        create_request: request,
+    }
     await startBook(db, values, settings)
     if (copyFrom) await copyBook(db, copyFrom, id, copyKinds)
     return { id }
 }
 
-/** Whether the book has a record of one kind, with one static `EXISTS`. */
-type HasRecords = (db: Tx, book: string) => Promise<boolean>
-
-// Each area adds its collections of records here. The settings, the sequences, the members and the overrides go with the
-// book
-const RECORDS_OF_A_BOOK: readonly HasRecords[] = []
-
-export async function removeBook(db: Tx, user: Pick<User, 'id'>, id: string) {
+export async function removeBook(
+    db: Tx,
+    { user, session }: Pick<RpcContext, 'user' | 'session'>,
+    id: string
+) {
     await requireBooksAdmin({ user, admin: { db } })
-    if ((await db.get('books/books', id, { fields: ['slug'] })) === null) throw noAccess()
+    const book = await db.get('books/books', id, { fields: ['name'] })
+    if (book === null) throw noAccess()
     const [all] = await db.aggregate('books/books', {
         measures: [{ fn: 'count', as: 'count' }],
     })
-    if (Number(all?.values.count) <= 1) throw reject('book_last', LAST_BOOK)
-    for (const hasRecords of RECORDS_OF_A_BOOK) {
+    // A count that is not there refuses too
+    if (!(Number(all?.values.count) > 1)) throw reject('book_last', LAST_BOOK)
+    for (const hasRecords of Object.values(RECORDS_OF_A_BOOK)) {
         if (await hasRecords(db, id)) throw reject('book_not_empty', BOOK_NOT_EMPTY)
     }
+    const gone = new Map<string, number>()
+    for (const [collection, deleteRows] of Object.entries(ROWS_OF_A_BOOK)) {
+        gone.set(collection, (await deleteRows(db, id)).length)
+    }
     await db.delete('books/books', id)
+    // The one entry for the rows that went with no entry of their own
+    await auditEvent(db, {
+        key: null,
+        verb: 'books.rows_removed',
+        resourceType: 'books/books',
+        resourceId: id,
+        label: book.name,
+        actor: user.id,
+        via: viaOf(session),
+        metadata: {
+            book: id,
+            members: gone.get('book_members'),
+            overrides: gone.get('close_overrides'),
+        },
+    })
 }

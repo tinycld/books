@@ -36,8 +36,7 @@ CREATE INDEX "ix_books_book_members:_seq" ON "books_book_members" ("_seq");
 CREATE TABLE "books_books" (
     "id" TEXT PRIMARY KEY NOT NULL,
     "archived" INTEGER NOT NULL DEFAULT 0 CONSTRAINT "ck_books_books_archived" CHECK ("archived" IN (0, 1)),
-    "copy_from" TEXT,
-    "copy_kinds" TEXT CONSTRAINT "ck_books_books_copy_kinds" CHECK (json_valid("copy_kinds")),
+    "create_request" TEXT,
     "created_by" TEXT REFERENCES "users"("id") ON DELETE SET NULL,
     "default_level" TEXT NOT NULL CONSTRAINT "ck_books_books_default_level" CHECK ("default_level" IN ('none', 'read_only', 'bookkeeper')),
     "name" TEXT NOT NULL,
