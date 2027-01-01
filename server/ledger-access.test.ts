@@ -1,7 +1,7 @@
 // Each function of books reads the live rows of the caller in its own transaction
 
 import { newId, type Row } from '@ferrobase/client'
-import { type Client, rows } from '@tinycld/core/server-test-helpers'
+import { type Client, rows, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { type Draft, ENTRIES, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
 import type * as functions from './rpc'
@@ -121,8 +121,10 @@ describe('a post reads the live rows', () => {
 
     test('an archived book takes no post', async () => {
         const draft = await ledger.draft(lines)
+        // As the owner: the rows of the person who makes the change follow in the write. Those of a person who is no
+        // member follow a change of server code with a job, and the next test writes as the owner
         const archive = (archived: boolean) =>
-            ledger.server.records.update('books/books', ledger.books.main, { archived })
+            update(ledger.owner, 'books/books', ledger.books.main, { archived })
         await archive(true)
         try {
             await post(await ledger.person('manager'), draft, readOnly)
