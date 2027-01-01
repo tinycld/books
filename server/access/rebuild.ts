@@ -34,6 +34,16 @@ const parts = <T>(values: readonly T[], size: number): T[][] =>
         values.slice(part * size, (part + 1) * size)
     )
 
+/** The rows of one read for each part, one read after the other. */
+async function inParts<T>(
+    values: readonly string[][],
+    read: (part: string[]) => Promise<readonly T[]>
+) {
+    const all: T[] = []
+    for (const part of values) all.push(...(await read(part)))
+    return all
+}
+
 /** Each page of a collection in the order of the ids. */
 async function everyRow<T extends { id: string }>(page: (after: string) => Promise<T[]>) {
     const all: T[] = []
@@ -102,11 +112,16 @@ const differs = (old: AccessValues, now: AccessValues) =>
     old.is_admin !== now.is_admin ||
     old.is_books_admin !== now.is_books_admin
 
-/** The facts of some users, each read one time. */
+/**
+ * The facts of some users, each read one time. The rows of the books are read in parts of one `_in`: a pair of user and
+ * book has one row, so a part has at most `ROWS` rows and no read is cut.
+ */
 async function factsOf(db: Tx, accounts: readonly Account[], books: readonly Book[]) {
     const users = { _in: accounts.map(account => account.id) }
-    // One `_in` takes 100 values. With more books, the rows of each book are read and the other ones left out
-    const ofBooks = books.length <= VALUES ? { book: { _in: books.map(book => book.id) } } : {}
+    const bookParts = parts(
+        books.map(book => book.id),
+        VALUES
+    )
     const admins = await db.find('books/admins', {
         where: { user: users },
         fields: ['user'],
@@ -117,16 +132,20 @@ async function factsOf(db: Tx, accounts: readonly Account[], books: readonly Boo
         fields: ['user', 'access'],
         limit: PAGE,
     })
-    const members = await db.find('books/book_members', {
-        where: { user: users, ...ofBooks },
-        fields: ['user', 'book', 'role'],
-        limit: ROWS * 2,
-    })
-    const rows = await db.find('books/book_access', {
-        where: { user: users, ...ofBooks },
-        fields: ['user', 'book', 'level', 'can_write', 'is_admin', 'is_books_admin'],
-        limit: ROWS * 2,
-    })
+    const members = await inParts(bookParts, some =>
+        db.find('books/book_members', {
+            where: { user: users, book: { _in: some } },
+            fields: ['user', 'book', 'role'],
+            limit: ROWS,
+        })
+    )
+    const rows = await inParts(bookParts, some =>
+        db.find('books/book_access', {
+            where: { user: users, book: { _in: some } },
+            fields: ['user', 'book', 'level', 'can_write', 'is_admin', 'is_books_admin'],
+            limit: ROWS,
+        })
+    )
     return { admins, levels, members, rows }
 }
 
@@ -168,10 +187,8 @@ async function wantedRows(accounts: readonly Account[], books: readonly Book[], 
 async function rebuildPart(db: Tx, accounts: readonly Account[], books: readonly Book[]) {
     const facts = await factsOf(db, accounts, books)
     const wanted = await wantedRows(accounts, books, facts)
-    const inScope = new Set(books.map(book => book.id))
     const writes: BatchOperation[] = []
     for (const row of facts.rows) {
-        if (!inScope.has(row.book)) continue
         const now = wanted.get(keyOf(row))
         wanted.delete(keyOf(row))
         if (now === undefined) writes.push({ delete: 'books/book_access', id: row.id })

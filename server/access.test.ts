@@ -38,9 +38,9 @@ const books = new Map<BookSlug, string>()
 
 const bookId = (slug: BookSlug) => books.get(slug) ?? ''
 
-async function signedInOwner(): Promise<Client> {
-    const { id, token } = await server.signInAs(OWNER)
-    const url = `${server.url.replace(/^http/, 'ws')}/ws`
+async function signedInOwner(of: TestServer = server): Promise<Client> {
+    const { id, token } = await of.signInAs(OWNER)
+    const url = `${of.url.replace(/^http/, 'ws')}/ws`
     const connection = connect({ url, auth: () => token })
     await vi.waitFor(() => expect(connection.status()).toBe('open'), { timeout: 5_000 })
     return { id, connection }
@@ -499,4 +499,53 @@ test('a second run of the rebuild changes no row', async () => {
     const inOrder = (found: Row[]) =>
         [...found].sort((a, b) => String(a.id).localeCompare(String(b.id)))
     expect(inOrder(after)).toEqual(inOrder(before))
+})
+
+// A read gives at most 10,000 rows. A part of the job for 101 books has 19 users: 3 of the seed, the keeper and 15
+// admins. The owners and the admins have a row in each book, so 17 users have more than 10,000 rows in 650 books
+describe('a rebuild of more than 100 books', () => {
+    const BOOK_COUNT = 650
+    const ADMIN_COUNT = 15
+    const CHANGED = 101
+    let many: TestServer
+    let manyClients: ReturnType<typeof testClients>
+    let manyOwner: Client
+    let keeper: SignedInClient
+    const ids: string[] = []
+
+    beforeAll(async () => {
+        many = await startWithJobs(() => startCoreServer())
+        manyClients = testClients(many)
+        for (let n = 0; n < BOOK_COUNT; n++) {
+            const book = { name: `Book ${n}`, slug: `book-${n}`, default_level: 'none' }
+            ids.push((await many.records.create(BOOKS, book)).id)
+        }
+        // Before the admins: the users are in the order of their ids, which is the order of their start
+        keeper = await manyClients.signIn('member')
+        await many.records.create(MEMBERS, { book: ids[0], user: keeper.id, role: 'bookkeeper' })
+        for (let n = 0; n < ADMIN_COUNT; n++) await many.signIn({ role: 'admin' })
+        await settleJobs(many)
+        manyOwner = await signedInOwner(many)
+    })
+
+    afterAll(async () => {
+        manyClients?.close()
+        manyOwner?.connection.close()
+        await many?.stop()
+    })
+
+    test('reads each row of its users', async () => {
+        await manyOwner.connection.write(
+            ids.slice(0, CHANGED).map(id => ({
+                op: 'update' as const,
+                collection: BOOKS,
+                id,
+                set: { default_level: 'read_only' },
+            }))
+        )
+        // A cut read makes the job create a row that is there, and the job fails
+        await settleJobs(many)
+        const levels = (await rows(keeper, ACCESS)).map(row => row.level).sort()
+        expect(levels).toEqual(['bookkeeper', ...Array(CHANGED - 1).fill('read_only')])
+    })
 })
