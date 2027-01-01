@@ -5,7 +5,7 @@ import {
 } from '@tinycld/core/client/components/sidebar-primitives'
 import { openPage } from '@tinycld/core/client/lib/open-page'
 import { useUrl } from '@tinycld/core/client/lib/use-url'
-import { LayoutDashboard, Settings } from 'lucide-react-native'
+import { LayoutDashboard, ListTree, Settings } from 'lucide-react-native'
 import { useBookHref } from '../../hooks/use-book'
 import { useHasBookSettings } from '../../hooks/use-book-access'
 import { BookSwitcher } from './BookSwitcher'
@@ -35,6 +35,7 @@ export function BookSidebar() {
             <BookSwitcher />
             <SidebarSlot name="core.sidebarAfterNew" />
             <SidebarItem label="Dashboard" icon={LayoutDashboard} {...item('dashboard')} />
+            <SidebarItem label="Chart of Accounts" icon={ListTree} {...item('accounts')} />
             <SettingsItem />
             <SidebarSlot name="core.sidebarAfterNavigation" />
             <SidebarSlot name="core.sidebarAfterReports" />

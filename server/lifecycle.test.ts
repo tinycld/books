@@ -16,6 +16,16 @@ import schema from '../schema'
 import { RECORDS_OF_A_BOOK, ROWS_OF_A_BOOK } from './access/of-a-book'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 import { accountRow, balanceRow, entryRow, lineRow, repairRow, totalRow } from './test-ledger'
+import {
+    agencyRow,
+    bundleItemRow,
+    componentRow,
+    contactRow,
+    customerRow,
+    productRow,
+    rateRow,
+    vendorRow,
+} from './test-masters'
 
 const BOOKS = 'books/books'
 const MEMBERS = 'books/book_members'
@@ -602,6 +612,56 @@ describe('the life of a book', () => {
         )
         expect(await bookRow(await owner(), args.id)).toBeDefined()
         expect(await records.get('books/accounts', account.id)).not.toBeNull()
+    })
+
+    /**
+     * Writes one row of the masters in the book, and gives its id. A row that needs another row gets it in the book
+     * `other`, so that only the collection of the row can hold the book. No client can make such a row.
+     */
+    const ONE_ROW: Record<string, (book: string, other: string) => Promise<string>> = {
+        customers: async book => (await add('books/customers', customerRow(book))).id,
+        vendors: async book => (await add('books/vendors', vendorRow(book))).id,
+        products: async book => (await add('books/products', productRow(book))).id,
+        tax_agencies: async book => {
+            const account = await add('books/accounts', accountRow(book))
+            return (await add('books/tax_agencies', agencyRow(book, account.id))).id
+        },
+        tax_rates: async book => (await add('books/tax_rates', rateRow(book))).id,
+        tax_rate_components: async (book, other) => {
+            const group = await add('books/tax_rates', rateRow(other, { type: 'group' }))
+            const rate = await add('books/tax_rates', rateRow(other))
+            const row = componentRow(book, group.id, rate.id)
+            return (await add('books/tax_rate_components', row)).id
+        },
+    }
+    const add = (collection: string, row: Row) => server.records.create(collection, row)
+
+    // A contact and an item of a bundle are of the book of their record, which holds the book
+    test('a book with a contact or a bundle item is not deleted', async () => {
+        const args = await made()
+        const customer = await add('books/customers', customerRow(args.id))
+        await add('books/party_contacts', contactRow(args.id, { customer: customer.id }))
+        const bundle = await add('books/products', productRow(args.id, { type: 'bundle' }))
+        const item = await add('books/products', productRow(args.id))
+        await add('books/bundle_items', bundleItemRow(args.id, bundle.id, item.id))
+        await expect(deleteBook(await owner(), args.id)).rejects.toMatchObject(
+            rejected('book_not_empty', 'Only an empty book can be deleted.')
+        )
+    })
+
+    test.each(Object.keys(ONE_ROW))('a book with one of %s is not deleted', async name => {
+        const args = await made()
+        const other = await made()
+        const write = ONE_ROW[name] as (book: string, other: string) => Promise<string>
+        const id = await write(args.id, other.id)
+        await expect(deleteBook(await owner(), args.id)).rejects.toMatchObject(
+            rejected('book_not_empty', 'Only an empty book can be deleted.')
+        )
+        expect(await server.records.get(`books/${name}`, id)).not.toBeNull()
+        // The control: without the row, the book is empty
+        await server.records.delete(`books/${name}`, id)
+        await deleteBook(await owner(), args.id)
+        expect(await bookRow(await owner(), args.id)).toBeUndefined()
     })
 
     const sortOf = async (id: string) => (await bookRow(await owner(), id))?.sort
