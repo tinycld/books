@@ -1,12 +1,15 @@
-// The cost of a post (M4, M6, M7; the results are in docs/v1-measurements.md). It runs only with BOOKS_MEASURE=1. The
-// server gives no CPU time for a transaction that passes, so a cost is a margin: the smallest limit of `db.transaction`
-// at which 5 of 5 posts pass, with a new server for each limit. MEASURE_ONLY is a list of the cases to run, such as
-// `M4,M7r`. `M7r` is M7 on a server that started again on its large tables. MEASURE_ROWS makes the large fixture smaller
+// The cost of a post (M4, M6, M7), of a void, a reversal and a correction (M5), and the time of the save of a draft; the
+// results are in docs/v1-measurements.md. It runs only with BOOKS_MEASURE=1. The server gives no CPU time for a
+// transaction that passes, so a cost is a margin: the smallest limit of `db.transaction` at which 5 of 5 calls pass, with
+// a new server for each limit. MEASURE_ONLY is a list of the cases to run, such as `M4,M7r`. `M7r` is M7 on a server that
+// started again on its large tables. MEASURE_ROWS makes the large fixture smaller
 
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, renameSync, rmSync } from 'node:fs'
-import { loadavg } from 'node:os'
-import { dirname } from 'node:path'
+import { existsSync, openSync, renameSync, rmSync, statSync } from 'node:fs'
+import { mkdtemp, open, rm } from 'node:fs/promises'
+import { loadavg, tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { newId, type Row } from '@ferrobase/client'
 import { expect, test, vi } from 'vitest'
 import {
     type Draft,
@@ -32,8 +35,87 @@ const limitOf = (ms: number) => ({
     'serverCode.transactionWallLimitMs': String(Math.max(ms, 20_000)),
 })
 
-/** What a case has before its posts. It gives the function that makes one draft for a post. */
-type Fixture = (ledger: Ledger) => Promise<(at: number) => Promise<Draft>>
+/** What a case has before its calls. It gives the function that makes the entry of one call. */
+type Fixture = (ledger: Ledger) => Promise<(at: number, set?: Row) => Promise<Draft>>
+
+/** The call that a case measures, on the entry that its fixture made. */
+type Action = (ledger: Ledger, made: Draft) => Promise<unknown>
+
+const post: Action = (ledger, made) => ledger.post(made)
+const voidIt: Action = (ledger, { id }) => ledger.owner.connection.call('books.voidEntry', { id })
+const reverse: Action = (ledger, { id }) =>
+    ledger.owner.connection.call('books.reverseEntry', { id, newId: newId(), date: '2030-06-01' })
+
+/**
+ * The state that a post leaves, written to the database file: a post of the fixture would run under the limit of the
+ * measurement. Its number is far above the numbers that the server gives.
+ */
+function postByFile(ledger: Ledger, { id }: Draft, at: number) {
+    const sequence = 1_000_000 + at
+    ledger.open(database => {
+        database.exec('BEGIN IMMEDIATE')
+        database
+            .prepare(
+                `UPDATE books_journal_entries SET status = 'posted', number = ?, sequence = ?, number_key = ?,
+                     posted_at = ?, revision = revision + 1, seen = revision WHERE id = ?`
+            )
+            .run(String(sequence), sequence, sequence, Date.now(), id)
+        database
+            .prepare(
+                `UPDATE books_journal_lines SET posted = 1, date = '2030-05-10', currency = 'USD',
+                     card_payment = 0, doc_type = 'journal' WHERE entry = ?`
+            )
+            .run(id)
+        database
+            .prepare(
+                `INSERT INTO books_account_balances
+                     (id, book, account, period, month_start, debit_total, credit_total, currency)
+                 SELECT '01T' || printf('%020d', ?) || printf('%03d', row_number() OVER ()), book, account,
+                     '2030-05', '2030-05-01', sum(debit), sum(credit), 'USD'
+                 FROM books_journal_lines WHERE entry = ? GROUP BY account
+                 ON CONFLICT (account, period) DO UPDATE SET
+                     debit_total = debit_total + excluded.debit_total,
+                     credit_total = credit_total + excluded.credit_total`
+            )
+            .run(at, id)
+        database
+            .prepare(
+                `INSERT INTO books_account_totals (id, book, account, debit_total, credit_total, currency)
+                 SELECT '01V' || printf('%020d', ?) || printf('%03d', row_number() OVER ()), book, account,
+                     sum(debit), sum(credit), 'USD'
+                 FROM books_journal_lines WHERE entry = ? GROUP BY account
+                 ON CONFLICT (account) DO UPDATE SET
+                     debit_total = debit_total + excluded.debit_total,
+                     credit_total = credit_total + excluded.credit_total`
+            )
+            .run(at, id)
+        database.exec('COMMIT')
+    })
+}
+
+/** The entries of `fixture`, each posted. */
+const posted =
+    (fixture: Fixture): Fixture =>
+    async ledger => {
+        const make = await fixture(ledger)
+        return async at => {
+            const made = await make(at)
+            postByFile(ledger, made, at)
+            return made
+        }
+    }
+
+/** A draft that corrects a posted entry of the same lines. Its post voids that entry. */
+const corrected =
+    (fixture: Fixture): Fixture =>
+    async ledger => {
+        const make = await fixture(ledger)
+        return async at => {
+            const original = await make(at)
+            postByFile(ledger, original, at)
+            return make(at, { replaces: original.id })
+        }
+    }
 
 function linesOf(accounts: readonly string[], count: number, first: number): LineOf[] {
     return Array.from({ length: count }, (_, at) => {
@@ -52,7 +134,7 @@ const plain =
     (lines: number, accounts: number): Fixture =>
     async ledger => {
         const made = await accountsOf(ledger, accounts)
-        return () => ledger.draft(linesOf(made, lines, 0))
+        return (_at, set) => ledger.draft(linesOf(made, lines, 0), set)
     }
 
 // 100 accounts and 10 years of posted lines, with their month rows and totals. It is written to the database file, as
@@ -108,7 +190,7 @@ const manyRows =
             database.exec('COMMIT')
         })
         say(`  fixture of ${LOG_ROWS} lines: ${(performance.now() - started).toFixed(0)} ms`)
-        return () => ledger.draft(linesOf(accounts, lines, 0))
+        return (_at, set) => ledger.draft(linesOf(accounts, lines, 0), set)
     }
 
 // The rows that 24 posts of 100 lines on 50 accounts in 24 months leave. They are written to the database file: a
@@ -155,6 +237,10 @@ const wideMonth: Fixture = async ledger => {
     return () => ledger.draft(linesOf(accounts, 100, 0), { date: '2030-05-10' })
 }
 
+/** The log of a server that started again goes to the file of SERVER_LOG, or nowhere. */
+const serverLog = () =>
+    process.env.SERVER_LOG ? openSync(process.env.SERVER_LOG, 'a') : ('ignore' as const)
+
 /**
  * Starts the server again on its database, so that its statistics are those of the large tables (G215). The harness
  * cannot do this: its server removes its directory at an orderly stop. So the server of this run is stopped, and `serve`
@@ -191,7 +277,7 @@ async function restart(ledger: Ledger, spare: Draft) {
             '--public-url',
             url.origin,
         ],
-        { stdio: ['ignore', 'ignore', 'inherit'] }
+        { stdio: ['ignore', serverLog(), serverLog()] }
     )
     const exited = new Promise(resolve => child.once('exit', resolve))
     const stop = async () => {
@@ -205,9 +291,13 @@ async function restart(ledger: Ledger, spare: Draft) {
         })
         // The server makes its statistics before its first write. The control routes of the harness are gone, so a
         // client makes it
-        await ledger.owner.connection.write([{ op: 'delete', collection: ENTRIES, id: spare.id }], {
-            jsonFields: new Set(),
-        })
+        const first = await timed(() =>
+            ledger.owner.connection.write([{ op: 'delete', collection: ENTRIES, id: spare.id }], {
+                jsonFields: new Set(),
+            })
+        )
+        const wal = statSync(`${data}/db/data.sqlite-wal`, { throwIfNoEntry: false })?.size ?? 0
+        say(`  first write after the start: ${first.toFixed(0)} ms, WAL ${wal} bytes`)
     } catch (error) {
         await stop()
         throw error
@@ -260,10 +350,10 @@ async function withLedger<T>(
     }
 }
 
-const passes = (fixture: Fixture, ms: number, again: boolean) =>
+const passes = (fixture: Fixture, ms: number, again: boolean, act: Action) =>
     withLedger(limitOf(ms), fixture, again, RUNS, async (drafts, ledger) => {
         for (const made of drafts) {
-            const failed = await ledger.post(made).then(
+            const failed = await act(ledger, made).then(
                 () => null,
                 (error: { code?: string }) => error
             )
@@ -276,17 +366,17 @@ const passes = (fixture: Fixture, ms: number, again: boolean) =>
     })
 
 /**
- * The smallest limit at which each post passes, by halves, to 1 ms or to 5 %. `at most` is a margin that the search could
+ * The smallest limit at which each call passes, by halves, to 1 ms or to 5 %. `at most` is a margin that the search could
  * not go below, because the server does not start there.
  */
-async function margin(fixture: Fixture, again: boolean) {
+async function margin(fixture: Fixture, again: boolean, act: Action) {
     let failed = 0
     let passed = 1000
-    expect(await passes(fixture, passed, again), 'at the limit of the server').toBe(true)
+    expect(await passes(fixture, passed, again, act), 'at the limit of the server').toBe(true)
     while (passed - failed > Math.max(1, passed / 20)) {
         const middle = Math.floor((passed + failed) / 2)
         try {
-            if (await passes(fixture, middle, again)) passed = middle
+            if (await passes(fixture, middle, again, act)) passed = middle
             else failed = middle
         } catch (error) {
             if (!(error instanceof SeedTooSlow)) throw error
@@ -296,23 +386,50 @@ async function margin(fixture: Fixture, again: boolean) {
     return `${passed}`
 }
 
-/** The time of the call of a post, on a server with its own limits. */
-const times = (fixture: Fixture, again: boolean) =>
+/** Least, middle and most of the times after the warm calls. */
+function spread(found: number[]) {
+    const sorted = found.slice(WARM).sort((a, b) => a - b)
+    const ms = (at: number) => sorted.at(at)?.toFixed(0)
+    return `${ms(0)} / ${ms(TIMED / 2)} / ${ms(-1)}`
+}
+
+async function timed(run: () => Promise<unknown>) {
+    const started = performance.now()
+    await run()
+    return performance.now() - started
+}
+
+/** The time of the call, on a server with its own limits. */
+const times = (fixture: Fixture, again: boolean, act: Action) =>
     withLedger(undefined, fixture, again, WARM + TIMED, async (drafts, ledger) => {
         const found: number[] = []
-        for (const made of drafts) {
-            const started = performance.now()
-            await ledger.post(made)
-            found.push(performance.now() - started)
-        }
-        const sorted = found.slice(WARM).sort((a, b) => a - b)
-        const ms = (at: number) => sorted.at(at)?.toFixed(0)
-        return `${ms(0)} / ${ms(TIMED / 2)} / ${ms(-1)}`
+        for (const made of drafts) found.push(await timed(() => act(ledger, made)))
+        return spread(found)
     })
 
-async function measure(name: string, fixture: Fixture, again = false) {
-    say(`${name}: wall ms ${await times(fixture, again)}`)
-    say(`${name}: margin ${await margin(fixture, again)} ms`)
+/** The time of the save of a draft and of the read of its revision, on a server with its own limits. */
+async function saveTimes(fixture: Fixture) {
+    const ledger = await startUnder(undefined)
+    try {
+        const make = await fixture(ledger)
+        const found: number[] = []
+        for (let at = 0; at < WARM + TIMED; at++) found.push(await timed(() => make(at)))
+        return spread(found)
+    } finally {
+        await ledger.stop()
+    }
+}
+
+async function measure(name: string, fixture: Fixture, again = false, act = post) {
+    say(`${name}: wall ms ${await times(fixture, again, act)}`)
+    say(`${name}: margin ${await margin(fixture, again, act)} ms`)
+}
+
+/** The void, the reversal and the correction of an entry of `fixture`. */
+async function measureUndo(name: string, fixture: Fixture) {
+    await measure(`${name}: void`, posted(fixture), false, voidIt)
+    await measure(`${name}: reverse`, posted(fixture), false, reverse)
+    await measure(`${name}: correct`, corrected(fixture), false, post)
 }
 
 test.runIf(runs('M4'))('M4: the post', { timeout: 3_600_000 }, async () => {
@@ -320,6 +437,26 @@ test.runIf(runs('M4'))('M4: the post', { timeout: 3_600_000 }, async () => {
         for (const lines of [2, 100, 1000]) {
             await measure(`M4 ${lines} lines, ${accounts} accounts`, plain(lines, accounts))
         }
+    }
+})
+
+test.runIf(runs('M5'))('M5: void, reverse and correct', { timeout: 3_600_000 }, async () => {
+    for (const lines of [2, 100, 1000]) {
+        await measureUndo(`M5 ${lines} lines, 50 accounts`, plain(lines, 50))
+    }
+})
+
+// No restart: the statistics of the server are those of its start, when each table was small
+test.runIf(runs('M5b'))('M5b: the same with 500,000 lines', { timeout: 3_600_000 }, async () => {
+    for (const lines of [2, 100, 1000]) {
+        await measureUndo(`M5b ${lines} lines, 500,000 in the table`, manyRows(lines))
+    }
+})
+
+test.runIf(runs('S'))('S: the save of a draft', { timeout: 3_600_000 }, async () => {
+    for (const lines of [2, 100, 1000]) {
+        say(`S ${lines} lines, empty: wall ms ${await saveTimes(plain(lines, 50))}`)
+        say(`S ${lines} lines, 500,000 in the table: wall ms ${await saveTimes(manyRows(lines))}`)
     }
 })
 
@@ -331,6 +468,73 @@ test.runIf(runs('M6'))('M6: the post with several months', { timeout: 3_600_000 
 test.runIf(runs('M7'))('M7: the post with 500,000 lines', { timeout: 3_600_000 }, async () => {
     for (const lines of [2, 100, 1000]) {
         await measure(`M7 ${lines} lines, 500,000 in the table`, manyRows(lines))
+    }
+})
+
+/**
+ * Samples the disk and the processor of the machine while `run` runs: the time of a write of 4 KB with `fsync`, and the
+ * time of a fixed loop. It gives the most of each, of the samples that overlap a span.
+ */
+async function probed<T>(run: (most: (from: number, to: number) => string) => Promise<T>) {
+    const directory = await mkdtemp(join(tmpdir(), 'books-probe-'))
+    const file = await open(join(directory, 'probe'), 'w')
+    const samples: { from: number; to: number; disk: boolean; ms: number }[] = []
+    const block = Buffer.alloc(4096, 1)
+    let isRunning = true
+    const sample = async (disk: boolean, work: () => unknown) => {
+        const from = performance.now()
+        await work()
+        const to = performance.now()
+        samples.push({ from, to, disk, ms: to - from })
+    }
+    const loop = (async () => {
+        while (isRunning) {
+            await sample(true, async () => {
+                await file.write(block, 0, block.length, 0)
+                await file.sync()
+            })
+            await sample(false, () => {
+                let sum = 0
+                for (let at = 0; at < 1_000_000; at++) sum = (sum + at) % 65_521
+                return sum
+            })
+            await new Promise(resolve => setTimeout(resolve, 5))
+        }
+    })()
+    const most = (from: number, to: number) =>
+        [true, false]
+            .map(disk => {
+                const over = samples.filter(s => s.disk === disk && s.to >= from && s.from <= to)
+                return Math.max(0, ...over.map(s => s.ms)).toFixed(0)
+            })
+            .join('/')
+    try {
+        return await run(most)
+    } finally {
+        isRunning = false
+        await loop
+        await file.close()
+        await rm(directory, { recursive: true, force: true })
+    }
+}
+
+// The wall time of each post of a server that started again, one time for each start: a slow start shows as a slow run.
+// Beside each time: the most of the `fsync` and of the loop of the probe during the post
+test.runIf(runs('W'))('W: the posts after a start', { timeout: 3_600_000 }, async () => {
+    for (let start = 0; start < 20; start++) {
+        const count = WARM + TIMED
+        await withLedger(undefined, manyRows(100), true, count, (drafts, ledger) =>
+            probed(async most => {
+                const found: string[] = []
+                for (const made of drafts) {
+                    const from = performance.now()
+                    await ledger.post(made)
+                    const to = performance.now()
+                    found.push(`${(to - from).toFixed(0)}[${most(from, to)}]`)
+                }
+                say(`W start ${start}: post[fsync/loop] ms ${found.join(' ')}`)
+            })
+        )
     }
 })
 
