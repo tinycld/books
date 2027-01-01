@@ -131,8 +131,11 @@ export async function startLedger(settings?: Record<string, string>) {
 
     async function stop() {
         for (const { connection } of clients.values()) connection.close()
-        await server.stop()
-        rmSync(directory, { recursive: true, force: true })
+        try {
+            await server.stop()
+        } finally {
+            rmSync(directory, { recursive: true, force: true })
+        }
     }
 
     return { server, database: path, books, owner, person, account, draft, post, open, raw, stop }
