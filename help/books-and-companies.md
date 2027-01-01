@@ -32,7 +32,7 @@ An admin of a book can change the roles in that book. A Books admin can change e
 
 A guest with no level set for Books opens only the books where they have a role in Role in this book. The default access of a book does not count for them. With no role in any book, they see no book.
 
-An owner or an admin of the organization can set a level for a guest. Then the default access of each book counts for the guest too.
+When an owner or an admin of the organization sets a level other than None for a guest, also on the Access screen, the default access of each book counts for the guest too, also in books where they have no role.
 
 A guest is at most a bookkeeper: never an admin of a book and never a Books admin. A member who becomes a guest loses these rights at once. They come back when the person is a member again.
 

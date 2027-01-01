@@ -18,6 +18,7 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { type BookSlug, OWNER, TEST_ENV } from './test-books'
+import { accountRow, lineRow } from './test-ledger'
 
 const BOOKS = 'books/books'
 const MEMBERS = 'books/book_members'
@@ -182,6 +183,57 @@ describe('a guest with no level', () => {
         const row = await join(guest, 'second', 'bookkeeper')
         await join(await newMember(), 'second', 'read_only')
         expect((await rows(guest, MEMBERS)).map(found => found.id)).toEqual([row.id])
+    })
+})
+
+describe('a bookkeeper who is a guest with no level', () => {
+    const ENTRIES = 'books/journal_entries'
+
+    const bankAccount = () => {
+        const name = `Bank ${newId()}`
+        const row = accountRow(bookId('second'), { name, type: 'bank', detail_type: 'checking' })
+        return server.records.create('books/accounts', row)
+    }
+
+    /** A draft with two lines, saved and posted by the client of the person. */
+    async function post(by: Client, [debit, credit]: string[], set: Record<string, string>) {
+        const book = bookId('second')
+        const id = newId()
+        const lines = [
+            lineRow(book, id, credit as string, { debit: 0, credit: 500, position: 1 }),
+            lineRow(book, id, debit as string, { debit: 500, credit: 0, position: 2 }),
+        ]
+        const row = { id, book, date: '2030-05-10', doc_type: 'journal', origin: 'manual', ...set }
+        await by.connection.write(
+            [
+                { op: 'insert', collection: ENTRIES, row },
+                ...lines.map(line => ({
+                    op: 'insert' as const,
+                    collection: 'books/journal_lines',
+                    row: line,
+                })),
+            ],
+            { jsonFields: new Set() }
+        )
+        const stored = await server.records.get(ENTRIES, id)
+        await by.connection.call('books.postEntry', { id, revision: Number(stored?.revision) })
+        return server.records.get(ENTRIES, id)
+    }
+
+    test('posts the opening balances and a transfer', async () => {
+        const guest = await clients.signIn('guest')
+        await join(guest, 'second', 'bookkeeper')
+        await hasLevels(guest, { second: 'bookkeeper' })
+        const bank = (await bankAccount()).id
+        const savings = (await bankAccount()).id
+        const { account: equity } = (await guest.connection.call('books.openingEquityAccount', {
+            book: bookId('second'),
+        })) as { account: string }
+
+        const opening = await post(guest, [bank, equity], { origin: 'opening_balance' })
+        expect(opening).toMatchObject({ status: 'posted', posted_by: guest.id })
+        const transfer = await post(guest, [savings, bank], { doc_type: 'transfer' })
+        expect(transfer).toMatchObject({ status: 'posted', posted_by: guest.id, number: 'TR-1' })
     })
 })
 
