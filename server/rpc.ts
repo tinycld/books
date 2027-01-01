@@ -1,7 +1,10 @@
 import { reject, rpc } from 'ferrobase:server'
+import { REQUEST_NOT_VALID } from '@tinycld/books/shared/messages'
+import { viaOf } from '@tinycld/core/server/audit'
 import { z } from 'zod'
 import { COPY_KINDS } from './access/copy'
 import { makeBook, type NewBook, removeBook } from './access/lifecycle'
+import { postEntry } from './ledger/post'
 
 // The types of the functions that a client calls come from the exports of this file
 export { importAccounts } from './ledger/import'
@@ -18,11 +21,33 @@ const newBookArgs = z.object({
 
 const bookArgs = z.object({ id: z.string().min(1) })
 
-function parsed<T>(schema: z.ZodType<T>, args: unknown): T {
+function parsed<T>(
+    schema: z.ZodType<T>,
+    args: unknown,
+    refusal = 'The book cannot be changed.'
+): T {
     const result = schema.safeParse(args)
-    if (!result.success) throw reject('bad_arguments', 'The book cannot be changed.')
+    if (!result.success) throw reject('bad_arguments', refusal)
     return result.data
 }
+
+const postArgs = z.object({
+    id: z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/),
+    revision: z.number().int().min(0),
+})
+
+// The rules give no user a status or a stamp, so the post writes with full authority. `requireBook` on `tx` protects the
+// book
+export const postJournalEntry = rpc.define(
+    'books.postEntry',
+    async (args: z.input<typeof postArgs>, ctx) => {
+        const { id, revision } = parsed(postArgs, args, REQUEST_NOT_VALID)
+        const via = viaOf(ctx.session)
+        return ctx.admin.db.transaction(tx =>
+            postEntry(tx, { entry: id, revision, actor: ctx.user.id, now: Date.now(), via })
+        )
+    }
+)
 
 // Both write with full authority, after the check of the live rows in the same transaction
 

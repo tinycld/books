@@ -699,7 +699,8 @@ describe('the life of a book', () => {
         test('each function has a case here', () => {
             const source = readFileSync(new URL('./rpc.ts', import.meta.url), 'utf8')
             const defined = [...source.matchAll(/rpc\.define\(\s*'([^']+)'/g)].map(([, n]) => n)
-            expect(Object.keys(calls).sort()).toEqual(defined.sort())
+            // The function of the ledger has its cases in `ledger-access.test.ts`
+            expect([...Object.keys(calls), 'books.postEntry'].sort()).toEqual(defined.sort())
         })
 
         test.each(
@@ -725,7 +726,7 @@ describe('the life of a book', () => {
         })
     })
 
-    // The seed takes these numbers with `allocateNumber`: nothing posts yet
+    // The seed takes these numbers with `allocateNumber`, with the cases that no post makes
     describe('the numbers of a book', () => {
         const sequenceOf = async (slug: string, docType: string) => {
             const book = String((await seedBook(slug)).id)

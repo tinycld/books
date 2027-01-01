@@ -53,3 +53,52 @@ export const CORRECTION_OPENING =
     'An opening balance entry can be edited only on the Opening balances screen.'
 export const entryDateMessage = (problem: string) => `Date: ${problem}.`
 export const autoReverseDateMessage = (problem: string) => `Auto-reverse date: ${problem}.`
+
+// The refusals of a post
+
+export const REQUEST_NOT_VALID = 'The request is not valid.'
+export const entryCannotMessage = (name: string, from: string, to: string) =>
+    `${name} cannot go from ${from} to ${to}.`
+export const openingExistsMessage = (name: string) =>
+    `Opening balances are already entered (${name}). Edit that entry.`
+export const A_SAVED_DRAFT = 'a saved draft'
+export const postClosedMessage = (closeDate: string, day: string) =>
+    `The books are closed through ${closeDate}. Ask a Books admin for a close-date override to post on ${day}.`
+export const AUTO_REVERSE_OF_REVERSAL = 'A reversal cannot itself reverse automatically.'
+export const AUTO_REVERSE_NOT_AFTER = 'The auto-reverse date must be after the entry date.'
+export const autoReverseClosedMessage = (closeDate: string) =>
+    `The books are closed through ${closeDate}, so the auto-reverse date must be after it.`
+export const TOO_FEW_LINES = 'A journal entry needs at least two lines.'
+export const lineNegativeMessage = (n: number) => `Line ${n}: amounts cannot be negative.`
+export const lineBothMessage = (n: number) =>
+    `Line ${n} has both a debit and a credit. Use one per line.`
+export const lineEmptyMessage = (n: number) =>
+    `Line ${n} has no amount. Enter an amount or remove the line.`
+export const lineLargeMessage = (n: number) => `Line ${n}: the amount is too large.`
+export const lineNoAccountMessage = (n: number) => `Line ${n}: the account does not exist.`
+export const lineInactiveMessage = (n: number, account: string) =>
+    `Line ${n}: account ${account} is inactive.`
+export const lineCurrencyMessage = (n: number, currency: string) =>
+    `Line ${n}: its currency does not match the entry (${currency}).`
+export const unbalancedMessage = (debits: string, credits: string, gap: string) =>
+    `Debits (${debits}) do not equal credits (${credits}). The entry is out of balance by ${gap}.`
+export const totalTooLargeMessage = (total: string, most: string) =>
+    `The entry total (${total}) is more than the largest amount Books can store (${most}).`
+export const openingRepeatedMessage = (n: number, account: string) =>
+    `Opening balances: line ${n} repeats ${account}. Enter one amount for each account.`
+export const openingProfitAndLossMessage = (n: number, account: string) =>
+    `Opening balances: line ${n} is on ${account}, an income or expense account. Use asset, liability and equity accounts.`
+export const TRANSFER_TWO_LINES =
+    'A transfer has two lines: the account the money comes from and the account it goes to.'
+export const TRANSFER_FROM_CREDIT =
+    'Line 1: a transfer moves money out of this account, so it takes a credit.'
+export const TRANSFER_TO_DEBIT =
+    'Line 2: a transfer moves money into this account, so it takes a debit.'
+export const TRANSFER_SAME_ACCOUNT =
+    'Line 2: choose an account other than the one the money comes from.'
+export const transferTypeMessage = (n: number, account: string) =>
+    `Line ${n}: ${account} cannot be used in a transfer. Choose a bank, credit card, asset, liability or equity account.`
+export const TRANSFER_AUTO_REVERSE = 'A transfer cannot reverse automatically.'
+export const EDITED_MISSING = 'The entry being edited does not exist.'
+export const balanceOverflowMessage = (account: string, period: string, most: string) =>
+    `Posting this entry would take the balance of ${account} for ${period} past the largest amount Books can store (${most}).`

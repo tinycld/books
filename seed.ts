@@ -16,8 +16,8 @@ import { MAIN_BOOK, SECOND_BOOK, SEED_BOOKS } from './shared/seed-data/books'
 import { SEEDED_ACCOUNTS, SEEDED_ENTRIES, seededSums } from './shared/seed-data/ledger'
 
 /**
- * Nothing posts yet, so `allocateNumber` has no caller that a test can reach. The seed runs it in the server, and
- * `server/lifecycle.test.ts` reads the result from the settings of the book.
+ * A post takes one number. The seed runs `allocateNumber` in the server with the cases that no post makes: a prefix, and
+ * a type with no sequence. `server/lifecycle.test.ts` reads the result from the settings of the book.
  */
 async function takeNumbers(ctx: SeedContext, book: string) {
     const taken = await ctx.db.transaction(async tx => [
@@ -93,7 +93,7 @@ const ENSURED = [
 ] as const
 
 /**
- * Nothing posts yet, so `ensureAccount` has no caller that a test can reach. The seed runs it in the server, on a
+ * A post makes the Retained earnings account only. The seed runs `ensureAccount` for each kind in the server, on a
  * corporation whose chart has an inactive receivable account and two payable accounts, and `server/accounts.test.ts`
  * reads the chart. The id that it gives for the payable account goes to the settings of the book.
  */
@@ -172,14 +172,30 @@ async function writePostedLine(ctx: SeedContext) {
     await ctx.db.update('books/journal_entries', entry, { status: 'posted', number: '1' })
     const own = await answer(tx => tx.update('books/journal_lines', line, { memo: 'own' }))
     const posted = await asUser('as')
-    await ctx.db.update('books/journal_entries', entry, { status: 'draft', number: null })
+    // A delete and a new insert of one id in one transaction
+    const again = await answer(async tx => {
+        await tx.delete('books/journal_entries', entry)
+        await tx.create('books/journal_entries', {
+            id: entry,
+            book,
+            date: '2030-05-10',
+            status: 'draft',
+            doc_type: 'journal',
+            origin: 'manual',
+        })
+    })
+    // No record write takes a posted entry back. The row is a probe of this seed, which no sum counts, so SQL is safe
+    await ctx.db.transaction(
+        tx => tx.sql`
+            UPDATE "books_journal_entries" SET "status" = 'draft', "number" = NULL WHERE "id" = ${entry}`
+    )
     const draft = await asUser('draft')
     await ctx.db.delete('books/journal_entries', entry)
     await ctx.db.delete('books/accounts', account)
     await ctx.put('books/settings', {
         id: ctx.id('settings-second'),
         book: ctx.id('second'),
-        default_customer_message: JSON.stringify({ own, posted, draft }),
+        default_customer_message: JSON.stringify({ own, posted, again, draft }),
     })
 }
 

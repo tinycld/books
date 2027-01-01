@@ -1,0 +1,88 @@
+// The plan of each raw statement of a post. The server makes the statistics of its database when it starts, at most one
+// time in 24 hours in a process (G215): a table that then had 2 rows keeps those statistics when it has 500,000. With
+// them, no statement must read a whole table
+
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { type Ledger, startLedger } from '../tests/ledger-world'
+import { allocateNumber } from './access/sequences'
+import * as statements from './ledger/sql'
+
+let ledger: Ledger
+
+beforeAll(async () => {
+    ledger = await startLedger()
+    // The statistics of a database whose tables are small
+    ledger.open(db => {
+        db.exec('ANALYZE')
+        db.exec('DELETE FROM sqlite_stat1')
+        db.exec(`INSERT INTO sqlite_stat1 (tbl, idx, stat)
+            SELECT m.tbl_name, m.name, '2 1 1 1' FROM sqlite_master AS m
+            WHERE m.type = 'index' AND m.tbl_name LIKE 'books\\_%' ESCAPE '\\'`)
+    })
+})
+
+afterAll(async () => {
+    await ledger?.stop()
+})
+
+interface Statement {
+    text: string
+    values: (string | number)[]
+}
+
+/** The text and the values of the statement that `run` would send. */
+async function sent(run: (db: never) => unknown): Promise<Statement> {
+    const found: Statement[] = []
+    const sql = async (parts: TemplateStringsArray, ...values: (string | number)[]) => {
+        found.push({ text: parts.join('?'), values })
+        // `lineSums` asks for its one row
+        return [{}]
+    }
+    await run({ sql } as never)
+    return found[0] as Statement
+}
+
+const checked = { entry: 'e', book: 'b', currency: 'USD', allowInactive: false }
+const month = { entry: 'e', period: '2030-05' }
+const rows = { entry: 'e', book: 'b', currency: 'USD', prefix: 'p' }
+
+const STATEMENTS: Record<string, (db: never) => unknown> = {
+    draftSum: db => statements.draftSum(db, 'e'),
+    lineSums: db => statements.lineSums(db, checked),
+    firstBadLine: db => statements.firstBadLine(db, checked),
+    firstBadOpeningLine: db => statements.firstBadOpeningLine(db, 'e'),
+    transferLines: db => statements.transferLines(db, 'e'),
+    stampLines: db =>
+        statements.stampLines(db, 'e', {
+            day: '2030-05-10',
+            currency: 'USD',
+            cardPayment: false,
+            docType: 'journal',
+        }),
+    firstOverflow: db => statements.firstOverflow(db, month),
+    addToMonths: db => statements.addToMonths(db, { ...rows, ...month, monthStart: '2030-05-01' }),
+    addToTotals: db => statements.addToTotals(db, rows),
+    setFullNames: db => statements.setFullNames(db, 'b'),
+    levelsFrom: db => statements.levelsFrom(db, 'a', 5),
+    // Not of `sql.ts`: a post takes its number with it
+    allocateNumber: db => allocateNumber(db, 'b', 'journal').catch(() => undefined),
+}
+
+// A new statement needs its case here
+test('each statement of the ledger has a case', () => {
+    const names = Object.keys(STATEMENTS).filter(name => name !== 'allocateNumber')
+    expect(names.sort()).toEqual(Object.keys(statements).sort())
+})
+
+test.each(Object.entries(STATEMENTS))('%s reads no whole table', async (_name, run) => {
+    const { text, values } = await sent(run)
+    const plan = ledger.open(db =>
+        db
+            .prepare(`EXPLAIN QUERY PLAN ${text}`)
+            .all(...values)
+            .map(row => String(row.detail))
+    )
+    // A `SCAN` of a subquery or of a recursive list is its own rows
+    const scans = plan.filter(step => /^SCAN (l|a|b|t|c|books_\w+)\b/.test(step))
+    expect(scans, plan.join('\n')).toEqual([])
+})
