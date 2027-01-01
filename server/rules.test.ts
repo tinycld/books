@@ -42,6 +42,8 @@ const fixedField = { code: 'rejected', reason: 'field_fixed' }
 let server: TestServer
 const clients = new Map<string, Client>()
 const books = new Map<BookSlug, string>()
+/** The codes of the errors that a connection reports without a caller. */
+const connectionErrors: string[] = []
 
 /** An open connection of a user of the seed. */
 async function signedIn(email: string): Promise<Client> {
@@ -49,7 +51,8 @@ async function signedIn(email: string): Promise<Client> {
     if (known !== undefined) return known
     const { id, token } = await server.signInAs(email)
     const url = `${server.url.replace(/^http/, 'ws')}/ws`
-    const connection = connect({ url, auth: () => token })
+    const onProtocolError = ({ code }: { code: string }) => connectionErrors.push(code)
+    const connection = connect({ url, auth: () => token, onProtocolError })
     const client = { id, connection }
     clients.set(email, client)
     await vi.waitFor(() => expect(connection.status()).toBe('open'), { timeout: 5_000 })
@@ -395,5 +398,6 @@ test('a disabled user loses the connection and reads nothing', async () => {
     })
     expect(answer.status).toBe(200)
     await untilPasses(() => expect(leaver.connection.status()).not.toBe('open'))
+    await untilPasses(() => expect(connectionErrors).toEqual(['session_ended']))
     await expect(server.signInAs(emailOf('leaver'))).rejects.toThrow()
 })
