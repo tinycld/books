@@ -7,7 +7,7 @@ import { accountTypeDef } from '@tinycld/books/shared/account-types'
 import { MAX_IMPORT_ROWS } from '@tinycld/books/shared/csv'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { z } from 'zod'
-import { requireBook } from '../access/level'
+import { requireBookWrite } from '../access/level'
 
 // A ULID, as `newId` makes it
 const id = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/)
@@ -152,11 +152,11 @@ export const importAccounts = rpc.define(
         const done: ImportResult = { created: rows.length, problems: [] }
         try {
             // Full authority, so the access is asked one time and not for each row. This skips the create rule, the
-            // package guard and the live check of `live.ts`: `requireBook` on `tx` does their work, on the rows of
+            // package guard and the live check of `live.ts`: `requireBookWrite` on `tx` does their work, on the rows of
             // now. The checks of each row, and its log entry, run for each authority. zod keeps only the fields that a
             // client writes, and `book` is the book that the check asked
             await ctx.admin.db.transaction(async tx => {
-                await requireBook({ user: ctx.user, admin: { db: tx } }, book, 'write')
+                await requireBookWrite({ user: ctx.user, admin: { db: tx } }, book)
                 // A call after a lost answer: its rows are there
                 const saved = await countSaved(tx, book, rows)
                 if (saved === rows.length) return

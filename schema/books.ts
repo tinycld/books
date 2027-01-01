@@ -18,6 +18,7 @@ import {
     mayRead,
     mayReadAsAdmin,
     mayReadBook,
+    mayReadMembership,
     mayReadWithAnyBook,
     ofServer,
 } from './shared'
@@ -57,7 +58,7 @@ const book_members = collection({
         role: enumOf(['read_only', 'bookkeeper', 'admin'], { required: true }),
     },
     indexes: [{ fields: ['book', 'user'], unique: true }, { fields: ['user'] }],
-    rules: { read: mayReadAsAdmin, create: mayAdmin, update: mayAdmin, delete: mayAdmin },
+    rules: { read: mayReadMembership, create: mayAdmin, update: mayAdmin, delete: mayAdmin },
 })
 
 /** The admins of the whole package. */

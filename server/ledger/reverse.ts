@@ -4,7 +4,7 @@
 import { newId, type Rec, reject, type Tx } from 'ferrobase:server'
 import * as messages from '@tinycld/books/shared/messages'
 import { auditEvent, type viaOf } from '@tinycld/core/server/audit'
-import { noAccess, requireBook } from '../access/level'
+import { noAccess, requireBookWrite } from '../access/level'
 import { allocateNumber } from '../access/sequences'
 import { applyToBalances } from './balances'
 import { requireOpenPeriod } from './close'
@@ -58,7 +58,7 @@ export async function reverseEntry(tx: Tx, input: ReverseInput): Promise<Reverse
     const target = await tx.get(ENTRIES, input.entry)
     if (target === null) throw noAccess()
     if (actor !== null) {
-        await requireBook({ user: { id: actor }, admin: { db: tx } }, target.book, 'write')
+        await requireBookWrite({ user: { id: actor }, admin: { db: tx } }, target.book)
     }
     const made = await tx.get(ENTRIES, input.newId)
     if (made !== null) {

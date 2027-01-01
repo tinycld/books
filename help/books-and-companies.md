@@ -28,6 +28,14 @@ Open the book, then Settings, then Access. Each person shows a level and where t
 
 An admin of a book can change the roles in that book. A Books admin can change every book. Only an owner or an admin of the organization can take away the access to Books.
 
+## Guests
+
+A guest with no level set for Books opens only the books where they have a role in Role in this book. The default access of a book does not count for them. With no role in any book, they see no book.
+
+When an owner or an admin of the organization sets a level other than None for a guest, also on the Access screen, the default access of each book counts for the guest too, also in books where they have no role.
+
+A guest is at most a bookkeeper: never an admin of a book and never a Books admin. A member who becomes a guest loses these rights at once. They come back when the person is a member again. The Books admin right does not come back if somebody chose a level for the guest on the Access screen.
+
 ## Rename, archive or delete a book
 
 Open Settings, then Books, and choose the action on the row of the book: Rename, Archive or Unarchive, Delete, or Members. Only a Books admin sees the first three actions. To delete a book, type its name to confirm. You can delete only a book that has no records, and never the last book.

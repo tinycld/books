@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { accessRowControl, filterPeople, levelPlan, noRowSource } from './access-levels'
+import {
+    accessRowControl,
+    filterPeople,
+    levelPlan,
+    levelsFor,
+    noRowSource,
+    roleOptions,
+} from './access-levels'
 
 const row = {
     viewerOrgRole: 'owner',
@@ -83,6 +90,84 @@ describe('the writes of a level', () => {
                 coreRow: undefined,
             })
         ).toEqual([{ table: 'admins', op: 'insert' }])
+    })
+})
+
+describe('the choices for a guest', () => {
+    const guest = { ...row, targetOrgRole: 'guest' } as const
+
+    test('offer no admin, as a level or as a role in the book', () => {
+        expect(accessRowControl(guest).options).toEqual(['none', 'read_only', 'bookkeeper'])
+        expect(levelsFor('guest').map(level => level.value)).not.toContain('admin')
+        expect(levelsFor('member').map(level => level.value)).toContain('admin')
+        const values = (orgRole: 'guest' | 'member') =>
+            roleOptions({ ...facts, orgRole }).map(option => option.value)
+        expect(values('guest')).toEqual(['default', 'read_only', 'bookkeeper'])
+        expect(values('member')).toContain('admin')
+    })
+
+    test('give a Books admin who is a member nothing to change', () => {
+        expect(accessRowControl({ ...guest, viewerOrgRole: 'member' })).toMatchObject({
+            options: [],
+            disabledText: 'Ask an organization owner or admin to change this.',
+        })
+    })
+
+    // The row of a member who became a guest: the choice must show it, and not offer it anew
+    test('name a role admin that stayed, with no effect', () => {
+        const options = roleOptions({ ...facts, orgRole: 'guest', memberRole: 'admin' })
+        expect(options.at(-1)).toEqual({ value: 'admin', label: 'Admin (no effect for a guest)' })
+    })
+
+    const facts = {
+        orgRole: 'member',
+        coreAccess: undefined,
+        canReadCore: true,
+        source: null,
+        memberRole: undefined,
+        defaultLevel: 'bookkeeper',
+    } as const
+
+    // A Books admin who is a member reads no row of core: the row of the access says where the level comes from
+    test('name the default of the book for a viewer who reads no row of core', () => {
+        const first = (change: Partial<Parameters<typeof roleOptions>[0]>) =>
+            roleOptions({ ...facts, orgRole: 'guest', canReadCore: false, ...change })[0]?.label
+        expect(first({ source: 'default' })).toBe('Book default (Bookkeeper)')
+        expect(first({})).toBe('No role in this book')
+        expect(first({ source: 'member', memberRole: 'read_only' })).toBe(
+            'No role (default can apply)'
+        )
+        expect(first({ memberRole: 'read_only', defaultLevel: 'none' })).toBe(
+            'No role in this book'
+        )
+    })
+
+    test('say for a guest that the level is of all books', () => {
+        expect(accessRowControl(guest).hint).toBe(
+            'For all books: Bookkeeper and Read-only also open each book with a default access, Read-only allows no changes, and None closes all. For one book only, use Role in this book.'
+        )
+        expect(accessRowControl(row).hint).toBeNull()
+        expect(accessRowControl({ ...guest, viewerOrgRole: 'member' }).hint).toBeNull()
+    })
+
+    test('name the default of the book only when it counts', () => {
+        const first = (change: Partial<Parameters<typeof roleOptions>[0]>) =>
+            roleOptions({ ...facts, ...change })[0]?.label
+        expect(first({})).toBe('Book default (Bookkeeper)')
+        expect(first({ orgRole: 'guest' })).toBe('No role in this book')
+        expect(first({ orgRole: 'guest', coreAccess: 'full' })).toBe('Book default (Bookkeeper)')
+    })
+
+    test('write the level None for a guest with no row of core', () => {
+        expect(
+            levelPlan({
+                level: 'none',
+                targetOrgRole: 'guest',
+                canWriteCore: true,
+                coreRow: undefined,
+                adminRow: undefined,
+            })
+        ).toEqual([{ table: 'org_pkg_access', op: 'insert', access: 'none' }])
     })
 })
 

@@ -2,11 +2,13 @@ import { type ReadDb, reject, type User } from 'ferrobase:server'
 import {
     type AccessInput,
     type AccessLevel,
+    isBooksAdminPerson,
     type LevelSource,
     levelInBook,
     sourceOfLevel,
 } from '@tinycld/books/shared/access-level'
-import { packageAccessOf } from '@tinycld/core/server/pkgaccess'
+import { packageGrantOf, requirePackageWrite } from '@tinycld/core/server/pkgaccess'
+import { writesBook } from './shares'
 
 /** What the level of a user needs and no book gives. */
 export type Person = Pick<AccessInput, 'role' | 'disabled' | 'packageAccess' | 'isBooksAdmin'>
@@ -19,13 +21,6 @@ export interface AccessValues {
     is_admin: boolean
     is_books_admin: boolean
     source: LevelSource
-}
-
-/** An admin of the whole package: an owner, an admin, or a user with full access and a row in `admins`. */
-export function isBooksAdminPerson({ role, disabled, packageAccess, isBooksAdmin }: Person) {
-    if (disabled) return false
-    if (role === 'owner' || role === 'admin') return true
-    return packageAccess === 'full' && isBooksAdmin
 }
 
 /** The row of a user in a book, or null: no access. */
@@ -57,7 +52,7 @@ async function personOf(db: ReadDb, id: string): Promise<Person> {
     return {
         role: account?.role ?? '',
         disabled: account?.disabled !== false,
-        packageAccess: await packageAccessOf(db, { id }, 'books'),
+        packageAccess: await packageGrantOf(db, { id }, 'books'),
         isBooksAdmin: admins.length > 0,
     }
 }
@@ -103,6 +98,18 @@ export async function requireBook(
     if (need === 'admin' && !access.is_admin) throw notAdmin()
     if (need !== 'read' && !access.can_write) throw readOnly()
     return access.level
+}
+
+/**
+ * For a function that writes the records of a book with full authority, so that no guard of core runs: the live level,
+ * and then the rule of core for such code, with the share of the book for a guest with no level. Throws the refusal.
+ */
+export async function requireBookWrite(ctx: AccessContext, book: string): Promise<void> {
+    await requireBook(ctx, book, 'write')
+    const { db } = ctx.admin
+    await requirePackageWrite({ db, reject }, ctx.user, 'books', () =>
+        writesBook(db, ctx.user.id, book)
+    )
 }
 
 /** For a write that is of no book, or of a book that can be archived. Throws the refusal. */

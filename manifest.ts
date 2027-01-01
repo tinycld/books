@@ -18,7 +18,10 @@ export default defineManifest({
     },
     client: {
         nav: { label: 'Books', icon: 'book-open', order: 30 },
-        slots: { 'core.packageKey': 'client/package-key' },
+        slots: {
+            'core.packageKey': 'client/package-key',
+            'core.guestShares': 'client/guest-shares',
+        },
         settings: [
             { id: 'access', label: 'Access', component: 'settings/access' },
             { id: 'books', label: 'Books', component: 'settings/books' },

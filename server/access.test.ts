@@ -15,9 +15,10 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
+import { staleAccess } from '../tests/stale-access'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
-import { bundleItemRow, productRow, serviceRow, writeMasters } from './test-masters'
+import { agencyRow, bundleItemRow, productRow, serviceRow, writeMasters } from './test-masters'
 
 const ACCOUNTS = 'books/accounts'
 const ENTRIES = 'books/journal_entries'
@@ -243,14 +244,15 @@ describe('the rows follow their sources', () => {
         expect(await accessOf(user)).not.toHaveProperty('second')
     })
 
-    test('a member who becomes a guest loses the rows, and writes nothing before that', async () => {
+    test('a member who becomes a guest keeps only the memberships, and no admin right', async () => {
         const user = await newMember()
         await join(user, 'main', 'admin')
         const settings = await settingsOf('main')
         await setUser(user, { role: 'guest' })
         await expect(update(user, SETTINGS, settings, { phone: '1' })).rejects.toSatisfy(refused)
-        await untilPasses(async () => expect(await rows(user, SETTINGS)).toEqual([]))
-        expect(await rows(user, ACCESS)).toEqual([])
+        // `third` came from its default level
+        await hasLevels(user, { main: 'bookkeeper' })
+        expect(await readable(user)).toEqual([bookId('main')])
     })
 
     test('a disabled user and a removed user have no row', async () => {
@@ -444,8 +446,8 @@ const WRITES: Record<string, LiveCase> = {
     'books/journal_entries update': {
         needs: 'admin of the second book',
         write: async () => {
-            const { id } = await serverEntry()
-            return { op: 'update', collection: ENTRIES, id, set: { seen: 0, memo: 'Mine' } }
+            const { id, revision } = await serverEntry()
+            return { op: 'update', collection: ENTRIES, id, set: { seen: revision, memo: 'Mine' } }
         },
     },
     'books/journal_entries delete': {
@@ -516,7 +518,16 @@ const WRITES: Record<string, LiveCase> = {
     'books/bundle_items update': masterUpdate('bundle_items', { quantity: 3 }),
     'books/products delete': masterDelete('products'),
     'books/bundle_items delete': masterDelete('bundle_items'),
-    'books/tax_agencies delete': masterDelete('tax_agencies'),
+    // An agency with no rate: a rate holds its agency
+    'books/tax_agencies delete': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { id: account } = await server.records.create(ACCOUNTS, newAccount())
+            const row = agencyRow(bookId('second'), account)
+            const { id } = await server.records.create('books/tax_agencies', row)
+            return { op: 'delete', collection: 'books/tax_agencies', id }
+        },
+    },
 }
 
 /** A new customer or vendor in the second book, as a client writes it. */
@@ -573,7 +584,10 @@ async function serverEntry() {
     )
     const { id } = await server.records.create(ENTRIES, entryRow(book))
     const line = await server.records.create(LINES, lineRow(book, id, account.id))
-    return { id, account: account.id, line: line.id }
+    // As after a save that stated its revision, so that a write of a bookkeeper can pass
+    const revision = Number((await server.records.get(ENTRIES, id))?.revision)
+    await server.records.update(ENTRIES, id, { seen: revision })
+    return { id, account: account.id, line: line.id, revision }
 }
 
 /** A new member with the right, and the write that takes the right away again. */
@@ -626,6 +640,95 @@ describe('a write reads the live rows', () => {
                 { op: 'update', collection: SETTINGS, id: settings, set: { phone: '1' } },
             ])
         ).rejects.toMatchObject(readOnlyBook)
+    })
+})
+
+// A guest with no level writes by a membership alone: `server/access/shares.ts` says which writes. A new write of a
+// bookkeeper fails here until that file names it
+describe('the writes of a guest with no level', () => {
+    // `main` has the settings of the cases and `second` their records, so the guest is a member of both
+    async function guestWith(role: 'read_only' | 'bookkeeper') {
+        const user = await clients.signIn('guest')
+        await join(user, 'main', role)
+        await join(user, 'second', role)
+        return user
+    }
+
+    test.each(Object.entries(WRITES))('%s', async (_key, { needs, write }) => {
+        const used = await write()
+        const stranger = await clients.signIn('guest')
+        await expect(sendWrites(stranger, [used])).rejects.toSatisfy(refused)
+        const viewer = await guestWith('read_only')
+        await expect(sendWrites(viewer, [used])).rejects.toSatisfy(refused)
+        const editor = await guestWith('bookkeeper')
+        const answer = sendWrites(editor, [used])
+        if (needs === 'admin of the second book') await answer
+        else await expect(answer).rejects.toSatisfy(refused)
+    })
+
+    // A stale row passes the rules, so the share of the guard decides: the membership of the book, with its role. The
+    // lines have no guard, and the live check refuses them
+    describe.each([
+        { name: 'no membership', slugs: [], role: '', line: noAccess },
+        {
+            name: 'a membership that reads',
+            slugs: ['main', 'second'],
+            role: 'read_only',
+            line: readOnlyBook,
+        },
+        {
+            name: 'a membership of another book',
+            slugs: ['third'],
+            role: 'bookkeeper',
+            line: noAccess,
+        },
+    ] as const)('with a stale row and $name', ({ slugs, role, line }) => {
+        test.each(Object.entries(WRITES))('%s', async (key, { write }) => {
+            const used = await write()
+            const user = await clients.signIn('guest')
+            for (const slug of slugs) await join(user, slug, role)
+            for (const slug of ['main', 'second'] as const) {
+                await staleAccess(server, owner, user.id, bookId(slug))
+            }
+            const reason = key.startsWith('books/journal_lines')
+                ? line
+                : { code: 'rejected', reason: 'package_no_access' }
+            await expect(sendWrites(user, [used])).rejects.toMatchObject(reason)
+        })
+    })
+
+    // The share is asked for the row before and after: a row goes neither into a book of the guest nor out of one
+    const moves = Object.entries(WRITES).filter(
+        ([key, { needs }]) => key.endsWith(' update') && needs === 'admin of the second book'
+    )
+
+    test.each(moves)('%s cannot move the row to or from another book', async (_key, { write }) => {
+        const used = await write()
+        if (used.op !== 'update') throw new Error('not an update')
+        const moved = { ...used, set: { ...used.set, book: bookId('main') } }
+        for (const slug of ['second', 'main'] as const) {
+            const editor = await clients.signIn('guest')
+            await join(editor, slug, 'bookkeeper')
+            await expect(sendWrites(editor, [moved])).rejects.toSatisfy(refused)
+        }
+    })
+
+    // The lines have no guard, so no share is asked for them
+    test.each(
+        moves.filter(([key]) => !key.startsWith('books/journal_lines'))
+    )('%s cannot move the row with a stale row of the other book', async (_key, { write }) => {
+        const used = await write()
+        if (used.op !== 'update') throw new Error('not an update')
+        const moved = { ...used, set: { ...used.set, book: bookId('main') } }
+        for (const slug of ['second', 'main'] as const) {
+            const editor = await clients.signIn('guest')
+            await join(editor, slug, 'bookkeeper')
+            const other = slug === 'second' ? 'main' : 'second'
+            await staleAccess(server, owner, editor.id, bookId(other))
+            await expect(sendWrites(editor, [moved])).rejects.toMatchObject({
+                reason: 'package_no_access',
+            })
+        }
     })
 })
 

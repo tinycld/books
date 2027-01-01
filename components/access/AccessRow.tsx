@@ -5,13 +5,14 @@ import { useAccessMutations } from '../../hooks/use-access-mutations'
 import type { AccessPerson } from '../../hooks/use-access-people'
 import type { CurrentBook } from '../../hooks/use-book'
 import {
-    ACCESS_LEVELS,
     accessRowControl,
     type BooksLevel,
     levelLabel,
     levelOption,
+    levelsFor,
     noRowSource,
     ROLE_CHOICES,
+    roleOptions,
     sourceLabel,
 } from '../../lib/access-levels'
 import { rootErrorOnly } from '../../lib/root-errors'
@@ -96,16 +97,18 @@ function useAccessRow({
         level: person.level,
     })
     // A disabled choice still names the present level, so it lists each level
-    const offered = control.disabledText ? ACCESS_LEVELS.map(o => o.value) : control.options
+    const levels = levelsFor(person.orgRole)
+    const offered = control.disabledText ? levels.map(o => o.value) : control.options
     const isFixed = source === 'org_role' || source === 'books_admin'
     return {
         errors: rootErrorOnly(errors),
         note: control.lockedText ?? control.disabledText ?? levelOption(person.level)?.description,
         sourceText: source && sourceLabel(source),
+        hint: book.isArchived ? null : control.hint,
         level: {
             isVisible: control.lockedText === null && !book.isArchived,
             value: person.level,
-            options: ACCESS_LEVELS.filter(o => offered.includes(o.value)),
+            options: levels.filter(o => offered.includes(o.value)),
             isDisabled: control.disabledText !== null || isPending,
             onChoose: (value: string) => {
                 const chosen = levelOption(value)
@@ -117,13 +120,14 @@ function useAccessRow({
         role: {
             isVisible: !book.isArchived,
             value: person.member?.role ?? 'default',
-            options: ROLE_CHOICES.map(choice => ({
-                value: choice,
-                label:
-                    choice === 'default'
-                        ? `Book default (${levelLabel(book.defaultLevel)})`
-                        : levelLabel(choice),
-            })),
+            options: roleOptions({
+                orgRole: person.orgRole,
+                coreAccess: person.core?.access,
+                canReadCore: isSelf || isViewerManager,
+                source: person.source ?? null,
+                memberRole: person.member?.role,
+                defaultLevel: book.defaultLevel,
+            }),
             isDisabled: isFixed || isSelf || isPending,
             onChoose: (value: string) => {
                 const chosen = ROLE_CHOICES.find(choice => choice === value)
@@ -158,9 +162,21 @@ function SourceLine({
     )
 }
 
+function LevelHint({ text, userId }: { text: string | null; userId: string }) {
+    if (!text) return null
+    return (
+        <Text
+            className="max-w-72 text-xs text-muted-foreground"
+            testID={`books-settings-access-level-hint-${userId}`}
+        >
+            {text}
+        </Text>
+    )
+}
+
 export function AccessRow(props: AccessRowProps) {
     const { book, person } = props
-    const { errors, note, sourceText, level, role } = useAccessRow(props)
+    const { errors, note, sourceText, hint, level, role } = useAccessRow(props)
     return (
         <View
             className="flex-row flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-3"
@@ -201,6 +217,7 @@ export function AccessRow(props: AccessRowProps) {
                         </Text>
                     </View>
                 </View>
+                <LevelHint text={hint} userId={person.id} />
                 <Choice
                     {...role}
                     className="w-56"
