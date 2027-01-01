@@ -13,7 +13,7 @@ import {
     text,
 } from '@ferrobase/client/schema'
 import { ACCOUNT_TYPES } from '../shared/account-types'
-import { mayAdmin, mayRead, mayWrite, ofServer } from './shared'
+import { mayRead, mayReadAsAdmin, mayWrite, ofServer } from './shared'
 
 // Each rule of this file for a write of a user comes with the live check of that write
 
@@ -247,7 +247,7 @@ const repair_runs = collection({
         report: json({ maxBytes: 256 * 1024 }),
     },
     indexes: [{ fields: ['book', 'started_at'] }],
-    rules: { read: mayAdmin },
+    rules: { read: mayReadAsAdmin },
 })
 
 export const ledgerCollections = {
