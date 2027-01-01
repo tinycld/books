@@ -2,6 +2,7 @@
 // the log
 
 import { connect, newId, type Row, type SubscriptionQuery } from '@ferrobase/client'
+import { startWithJobs, withDatabase } from '@tinycld/core/server/internal/test-server'
 import {
     type Client,
     insert,
@@ -14,6 +15,7 @@ import {
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
 import { customerHost, vendorHost } from '../shared/form-hosts'
+import { nameKey, sortName } from '../shared/name-keys'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 import { accountRow } from './test-ledger'
 import { rateRow, serviceRow } from './test-masters'
@@ -26,6 +28,7 @@ let server: TestServer
 const clients = new Map<string, Client>()
 let main = ''
 let second = ''
+let third = ''
 
 async function signedIn(email: string): Promise<Client> {
     const known = clients.get(email)
@@ -95,11 +98,41 @@ async function inBatches(address: string, all: Row[], size: number) {
     }
 }
 
+/** `CUST`, `CUST-2` and so on, up to the number `to`. */
+const custCodes = (to: number) =>
+    Array.from({ length: to }, (_, at) => (at === 0 ? 'CUST' : `CUST-${at + 1}`))
+
+/**
+ * Customers that have these codes, written to the database file: many rows that a test needs and does not test. No hook
+ * runs and no entry of the log is written, so the keys are made here as the server makes them.
+ */
+function seedCustomers(book: string, codes: string[]) {
+    withDatabase(server, database => {
+        const statement = database.prepare(
+            `INSERT INTO books_customers (id, book, display_name, code, name_key, sort_key)
+             VALUES (?, ?, ?, ?, ?, ?)`
+        )
+        database.exec('BEGIN')
+        for (const code of codes) {
+            const id = newId()
+            const name = `Seeded ${id}`
+            statement.run(id, book, name, code, `:${nameKey(name)}`, `${sortName(name)}\u001f${id}`)
+        }
+        database.exec('COMMIT')
+    })
+}
+
+const codesOf = async (book: string) =>
+    (await rows(await owner(), CUSTOMERS))
+        .filter(row => row.book === book)
+        .map(row => String(row.code))
+
 beforeAll(async () => {
-    server = await startCoreServer(TEST_ENV)
+    server = await startWithJobs(() => startCoreServer(TEST_ENV))
     for (const book of await rows(await owner(), 'books/books')) {
         if (book.slug === 'main') main = String(book.id)
         if (book.slug === 'second') second = String(book.id)
+        if (book.slug === 'third') third = String(book.id)
     }
 })
 
@@ -570,20 +603,38 @@ describe('the code', () => {
         expect(await codeOf(CUSTOMERS, id)).toBe(`${base.slice(0, 10)}-1001`)
     })
 
+    // As a text, `CUST-999` is after `CUST-1000`
+    test('after CUST-999 is CUST-1000, then CUST-1001', async () => {
+        seedCustomers(third, custCodes(999))
+        const codes: unknown[] = []
+        for (const name of ['李明', '王芳']) {
+            const id = await addCustomer({ display_name: name, book: third })
+            codes.push(await codeOf(CUSTOMERS, id))
+        }
+        expect(codes).toEqual(['CUST-1000', 'CUST-1001'])
+    })
+
     test('of 1,200 names with the base CUST is one of 1,200', async () => {
-        const all = Array.from({ length: 1200 }, (_, at) =>
-            customer({
-                book: second,
-                display_name: `客 ${'〇一二三四五六七八九'[at % 10]}${'あ'.repeat(at / 10 + 1)}`,
-            })
+        // Earlier tests have some of the codes. Two more stay free, on both sides of four digits
+        const gaps = ['CUST-7', 'CUST-1000']
+        const taken = new Set([...(await codesOf(second)), ...gaps])
+        seedCustomers(
+            second,
+            custCodes(1190).filter(code => !taken.has(code))
         )
-        await inBatches(CUSTOMERS, all, 100)
-        const codes = (await rows(await owner(), CUSTOMERS))
-            .filter(row => row.book === second)
-            .map(row => String(row.code))
-        expect(new Set(codes).size).toBe(codes.length)
-        expect(codes.length).toBeGreaterThanOrEqual(1200)
-        expect(codes).toContain('CUST-1200')
+        const made = Array.from({ length: 12 }, (_, at) =>
+            customer({ book: second, display_name: `客 ${'あ'.repeat(at + 1)}` })
+        )
+        await inBatches(CUSTOMERS, made, 12)
+        const codes: unknown[] = []
+        for (const { id } of made) codes.push(await codeOf(CUSTOMERS, id))
+        expect(codes).toEqual([
+            ...gaps,
+            ...Array.from({ length: 10 }, (_, at) => `CUST-${at + 1191}`),
+        ])
+        const all = await codesOf(second)
+        expect(new Set(all).size).toBe(all.length)
+        expect(all.filter(code => code.startsWith('CUST'))).toHaveLength(1200)
     })
 })
 

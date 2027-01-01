@@ -60,7 +60,8 @@ test('goes on in new jobs, past an entry that each run refuses', async () => {
         ledger.raw('SELECT id FROM books_journal_entries WHERE reverses = ?', id).length
 
     await ledger.server.cron.run('books', 'books.auto-reverse')
-    await ledger.server.jobs.idle()
+    // Not `idle`: it can answer between the enqueue of the next job of the run and the end of the job before it
+    await ledger.server.jobs.drain({ withinMs: 60_000 })
 
     expect(others.map(reversals)).toEqual([1, 1, 1])
     expect(reversals(failing)).toBe(0)
