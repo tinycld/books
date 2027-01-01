@@ -1,6 +1,6 @@
 // A person who leaves loses the access to the books. The records keep the name of the person (the row of the user
 // stays), and an override stays as the log and ends now. An area with an owner of a thing marks that field
-// `offboard: 'reassign'`, and a guest can be the new owner
+// `offboard: 'reassign'`. Core refuses a guest as the new owner
 
 import { hooks, type Tx } from 'ferrobase:server'
 import { auditEvent } from '@tinycld/core/server/audit'

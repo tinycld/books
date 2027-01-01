@@ -42,13 +42,17 @@ async function idOf(name: PersonName) {
 const ofUser = async (address: string, user: string) =>
     (await rows(owner, address)).filter(row => row.user === user)
 
-async function removeUser(id: string, query = '') {
+async function askToRemove(id: string, query = '') {
     const admin = await server.signInAs(OWNER)
-    const answer = await admin.fetch(`/api/auth/admin/users/${id}${query}`, {
+    return admin.fetch(`/api/auth/admin/users/${id}${query}`, {
         method: 'DELETE',
         headers: { 'content-type': 'application/json' },
         body: '{}',
     })
+}
+
+async function removeUser(id: string) {
+    const answer = await askToRemove(id)
     expect(answer.status).toBe(200)
     return answer.json()
 }
@@ -121,11 +125,13 @@ test('the log has one entry for the leaver', async () => {
     })
 })
 
-test('a guest can be the new owner', async () => {
+test('a guest cannot be the new owner', async () => {
     const leaver = await idOf('other')
     const guest = await idOf('guest')
-    await removeUser(leaver, `?transferTo=${guest}`)
-    expect(await ofUser(MEMBERS, leaver)).toEqual([])
+    const answer = await askToRemove(leaver, `?transferTo=${guest}`)
+    expect(answer.status).toBe(409)
+    expect(await answer.text()).toContain('offboard_guest_heir')
+    expect(await ofUser(MEMBERS, leaver)).not.toEqual([])
     expect(await ofUser(MEMBERS, guest)).toEqual([])
 })
 
