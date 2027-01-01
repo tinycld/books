@@ -751,12 +751,6 @@ describe('a correction', () => {
         )
         change(`status = 'posted', origin = 'manual'`, original.id)
     })
-
-    // The void of the original comes with `books.voidEntry`. Until then a correction does not post
-    test('of a posted entry does not post yet, and changes nothing', async () => {
-        const original = await posted()
-        await expectRefusal(await correction(original.id), { code: 'server_error' })
-    })
 })
 
 describe('the call', () => {

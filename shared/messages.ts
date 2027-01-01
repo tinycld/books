@@ -100,5 +100,23 @@ export const transferTypeMessage = (n: number, account: string) =>
     `Line ${n}: ${account} cannot be used in a transfer. Choose a bank, credit card, asset, liability or equity account.`
 export const TRANSFER_AUTO_REVERSE = 'A transfer cannot reverse automatically.'
 export const EDITED_MISSING = 'The entry being edited does not exist.'
+// The refusals of a void and of a reversal
+
+export const voidOfVoidMessage = (name: string) => `${name} records a void. It cannot be voided.`
+export const voidReversedMessage = (name: string, number: string) =>
+    `${name} is reversed by entry ${number}. Void that reversal first.`
+export const voidDocumentMessage = (name: string, noun: string) =>
+    `${name} is posted and voided from its ${noun}.`
+export const reverseNotPostedMessage = (name: string, status: string) =>
+    `Only a posted entry can be reversed. ${name} is ${status}.`
+export const reverseVoidMessage = (name: string) => `${name} records a void and cannot be reversed.`
+export const REVERSE_TRANSFER = 'A transfer cannot be reversed. Void it or edit it instead.'
+export const reverseBeforeMessage = (day: string) =>
+    `A reversal cannot be dated before the entry it reverses (${day}).`
+export const alreadyReversedMessage = (name: string, number: string) =>
+    `${name} is already reversed by entry ${number}.`
+export const REVERSAL_CONFLICT = 'This reversal could not be saved. Try again.'
+export const pendingAutoReversalMessage = (name: string, day: string, closeDate: string) =>
+    `${name} reverses automatically on ${day} and has not been reversed yet. Reverse or void it before closing through ${closeDate}.`
 export const balanceOverflowMessage = (account: string, period: string, most: string) =>
     `Posting this entry would take the balance of ${account} for ${period} past the largest amount Books can store (${most}).`

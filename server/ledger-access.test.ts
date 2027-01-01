@@ -67,6 +67,15 @@ const FUNCTIONS: Record<keyof typeof functions, Case> = {
         refusal: readOnly,
         run: (by, { id, revision }) => call(by, 'books.postEntry', { id, revision }),
     },
+    voidJournalEntry: {
+        refusal: readOnly,
+        run: (by, { id }) => call(by, 'books.voidEntry', { id }),
+    },
+    reverseJournalEntry: {
+        refusal: readOnly,
+        run: (by, { id }) =>
+            call(by, 'books.reverseEntry', { id, newId: newId(), date: '2030-06-01' }),
+    },
 }
 
 test.each(Object.entries(FUNCTIONS))('%s refuses a reader', async (_name, { refusal, run }) => {

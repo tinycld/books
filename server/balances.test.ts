@@ -1,6 +1,6 @@
 // The month rows and the totals of the accounts, which a post writes with set SQL
 
-import type { Row } from '@ferrobase/client'
+import { newId, type Row } from '@ferrobase/client'
 import { untilPasses } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { expectBalanced, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
@@ -129,7 +129,7 @@ test('the total of an account is the sum of all its months, also of the next yea
     expect(totalsOf(unused)).toEqual([])
 })
 
-test('after 100 random posts the month rows are the sums of the lines', async () => {
+test('after 200 random writes the month rows are the sums of the lines', async () => {
     const accounts: string[] = []
     for (let n = 0; n < 5; n++) accounts.push(await ledger.account('bank'))
     // A linear congruential generator with a fixed seed: the same entries at each run
@@ -140,21 +140,52 @@ test('after 100 random posts the month rows are the sums of the lines', async ()
     }
     const pick = () => accounts[random(accounts.length)] as string
 
-    for (let n = 0; n < 100; n++) {
+    const draft = (set: Row = {}, gap = 0) => {
         const month = String(1 + random(12)).padStart(2, '0')
         const amounts = Array.from({ length: 1 + random(4) }, () => 1 + random(1_000_000))
         const total = amounts.reduce((sum, amount) => sum + amount, 0)
         const lines = amounts.map((amount): LineOf => [pick(), amount, 0])
         const date = `203${random(2)}-${month}-15`
-        // Each tenth draft does not balance, and its post adds nothing
-        const isRefused = n % 10 === 9
-        const draft = await ledger.draft([...lines, [pick(), 0, total + Number(isRefused)]], {
-            date,
-        })
-        const posted = ledger.post(draft)
-        if (isRefused) await expect(posted).rejects.toMatchObject({ reason: 'post_balance' })
-        else await posted
+        return ledger.draft([...lines, [pick(), 0, total + gap]], { date, ...set })
     }
+    const { connection } = ledger.owner
+    // The posted entries that nothing reverses: each can be voided, reversed or corrected one time
+    const open: string[] = []
+    const take = () => open.splice(random(open.length), 1)[0] as string
+    const counts = { post: 0, void: 0, reverse: 0, correct: 0, refused: 0 }
+
+    const writes: Record<keyof typeof counts, () => Promise<void>> = {
+        async post() {
+            const made = await draft()
+            await ledger.post(made)
+            open.push(made.id)
+        },
+        async void() {
+            await connection.call('books.voidEntry', { id: take() })
+        },
+        async reverse() {
+            const args = { id: take(), newId: newId(), date: '2032-01-15' }
+            await connection.call('books.reverseEntry', args)
+        },
+        async correct() {
+            const made = await draft({ replaces: take() })
+            await ledger.post(made)
+            open.push(made.id)
+        },
+        async refused() {
+            const posted = ledger.post(await draft({}, 1))
+            await expect(posted).rejects.toMatchObject({ reason: 'post_balance' })
+        },
+    }
+    const kinds = ['post', 'post', 'post', 'void', 'reverse', 'correct', 'refused'] as const
+
+    for (let n = 0; n < 200; n++) {
+        const kind = open.length === 0 ? 'post' : (kinds[random(kinds.length)] ?? 'post')
+        counts[kind]++
+        await writes[kind]()
+    }
+    // Each kind of write came often enough to say something
+    for (const count of Object.values(counts)) expect(count).toBeGreaterThan(10)
 
     expectBalanced(ledger)
 })

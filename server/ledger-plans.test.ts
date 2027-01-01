@@ -64,6 +64,14 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
     addToTotals: db => statements.addToTotals(db, rows),
     setFullNames: db => statements.setFullNames(db, 'b'),
     levelsFrom: db => statements.levelsFrom(db, 'a', 5),
+    reversalOf: db => statements.reversalOf(db, 'e'),
+    voidReversalOf: db => statements.voidReversalOf(db, 'e'),
+    mirrorLines: db =>
+        statements.mirrorLines(db, { source: 'e', reversal: 'r', day: '2030-05-10', prefix: 'p' }),
+    markVoid: db => statements.markVoid(db, 'e', { at: 1, by: 'u' }),
+    dueReversals: db => statements.dueReversals(db, '2030-05-10', { id: '', on: '' }, 200),
+    isDue: db => statements.isDue(db, '2030-05-10', 'e'),
+    pendingBefore: db => statements.pendingBefore(db, 'b', '2030-05-31'),
     // Not of `sql.ts`: a post takes its number with it
     allocateNumber: db => allocateNumber(db, 'b', 'journal').catch(() => undefined),
 }
@@ -83,6 +91,6 @@ test.each(Object.entries(STATEMENTS))('%s reads no whole table', async (_name, r
             .map(row => String(row.detail))
     )
     // A `SCAN` of a subquery or of a recursive list is its own rows
-    const scans = plan.filter(step => /^SCAN (l|a|b|t|c|books_\w+)\b/.test(step))
+    const scans = plan.filter(step => /^SCAN (l|a|b|t|c|e|r|books_\w+)\b/.test(step))
     expect(scans, plan.join('\n')).toEqual([])
 })
