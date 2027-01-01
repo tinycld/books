@@ -1,3 +1,5 @@
+import { type AccessInput, levelInBook } from '../shared/access-level'
+
 export type OrgRole = 'owner' | 'admin' | 'member' | 'guest'
 export type CoreAccess = 'none' | 'readonly' | 'full'
 export type BooksLevel = 'none' | 'read_only' | 'bookkeeper' | 'admin'
@@ -61,6 +63,39 @@ export function levelSource(input: {
     if ((coreAccess ?? defaultCoreAccess(orgRole)) !== 'full') return 'core-access'
     if (isBooksAdmin) return 'books-admin'
     return memberRole ? 'book-role' : 'book-default'
+}
+
+const CORE_ACCESSES: CoreAccess[] = ['none', 'readonly', 'full']
+
+/**
+ * The source, or null when the rows that the viewer reads do not give it. Only an owner or an admin of the
+ * organization reads the access of core of another person. Each access that gives the level must give one source.
+ */
+export function knownSource(
+    input: Parameters<typeof levelSource>[0] & {
+        canReadCore: boolean
+        /** The default level of the book */
+        defaultLevel: string
+        level: BooksLevel
+    }
+): LevelSource | null {
+    const { canReadCore, defaultLevel, level, ...person } = input
+    const isFixedByRole = person.orgRole === 'owner' || person.orgRole === 'admin'
+    if (canReadCore || isFixedByRole) return levelSource(person)
+    const sources = CORE_ACCESSES.filter(
+        packageAccess =>
+            (levelInBook({
+                role: person.orgRole,
+                disabled: false,
+                packageAccess,
+                isBooksAdmin: person.isBooksAdmin,
+                memberRole: (person.memberRole as MemberRole | undefined) ?? null,
+                defaultLevel: defaultLevel as AccessInput['defaultLevel'],
+                isArchived: false,
+            }) ?? 'none') === level
+    ).map(coreAccess => levelSource({ ...person, coreAccess }))
+    const [first, ...others] = new Set(sources)
+    return first && others.length === 0 ? first : null
 }
 
 // Only an owner or an admin writes the access rows of core. A Books admin of another role writes `books/admins`

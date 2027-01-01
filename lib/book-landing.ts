@@ -1,6 +1,7 @@
 import { isUsableSlug } from '../shared/book-slug'
 
 interface ListedBook {
+    id: string
     slug: string
     name: string
     sort?: number | null
@@ -8,12 +9,11 @@ interface ListedBook {
 }
 
 const NO_SORT = Number.MAX_SAFE_INTEGER
+const bySort = (a: ListedBook, b: ListedBook) => (a.sort ?? NO_SORT) - (b.sort ?? NO_SORT)
 
-/** The server gives a new book no sort number, so it comes after the books that have one. */
+/** The order of the list and of the landing book: a new book comes last, and an id is newer than an older one. */
 export function orderedBooks<T extends ListedBook>(books: readonly T[]): T[] {
-    return [...books].sort(
-        (a, b) => (a.sort ?? NO_SORT) - (b.sort ?? NO_SORT) || a.name.localeCompare(b.name)
-    )
+    return [...books].sort((a, b) => bySort(a, b) || a.id.localeCompare(b.id))
 }
 
 /** The last shown book if the user reads it, else the first that is not archived, else the first. */
@@ -26,9 +26,10 @@ export function landingBook<T extends ListedBook>(
 }
 
 export function switcherGroups<T extends ListedBook>(books: readonly T[]) {
+    const sorted = [...books].sort((a, b) => bySort(a, b) || a.name.localeCompare(b.name))
     return {
-        open: books.filter(book => !book.archived),
-        archived: books.filter(book => book.archived),
+        open: sorted.filter(book => !book.archived),
+        archived: sorted.filter(book => book.archived),
     }
 }
 

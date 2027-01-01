@@ -1,6 +1,13 @@
+import { useWritesAvailable } from '@tinycld/core/client/lib/use-writes-available'
 import { DIALOG_SUBMIT_SHORTCUT, Dialog } from '@tinycld/core/client/ui/dialog'
 import type { z } from '@tinycld/core/client/ui/form'
-import { FormErrorSummary, TextInput, useForm, zodResolver } from '@tinycld/core/client/ui/form'
+import {
+    FormErrorSummary,
+    TextInput,
+    useForm,
+    useFormErrors,
+    zodResolver,
+} from '@tinycld/core/client/ui/form'
 import { View } from 'react-native'
 import { useRenameBook } from '../../hooks/use-book-mutations'
 import type { Book } from '../../hooks/use-books'
@@ -13,9 +20,11 @@ function useRenameBookDialog(book: Book, onClose: () => void) {
         defaultValues: { name: book.name },
     })
     const rename = useRenameBook(form)
-    const submit = form.handleSubmit(({ name }) =>
-        rename.mutate({ id: book.id, name }, { onSuccess: onClose })
-    )
+    // The button disables itself; this also stops the Enter key
+    const writes = useWritesAvailable()
+    const submit = form.handleSubmit(({ name }) => {
+        if (writes.available) rename.mutate({ id: book.id, name }, { onSuccess: onClose })
+    })
     return {
         form,
         isPending: rename.isPending,
@@ -28,13 +37,15 @@ function useRenameBookDialog(book: Book, onClose: () => void) {
 
 function RenameBookForm({ book, onClose }: { book: Book; onClose: () => void }) {
     const { form, isPending, submit, close } = useRenameBookDialog(book, onClose)
+    const errors = useFormErrors({ control: form.control })
     return (
         <Dialog isOpen onClose={close} title="Rename book" testID="books-book-rename-dialog">
             <Dialog.Body>
                 <View className="gap-2">
                     <FormErrorSummary
+                        isEnabled
                         testID="books-book-rename-errors"
-                        errors={rootErrorOnly(form.formState.errors)}
+                        errors={rootErrorOnly(errors)}
                         showFieldNames={false}
                     />
                     <TextInput

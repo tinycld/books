@@ -1,6 +1,6 @@
 // The Books section of the settings, on a wide window. It is a list of rows at each width, so a phone run of these would
 // repeat the same code. The tests make no book: books-lifecycle.spec.ts does that
-import { expect, openSettingsItem, test } from '@tinycld/core/e2e-helpers'
+import { expect, openSettingsItem, PHONE, test } from '@tinycld/core/e2e-helpers'
 import {
     bookPath,
     MAIN_BOOK,
@@ -81,4 +81,29 @@ test('the New book dialog checks the slug before it sends anything', async ({ pa
     await dialog.getByTestId('books-book-new-cancel').click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByTestId('books-book-row-sales-books')).toHaveCount(0)
+})
+
+test('a wide window shows the sections beside the open one', async ({ page }) => {
+    await openBooks(page)
+    await shown(page, 'books-nav-settings').click()
+    await expect(shown(page, 'books-settings-section-books')).toBeVisible()
+    await expect(shown(page, 'books-settings-access')).toBeVisible()
+    await shown(page, 'books-settings-section-books').click()
+    await expect(shown(page, `books-book-row-${MAIN_BOOK.slug}`)).toBeVisible()
+    await expect(shown(page, 'books-settings-section-access')).toBeVisible()
+    await expect(page.getByTestId('books-settings-back')).toHaveCount(0)
+})
+
+test('a phone shows the list of the sections, then one with a way back', async ({ page }) => {
+    await openBooks(page)
+    await page.setViewportSize(PHONE)
+    await shown(page, 'books-open-sidebar').click()
+    await shown(page, 'books-nav-settings').click()
+    await expect(page.getByTestId('books-settings-access')).toHaveCount(0)
+    await shown(page, 'books-settings-section-access').click()
+    await expect(shown(page, 'books-settings-access')).toBeVisible()
+    await expect(page).toHaveURL(bookPath('settings/access'))
+    await shown(page, 'books-settings-back').click()
+    await expect(page).toHaveURL(bookPath('settings'))
+    await expect(shown(page, 'books-settings-section-books')).toBeVisible()
 })

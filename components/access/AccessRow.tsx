@@ -7,9 +7,9 @@ import type { CurrentBook } from '../../hooks/use-book'
 import {
     ACCESS_LEVELS,
     accessRowControl,
+    knownSource,
     levelLabel,
     levelOption,
-    levelSource,
     ROLE_CHOICES,
     sourceLabel,
 } from '../../lib/access-levels'
@@ -60,11 +60,14 @@ function Choice({
 function useAccessRow({ book, person, viewerId, viewerOrgRole }: AccessRowProps) {
     const { setLevel, setRole, isPending } = useAccessMutations(book.id, person)
     const isSelf = person.id === viewerId
-    const source = levelSource({
+    const source = knownSource({
         orgRole: person.orgRole,
         coreAccess: person.core?.access,
+        canReadCore: isSelf || viewerOrgRole === 'owner' || viewerOrgRole === 'admin',
         isBooksAdmin: person.admin !== undefined,
         memberRole: person.member?.role,
+        defaultLevel: book.defaultLevel,
+        level: person.level,
     })
     const control = accessRowControl({
         viewerOrgRole,
@@ -77,7 +80,7 @@ function useAccessRow({ book, person, viewerId, viewerOrgRole }: AccessRowProps)
     const isFixed = source === 'org-role' || source === 'books-admin'
     return {
         note: control.lockedText ?? control.disabledText ?? levelOption(person.level)?.description,
-        sourceText: sourceLabel(source),
+        sourceText: source && sourceLabel(source),
         level: {
             isVisible: control.lockedText === null && !book.isArchived,
             value: person.level,
@@ -113,10 +116,10 @@ function SourceLine({
     userId,
 }: {
     isVisible: boolean
-    text: string
+    text: string | null
     userId: string
 }) {
-    if (!isVisible) return null
+    if (!isVisible || !text) return null
     return (
         <Text
             className="text-xs text-muted-foreground"

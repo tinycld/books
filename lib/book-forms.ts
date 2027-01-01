@@ -13,6 +13,8 @@ const DEFAULT_LEVELS = [
     'bookkeeper',
 ] as const satisfies readonly DefaultLevel[]
 
+export const SLUG_TAKEN = 'Another book has this slug.'
+
 export const COPY_KIND_OPTIONS = [
     { value: 'accounts', label: 'Chart of accounts' },
     { value: 'products', label: 'Products and services' },
@@ -48,7 +50,7 @@ export function bookFormSchema(takenSlugs: ReadonlySet<string>) {
                     slug => !RESERVED_BOOK_SLUGS.has(slug),
                     'Books uses this word. Choose another slug.'
                 )
-                .refine(slug => !takenSlugs.has(slug), 'Another book has this slug.'),
+                .refine(slug => !takenSlugs.has(slug), SLUG_TAKEN),
             defaultLevel: z.enum(DEFAULT_LEVELS),
             copyFrom: z.string(),
             copyKinds: z.array(z.enum(COPY_KINDS)),

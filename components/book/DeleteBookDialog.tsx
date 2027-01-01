@@ -4,6 +4,7 @@ import {
     FormErrorSummary,
     TextInput,
     useForm,
+    useFormErrors,
     zodResolver,
 } from '@tinycld/core/client/ui/form'
 import { Text, View } from 'react-native'
@@ -32,13 +33,15 @@ function useDeleteBookDialog(book: Book, onClose: () => void) {
 
 function DeleteBookForm({ book, onClose }: { book: Book; onClose: () => void }) {
     const { form, isPending, submit, close } = useDeleteBookDialog(book, onClose)
+    const errors = useFormErrors({ control: form.control })
     return (
         <Dialog isOpen onClose={close} title="Delete book" testID="books-book-delete-dialog">
             <Dialog.Body>
                 <View className="gap-2">
                     <FormErrorSummary
+                        isEnabled
                         testID="books-book-delete-errors"
-                        errors={rootErrorOnly(form.formState.errors)}
+                        errors={rootErrorOnly(errors)}
                         showFieldNames={false}
                     />
                     <Text className="text-sm text-foreground">

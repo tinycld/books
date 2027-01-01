@@ -2,8 +2,10 @@
 // makes. The screens and the dialogs are the same at each width
 import {
     expect,
+    holdWrites,
     loginAs,
     navigateToPackage,
+    openSettings,
     openSettingsItem,
     test,
 } from '@tinycld/core/e2e-helpers'
@@ -144,4 +146,82 @@ test('the Books section links its help', async ({ page }) => {
     await openBooksSection(page)
     await shown(page, 'books-books').getByRole('button', { name: 'Open help' }).click()
     await expect(page.getByText('Books for more than one company', { exact: true })).toBeVisible()
+})
+
+type Held = Awaited<ReturnType<typeof holdWrites>>
+type MadeBook = ReturnType<typeof bookToMake>
+
+/** The delete of the book on screen is sent, and the server has no call of it yet. */
+async function startHeldDelete(page: Page, book: MadeBook, held: Held) {
+    await shown(page, `books-book-delete-${book.slug}`).click()
+    const dialog = page.getByTestId('books-book-delete-dialog')
+    await dialog.getByTestId('books-book-delete-confirm').fill(book.name)
+    held.start()
+    await dialog.getByTestId('books-book-delete-submit').click()
+    await held.arrived()
+    return dialog
+}
+
+async function expectBooksLeftDeletedBook(page: Page, slug: string) {
+    await expect(page).toHaveURL(bookPath('dashboard'))
+    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+    await expect(page.getByTestId(`books-book-stack-${slug}`)).toHaveCount(0)
+}
+
+test('Back inside the book while its delete is sent lands on another book', async ({ page }) => {
+    const held = await holdWrites(page, { call: 'books.deleteBook' })
+    await openBooksSection(page)
+    const book = bookToMake('Back')
+    await createBook(page, book)
+    await openSettingsSection(page, 'books')
+    const dialog = await startHeldDelete(page, book, held)
+
+    await page.goBack()
+    await expect(page).toHaveURL(bookPath('dashboard', book.slug))
+    await held.accept()
+    await expect(dialog).toHaveCount(0)
+    await expectBooksLeftDeletedBook(page, book.slug)
+})
+
+test('leaving Books while a delete is sent does not hold the deleted book', async ({ page }) => {
+    const held = await holdWrites(page, { call: 'books.deleteBook' })
+    await openBooksSection(page)
+    const book = bookToMake('Leave')
+    await createBook(page, book)
+    await openSettings(page)
+    await navigateToPackage(page, 'books')
+    await openSettingsSection(page, 'books')
+    await openSettings(page)
+    await navigateToPackage(page, 'books')
+    await expect(page).toHaveURL(bookPath('settings/books', book.slug))
+    const dialog = await startHeldDelete(page, book, held)
+
+    // The dialog covers the rail, so the person leaves with Back
+    await page.goBack()
+    await expect(page).toHaveURL(/\/a\/settings$/)
+    await held.accept()
+    await expect(dialog).toHaveCount(0)
+    await expect(page).toHaveURL(/\/a\/settings$/)
+    await openSettingsItem(page, 'Books', 'books')
+    await expect(shown(page, `books-book-row-${MAIN_BOOK.slug}`)).toBeVisible()
+    await expect(page.getByTestId(`books-book-row-${book.slug}`)).toHaveCount(0)
+
+    await navigateToPackage(page, 'books')
+    await expectBooksLeftDeletedBook(page, book.slug)
+})
+
+test('a delete in the settings of the app of the book that Books holds lands on another', async ({
+    page,
+}) => {
+    await openBooksSection(page)
+    const book = bookToMake('Held')
+    await createBook(page, book)
+    await expect(page.getByTestId(`books-book-stack-${book.slug}`)).toHaveCount(1)
+
+    await openSettingsItem(page, 'Books', 'books')
+    await deleteBook(page, book)
+    await expect(page).toHaveURL(/\/a\/settings\/books\/books$/)
+
+    await navigateToPackage(page, 'books')
+    await expectBooksLeftDeletedBook(page, book.slug)
 })

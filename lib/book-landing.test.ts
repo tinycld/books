@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { bookPathRedirect, landingBook, orderedBooks, switcherGroups } from './book-landing'
 
-const book = (slug: string, set: { sort?: number; archived?: boolean } = {}) => ({
+const book = (
+    slug: string,
+    set: { id?: string; name?: string; sort?: number; archived?: boolean } = {}
+) => ({
+    id: slug,
     slug,
     name: slug,
     ...set,
@@ -9,14 +13,24 @@ const book = (slug: string, set: { sort?: number; archived?: boolean } = {}) => 
 const slugs = (books: readonly { slug: string }[]) => books.map(b => b.slug)
 
 describe('the order of the books', () => {
-    test('by the sort number, and a book with none comes last, by its name', () => {
+    test('by the sort number, then by the id: an older book comes first', () => {
         const books = [
-            book('zulu'),
-            book('second', { sort: 1 }),
-            book('alpha'),
-            book('main', { sort: 0 }),
+            book('late', { id: '3', sort: 2 }),
+            book('second', { id: '2', sort: 1, name: 'a' }),
+            book('main', { id: '1', sort: 1, name: 'z' }),
         ]
-        expect(slugs(orderedBooks(books))).toEqual(['main', 'second', 'alpha', 'zulu'])
+        expect(slugs(orderedBooks(books))).toEqual(['main', 'second', 'late'])
+    })
+
+    test('the switcher orders by the sort number, then by the name', () => {
+        const books = [
+            book('main', { sort: 1, name: 'z' }),
+            book('second', { sort: 1, name: 'a' }),
+            book('old', { sort: 0, archived: true }),
+        ]
+        const { open, archived } = switcherGroups(books)
+        expect(slugs(open)).toEqual(['second', 'main'])
+        expect(slugs(archived)).toEqual(['old'])
     })
 })
 

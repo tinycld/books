@@ -1,5 +1,5 @@
 import { DIALOG_SUBMIT_SHORTCUT, Dialog } from '@tinycld/core/client/ui/dialog'
-import { FormErrorSummary, useForm } from '@tinycld/core/client/ui/form'
+import { FormErrorSummary, useForm, useFormErrors } from '@tinycld/core/client/ui/form'
 import { Text, View } from 'react-native'
 import { useArchiveBook } from '../../hooks/use-book-mutations'
 import type { Book } from '../../hooks/use-books'
@@ -40,13 +40,15 @@ function useArchiveBookDialog(book: Book, onClose: () => void) {
 
 function ArchiveBookForm({ book, onClose }: { book: Book; onClose: () => void }) {
     const { form, texts, isPending, submit, close } = useArchiveBookDialog(book, onClose)
+    const errors = useFormErrors({ control: form.control })
     return (
         <Dialog isOpen onClose={close} title={texts.title} testID="books-book-archive-dialog">
             <Dialog.Body>
                 <View className="gap-2">
                     <FormErrorSummary
+                        isEnabled
                         testID="books-book-archive-errors"
-                        errors={rootErrorOnly(form.formState.errors)}
+                        errors={rootErrorOnly(errors)}
                         showFieldNames={false}
                     />
                     <Text className="text-sm text-foreground">{texts.text}</Text>

@@ -18,8 +18,8 @@ import { useBookStore } from '../../stores/book-store'
 export { AppErrorBoundary as ErrorBoundary } from '@tinycld/core/client/components/AppErrorBoundary'
 
 /**
- * A link with no slug, such as `/books/settings`: it opens the same screen in the current book. The stack renders out of
- * sight, because the address has the rest of the path only while its navigator is there.
+ * A link with no slug, such as `/books/settings`: it opens the same screen in the current book. The navigator below must
+ * be there at once: without it, `useUrl` gives `/books/<name>?rest=…` and no query, and the screen is lost.
  */
 function SlugLessLink({ books }: { books: Book[] }) {
     const { pathname, href } = useUrl()
@@ -30,8 +30,7 @@ function SlugLessLink({ books }: { books: Book[] }) {
     if (!book) return <NoBooks />
     return (
         <BookScope book={book}>
-            <LoadingState />
-            <View className="hidden">
+            <View className="flex-1">
                 <PageStack />
             </View>
         </BookScope>

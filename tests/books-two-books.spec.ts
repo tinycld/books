@@ -1,5 +1,12 @@
 // Two books side by side: each keeps its own page, and the sidebar changes between them
-import { expect, navigateToPackage, openSettings, PHONE, test } from '@tinycld/core/e2e-helpers'
+import {
+    expect,
+    navigateToPackage,
+    openSettings,
+    openSettingsItem,
+    PHONE,
+    test,
+} from '@tinycld/core/e2e-helpers'
 import {
     bookPath,
     inBook,
@@ -41,4 +48,38 @@ test('a phone changes the book from the drawer', async ({ page }) => {
     await shown(page, 'books-open-sidebar').click()
     await switchToBook(page, SECOND_BOOK.slug)
     await expect(page).toHaveURL(bookPath('dashboard', SECOND_BOOK.slug))
+})
+
+type Page = Parameters<typeof openBooks>[0]
+
+async function openMembersFromAppSettings(page: Page, slug: string) {
+    await openSettingsItem(page, 'Books', 'books')
+    await shown(page, `books-book-members-${slug}`).click()
+    await expect(page).toHaveURL(bookPath('settings/access', slug))
+}
+
+const stacksOf = (page: Page, slug: string) => page.getByTestId(`books-book-stack-${slug}`)
+
+test('Members from the app settings of a book that Books holds keeps one copy', async ({
+    page,
+}) => {
+    await openBooks(page)
+    await switchToBook(page, SECOND_BOOK.slug)
+    await openMembersFromAppSettings(page, MAIN_BOOK.slug)
+    await expect(stacksOf(page, MAIN_BOOK.slug)).toHaveCount(1)
+    await expect(stacksOf(page, SECOND_BOOK.slug)).toHaveCount(0)
+})
+
+test('Members from the app settings of the top book or a new one keeps one copy', async ({
+    page,
+}) => {
+    await openBooks(page)
+    await openMembersFromAppSettings(page, MAIN_BOOK.slug)
+    await expect(stacksOf(page, MAIN_BOOK.slug)).toHaveCount(1)
+    await expect(stacksOf(page, SECOND_BOOK.slug)).toHaveCount(0)
+
+    await openMembersFromAppSettings(page, SECOND_BOOK.slug)
+    await expect(stacksOf(page, SECOND_BOOK.slug)).toHaveCount(1)
+    // On web the browser has the history, and the book below leaves the screen tree
+    await expect(stacksOf(page, MAIN_BOOK.slug)).toHaveCount(0)
 })

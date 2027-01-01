@@ -22,11 +22,16 @@ export async function openBooks(page: Page) {
     await expect(page).toHaveURL(bookPath('dashboard'))
 }
 
-/** From a page of the shown book, on a wide window. */
+/**
+ * From a page of the shown book, on a wide window. The first section shows with the settings, and a press of it keeps
+ * the address.
+ */
 export async function openSettingsSection(page: Page, section: 'books' | 'access') {
     await shown(page, 'books-nav-settings').click()
     await shown(page, `books-settings-section-${section}`).click()
-    await expect(page).toHaveURL(new RegExp(`/settings/${section}$`))
+    await expect(
+        shown(page, section === 'books' ? 'books-books' : 'books-settings-access')
+    ).toBeVisible()
 }
 
 export async function switchToBook(page: Page, slug: string) {

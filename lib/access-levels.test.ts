@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { accessRowControl, filterPeople, levelPlan, levelSource } from './access-levels'
+import {
+    accessRowControl,
+    filterPeople,
+    knownSource,
+    levelPlan,
+    levelSource,
+} from './access-levels'
 
 const row = {
     viewerOrgRole: 'owner',
@@ -89,4 +95,33 @@ test('the search finds a person by name or email', () => {
     ]
     expect(filterPeople(people, ' Y.OR ').map(p => p.name)).toEqual(['Bo'])
     expect(filterPeople(people, '')).toHaveLength(2)
+})
+
+test('the source is not known when the access of core is not readable and can change the answer', () => {
+    const plain = {
+        orgRole: 'member',
+        coreAccess: undefined,
+        canReadCore: false,
+        isBooksAdmin: false,
+        memberRole: undefined,
+        defaultLevel: 'bookkeeper',
+        level: 'bookkeeper',
+    } as const
+    // Only full access of core gives these
+    expect(knownSource(plain)).toBe('book-default')
+    expect(knownSource({ ...plain, memberRole: 'admin', level: 'admin' })).toBe('book-role')
+    expect(knownSource({ ...plain, isBooksAdmin: true, level: 'admin' })).toBe('books-admin')
+    // The grant in the book is more than the level: only core lowers it
+    expect(knownSource({ ...plain, level: 'read_only' })).toBe('core-access')
+    // A read-only or a missing access of core gives the level that the book gives too
+    expect(knownSource({ ...plain, memberRole: 'read_only', level: 'read_only' })).toBe(null)
+    expect(knownSource({ ...plain, defaultLevel: 'read_only', level: 'read_only' })).toBe(null)
+    expect(knownSource({ ...plain, defaultLevel: 'none', level: 'none' })).toBe(null)
+    // With a grant in the book, only core takes it away
+    expect(knownSource({ ...plain, level: 'none' })).toBe('core-access')
+    expect(knownSource({ ...plain, orgRole: 'admin', level: 'admin' })).toBe('org-role')
+    // A person who reads the rows of core knows each source
+    expect(
+        knownSource({ ...plain, canReadCore: true, coreAccess: 'readonly', level: 'read_only' })
+    ).toBe('core-access')
 })

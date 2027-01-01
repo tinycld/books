@@ -7,6 +7,7 @@ import {
     SelectInput,
     TextInput,
     useForm,
+    useFormErrors,
     zodResolver,
 } from '@tinycld/core/client/ui/form'
 import { Text, View } from 'react-native'
@@ -68,7 +69,7 @@ function NewBookForm({ books, onClose }: Omit<NewBookDialogProps, 'isVisible'>) 
         books,
         onClose
     )
-    const { errors } = form.formState
+    const errors = useFormErrors({ control: form.control })
     return (
         <Dialog isOpen onClose={close} title="New book" testID="books-book-new-dialog">
             <Dialog.Body>
@@ -77,6 +78,7 @@ function NewBookForm({ books, onClose }: Omit<NewBookDialogProps, 'isVisible'>) 
                         <HelpIcon topic="books:books-and-companies" />
                     </View>
                     <FormErrorSummary
+                        isEnabled
                         testID="books-book-new-errors"
                         errors={rootErrorOnly(errors)}
                         showFieldNames={false}

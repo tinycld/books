@@ -1,12 +1,7 @@
-import { AccessSection } from '../../../components/access/AccessSection'
-import { BookPage } from '../../../components/book/BookPage'
+import { SettingsShell } from '../../../components/settings/SettingsShell'
 
 export { AppErrorBoundary as ErrorBoundary } from '@tinycld/core/client/components/AppErrorBoundary'
 
 export default function BookAccessScreen() {
-    return (
-        <BookPage title="Access">
-            <AccessSection />
-        </BookPage>
-    )
+    return <SettingsShell section="access" />
 }

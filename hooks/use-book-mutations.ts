@@ -1,4 +1,4 @@
-import { type Connection, newId } from '@ferrobase/client'
+import { type Connection, FerrobaseError, newId } from '@ferrobase/client'
 import { useFerrobase, usePackage } from '@ferrobase/client/react'
 import type { FormErrorHandler } from '@tinycld/core/client/lib/errors'
 import { handleMutationErrorsWithForm } from '@tinycld/core/client/lib/errors'
@@ -6,7 +6,7 @@ import { useMutation } from '@tinycld/core/client/lib/mutations'
 import { useRef } from 'react'
 import type { FieldValues } from 'react-hook-form'
 import type { Rpc } from '../ferrobase-rpc'
-import type { BookFormValues } from '../lib/book-forms'
+import { type BookFormValues, SLUG_TAKEN } from '../lib/book-forms'
 import schema from '../schema'
 import { useBookStore } from '../stores/book-store'
 
@@ -17,8 +17,16 @@ const onForm = <T extends FieldValues>(form: Form<T>, operation: string) =>
 
 const useRpc = () => useFerrobase().connection as Connection<Rpc>
 
+// The schema knows the slugs of this page. The server refuses one that another person took since, with a text for a
+// developer
+const asFormError = (error: unknown) =>
+    error instanceof FerrobaseError && error.code === 'conflict' && error.field === 'slug'
+        ? { errors: { slug: SLUG_TAKEN } }
+        : error
+
 export function useCreateBook(form: Form<BookFormValues>) {
     const connection = useRpc()
+    const show = onForm(form, 'books.create')
     // The same book keeps its id: after a lost answer, a second press of Create gives the book that the first one made
     const attempt = useRef({ slug: '', name: '', id: '' })
     const idFor = ({ slug, name }: BookFormValues) => {
@@ -38,7 +46,7 @@ export function useCreateBook(form: Form<BookFormValues>) {
             useBookStore.getState().arrive(values.slug)
             return values.slug
         },
-        onError: onForm(form, 'books.create'),
+        onError: error => show(asFormError(error)),
     })
 }
 
