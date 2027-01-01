@@ -814,14 +814,41 @@ describe('what server code writes', () => {
         expect(await linesOf(id)).toEqual(before)
     })
 
+    // A write of a record would leave the sums of the account as they are. Only a function that owns the change of the
+    // sums changes a posted or a void entry
+    test.each(['posted', 'void'] as const)('no record write changes a %s entry', async status => {
+        const { id, line: made } = await serverDraft()
+        await stamp(id, status, status === 'posted' ? '22' : '23')
+        const before = [await stored(id), await linesOf(id)]
+        const name = `Journal entry ${status === 'posted' ? '22' : '23'} is ${status}`
+        const refusal = { message: expect.stringContaining(name) }
+
+        await expect(server.records.update(ENTRIES, id, { memo: 'x' })).rejects.toMatchObject(
+            refusal
+        )
+        await expect(server.records.update(ENTRIES, id, { status: 'draft' })).rejects.toMatchObject(
+            refusal
+        )
+        await expect(server.records.delete(ENTRIES, id)).rejects.toMatchObject(refusal)
+        expect([await stored(id), await linesOf(id)]).toEqual(before)
+        expect(await line(made)).toMatchObject({ entry: id })
+    })
+
+    test('server code deletes a draft and its lines', async () => {
+        const { id } = await serverDraft()
+        await server.records.delete(ENTRIES, id)
+        expect(await linesOf(id)).toEqual([])
+    })
+
     // The seed does these writes in the server
-    test('a write through tx.as(user) of a line of a posted entry is refused', async () => {
+    test('a write of a posted entry by server code is refused, also through tx.as(user)', async () => {
         const owner = await signedInAs('owner')
         const found = (await rows(owner, 'books/settings')).find(row => row.book === books.second)
 
         expect(JSON.parse(String(found?.default_customer_message))).toEqual({
             own: 'line_fixed',
             posted: 'line_fixed',
+            again: 'entry_fixed',
             draft: 'written',
         })
     })

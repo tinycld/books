@@ -15,9 +15,9 @@ import * as messages from '@tinycld/books/shared/messages'
 import { MAX_LINE_AMOUNT } from '@tinycld/books/shared/money'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { noAccess, requireBook } from '../access/level'
-import { draftSum } from './draft-sum'
 import { entryLabel, entryName, entryNouns } from './entry-name'
 import { type BookLink, checkLinks, MOST_IN_LIST, partsOf } from './scope'
+import { draftSum } from './sql'
 
 // A later kind of document adds its two collections to these unions
 type Parent = 'books/journal_entries'
@@ -99,8 +99,10 @@ export interface Draft {
 export function bindDraft(draft: Draft): void {
     const { parent, lines, link, messages: says } = draft
 
+    // For each authority: a record write changes no posted and no void document, because it leaves the sums of the
+    // accounts as they are. A post starts from a draft. A function that changes a posted document must change the sums
+    // with it
     hooks.before(parent, 'update', ({ record, old, authority }) => {
-        if (authority !== 'user') return
         if (old.status !== 'draft') {
             const changed = changedFields(record, old)
             if (changed.length === 0) return
@@ -111,14 +113,16 @@ export function bindDraft(draft: Draft): void {
             const message = old.status === 'void' ? says.void(name) : says.posted(name, fields)
             throw reject('entry_fixed', message)
         }
+        if (authority !== 'user') return
         // The writer states the revision that it saw. The stored statement is one behind it, so also a write with no
         // statement fails here
         if (record.seen !== old.revision) throw reject('conflict_revision', says.conflict)
         if (record.book !== old.book) throw fixed('book')
     })
 
-    hooks.before(parent, 'delete', ({ record, authority }) => {
-        if (authority !== 'user' || record.status === 'draft') return
+    // The lines would go by cascade, with no hook. An entry blocks the delete of its book, so a book goes only with none
+    hooks.before(parent, 'delete', ({ record }) => {
+        if (record.status === 'draft') return
         const name = entryName(record)
         const message = record.status === 'void' ? says.voidKept(name) : says.postedKept(name)
         throw reject('entry_fixed', message)

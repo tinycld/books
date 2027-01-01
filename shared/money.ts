@@ -67,6 +67,16 @@ export function parseMoney(typed: string, marks: readonly string[]): number | nu
     return read.isNegative && amount !== 0n ? -Number(amount) : Number(amount)
 }
 
+/**
+ * The amount for a refusal of the server: two decimals, no groups and no currency. Also a text of digits, for a sum
+ * above what a number holds.
+ */
+export function formatMinor(amount: number | bigint | string): string {
+    const value = BigInt(amount)
+    const digits = (value < 0n ? -value : value).toString().padStart(3, '0')
+    return `${value < 0n ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`
+}
+
 /** The amount with thousands groups and two decimals, and no currency. `parseMoney` reads it back. */
 export function centsToText(cents: number): string {
     const digits = BigInt(Math.abs(cents)).toString().padStart(3, '0')
