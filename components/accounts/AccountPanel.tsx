@@ -1,5 +1,6 @@
 // The drawer of one account: a new one, or one to change or to read
 import { useBreakpoint } from '@tinycld/core/client/components/workspace/use-breakpoint'
+import { openPage } from '@tinycld/core/client/lib/open-page'
 import { useRegisterShortcuts, useShortcutScope } from '@tinycld/core/client/lib/shortcuts'
 import { useThemeColor } from '@tinycld/core/client/lib/use-app-theme'
 import { Button, ButtonText } from '@tinycld/core/client/ui/button'
@@ -20,16 +21,17 @@ import {
     useFormErrors,
     useWatch,
 } from '@tinycld/core/client/ui/form'
-import { useLayerFocus } from '@tinycld/core/client/ui/overlay/focus'
 import { ShortcutButton } from '@tinycld/core/client/ui/shortcut-button'
 import { X } from 'lucide-react-native'
-import { type ReactNode, type Ref, useMemo, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useMemo, useRef } from 'react'
 import { type UseFormReturn, useFormState } from 'react-hook-form'
-import { Text, type TextInputInstance, View, type ViewInstance } from 'react-native'
+import { Text, type TextInputInstance, View } from 'react-native'
 import { useEditAccount, useNewAccount } from '../../hooks/use-account-form'
 import { useAccountLines } from '../../hooks/use-account-usage'
 import type { Account } from '../../hooks/use-accounts'
+import { useBookHref } from '../../hooks/use-book'
 import { useBookAccess } from '../../hooks/use-book-access'
+import { useReturnFocus } from '../../hooks/use-return-focus'
 import { isAccountGone } from '../../lib/account-display'
 import { type AccountFormValues, BLANK_ACCOUNT } from '../../lib/account-schema'
 import { typeLockMessage } from '../../shared/account-messages'
@@ -303,6 +305,22 @@ function EditFooter({ isReadOnly, isDisabled, onSave, scopeOwner }: FooterProps)
     )
 }
 
+// For each level of access: a person who only reads has no menu on the row
+function ViewRegisterButton({ accountId }: { accountId: string }) {
+    const href = useBookHref()
+    return (
+        <Button
+            testID="account-panel-view-register"
+            variant="outline"
+            size="sm"
+            className="mb-3 self-start"
+            onPress={() => openPage(href(`accounts/${accountId}`))}
+        >
+            <ButtonText>View register</ButtonText>
+        </Button>
+    )
+}
+
 interface EditPanelProps extends PanelProps {
     id: string
     isLoaded: boolean
@@ -329,6 +347,7 @@ function EditPanel({ id, accounts, isInline, isLoaded }: EditPanelProps) {
             }
         >
             <GoneNote isVisible={isAccountGone({ isLoaded, account })} />
+            <ViewRegisterButton accountId={id} />
             <AccountFields
                 form={form}
                 accounts={accounts}
@@ -338,20 +357,6 @@ function EditPanel({ id, accounts, isInline, isLoaded }: EditPanelProps) {
             />
         </PanelFrame>
     )
-}
-
-/**
- * A panel beside the list is no layer, and gives the focus back to nothing by itself. This gives it back, at the close,
- * to what had it at the open.
- */
-function useReturnFocus(isActive: boolean) {
-    const [node, setNode] = useState<ViewInstance | null>(null)
-    useLayerFocus({
-        isActive,
-        container: node as unknown as HTMLElement | null,
-        trap: false,
-    })
-    return setNode
 }
 
 export function AccountPanel({ accounts, isLoaded }: { accounts: Account[]; isLoaded: boolean }) {

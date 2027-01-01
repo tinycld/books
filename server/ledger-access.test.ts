@@ -56,8 +56,11 @@ const newBook = (by: Client, id = newId()) =>
         defaultLevel: 'none',
     })
 
-/** Each function of books. tsc fails for an export of `rpc.ts` with no case. */
-const FUNCTIONS: Record<keyof typeof functions, Case> = {
+/** These read only, as the caller: `register.test.ts` has their cases. */
+type Reads = 'registerStart'
+
+/** Each function of books that writes. tsc fails for an export of `rpc.ts` with no case. */
+const FUNCTIONS: Record<Exclude<keyof typeof functions, Reads>, Case> = {
     createBook: { refusal: noAccess, allowed: 'books', run: by => newBook(by) },
     deleteBook: {
         refusal: noAccess,

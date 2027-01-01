@@ -12,6 +12,7 @@ import { voidEntry } from './ledger/void'
 
 // The types of the functions that a client calls come from the exports of this file
 export { importAccounts } from './ledger/import'
+export { registerStart } from './ledger/register'
 
 const newBookArgs = z.object({
     id: z.string().min(1),
