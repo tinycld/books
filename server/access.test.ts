@@ -547,7 +547,11 @@ describe('a rebuild of more than 100 books', () => {
         )
         // A cut read makes the job create a row that is there, and the job fails
         await settleJobs(many)
-        const levels = (await rows(keeper, ACCESS)).map(row => row.level).sort()
+        // Without the first book, which the server made at its start
+        const levels = (await rows(keeper, ACCESS))
+            .filter(row => ids.includes(String(row.book)))
+            .map(row => row.level)
+            .sort()
         expect(levels).toEqual(['bookkeeper', ...Array(CHANGED - 1).fill('read_only')])
     })
 })

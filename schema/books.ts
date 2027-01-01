@@ -36,9 +36,16 @@ const books = collection({
         sort: int(),
         copy_from: text(),
         copy_kinds: json(),
+        // A second call of `createBook` after a lost answer is of the same person. Null: the server made the book
+        created_by: relation('users', { onDelete: 'setNull' }),
     },
     indexes: [{ fields: ['slug'], unique: true }],
-    fieldRules: { slug: ofServer, copy_from: ofServer, copy_kinds: ofServer },
+    fieldRules: {
+        slug: ofServer,
+        copy_from: ofServer,
+        copy_kinds: ofServer,
+        created_by: ofServer,
+    },
     rules: { read: mayReadBook, update: isBooksAdminOf },
 })
 
@@ -102,9 +109,11 @@ const doc_sequences = collection({
         doc_type: enumOf(Object.keys(DOC_TYPES), { required: true }),
         prefix: text(),
         next_number: int({ required: true }),
+        // The highest number that a document has. The next number stays above it
+        last_used: int({ default: 0 }),
     },
     indexes: [{ fields: ['book', 'doc_type'], unique: true }],
-    fieldRules: { book: ofServer, doc_type: ofServer },
+    fieldRules: { book: ofServer, doc_type: ofServer, last_used: ofServer },
     rules: { read: mayRead, update: mayAdmin },
 })
 

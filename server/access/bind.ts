@@ -1,5 +1,6 @@
 import { type Change, cron, hooks, jobs, log, type Tx } from 'ferrobase:server'
 import { z } from 'zod'
+import { ensureFirstBook } from './lifecycle'
 import { rebuildAccess } from './rebuild'
 
 const JOB = 'books.access'
@@ -56,8 +57,10 @@ jobs.define<JobPayload>(JOB, async ({ payload, db }) => {
 
 const start: JobPayload = { after: '', repair: true }
 cron.schedule(JOB, '40 3 * * *', JOB, { payload: start })
-// A new build can come with other rules of the levels, and a restored backup with old rows
-hooks.build(async () => {
+// A new installation gets its first book here, before the server takes a request. A new build can also come with other
+// rules of the levels, and a restored backup with old rows
+hooks.build(async ({ db }) => {
+    await ensureFirstBook(db)
     await jobs.enqueue(JOB, start)
 })
 
