@@ -1,0 +1,147 @@
+// The life of a book as the owner, who is a Books admin: make, copy, archive, delete. Each test deletes the books that it
+// makes. The screens and the dialogs are the same at each width
+import {
+    expect,
+    loginAs,
+    navigateToPackage,
+    openSettingsItem,
+    test,
+} from '@tinycld/core/e2e-helpers'
+import {
+    accessRow,
+    bookPath,
+    bookToMake,
+    createBook,
+    deleteBook,
+    inBook,
+    MAIN_BOOK,
+    openBooks,
+    openSettingsSection,
+    SECOND_BOOK,
+    shown,
+    switchToBook,
+    toggleArchive,
+} from './helpers/book'
+
+type Page = Parameters<typeof openBooks>[0]
+
+async function openBooksSection(page: Page) {
+    await openBooks(page)
+    await openSettingsSection(page, 'books')
+}
+
+test('a new book opens, and its delete on screen moves to another book', async ({ page }) => {
+    await openBooksSection(page)
+    const book = bookToMake('Lifecycle')
+    await createBook(page, book)
+
+    await openSettingsSection(page, 'books')
+    await deleteBook(page, book)
+
+    await expect(page).toHaveURL(bookPath('dashboard'))
+    await expect(page.getByTestId(`books-book-stack-${book.slug}`)).toHaveCount(0)
+    await shown(page, 'books-book-switcher').click()
+    await expect(page.getByTestId(`books-book-switcher-item-${SECOND_BOOK.slug}`)).toBeVisible()
+    await expect(page.getByTestId(`books-book-switcher-item-${book.slug}`)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    // Back shows no screen of the deleted book
+    await page.goBack()
+    await expect(page).not.toHaveURL(inBook(book.slug))
+})
+
+test('a new book can copy another book', async ({ page }) => {
+    await openBooksSection(page)
+    const book = bookToMake('Copy')
+    await shown(page, 'books-book-new').click()
+    const dialog = page.getByTestId('books-book-new-dialog')
+    await dialog.getByTestId('books-book-new-name').fill(book.name)
+    await dialog.getByTestId('books-book-new-copy-from').click()
+    await page.getByRole('menuitem', { name: MAIN_BOOK.name, exact: true }).click()
+    await dialog.getByRole('checkbox', { name: 'Chart of accounts' }).click()
+    await dialog.getByTestId('books-book-new-submit').click()
+    await expect(page).toHaveURL(bookPath('dashboard', book.slug))
+
+    await openSettingsSection(page, 'books')
+    await deleteBook(page, book)
+})
+
+test('a role in a book shows it to the member, at once', async ({ page, browser, newMember }) => {
+    const member = await newMember()
+    await openBooksSection(page)
+    const book = bookToMake('Role')
+    await createBook(page, book)
+
+    const context = await browser.newContext()
+    const theirs = await context.newPage()
+    await loginAs(theirs, member.email, member.password)
+    await navigateToPackage(theirs, 'books')
+    // The member reads one book, so there is nothing to switch to
+    await expect(shown(theirs, 'books-nav-dashboard')).toBeVisible()
+    await expect(theirs.getByTestId('books-book-switcher')).toHaveCount(0)
+
+    await openSettingsSection(page, 'access')
+    const { userId } = await accessRow(page, member.email)
+    const source = shown(page, `books-settings-access-source-${userId}`)
+    const chip = shown(page, `books-settings-access-chip-${userId}`)
+    await expect(chip).toHaveText('None')
+    await shown(page, `books-settings-access-book-role-${userId}`).click()
+    await page.getByTestId(`books-settings-access-book-role-${userId}-read_only`).click()
+    await expect(source).toHaveText('Role in this book')
+    await expect(chip).toHaveText('Read-only')
+
+    await switchToBook(theirs, book.slug)
+    await context.close()
+
+    await openSettingsSection(page, 'books')
+    await deleteBook(page, book)
+})
+
+test('the members of an archived book cannot change', async ({ page, newMember }) => {
+    const member = await newMember()
+    await openBooksSection(page)
+    const book = bookToMake('Archive')
+    await createBook(page, book)
+    await openSettingsSection(page, 'books')
+    await toggleArchive(page, book.slug)
+    await expect(shown(page, `books-book-archived-${book.slug}`)).toBeVisible()
+
+    await shown(page, 'books-book-switcher').click()
+    await expect(page.getByTestId('books-book-switcher-archived')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await openSettingsSection(page, 'access')
+    await expect(shown(page, 'books-settings-access-archived')).toHaveText(
+        'This book is archived, so its members cannot change.'
+    )
+    const { userId } = await accessRow(page, member.email)
+    await expect(page.getByTestId(`books-settings-access-book-role-${userId}`)).toHaveCount(0)
+    await expect(page.getByTestId(`books-settings-access-level-${userId}`)).toHaveCount(0)
+
+    await openSettingsSection(page, 'books')
+    await toggleArchive(page, book.slug)
+    await openSettingsSection(page, 'access')
+    await expect(page.getByTestId('books-settings-access-archived')).toHaveCount(0)
+    await accessRow(page, member.email)
+    await expect(shown(page, `books-settings-access-book-role-${userId}`)).toBeVisible()
+
+    await openSettingsSection(page, 'books')
+    await deleteBook(page, book)
+})
+
+test('the settings of the app pick a book for the access', async ({ page }) => {
+    await openBooks(page)
+    await openSettingsItem(page, 'Access', 'books')
+    const picker = shown(page, 'books-settings-book-picker')
+    await expect(picker).toContainText(MAIN_BOOK.name)
+    await picker.click()
+    await page.getByRole('menuitem', { name: SECOND_BOOK.name, exact: true }).click()
+    await expect(picker).toContainText(SECOND_BOOK.name)
+    await expect(shown(page, 'books-settings-access')).toBeVisible()
+})
+
+test('the Books section links its help', async ({ page }) => {
+    await openBooksSection(page)
+    await shown(page, 'books-books').getByRole('button', { name: 'Open help' }).click()
+    await expect(page.getByText('Books for more than one company', { exact: true })).toBeVisible()
+})
