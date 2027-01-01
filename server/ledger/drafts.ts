@@ -2,6 +2,10 @@
 // check the write, restate the total, add one to the revision and write one entry of the log. The order of the hooks
 // matters: a `beforeCommit` hook cannot write a collection whose hook had its turn. So the hook of the lines, which
 // writes the document, comes before the hook of the document
+//
+// No code of books writes a document or a line with `tx.as(user)`. In a transaction with full authority, a
+// `beforeCommit` hook gets the authority `full` also for such a write, so the live check of the right and the statement
+// of the revision do not run. The checks of the draft run for each authority
 
 import { type Change, hooks, reject, type Tx } from 'ferrobase:server'
 import { dayProblem } from '@tinycld/books/shared/days'
@@ -69,6 +73,8 @@ export interface Draft {
     maxLines: number
     /** The fields of the document that the log compares */
     editable: readonly ('date' | 'memo' | 'auto_reverse_on')[]
+    /** The fields of the document, other than its book, that a draft keeps */
+    fixedFields: readonly ('doc_type' | 'origin' | 'replaces')[]
     /** What the log says of one changed line, or null when no value that it names changed */
     noteOf(change: LineChange): LineNote | null
     /** The values of the document from one read of its lines, and their number */
@@ -136,6 +142,14 @@ export function bindDraft(draft: Draft): void {
     hooks.beforeCommit(lines, async ({ changes, user, authority, db }) => {
         const ofParent = new Map<string, LineChange[]>()
         for (const change of changes) {
+            // A delete and a new insert of one id are one change, and no `before` hook of an update runs
+            const { old, record } = change
+            if (old !== null && record !== null) {
+                if (record[link] !== old[link]) {
+                    throw reject('line_fixed', says.move, { field: link })
+                }
+                if (record.book !== old.book) throw fixed('book')
+            }
             const line = change.record ?? change.old
             if (line === null) continue
             const group = ofParent.get(line[link])
@@ -157,27 +171,29 @@ export function bindDraft(draft: Draft): void {
             for (const book of new Set(parents.map(row => row.book))) {
                 await requireBook({ user, admin: { db } }, book, 'write')
             }
-            for (const row of parents) {
-                if (row.status === 'draft') continue
-                const name = entryName(row)
-                const message =
-                    row.status === 'void' ? says.linesOfVoid(name) : says.linesOfPosted(name)
-                throw reject('line_fixed', message)
-            }
-            // The write stated the document: its hook took the statement of this revision
-            if (parents.some(row => row.seen !== row.revision)) {
-                throw reject('conflict_revision', says.conflict)
-            }
+        }
+
+        // For each authority: only a post and a void change the lines of a posted entry, and they use SQL
+        for (const row of parents) {
+            if (row.status === 'draft') continue
+            const name = entryName(row)
+            const message =
+                row.status === 'void' ? says.linesOfVoid(name) : says.linesOfPosted(name)
+            throw reject('line_fixed', message)
+        }
+        // The write stated the document: its hook took the statement of this revision
+        if (authority === 'user' && parents.some(row => row.seen !== row.revision)) {
+            throw reject('conflict_revision', says.conflict)
         }
 
         const live: StoredLine[] = changes.flatMap(({ record }) => (record ? [record] : []))
         await checkLinks(db, live, draft.links)
 
         for (const row of parents) {
-            if (row.status !== 'draft') continue
             const { count, values } = await draft.restate(db, row.id)
             if (count > draft.maxLines) throw reject('post_lines', says.tooMany(draft.maxLines))
-            if (authority !== 'user') {
+            // A write of no person has no revision to step and no log
+            if (user === null) {
                 if (values.total !== row.total) {
                     await db.update(parent, row.id, values, { record: false })
                 }
@@ -196,9 +212,19 @@ export function bindDraft(draft: Draft): void {
         }
     })
 
-    // One save of a person is one step of the revision and one entry of the log
+    // One save of a person is one step of the revision and one entry of the log, also a save by server code that has a
+    // person
     hooks.beforeCommit(parent, async ({ changes, user, authority, db }) => {
-        if (authority !== 'user' || user === null) return
+        // A delete and a new insert of one id are one change, and no `before` hook of an update runs
+        const kept =
+            authority === 'user' ? (['book', ...draft.fixedFields] as const) : ['book' as const]
+        for (const { record, old } of changes) {
+            if (record === null || old === null) continue
+            for (const field of kept) {
+                if (record[field] !== old[field]) throw fixed(field)
+            }
+        }
+        if (user === null) return
         for (const { id, record, old } of changes) {
             const row = record ?? old
             if (row === null || (record !== null && record.status !== 'draft')) continue
@@ -243,6 +269,7 @@ const valuesOf = (line: Omit<LineValues, 'memo'> & { memo: string | null }) => (
     memo: line.memo ?? '',
 })
 const noted = (values: LineValues) => ({ ...values, memo: cut(values.memo, NOTED_MEMO) })
+const FIXED = ['doc_type', 'origin', 'replaces'] as const
 
 bindDraft({
     parent: ENTRIES,
@@ -250,6 +277,7 @@ bindDraft({
     link: 'entry',
     maxLines: MAX_ENTRY_LINES,
     editable: ['date', 'memo', 'auto_reverse_on'],
+    fixedFields: FIXED,
     noteOf({ record, old }) {
         const is = record && valuesOf(record)
         const was = old && valuesOf(old)
@@ -342,6 +370,9 @@ hooks.before(ENTRIES, 'create', async ({ record, authority, user, db }) => {
         record.created_by = user?.id ?? null
         record.revision = 0
         record.seen = 0
+    } else if (!record.revision) {
+        // With revision 0 and `seen` 0, one write with no statement would pass
+        record.revision = 1
     }
     checkDays(record)
     checkLimit('journal_entries', record)
@@ -360,7 +391,7 @@ hooks.before(ENTRIES, 'create', async ({ record, authority, user, db }) => {
 
 hooks.before(ENTRIES, 'update', ({ record, old, authority }) => {
     if (authority !== 'user' || old.status !== 'draft') return
-    for (const field of ['doc_type', 'origin', 'replaces'] as const) {
+    for (const field of FIXED) {
         if (record[field] !== old[field]) throw fixed(field)
     }
     checkDays(record)

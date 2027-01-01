@@ -13,7 +13,7 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
-import { accountRow, lineRow } from './test-ledger'
+import { accountRow, entryRow, lineRow } from './test-ledger'
 
 const ENTRIES = 'books/journal_entries'
 const LINES = 'books/journal_lines'
@@ -726,6 +726,38 @@ describe('the log', () => {
         expect(first?.memo).toBe('\u0002'.repeat(80))
     })
 
+    // The note of one save is a field with a limit of 65,536 bytes. This is its largest case. A new field of the note
+    // fails the list of the names: give it the largest value here and look at the size again
+    test('the largest note is below the limit of its field', async () => {
+        const keeper = await signedInAs('keeper')
+        const most = 1_000_000_000_000_000
+        const { id, lines } = await draft(keeper, entry =>
+            many(entry, 50, { debit: most, credit: 0, memo: '\u0001'.repeat(1000) }).map(
+                (row, at) => ({ ...row, position: 8_000_000_000_000_000 + at })
+            )
+        )
+
+        await send(keeper, [
+            updateEntry(id, { seen: 1 }),
+            ...lines.map((at, n) =>
+                updateLine(at, {
+                    account: rent,
+                    debit: 0,
+                    credit: most,
+                    position: 9_000_000_000_000_000 + n,
+                    memo: '\u0002'.repeat(1000),
+                })
+            ),
+        ])
+
+        const { metadata } = await lastOf(id)
+        const note = (metadata as { lines: { lines: (Row & { old: Row })[] } }).lines
+        const values = ['account', 'credit', 'debit', 'memo', 'position']
+        expect(Object.keys(note.lines[0] as Row).sort()).toEqual([...values, 'old', 'op'].sort())
+        expect(Object.keys(note.lines[0]?.old as Row).sort()).toEqual(values)
+        expect(new TextEncoder().encode(JSON.stringify(note)).length).toBeLessThan(65_536)
+    })
+
     test('has one entry for the delete of a draft with 1,000 lines', async () => {
         const keeper = await signedInAs('keeper')
         const { id } = await draft(keeper, entry => many(entry, 1000))
@@ -734,6 +766,97 @@ describe('the log', () => {
 
         expect(await linesOf(id)).toEqual([])
         expect((await logOf(id)).map(row => row.verb)).toEqual(['created', 'deleted'])
+    })
+})
+
+const FIXED_BOOK = rejected('field_fixed', 'This field cannot change.')
+
+describe('what server code writes', () => {
+    const linesOfPosted =
+        'Journal entry 20 is posted, so its lines cannot change. Void the entry or edit it instead.'
+
+    async function serverDraft() {
+        const entry = await server.records.create(ENTRIES, entryRow(books.main))
+        const made = await server.records.create(LINES, lineRow(books.main, entry.id, cash))
+        return { id: entry.id, line: made.id }
+    }
+
+    // A draft with revision 0 and `seen` 0 would take one write with no statement
+    test('a draft has revision 1, so a write with no statement is refused', async () => {
+        const keeper = await signedInAs('keeper')
+        const { id, line: made } = await serverDraft()
+
+        expect(await stored(id)).toMatchObject({ revision: 1 })
+        await expect(send(keeper, [updateLine(made, { memo: 'blind' })])).rejects.toMatchObject(
+            conflict
+        )
+        await expect(send(keeper, [updateEntry(id, { memo: 'blind' })])).rejects.toMatchObject(
+            conflict
+        )
+        await send(keeper, [updateEntry(id, { seen: 1, memo: 'seen' })])
+        expect(await stored(id)).toMatchObject({ revision: 2, memo: 'seen' })
+    })
+
+    test('no write of a line of a posted entry passes', async () => {
+        const { id, line: made } = await serverDraft()
+        await stamp(id, 'posted', '20')
+        const before = await linesOf(id)
+        // The record API of the test server gives the text only
+        const refusal = { message: expect.stringContaining(linesOfPosted) }
+
+        await expect(
+            server.records.create(LINES, lineRow(books.main, id, cash))
+        ).rejects.toMatchObject(refusal)
+        await expect(server.records.update(LINES, made, { memo: 'x' })).rejects.toMatchObject(
+            refusal
+        )
+        await expect(server.records.delete(LINES, made)).rejects.toMatchObject(refusal)
+        expect(await linesOf(id)).toEqual(before)
+    })
+
+    // The seed does these writes in the server
+    test('a write through tx.as(user) of a line of a posted entry is refused', async () => {
+        const owner = await signedInAs('owner')
+        const found = (await rows(owner, 'books/settings')).find(row => row.book === books.second)
+
+        expect(JSON.parse(String(found?.default_customer_message))).toEqual({
+            own: 'line_fixed',
+            posted: 'line_fixed',
+            draft: 'written',
+        })
+    })
+})
+
+// The server sees the delete and the new insert of one id as one change of that row
+describe('a row that one write deletes and makes again', () => {
+    test('a draft does not move to another book', async () => {
+        const owner = await signedInAs('owner')
+        const { id } = await draft(owner)
+
+        await expect(
+            send(owner, [deleteEntry(id), insertEntry(clientEntry({ id, book: books.second }))])
+        ).rejects.toMatchObject(FIXED_BOOK)
+        expect(await stored(id)).toMatchObject({ book: books.main })
+    })
+
+    test('a line does not leave a posted entry', async () => {
+        const owner = await signedInAs('owner')
+        const posted = await draft(owner)
+        const other = await draft(owner)
+        await stamp(posted.id, 'posted', '21')
+        const id = posted.lines[0] as string
+        const before = await line(id)
+
+        await expect(
+            send(owner, [
+                updateEntry(other.id, { seen: 1 }),
+                deleteLine(id),
+                insertLine(clientLine(other.id, { id })),
+            ])
+        ).rejects.toMatchObject(
+            rejected('line_fixed', 'A line cannot move to another journal entry.')
+        )
+        expect(await line(id)).toEqual(before)
     })
 })
 
@@ -775,6 +898,7 @@ describe('a person whose right ended before the rows followed', () => {
             [insertEntry(entry)],
             [updateEntry(made.id, { seen: 1, memo: 'late' })],
             [deleteEntry(made.id)],
+            [insertLine(lineRow(book, made.id, cash))],
             [updateLine(made.lines[0] as string, { debit: 900 })],
             [deleteLine(made.lines[0] as string)],
         ]) {

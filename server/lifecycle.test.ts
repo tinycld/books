@@ -580,11 +580,14 @@ describe('the life of a book', () => {
         const args = await made()
         const { records } = server
         const account = await records.create('books/accounts', accountRow(args.id))
-        const status = kind === 'a posted entry' ? 'posted' : 'draft'
-        const entry = await records.create('books/journal_entries', entryRow(args.id, { status }))
+        const entry = await records.create('books/journal_entries', entryRow(args.id))
         if (kind !== 'a draft with no line') {
             const line = lineRow(args.id, entry.id, account.id)
             await records.create('books/journal_lines', line)
+        }
+        // A posted entry takes no new line, so the status comes after its line
+        if (kind === 'a posted entry') {
+            await records.update('books/journal_entries', entry.id, { status: 'posted' })
         }
         await expect(deleteBook(await owner(), args.id)).rejects.toMatchObject(
             rejected('book_not_empty', 'Only an empty book can be deleted.')
