@@ -443,9 +443,11 @@ hooks.before(ENTRIES, 'create', async ({ record, authority, user, db }) => {
         throw reject('entry_start', messages.OPENING_TRANSFER)
     }
     await checkReplaced(db, record)
-    if (record.status !== 'void') {
+    // A replacement takes the key from its original at its post
+    const key = record.status === 'void' ? null : openingKeyOf(record)
+    if (key !== null) {
         await checkOpening(db, record)
-        record.opening_key = record.replaces ? null : openingKeyOf(record)
+        if (!record.replaces) record.opening_key = key
     }
     if (record.currency) return
     const [settings] = await db.find('books/settings', {
