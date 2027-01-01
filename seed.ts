@@ -267,15 +267,20 @@ async function putLedger(ctx: SeedContext, book: string) {
     for (const { key, date, lines } of SEEDED_ENTRIES) {
         const entry = idOf('entry', key)
         const total = lines.reduce((sum, each) => sum + each.debit, 0)
-        const posted = { status: 'posted', doc_type: 'journal', currency }
-        await ctx.put('books/journal_entries', {
+        const values = {
             id: entry,
             book,
             date,
             origin: 'manual',
             total,
-            ...posted,
-        })
+            doc_type: 'journal',
+            currency,
+        }
+        // The lines of a posted entry cannot change, so a new entry is a draft until its lines are there. A later run
+        // keeps it posted, and its puts change nothing
+        const there = await ctx.db.get('books/journal_entries', entry, { fields: ['status'] })
+        const status = there?.status === 'posted' ? 'posted' : 'draft'
+        await ctx.put('books/journal_entries', { ...values, status })
         for (const [position, { account, debit, credit }] of lines.entries()) {
             await ctx.put('books/journal_lines', {
                 id: idOf('line', `${key}-${position}`),
@@ -291,6 +296,7 @@ async function putLedger(ctx: SeedContext, book: string) {
                 currency,
             })
         }
+        await ctx.put('books/journal_entries', { ...values, status: 'posted' })
     }
     const { months, totals } = seededSums()
     for (const { account, period, ...sums } of months) {
