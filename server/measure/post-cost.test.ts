@@ -334,9 +334,17 @@ async function withLedger<T>(
     const ledger = await startUnder(settings)
     let stopSecond: (() => Promise<void>) | undefined
     try {
-        const draft = await fixture(ledger)
+        // A limit of one hook holds for the writes of the fixture too, and they are not what a case measures
         const drafts: Draft[] = []
-        for (let at = 0; at < count; at++) drafts.push(await draft(at))
+        let draft: Awaited<ReturnType<Fixture>>
+        try {
+            draft = await fixture(ledger)
+            for (let at = 0; at < count; at++) drafts.push(await draft(at))
+        } catch (error) {
+            if (!/in time/.test(String(error))) throw error
+            say(`  the fixture passes the limit, after ${drafts.length} drafts`)
+            throw new SeedTooSlow()
+        }
         if (again) stopSecond = await restart(ledger, await draft(count))
         return await run(drafts, ledger)
     } finally {
@@ -469,7 +477,9 @@ test.runIf(runs('M5'))('M5: void, reverse and correct', { timeout: 3_600_000 }, 
 
 // The check of a void reads the lines in `beforeCommit`: 100 ms for one collection, so 16 ms here
 test.runIf(runs('M5h'))('M5h: the hooks of a void', { timeout: 3_600_000 }, async () => {
+    // 100 is the limit of the server by default
     const only = { limits: beforeCommitOf, most: 100 }
+    say(`M5h ${await times(posted(plain(1000, 50)), false, voidIt)} wall ms of a void`)
     const cases: [string, Fixture, Action][] = [
         ['void', posted(plain(1000, 50)), voidIt],
         ['correct', corrected(plain(1000, 50)), post],

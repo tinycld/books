@@ -96,6 +96,19 @@ The void writes the state of its entry with a record write. Measured again at 1,
 
 The record write does not show in the margins. The wall times with 500,000 lines had a load of 230 to 430.
 
+### The hooks of a void that reads the lines (M5h)
+
+The check at the commit of a void reads the lines of the entry and of its reversal, in `beforeCommit`. The case gives the
+margin of `beforeCommit` of one collection, at 1,000 lines on 50 accounts. Load (1 min) was 14 to 27.
+
+| Call | Empty: margin | 500,000: margin |
+|---|---|---|
+| void | 6 or less | 6 or less |
+| correct | 6 or less | 6 or less |
+
+"6 or less": below this limit the fixture does not pass, because the limit holds for the save of its drafts too. The
+budget is 16 ms. Wall time of a void on the empty table: 26 / 29 / 44 ms.
+
 ### Post, old and new binary
 
 | Case | Old: wall | Margin | New: wall | Margin |
