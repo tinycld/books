@@ -1,5 +1,11 @@
 import { type ReadDb, reject, type User } from 'ferrobase:server'
-import { type AccessInput, type AccessLevel, levelInBook } from '@tinycld/books/shared/access-level'
+import {
+    type AccessInput,
+    type AccessLevel,
+    type LevelSource,
+    levelInBook,
+    sourceOfLevel,
+} from '@tinycld/books/shared/access-level'
 import { packageAccessOf } from '@tinycld/core/server/pkgaccess'
 
 /** What the level of a user needs and no book gives. */
@@ -12,6 +18,7 @@ export interface AccessValues {
     can_write: boolean
     is_admin: boolean
     is_books_admin: boolean
+    source: LevelSource
 }
 
 /** An admin of the whole package: an owner, an admin, or a user with full access and a row in `admins`. */
@@ -36,6 +43,7 @@ export function accessValues(
         // An archive takes away the writes, and not who the admins are
         is_admin: levelInBook({ ...input, isArchived: false }) === 'admin',
         is_books_admin: isBooksAdminPerson(person),
+        source: sourceOfLevel(input),
     }
 }
 
