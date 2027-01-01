@@ -8,6 +8,7 @@ import './limits'
 import './ledger/live'
 import './ledger/accounts'
 import './ledger/drafts'
+import './ledger/jobs'
 // Customers, vendors, products and sales tax
 import './masters'
 import './access/bind'

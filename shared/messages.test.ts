@@ -117,6 +117,35 @@ describe('the refusals of a post', () => {
     })
 })
 
+describe('the refusals of a void, a reversal and a close date', () => {
+    it('holds each text', () => {
+        const name = 'Journal entry 1'
+        expect([
+            messages.voidOfVoidMessage(name),
+            messages.voidReversedMessage(name, '9'),
+            messages.voidDocumentMessage('Invoice 1001', 'invoice'),
+            messages.reverseNotPostedMessage(name, 'void'),
+            messages.reverseVoidMessage(name),
+            messages.REVERSE_TRANSFER,
+            messages.reverseBeforeMessage('2030-05-10'),
+            messages.alreadyReversedMessage(name, '9'),
+            messages.REVERSAL_CONFLICT,
+            messages.pendingAutoReversalMessage(name, '2030-06-01', '2030-06-30'),
+        ]).toEqual([
+            'Journal entry 1 records a void. It cannot be voided.',
+            'Journal entry 1 is reversed by entry 9. Void that reversal first.',
+            'Invoice 1001 is posted and voided from its invoice.',
+            'Only a posted entry can be reversed. Journal entry 1 is void.',
+            'Journal entry 1 records a void and cannot be reversed.',
+            'A transfer cannot be reversed. Void it or edit it instead.',
+            'A reversal cannot be dated before the entry it reverses (2030-05-10).',
+            'Journal entry 1 is already reversed by entry 9.',
+            'This reversal could not be saved. Try again.',
+            'Journal entry 1 reverses automatically on 2030-06-01 and has not been reversed yet. Reverse or void it before closing through 2030-06-30.',
+        ])
+    })
+})
+
 describe('sequenceUsedMessage', () => {
     it('names the highest used number and the first free number', () => {
         expect(sequenceUsedMessage(1004)).toBe(

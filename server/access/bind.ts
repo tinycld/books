@@ -1,5 +1,6 @@
 import { type Change, cron, hooks, jobs, log, type Tx } from 'ferrobase:server'
 import { z } from 'zod'
+import { startAutoReverse } from '../ledger/jobs'
 import { ensureFirstBook } from './lifecycle'
 import { rebuildAccess } from './rebuild'
 
@@ -62,6 +63,8 @@ cron.schedule(JOB, '40 3 * * *', JOB, { payload: start })
 hooks.build(async ({ db }) => {
     await ensureFirstBook(db)
     await jobs.enqueue(JOB, start)
+    // A package has one build hook
+    await startAutoReverse()
 })
 
 /** The users whom these changes name, before and after. */

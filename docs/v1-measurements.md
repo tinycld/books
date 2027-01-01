@@ -59,3 +59,105 @@ lines with 500,000 lines in the table. Directly after the save of the draft: 1,3
 - A CI runner. It needs one manual run with `BOOKS_MEASURE=1`.
 - A quiet machine.
 - Live subscribers (M9).
+
+## Void, reverse and correct (M5), and the new binary
+
+- Date: 2027-01-01 (machine clock). The same machine, shared. Load (1 min) was 9 to 263.
+- Server: Ferrobase at the pin `3569d9f67`. The numbers above are of the pin `a30a320c8`.
+- Wall and margin as above. The posted entries of a case are written by SQL.
+- "500,000": a new server, the fixture written right after the seed, no restart.
+
+### Void, reverse, correct
+
+A correction is the post of a draft that replaces a posted entry of the same lines.
+
+| Lines | Call | Empty: wall | Margin | 500,000: wall | Margin |
+|---|---|---|---|---|---|
+| 2 | void | 3 / 4 / 33 | 3 | 9 / 32 / 145 | 4 |
+| 2 | reverse | 3 / 4 / 4 | 3 | 5 / 8 / 162 | 4 |
+| 2 | correct | 5 / 11 / 142 | 6 | 13 / 19 / 35 | 4 |
+| 100 | void | 10 / 14 / 61 | 5 | 12 / 15 / 25 | 12 |
+| 100 | reverse | 7 / 10 / 15 | 8 | 10 / 11 / 18 | 9 |
+| 100 | correct | 13 / 14 / 23 | 16 | 17 / 20 / 30 | 16 |
+| 1,000 | void | 40 / 261 / 625 | 27 | 29 / 31 / 40 | 33 |
+| 1,000 | reverse | 36 / 192 / 396 | 28 | 33 / 36 / 50 | 27 |
+| 1,000 | correct | 86 / 117 / 192 | 54 | 55 / 62 / 75 | 58 |
+
+The bar of a void of 1,000 lines is 427 ms of `main`, and the target of the plan is a margin of 160 ms. Both are met.
+The empty runs at 1,000 lines had a load near 100.
+
+The void writes the state of its entry with a record write. Measured again at 1,000 lines, load 28 to 431:
+
+| Lines | Call | Empty: wall | Margin | 500,000: wall | Margin |
+|---|---|---|---|---|---|
+| 1,000 | void | 33 / 42 / 134 | 23 | 46 / 72 / 167 | 46 |
+| 1,000 | reverse | 29 / 38 / 63 | 32 | 46 / 68 / 136 | 31 |
+| 1,000 | correct | 91 / 157 / 283 | 56 | 81 / 454 / 858 | 75 |
+
+The record write does not show in the margins. The wall times with 500,000 lines had a load of 230 to 430.
+
+### The hooks of a void that reads the lines (M5h)
+
+The check at the commit of a void reads the lines of the entry and of its reversal, in `beforeCommit`. The case gives the
+margin of `beforeCommit` of one collection, at 1,000 lines on 50 accounts. Load (1 min) was 14 to 27.
+
+| Call | Empty: margin | 500,000: margin |
+|---|---|---|
+| void | 6 or less | 6 or less |
+| correct | 6 or less | 6 or less |
+
+"6 or less": below this limit the fixture does not pass, because the limit holds for the save of its drafts too. The
+budget is 16 ms. Wall time of a void on the empty table: 26 / 29 / 44 ms.
+
+### Post, old and new binary
+
+| Case | Old: wall | Margin | New: wall | Margin |
+|---|---|---|---|---|
+| empty, 2 lines, 50 accounts | 3 / 4 / 5 | 3 or less | 6 / 10 / 16 | 3 or less |
+| empty, 100 lines, 50 accounts | 23 / 56 / 179 | 5 | 9 / 26 / 160 | 5 |
+| empty, 1,000 lines, 50 accounts | 22 / 24 / 53 | 17 | 22 / 23 / 26 | 28 |
+| empty, 2 lines, 500 accounts | 3 / 3 / 4 | 5 | 3 / 4 / 6 | 2 |
+| empty, 100 lines, 500 accounts | 15 / 25 / 282 | 5 | 7 / 8 / 9 | 5 |
+| empty, 1,000 lines, 500 accounts | 39 / 52 / 148 | 26 | 34 / 37 / 62 | 23 |
+| 500,000, 2 lines | 3 / 4 / 6 | 3 | 8 / 14 / 128 | 6 |
+| 500,000, 100 lines | 10 / 11 / 16 | 11 | 17 / 40 / 319 | 24 |
+| 500,000, 1,000 lines | 39 / 66 / 244 | 25 | 45 / 69 / 345 | 32 |
+
+The load changed too much to compare the two binaries by less than a factor of 2.
+
+### Save of a draft
+
+The old binary has numbers only for 1,000 lines with 50 accounts (`draft-cost.test.ts`).
+
+| Lines | Old: wall | New, empty: wall | New, 500,000: wall |
+|---|---|---|---|
+| 2 | not measured | 5 / 6 / 7 | 5 / 6 / 9 |
+| 100 | not measured | 21 / 25 / 139 | 24 / 29 / 87 |
+| 1,000 | 112 to 128 | 112 / 140 / 349 | 114 / 118 / 125 |
+
+The times of the new binary have also the read of the revision. Margins at 1,000 lines, old then new: `beforeCommit` of
+one collection 6 to 8, then 7 ms; all hooks of the write 39 to 41, then 50 ms.
+
+### The slow run after a start (429 ms at 100 lines)
+
+Case `W`: 500,000 lines, a restart, then 23 posts of 100 lines, 20 times. It ran two times: 40 starts and 920 posts.
+
+- No start was slow as a whole, as the run of 312 / 429 / 897 ms was. Its cause is not found.
+- The first write after the start (a delete of a draft) took 9 to 117 ms. The WAL had 189 MB at that time.
+- `PRAGMA optimize` runs at the open, before the first write: 24 to 29 ms in the server log. The log had no job, no
+  checkpoint warning and no error.
+- Second run (load 220 to 740): the first post of a start took 60 ms in the middle (most 302), a later post 32 ms (most
+  419). 47 posts took 100 ms or more, and 6 of them were a first post.
+- Beside each post of the second run, the test process timed a write of 4 KB with `fsync` and a fixed loop. 4 of the 47
+  slow posts had an `fsync` of half their time or more. The other 43 are explained by neither. So the disk of the
+  probe and the processor of another process are not the cause of most of them. Not measured: the waits inside the
+  server.
+
+### Statements with no `INDEXED BY` (G215)
+
+The plans of `node:sqlite` (not the SQLite of the server) on the database of a test server:
+
+- With the statistics of a new server, each statement has the same plan with and with no `INDEXED BY`.
+- With the statistics of tables of 2 rows, as in `ledger-plans.test.ts`, `lineSums`, `firstBadLine`,
+  `firstBadOpeningLine`, `transferLines`, `firstOverflow`, `setFullNames` and `levelsFrom` read a whole table with no
+  `INDEXED BY`. No statement of a void, a reversal or the sweep does. Each statement keeps `INDEXED BY`.

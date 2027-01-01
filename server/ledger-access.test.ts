@@ -38,6 +38,8 @@ interface Case {
     refusal: object
     /** A person for whom the call passes */
     allowed: 'books' | 'manager'
+    /** The call takes a posted entry, so the control posts its draft first */
+    onPosted?: true
     /** `book` is the book that `deleteBook` deletes */
     run(by: Client, draft: Draft, book: string): Promise<unknown>
 }
@@ -74,6 +76,19 @@ const FUNCTIONS: Record<keyof typeof functions, Case> = {
         allowed: 'manager',
         run: (by, { id, revision }) => call(by, 'books.postEntry', { id, revision }),
     },
+    voidJournalEntry: {
+        refusal: readOnly,
+        allowed: 'manager',
+        onPosted: true,
+        run: (by, { id }) => call(by, 'books.voidEntry', { id }),
+    },
+    reverseJournalEntry: {
+        refusal: readOnly,
+        allowed: 'manager',
+        onPosted: true,
+        run: (by, { id }) =>
+            call(by, 'books.reverseEntry', { id, newId: newId(), date: '2030-06-01' }),
+    },
 }
 
 test.each(Object.entries(FUNCTIONS))('%s refuses a reader', async (_name, { refusal, run }) => {
@@ -88,12 +103,14 @@ test.each(
     Object.entries(FUNCTIONS)
 )('%s refuses a person with the level none, before the rows of the access follow', async (_name, {
     allowed,
+    onPosted,
     run,
 }) => {
     const by = await ledger.person(allowed)
     const book = newId()
     await newBook(await ledger.person('books'), book)
     const draft = await ledger.draft(lines)
+    if (onPosted) await ledger.post(draft)
     const row = newId()
     ledger.raw(
         'INSERT INTO core_org_pkg_access (id, user, pkg, access) VALUES (?, ?, ?, ?)',
@@ -145,7 +162,7 @@ describe('a post reads the live rows', () => {
     })
 
     // The membership goes with no hook, so the row of `book_access` stays: the state before the rows follow
-    test('a removed admin posts nothing before the rows follow', async () => {
+    test('a removed admin posts, voids and reverses nothing before the rows follow', async () => {
         const book = ledger.books.second
         const admin = await ledger.person('other')
         const own: LineOf[] = [
@@ -153,6 +170,8 @@ describe('a post reads the live rows', () => {
             [await ledger.account('bank', {}, book), 0, 100],
         ]
         const draft = await ledger.draft(own, {}, book)
+        const posted = await ledger.draft(own, {}, book)
+        await ledger.post(posted)
         const member = (await rows(ledger.owner, 'books/book_members')).find(
             (row: Row) => row.user === admin.id
         )
@@ -165,5 +184,14 @@ describe('a post reads the live rows', () => {
             )
         ).toHaveLength(1)
         await post(admin, draft, noAccess)
+        for (const name of ['voidJournalEntry', 'reverseJournalEntry'] as const) {
+            await expect(FUNCTIONS[name].run(admin, posted, book)).rejects.toMatchObject(noAccess)
+        }
+        expect(await ledger.server.records.get(ENTRIES, posted.id)).toMatchObject({
+            status: 'posted',
+        })
+        expect(
+            ledger.raw('SELECT id FROM books_journal_entries WHERE reverses = ?', posted.id)
+        ).toEqual([])
     })
 })
