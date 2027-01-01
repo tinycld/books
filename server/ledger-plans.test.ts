@@ -74,6 +74,7 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
     isDue: db => statements.isDue(db, '2030-05-10', 'e'),
     pendingBefore: db => statements.pendingBefore(db, 'b', '2030-05-31'),
     nextMonth: db => statements.nextMonth(db, 'b', '2030-05'),
+    staleRuns: db => statements.staleRuns(db, 1, 100),
     monthDrifts: db => statements.monthDrifts(db, 'b', '2030-05'),
     removeStrayMonths: db => statements.removeStrayMonths(db, 'b', '2030-05'),
     writeMonths: db =>

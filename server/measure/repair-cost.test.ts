@@ -5,6 +5,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { expect, test } from 'vitest'
+import { REPAIR_TOTALS_KEPT } from '../../shared/messages'
 import { type Ledger, startLedger } from '../../tests/ledger-world'
 
 const RUNS = 5
@@ -25,14 +26,16 @@ const say = (text: string) => process.stdout.write(`${text}\n`)
 interface Shape {
     months: number
     linesOfMonth: number
+    /** `ACCOUNTS` when it is not given */
+    accounts?: number
 }
 
 const periodOf = (at: number) =>
     `${2018 + Math.floor(at / 12)}-${String(1 + (at % 12)).padStart(2, '0')}`
 
-async function fill(ledger: Ledger, { months, linesOfMonth }: Shape) {
+async function fill(ledger: Ledger, { months, linesOfMonth, accounts: count = ACCOUNTS }: Shape) {
     const accounts: string[] = []
-    for (let at = 0; at < ACCOUNTS; at++) accounts.push(await ledger.account('bank'))
+    for (let at = 0; at < count; at++) accounts.push(await ledger.account('bank'))
     const list = JSON.stringify(accounts)
     const book = ledger.books.main
     const entries = linesOfMonth / LINES_OF_ENTRY
@@ -54,7 +57,7 @@ async function fill(ledger: Ledger, { months, linesOfMonth }: Shape) {
                  INSERT INTO books_journal_lines
                      (id, book, entry, account, debit, credit, position, posted, date, currency, card_payment, doc_type)
                  SELECT '01K' || printf('%023d', i), ?, '01J' || printf('%023d', i / ${LINES_OF_ENTRY}),
-                     json_extract(?, '$[' || (i % ${ACCOUNTS}) || ']'),
+                     json_extract(?, '$[' || (i % ${count}) || ']'),
                      CASE WHEN i % 2 = 0 THEN 100 ELSE 0 END, CASE WHEN i % 2 = 1 THEN 100 ELSE 0 END,
                      i % ${LINES_OF_ENTRY}, 1, json_extract(?, '$[' || (i / ${linesOfMonth}) || ']') || '-15', 'USD',
                      0, 'journal' FROM n`
@@ -147,7 +150,8 @@ const passes = (shape: Shape, ms: number) =>
             })
             if (found === null || found.state !== 'done') {
                 // Another reason would be read as a high cost
-                for (const message of found?.messages ?? []) expect(message).toContain('too long')
+                const why = (found?.messages ?? []).filter(said => said !== REPAIR_TOTALS_KEPT)
+                for (const message of why) expect(message).toContain('too long')
                 return false
             }
         }
@@ -158,7 +162,8 @@ const passes = (shape: Shape, ms: number) =>
 async function margin(shape: Shape) {
     let failed = 0
     let passed = SERVER_MS
-    expect(await passes(shape, passed), 'at the limit of the server').toBe(true)
+    // A result of the measure, not a fault of it
+    if (!(await passes(shape, passed))) return `above ${SERVER_MS}`
     while (passed - failed > Math.max(1, passed / 20)) {
         const middle = Math.floor((passed + failed) / 2)
         if (await passes(shape, middle)) passed = middle
@@ -197,6 +202,13 @@ test.runIf(runs('M8m'))('M8: one month', { timeout: 3_600_000 }, async () => {
     for (const linesOfMonth of [4200, 42_000]) {
         await measure(`M8 one month of ${linesOfMonth} lines`, { months: 1, linesOfMonth })
     }
+})
+
+test.runIf(runs('M8l'))('M8: a large month and a large chart', { timeout: 3_600_000 }, async () => {
+    for (const linesOfMonth of [84_000, 126_000]) {
+        await measure(`M8 one month of ${linesOfMonth} lines`, { months: 1, linesOfMonth }, 5)
+    }
+    await measure('M8 2000 accounts', { months: 1, linesOfMonth: 4200, accounts: 2000 }, 5)
 })
 
 test.runIf(runs('M8j'))('M8: the whole job', { timeout: 3_600_000 }, async () => {

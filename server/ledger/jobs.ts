@@ -2,21 +2,23 @@
 
 import { config, cron, hooks, jobs, reject, type Tx } from 'ferrobase:server'
 import { pendingAutoReversalMessage } from '@tinycld/books/shared/messages'
+import { jobRunMsOf } from '@tinycld/books/shared/repair-report'
 import { z } from 'zod'
 import { sweep } from './auto-reverse'
 import { entryName } from './entry-name'
-import { endStaleRuns, REPAIR, runRepair } from './repair'
+import { endStaleRuns, REPAIR, runRepair, stopRun } from './repair'
 import { pendingBefore } from './sql'
 
 const AUTO_REVERSE = 'books.auto-reverse'
 const REPAIR_STALE = 'books.repair-stale'
+const REPAIR_ATTEMPTS = 5
 const FROM_START = { id: '', on: '' }
 
 const cursor = z.object({ id: z.string(), on: z.string() })
 const repairPayload = z.object({ run: z.string() })
 
 // 5,000 by default: half of the 10 s that one run of a job has
-const runMs = () => Number(config.get('jobRunMs'))
+const runMs = () => jobRunMsOf(config.get('jobRunMs'))
 
 // One run at a time: two runs would ask for the same entries
 jobs.define(
@@ -33,13 +35,19 @@ cron.schedule(AUTO_REVERSE, '0 * * * *', AUTO_REVERSE, { payload: FROM_START })
 // One run at a time: two runs of one rebuild would do the same month
 jobs.define(
     REPAIR,
-    async ({ payload, db }) => {
+    async ({ payload, db, job }) => {
         const { run } = repairPayload.parse(payload)
-        if (await runRepair(db, run, runMs())) {
-            await jobs.enqueue(REPAIR, { run }, { key: `repair-${run}` })
+        try {
+            if (await runRepair(db, run, runMs())) {
+                await jobs.enqueue(REPAIR, { run }, { key: `repair-${run}` })
+            }
+        } catch (error) {
+            // No job goes on after the last attempt, so the run ends now and not at the check for stopped runs
+            if (job.attempt >= REPAIR_ATTEMPTS) await db.transaction(tx => stopRun(tx, run))
+            throw error
         }
     },
-    { concurrency: 1 }
+    { concurrency: 1, attempts: REPAIR_ATTEMPTS }
 )
 
 jobs.define(REPAIR_STALE, async ({ db }) => {

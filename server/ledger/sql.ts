@@ -394,8 +394,12 @@ export async function nextMonth(db: Tx, book: string, after: string) {
     const past = after === '' ? '' : daysOf(after).to
     const [row] = await db.sql<{ period: string | null }>`
         SELECT min(m) AS "period" FROM (
-            SELECT min("period") AS m FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
-            WHERE "book" = ${book} AND "period" > ${after}
+            SELECT min((
+                SELECT min(b."period") FROM "books_account_balances" AS b
+                    INDEXED BY "ix_books_account_balances:account,period"
+                WHERE b."account" = a."id" AND b."period" > ${after})) AS m
+            FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
+            WHERE a."book" = ${book}
             UNION ALL
             SELECT substr(min("date"), 1, 7)
             FROM "books_journal_entries" INDEXED BY "ix_books_journal_entries:book,date"
@@ -423,9 +427,11 @@ export const monthDrifts = (db: Tx, book: string, period: string) => {
             WHERE a."book" = ${book}
             GROUP BY l."account"),
         s AS (
-            SELECT "account", "debit_total", "credit_total", "month_start"
-            FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
-            WHERE "book" = ${book} AND "period" = ${period})
+            SELECT b."account", b."book", b."debit_total", b."credit_total", b."month_start"
+            FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
+            CROSS JOIN "books_account_balances" AS b INDEXED BY "ix_books_account_balances:account,period"
+                ON b."account" = a."id" AND b."period" = ${period}
+            WHERE a."book" = ${book})
         SELECT coalesce(s."account", g.account) AS "account", ${period} AS "period",
                CAST(coalesce(s."debit_total", 0) AS TEXT) AS "storedDebit",
                CAST(coalesce(s."credit_total", 0) AS TEXT) AS "storedCredit",
@@ -434,7 +440,7 @@ export const monthDrifts = (db: Tx, book: string, period: string) => {
                coalesce(s."month_start", '') AS "storedMonthStart",
                count(*) OVER () AS "count"
         FROM s FULL JOIN g ON g.account = s."account"
-        WHERE s."account" IS NULL OR g.account IS NULL
+        WHERE s."account" IS NULL OR g.account IS NULL OR s."book" <> ${book}
             OR s."debit_total" <> g.debit OR s."credit_total" <> g.credit OR s."month_start" <> ${from}
         ORDER BY 1
         LIMIT ${LISTED}`
@@ -449,8 +455,11 @@ export const monthDrifts = (db: Tx, book: string, period: string) => {
 export const removeStrayMonths = (db: Tx, book: string, period: string) => {
     const { from, to } = daysOf(period)
     return db.sql`
-        DELETE FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
-        WHERE "book" = ${book} AND "period" = ${period}
+        DELETE FROM "books_account_balances" INDEXED BY "ix_books_account_balances:account,period"
+        WHERE "account" IN (
+                SELECT "id" FROM "books_accounts" INDEXED BY "ix_books_accounts:book,detail_type"
+                WHERE "book" = ${book})
+            AND "period" = ${period}
             AND NOT EXISTS (
                 SELECT 1 FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:account,date"
                 WHERE l."account" = "books_account_balances"."account"
@@ -495,12 +504,14 @@ export const writeMonths = (
 /** The totals of the accounts of a book that are not the sums of their month rows. It reads only. */
 export const totalDrifts = (db: Tx, book: string) => db.sql<Counted<TotalDrift>>`
     WITH g AS (
-        SELECT "account" AS account, sum("debit_total") AS debit, sum("credit_total") AS credit
-        FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
-        WHERE "book" = ${book}
-        GROUP BY "account"),
+        SELECT b."account" AS account, sum(b."debit_total") AS debit, sum(b."credit_total") AS credit
+        FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
+        CROSS JOIN "books_account_balances" AS b INDEXED BY "ix_books_account_balances:account,period"
+            ON b."account" = a."id"
+        WHERE a."book" = ${book}
+        GROUP BY b."account"),
     s AS (
-        SELECT t."account", t."debit_total", t."credit_total"
+        SELECT t."account", t."book", t."debit_total", t."credit_total"
         FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
         CROSS JOIN "books_account_totals" AS t INDEXED BY "ix_books_account_totals:account" ON t."account" = a."id"
         WHERE a."book" = ${book})
@@ -511,7 +522,7 @@ export const totalDrifts = (db: Tx, book: string) => db.sql<Counted<TotalDrift>>
            CAST(coalesce(g.credit, 0) AS TEXT) AS "ledgerCredit",
            count(*) OVER () AS "count"
     FROM s FULL JOIN g ON g.account = s."account"
-    WHERE s."account" IS NULL OR g.account IS NULL
+    WHERE s."account" IS NULL OR g.account IS NULL OR s."book" <> ${book}
         OR s."debit_total" <> g.debit OR s."credit_total" <> g.credit
     ORDER BY 1
     LIMIT ${LISTED}`
@@ -545,11 +556,13 @@ export const writeTotals = (db: Tx, rows: { book: string; currency: string; pref
         || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + (n & 31), 1),
         ${rows.book}, account, debit, credit, ${rows.currency}
     FROM (
-        SELECT "account" AS account, sum("debit_total") AS debit, sum("credit_total") AS credit,
-               row_number() OVER (ORDER BY "account") AS n
-        FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
-        WHERE "book" = ${rows.book}
-        GROUP BY "account")
+        SELECT b."account" AS account, sum(b."debit_total") AS debit, sum(b."credit_total") AS credit,
+               row_number() OVER (ORDER BY b."account") AS n
+        FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
+        CROSS JOIN "books_account_balances" AS b INDEXED BY "ix_books_account_balances:account,period"
+            ON b."account" = a."id"
+        WHERE a."book" = ${rows.book}
+        GROUP BY b."account")
     WHERE true
     ON CONFLICT ("account") DO UPDATE SET
         "book" = excluded."book", "debit_total" = excluded."debit_total", "credit_total" = excluded."credit_total"
@@ -595,6 +608,12 @@ export const lineDrifts = (db: Tx, book: string, period: string) => {
         ORDER BY l."entry", l."position", l."id"
         LIMIT ${LISTED}`
 }
+
+/** The runs in work that had no step since `before`, and a run with no time of a step. It reads only. */
+export const staleRuns = (db: Tx, before: number, limit: number) => db.sql<{ id: string }>`
+    SELECT "id" AS "id" FROM "books_repair_runs" INDEXED BY "ix_books_repair_runs:state,beat_at"
+    WHERE "state" IN ('waiting', 'running') AND ("beat_at" IS NULL OR "beat_at" < ${before})
+    LIMIT ${limit}`
 
 // The automatic reversals. An entry waits for one while it is posted and no entry that is no draft reverses it: a
 // reversal that was posted settles it, also after the void of that reversal

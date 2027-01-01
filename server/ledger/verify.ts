@@ -5,6 +5,7 @@
 // Not found: a line whose entry is gone. The relation is `cascade`, so only a raw delete of an entry leaves one
 
 import type { Tx } from 'ferrobase:server'
+import { repairStuckMessage } from '@tinycld/books/shared/messages'
 import { type BookDrifts, joinDrifts, noDrifts } from '@tinycld/books/shared/repair-report'
 import { entryDrifts, lineDrifts, monthDrifts, nextMonth, totalDrifts } from './sql'
 
@@ -47,7 +48,10 @@ export async function verifyBook(db: Tx, book: string): Promise<BookDrifts> {
     let period = await nextMonth(db, book, '')
     while (period !== null) {
         drifts = joinDrifts(drifts, await verifyMonth(db, book, period))
-        period = await nextMonth(db, book, period)
+        const next: string | null = await nextMonth(db, book, period)
+        // A date that is no date, from a write to the file, gives its month again, with no end
+        if (next !== null && next <= period) throw new Error(repairStuckMessage(period))
+        period = next
     }
     return joinDrifts(drifts, await verifyTotals(db, book))
 }

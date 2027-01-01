@@ -2,6 +2,8 @@
 // and a screen reads it. An amount is the text of a number of minor units: a damaged sum can be above what a number of
 // JavaScript holds
 
+import type { RepairCause } from './messages'
+
 export interface BalanceDrift {
     account: string
     period: string
@@ -59,8 +61,6 @@ export interface RepairFailure {
 }
 
 export interface RepairReport extends BookDrifts {
-    /** The time of the last step of the run. A run with no step for a long time is stopped */
-    beatAt: number
     failures: RepairFailure[]
     failureCount: number
 }
@@ -106,26 +106,53 @@ export function joinDrifts(a: BookDrifts, b: Partial<BookDrifts>): BookDrifts {
     }
 }
 
-export const emptyReport = (now: number): RepairReport => ({
+export const emptyReport = (): RepairReport => ({
     ...noDrifts(),
-    beatAt: now,
     failures: [],
     failureCount: 0,
 })
 
-export const addDrifts = (
-    report: RepairReport,
-    drifts: Partial<BookDrifts>,
-    now: number
-): RepairReport => ({ ...report, ...joinDrifts(report, drifts), beatAt: now })
-
-export const addFailure = (
-    report: RepairReport,
-    failure: RepairFailure,
-    now: number
-): RepairReport => ({
+export const addDrifts = (report: RepairReport, drifts: Partial<BookDrifts>): RepairReport => ({
     ...report,
-    failures: [...report.failures, failure].slice(0, LISTED),
-    failureCount: report.failureCount + 1,
-    beatAt: now,
+    ...joinDrifts(report, drifts),
 })
+
+export function addFailure(report: RepairReport, failure: RepairFailure): RepairReport {
+    // The reason of the whole run comes last, and has its place also in a full list
+    const kept = failure.period === '' ? LISTED - 1 : LISTED
+    return {
+        ...report,
+        failures: [...report.failures.slice(0, kept), failure].slice(0, LISTED),
+        failureCount: report.failureCount + 1,
+    }
+}
+
+/**
+ * Why a step failed. The sums are too large when SQLite cannot add them, or when a month row or a total refuses its
+ * sum. Another constraint is another fault
+ */
+export function causeOf(error: { code?: string; message?: string }): RepairCause {
+    if (error.code === 'hook_timeout') return 'time'
+    const isTooLarge = /integer overflow|ck_books_account_(balances|totals)_(debit|credit)_total/
+    return isTooLarge.test(String(error.message)) ? 'overflow' : 'other'
+}
+
+const LOGGED = 10
+
+/**
+ * What the log says of the entries and lines of one month that a run cannot repair, or nothing. The log leaves the
+ * server, so it has no amount; the report of the run has the list
+ */
+export function logOf({ entries, counts }: BookDrifts) {
+    if (counts.entries === 0 && counts.lines === 0) return null
+    return {
+        entryCount: counts.entries,
+        lineCount: counts.lines,
+        entries: entries.slice(0, LOGGED).map(drift => drift.entry),
+    }
+}
+
+// A run of a job has 30 s, and a step can start at the end of the run time
+const MAX_JOB_RUN_MS = 8000
+
+export const jobRunMsOf = (setting: unknown) => Math.min(Number(setting), MAX_JOB_RUN_MS)

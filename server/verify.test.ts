@@ -6,6 +6,7 @@ import { newId, type Row } from '@ferrobase/client'
 import { type Client, untilPasses, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 import {
+    checkBook,
     ENTRIES,
     expectCleanBooks,
     type Ledger,
@@ -47,13 +48,22 @@ const start = async (book = ledger.books.main, by: Client = ledger.owner) => {
     return (answer as { run: string }).run
 }
 
-/** The row of the run after all its jobs. */
-async function rebuild(book = ledger.books.main) {
-    const id = await start(book)
-    await ledger.server.jobs.idle()
-    const row = await runRow(id)
+const isInWork = (row: Row) => row.state === 'waiting' || row.state === 'running'
+
+/**
+ * The row of a run after it ends. `idle` does not run a job that waits for a retry, and it can answer between two jobs
+ * of a chain, so the row says when the run is at its end. The limit of the test stops a run that never ends
+ */
+async function ended(id: string) {
+    let row = await runRow(id)
+    while (isInWork(row)) {
+        await ledger.server.jobs.drain({ withinMs: 60_000 })
+        row = await runRow(id)
+    }
     return { ...row, report: row.report as unknown as Report } as Row & { report: Report }
 }
+
+const rebuild = async (book = ledger.books.main) => ended(await start(book))
 
 const NOTHING = { balances: 0, totals: 0, entries: 0, lines: 0 }
 
@@ -337,20 +347,30 @@ describe('a month that cannot be rebuilt', () => {
         for (const { debit } of [first, third]) {
             ledger.raw('UPDATE books_account_balances SET debit_total = 1 WHERE account = ?', debit)
         }
+        // A right total of the account whose month fails: its month row is gone
+        ledger.raw('DELETE FROM books_account_balances WHERE account = ?', second.credit)
         const run = await rebuild()
 
-        expect(run.state).toBe('failed')
-        expect(run.report.failureCount).toBe(1)
+        expect(run).toMatchObject({ state: 'failed', fixed: 2 })
+        expect(run.report.failureCount).toBe(2)
         expect(run.report.failures).toEqual([
             {
                 period: '2033-02',
                 message:
                     '2033-02 could not be rebuilt. A sum is above the largest amount Books can store.',
             },
+            {
+                period: '',
+                message:
+                    'The totals of the accounts were not rebuilt, because a month could not be rebuilt.',
+            },
         ])
         expect(run.finished_at).toBeTruthy()
         expect(monthsOf(first.debit)).toEqual([month('2033-01', 100, 0)])
         expect(monthsOf(third.debit)).toEqual([month('2033-03', 100, 0)])
+        // The totals step reads the month rows, so it would make this right total wrong
+        expect(totalsOf(second.credit)).toEqual([{ debit_total: 0, credit_total: 100 }])
+        expect(run.report.totals.map(row => row.account)).toContain(second.credit)
 
         ledger.raw(
             'UPDATE books_journal_lines SET debit = 100, credit = 0, account = ? WHERE id = ?',
@@ -366,6 +386,187 @@ describe('a month that cannot be rebuilt', () => {
     })
 })
 
+describe('a row of another book', () => {
+    test('a rebuild changes no row of an account of another book and names none', async () => {
+        const first = await posted('2034-01-10')
+        await ledger.post(
+            await ledger.draft(
+                [
+                    [first.debit, 100, 0],
+                    [first.credit, 0, 100],
+                ],
+                { date: '2034-02-10' }
+            )
+        )
+        ledger.raw(
+            `UPDATE books_account_balances SET book = ? WHERE account = ? AND period = '2034-01'`,
+            ledger.books.second,
+            first.debit
+        )
+        const rowsOf = () => [
+            plain(
+                ledger.raw(
+                    'SELECT book, debit_total FROM books_account_totals WHERE account = ?',
+                    first.debit
+                )
+            ),
+            plain(
+                ledger.raw(
+                    'SELECT book, period FROM books_account_balances WHERE account = ? ORDER BY period',
+                    first.debit
+                )
+            ),
+        ]
+        const before = rowsOf()
+
+        const other = await start(ledger.books.second)
+        const run = await ended(other)
+        expect(rowsOf()).toEqual(before)
+        expect(JSON.stringify(run.report)).not.toContain(first.debit)
+
+        // The rebuild of the book of the account corrects the row
+        expect(await rebuild()).toMatchObject({ state: 'done', fixed: 1 })
+        expect(rowsOf()).toEqual([
+            [{ book: ledger.books.main, debit_total: 200 }],
+            [
+                { book: ledger.books.main, period: '2034-01' },
+                { book: ledger.books.main, period: '2034-02' },
+            ],
+        ])
+    })
+})
+
+describe('a date that is no date', () => {
+    // Only a write to the file makes it: the month after it is the same month again
+    test('ends the run, and the check of the book fails', { timeout: 20_000 }, async () => {
+        const entry = await posted('2036-03-10')
+        const set = (date: string) => {
+            ledger.raw('UPDATE books_journal_entries SET date = ? WHERE id = ?', date, entry.id)
+            ledger.raw('UPDATE books_journal_lines SET date = ? WHERE entry = ?', date, entry.id)
+        }
+        set('2036-03-31x')
+        try {
+            const run = await rebuild()
+            expect(run.state).toBe('failed')
+            expect(run.report.failures).toEqual([
+                {
+                    period: '',
+                    message:
+                        'The rebuild could not go past 2036-03, because a date in it is not valid.',
+                },
+            ])
+            await expect(checkBook(ledger, ledger.books.main)).rejects.toThrow('2036-03')
+        } finally {
+            set('2036-03-10')
+        }
+        expect(await rebuild()).toMatchObject({ state: 'done' })
+    })
+})
+
+describe('the jobs of a run', () => {
+    const INDEX = 'ix_books_journal_entries:book,date'
+
+    const jobs = () => ledger.server.jobs.list()
+
+    test('a job that fails after a commit is tried again, and the run ends done', async () => {
+        const entries = [await posted('2037-01-10'), await posted('2037-02-10')]
+        for (const { debit } of entries) {
+            ledger.raw('UPDATE books_account_balances SET debit_total = 1 WHERE account = ?', debit)
+        }
+        // The job that follows a month is refused, after the month is stored
+        ledger.raw(
+            `CREATE TRIGGER a17_no_next BEFORE INSERT ON _jobs
+             WHEN NEW.name = 'books.repair'
+                 AND EXISTS (SELECT 1 FROM books_repair_runs WHERE state = 'running')
+             BEGIN SELECT RAISE(ABORT, 'no next job'); END`
+        )
+        let run = ''
+        try {
+            run = await start()
+            await ledger.server.jobs.idle()
+            expect(await runRow(run)).toMatchObject({ state: 'running' })
+            expect((await jobs()).jobs).toMatchObject([{ name: 'books.repair', attempt: 2 }])
+        } finally {
+            ledger.raw('DROP TRIGGER a17_no_next')
+        }
+
+        const row = await ended(run)
+        expect(row).toMatchObject({ state: 'done', fixed: 2 })
+        expect(row.report.failureCount).toBe(0)
+    })
+
+    test('two jobs of one run do each month one time', async () => {
+        const entries = [
+            await posted('2038-01-10'),
+            await posted('2038-02-10'),
+            await posted('2038-03-10'),
+        ]
+        for (const { debit } of entries) {
+            ledger.raw('UPDATE books_account_balances SET debit_total = 1 WHERE account = ?', debit)
+        }
+        const [index] = ledger.raw('SELECT sql FROM sqlite_master WHERE name = ?', INDEX)
+        // The first job fails before its first step and waits, so that a second job can be put beside it
+        ledger.raw(`DROP INDEX "${INDEX}"`)
+        let run = ''
+        try {
+            run = await start()
+            await ledger.server.jobs.idle()
+        } finally {
+            ledger.raw(String(index?.sql))
+        }
+        ledger.raw(
+            `INSERT INTO _jobs (id, kind, package, name, payload, key, state, attempts, run_at, created_at, updated_at)
+             SELECT ?, kind, package, name, payload, NULL, 'waiting', 0, run_at, created_at, updated_at
+             FROM _jobs WHERE name = 'books.repair'`,
+            newId()
+        )
+        expect((await jobs()).jobs).toHaveLength(2)
+
+        const row = await ended(run)
+        await ledger.server.jobs.drain({ withinMs: 60_000 })
+        expect(row).toMatchObject({ state: 'done', fixed: 3 })
+        expect(row.report.counts).toEqual({ ...NOTHING, balances: 3 })
+        expect((await jobs()).jobs).toEqual([])
+    })
+
+    test('a job that fails at each of its attempts ends the run at once', async () => {
+        await posted('2039-01-10')
+        const [index] = ledger.raw('SELECT sql FROM sqlite_master WHERE name = ?', INDEX)
+        ledger.raw(`DROP INDEX "${INDEX}"`)
+        let run = ''
+        try {
+            run = await start()
+            // The delays of the retries are 10, 20, 40 and 80 s
+            await ledger.server.jobs.drain({ withinMs: 300_000 })
+        } finally {
+            ledger.raw(String(index?.sql))
+        }
+
+        const row = await runRow(run)
+        expect(row.state).toBe('failed')
+        expect((row.report as unknown as Report).failures).toEqual([
+            { period: '', message: STOPPED },
+        ])
+    })
+
+    test('a book keeps its last 20 runs', async () => {
+        ledger.raw('DELETE FROM books_repair_runs WHERE book = ?', ledger.books.third)
+        const old: string[] = []
+        for (let at = 1; at <= 25; at++) {
+            old.push(await waiting({ book: ledger.books.third, state: 'done' }, at))
+        }
+        const run = await rebuild(ledger.books.third)
+
+        const kept = ledger.raw(
+            'SELECT id FROM books_repair_runs WHERE book = ? ORDER BY started_at',
+            ledger.books.third
+        )
+        expect(kept).toHaveLength(20)
+        expect(kept.at(-1)?.id).toBe(run.id)
+        expect(kept[0]?.id).toBe(old[6])
+    })
+})
+
 const waiting = async (set: Row, beatAt: number) =>
     (
         await ledger.server.records.create(RUNS, {
@@ -373,7 +574,7 @@ const waiting = async (set: Row, beatAt: number) =>
             book: ledger.books.main,
             state: 'waiting',
             started_at: beatAt,
-            report: { beatAt } as unknown as Row[string],
+            beat_at: beatAt,
             ...set,
         })
     ).id
@@ -391,6 +592,8 @@ describe('the start of a run', () => {
     })
 
     test('a run with no progress is failed, and a new run starts', async () => {
+        // The book keeps its last runs by their start, and this one started an hour ago
+        ledger.raw('DELETE FROM books_repair_runs WHERE book = ?', ledger.books.main)
         const old = await waiting({ state: 'running' }, Date.now() - HOUR)
         const run = await rebuild()
 
@@ -466,6 +669,46 @@ describe('the start of a run', () => {
             await archive(false)
         }
         await ledger.server.jobs.idle()
+    })
+})
+
+// With the run time of the app one job does all the months of a small book, in one turn after another
+describe('a run with the run time of the app', () => {
+    let real: Ledger
+
+    beforeAll(async () => {
+        real = await startLedger({ 'test.cron': 'held' })
+    })
+
+    afterAll(async () => {
+        await real?.stop()
+    })
+
+    test('does each month in one job', async () => {
+        const till = await real.account('bank')
+        const sales = await real.account('bank')
+        for (const date of ['2030-01-10', '2030-02-10', '2030-03-10']) {
+            await real.post(
+                await real.draft(
+                    [
+                        [till, 100, 0],
+                        [sales, 0, 100],
+                    ],
+                    { date }
+                )
+            )
+        }
+        real.raw('DELETE FROM books_account_balances')
+        const { run } = (await real.owner.connection.call('books.rebuildBalances', {
+            book: real.books.main,
+        })) as { run: string }
+        await real.server.jobs.idle()
+
+        const row = await real.server.records.get(RUNS, run)
+        expect(row).toMatchObject({ state: 'done', fixed: 6 })
+        // The row is made, then each of the three months and the totals write it one time
+        expect(row?._version).toBe(5)
+        await expectCleanBooks(real)
     })
 })
 
@@ -567,8 +810,7 @@ describe('a run of many months', () => {
         const reached = await inWork(run)
         expect(reached > first && reached < last).toBe(true)
 
-        await ledger.server.jobs.idle()
-        expect(await runRow(run)).toMatchObject({ state: 'done' })
+        expect(await ended(run)).toMatchObject({ state: 'done' })
         await untilPasses(() => expect(states.at(-1)).toBe('done'))
         // The first state can be gone before the server sends it
         expect(states.slice(-2)).toEqual(['running', 'done'])
@@ -587,12 +829,11 @@ describe('a run of many months', () => {
         const archive = (archived: boolean) =>
             update(ledger.owner, 'books/books', ledger.books.second, { archived })
         await archive(true)
-        await ledger.server.jobs.idle()
-        const row = await runRow(run)
+        const row = await ended(run)
         await archive(false)
 
         expect(row.state).toBe('failed')
-        expect((row.report as unknown as Report).failures).toEqual([
+        expect(row.report.failures).toEqual([
             {
                 period: '',
                 message:

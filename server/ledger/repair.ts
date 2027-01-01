@@ -11,12 +11,22 @@ import * as messages from '@tinycld/books/shared/messages'
 import {
     addDrifts,
     addFailure,
+    type BookDrifts,
+    causeOf,
     emptyReport,
+    logOf,
     type RepairReport,
 } from '@tinycld/books/shared/repair-report'
 import { requireBook } from '../access/level'
 import { idPrefix } from './id-prefix'
-import { nextMonth, removeStrayMonths, removeStrayTotals, writeMonths, writeTotals } from './sql'
+import {
+    nextMonth,
+    removeStrayMonths,
+    removeStrayTotals,
+    staleRuns,
+    writeMonths,
+    writeTotals,
+} from './sql'
 import { verifyMonth, verifyTotals } from './verify'
 
 export const REPAIR = 'books.repair'
@@ -24,43 +34,60 @@ const RUNS = 'books/repair_runs'
 /** Far above the longest pause between two tries of a job, which is below 3 minutes */
 const STALE_MS = 15 * 60_000
 const PAGE = 100
+/** The runs that a book keeps, the new one included */
+const KEPT_RUNS = 20
 
 type Run = Rec<'books/repair_runs'>
+type Reported = Pick<Run, 'id' | 'report'>
 
 const ACTIVE = { state: { _in: ['waiting', 'running'] as Run['state'][] } }
 
 // A row that is not of `startRepair`, as of a seed, can miss a part of its report
-const reportOf = (run: Pick<Run, 'report'>, now: number): RepairReport => ({
-    ...emptyReport(now),
+const reportOf = (run: Pick<Run, 'report'>): RepairReport => ({
+    ...emptyReport(),
     ...(run.report as Partial<RepairReport> | null),
 })
 
-const isStale = (run: Pick<Run, 'report'>, now: number) => now - reportOf(run, 0).beatAt > STALE_MS
+const isStale = (run: Pick<Run, 'beat_at'>, now: number) => now - (run.beat_at ?? 0) > STALE_MS
 
 const isActive = (run: Run) => run.state === 'waiting' || run.state === 'running'
 
+const hasDrifts = ({ counts }: BookDrifts) => Object.values(counts).some(count => count > 0)
+
 /** Ends a run with the reason that a person reads. */
-async function end(tx: Tx, run: Pick<Run, 'id' | 'report'>, message: string, now: number) {
-    const report = addFailure(reportOf(run, now), { period: '', message }, now)
-    await tx.update(RUNS, run.id, { state: 'failed', finished_at: now, report })
+async function end(tx: Tx, run: Reported, message: string, now: number) {
+    const report = addFailure(reportOf(run), { period: '', message })
+    await tx.update(RUNS, run.id, { state: 'failed', finished_at: now, beat_at: now, report })
 }
 
 /** For the regular check: each run that has no step for a long time is stopped. */
 export async function endStaleRuns(tx: Tx, now: number) {
-    let last = ''
     while (true) {
-        const runs = await tx.find(RUNS, {
-            where: { ...ACTIVE, id: { _gt: last } },
-            orderBy: [{ field: 'id', direction: 'asc' }],
-            fields: ['report'],
-            limit: PAGE,
-        })
-        for (const run of runs) {
-            if (isStale(run, now)) await end(tx, run, messages.REPAIR_STOPPED, now)
-            last = run.id
+        // A run that ends leaves the list, so each turn reads the next ones
+        const found = await staleRuns(tx, now - STALE_MS, PAGE)
+        for (const { id } of found) {
+            const run = await tx.get(RUNS, id, { fields: ['report'] })
+            if (run !== null) await end(tx, run, messages.REPAIR_STOPPED, now)
         }
-        if (runs.length < PAGE) return
+        if (found.length < PAGE) return
     }
+}
+
+/** Ends a run that no job goes on with. */
+export async function stopRun(tx: Tx, id: string) {
+    const run = await tx.get(RUNS, id)
+    if (run !== null && isActive(run)) await end(tx, run, messages.REPAIR_STOPPED, Date.now())
+}
+
+/** Removes the oldest runs of a book, so that one new run makes at most `KEPT_RUNS`. */
+async function removeOldRuns(tx: Tx, book: string) {
+    const runs = await tx.find(RUNS, {
+        where: { book: { _eq: book } },
+        orderBy: [{ field: 'started_at', direction: 'desc' }],
+        fields: ['state'],
+        limit: PAGE,
+    })
+    for (const { id } of runs.slice(KEPT_RUNS - 1)) await tx.delete(RUNS, id)
 }
 
 /** The run of the book that is in work, or a new one with its job. In the transaction of the caller. */
@@ -74,12 +101,13 @@ export async function startRepair(
     const active = await tx.find(RUNS, {
         where: { book: { _eq: book }, ...ACTIVE },
         orderBy: [{ field: 'started_at', direction: 'desc' }],
-        fields: ['report'],
+        fields: ['beat_at', 'report'],
         limit: PAGE,
     })
     const inWork = active.find(run => !isStale(run, now))
     if (inWork !== undefined) return { run: inWork.id }
     for (const run of active) await end(tx, run, messages.REPAIR_STOPPED, now)
+    await removeOldRuns(tx, book)
 
     const run = newId()
     await tx.create(
@@ -90,7 +118,8 @@ export async function startRepair(
             state: 'waiting',
             started_by: actor,
             started_at: now,
-            report: emptyReport(now),
+            beat_at: now,
+            report: emptyReport(),
         },
         { record: false }
     )
@@ -125,53 +154,50 @@ async function repairMonth(tx: Tx, id: string, period: string) {
     await removeStrayMonths(tx, book, period)
     const currency = await currencyOf(tx, book)
     await writeMonths(tx, { book, period, currency, prefix: idPrefix(newId()) })
-    for (const drift of drifts.entries) {
-        log.error('books.repair', 'a posted entry does not balance', {
-            entry: drift.entry,
-            number: drift.number,
-            debits: drift.debits,
-            credits: drift.credits,
-            total: drift.total,
-        })
-    }
-    if (drifts.counts.lines > 0) {
-        log.error('books.repair', 'journal lines disagree with their entries', {
+    const wrong = logOf(drifts)
+    if (wrong !== null) {
+        log.error('books.repair', 'entries or lines that a rebuild cannot repair', {
             book,
             period,
-            count: drifts.counts.lines,
+            ...wrong,
         })
     }
-    const now = Date.now()
     await tx.update(RUNS, id, {
         state: 'running',
         next_period: period,
+        beat_at: Date.now(),
         fixed: (run.fixed ?? 0) + drifts.counts.balances,
-        report: addDrifts(reportOf(run, now), drifts, now),
+        // The whole report goes to each reader of the row, so a step with nothing new does not write it
+        ...(hasDrifts(drifts) ? { report: addDrifts(reportOf(run), drifts) } : {}),
     })
 }
 
-/** The last step: the totals, from the month rows, and the end of the run. */
+/**
+ * The last step: the totals, from the month rows, and the end of the run. A month that failed keeps its old month rows,
+ * so the totals from them could be wrong where they are right now: they are only checked
+ */
 async function repairTotals(tx: Tx, id: string) {
     const run = await activeRun(tx, id)
     if (run === null) return
     const { book } = run
     const drifts = await verifyTotals(tx, book)
-    await removeStrayTotals(tx, book)
-    const currency = await currencyOf(tx, book)
-    await writeTotals(tx, { book, currency, prefix: idPrefix(newId()) })
+    let report = addDrifts(reportOf(run), drifts)
+    const isKept = report.failureCount > 0
+    if (isKept) {
+        report = addFailure(report, { period: '', message: messages.REPAIR_TOTALS_KEPT })
+    } else {
+        await removeStrayTotals(tx, book)
+        const currency = await currencyOf(tx, book)
+        await writeTotals(tx, { book, currency, prefix: idPrefix(newId()) })
+    }
     const now = Date.now()
-    const report = addDrifts(reportOf(run, now), drifts, now)
     await tx.update(RUNS, id, {
-        state: report.failureCount > 0 ? 'failed' : 'done',
+        state: isKept ? 'failed' : 'done',
         finished_at: now,
-        fixed: (run.fixed ?? 0) + (drifts.counts?.totals ?? 0),
+        beat_at: now,
+        fixed: (run.fixed ?? 0) + (isKept ? 0 : (drifts.counts?.totals ?? 0)),
         report,
     })
-}
-
-function causeOf(error: { code?: string; message?: string }): messages.RepairCause {
-    if (error.code === 'hook_timeout') return 'time'
-    return /overflow|constraint/i.test(String(error.message)) ? 'overflow' : 'other'
 }
 
 /** A step that failed: the run says why, and goes on after it. `period` is null for the totals. */
@@ -186,12 +212,14 @@ async function recordFailure(
     const now = Date.now()
     const what = period ?? messages.REPAIR_TOTALS
     const failure = { period: period ?? '', message: messages.repairFailedMessage(what, cause) }
-    const report = addFailure(reportOf(run, now), failure, now)
-    if (period === null) {
-        await tx.update(RUNS, id, { state: 'failed', finished_at: now, report })
-        return
-    }
-    await tx.update(RUNS, id, { state: 'running', next_period: period, report })
+    const report = addFailure(reportOf(run), failure)
+    const ends = period === null
+    await tx.update(RUNS, id, {
+        state: ends ? 'failed' : 'running',
+        beat_at: now,
+        report,
+        ...(ends ? { finished_at: now } : { next_period: period }),
+    })
 }
 
 /** One step in its own transaction: a month, or the totals when `period` is null. */
@@ -212,18 +240,27 @@ async function step(db: AdminDb, id: string, period: string | null) {
     })
 }
 
+/** The month of the next step, or nothing when the run has no work. A date that is no date ends the run here. */
+async function nextStep(tx: Tx, id: string) {
+    const run = await tx.get(RUNS, id)
+    if (run === null || !isActive(run)) return null
+    const after = run.next_period ?? ''
+    const period = await nextMonth(tx, run.book, after)
+    // Such a date, from a write to the file, gives its month again, with no end
+    if (period === null || period > after) return { period }
+    log.error('books.repair', 'a date of a book is not a date', { book: run.book, period: after })
+    await end(tx, run, messages.repairStuckMessage(after), Date.now())
+    return null
+}
+
 /**
  * Does the steps of a run for `runMs` milliseconds and at least one step. True when the run has more to do.
  */
 export async function runRepair(db: AdminDb, id: string, runMs: number): Promise<boolean> {
     const stopAt = Date.now() + runMs
     while (true) {
-        // A read with no write, so a job that runs again asks the row of now
-        const next = await db.transaction(async tx => {
-            const run = await tx.get(RUNS, id)
-            if (run === null || !isActive(run)) return null
-            return { period: await nextMonth(tx, run.book, run.next_period ?? '') }
-        })
+        // It reads the row each time, so a job that runs again asks the row of now
+        const next = await db.transaction(tx => nextStep(tx, id))
         if (next === null) return false
         await step(db, id, next.period)
         if (next.period === null) return false

@@ -119,6 +119,7 @@ CREATE INDEX "ix_books_journal_lines:_seq" ON "books_journal_lines" ("_seq");
 CREATE TABLE "books_repair_runs" (
     "id" TEXT PRIMARY KEY NOT NULL,
     "book" TEXT NOT NULL REFERENCES "books_books"("id") ON DELETE CASCADE,
+    "beat_at" INTEGER CONSTRAINT "ck_books_repair_runs_beat_at" CHECK ("beat_at" BETWEEN -8640000000000000 AND 8640000000000000),
     "finished_at" INTEGER CONSTRAINT "ck_books_repair_runs_finished_at" CHECK ("finished_at" BETWEEN -8640000000000000 AND 8640000000000000),
     "fixed" INTEGER NOT NULL DEFAULT 0 CONSTRAINT "ck_books_repair_runs_fixed" CHECK ("fixed" BETWEEN -9007199254740991 AND 9007199254740991),
     "next_period" TEXT,
@@ -130,6 +131,7 @@ CREATE TABLE "books_repair_runs" (
     "_seq" INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE INDEX "ix_books_repair_runs:book,started_at" ON "books_repair_runs" ("book", "started_at");
+CREATE INDEX "ix_books_repair_runs:state,beat_at" ON "books_repair_runs" ("state", "beat_at");
 CREATE INDEX "ix_books_repair_runs:_seq" ON "books_repair_runs" ("_seq");
 -- down
 -- This step loses the data of: books_account_balances, books_account_totals, books_accounts, books_journal_entries, books_journal_lines, books_repair_runs

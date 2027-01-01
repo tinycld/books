@@ -133,13 +133,23 @@ Run: `BOOKS_MEASURE=1 pnpm exec vitest run --silent=false packages/books/server/
 
 | Data | Runs timed | Wall, right | Wall, wrong | Margin | `uptime` load (1 min), before → after each number |
 |---|---|---|---|---|---|
-| 1 month, 4,200 lines | 20 | 13 / 19 / 61 | 23 / 25 / 101 | 14 | 77 → 75 → 70 → 49 |
-| 1 month, 42,000 lines | 20 | 56 / 106 / 293 | 121 / 183 / 230 | 81 | 49 → 46 → 52 → 68 |
-| 120 months of 4,200 lines (504,000) | 5 | 820 / 851 / 873 | 1704 / 1747 / 1791 | 17 | 68 → 55 → 45 → 11 |
-| 12 months of 42,000 lines (504,000) | 5 | 1029 / 1099 / 1273 | 1061 / 1263 / 1438 | 85 | 11 → 11 → 10 → 14 |
+| 1 month, 4,200 lines | 20 | 13 / 14 / 18 | 28 / 40 / 141 | 10 | 74 → 80 → 76 → 62 |
+| 1 month, 42,000 lines | 20 | 54 / 56 / 70 | 65 / 68 / 80 | 62 | 62 → 58 → 53 → 41 |
+| 120 months of 4,200 lines (504,000) | 5 | 814 / 1014 / 3465 | 1847 / 1890 / 2140 | 26 | 41 → 38 → 29 → 12 |
+| 12 months of 42,000 lines (504,000) | 5 | 1141 / 1893 / 3123 | 899 / 1096 / 1770 | 62 | 12 → 26 → 21 → 20 |
+| 1 month, 84,000 lines | 5 | 214 / 227 / 290 | 248 / 275 / 297 | 234 | 31 → 29 → 27 → 24 |
+| 1 month, 126,000 lines | 5 | 305 / 360 / 444 | 360 / 369 / 409 | 452 | 24 → 23 → 22 → 19 |
+| 1 month, 4,200 lines, 2,000 accounts | 5 | 209 / 214 / 275 | 256 / 258 / 264 | 187 | 19 → 17 → 18 → 30 |
 
-Each whole run of 500,000 lines ends in one job (a job goes on in a new one after 5 s). The load was far above the 14
-cores for most numbers, so a wall time of one case against another says little.
+The last three rows are `MEASURE_ONLY=M8l`. Each whole run of 500,000 lines ends in one job (a job goes on in a new one
+after 5 s). The load was far above the 14 cores for most numbers, so a wall time of one case against another says
+little.
+
+**The limit of the rebuild.** One month is one transaction, with 1,000 ms of CPU. There is no fallback for a month that
+passes it: the run says "It took too long", that month is not rebuilt, and no total is written. On this machine a month
+of 126,000 lines uses 452 ms, so a server 2.2 times slower cannot rebuild it. For 84,000 lines the factor is 4.3. A
+chart of 2,000 accounts is above the target of 160 ms also with 4,200 lines, because each statement of a step asks for
+each account of the book. Not measured: more than 126,000 lines in a month, and a large chart with a large month.
 
 ### Post, old and new binary
 

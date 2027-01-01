@@ -152,6 +152,13 @@ export type Ledger = Awaited<ReturnType<typeof startLedger>>
  */
 export async function expectCleanBooks({ raw, database }: Pick<Ledger, 'raw' | 'database'>) {
     expectBalanced({ raw })
+    for (const { id } of raw<{ id: string }>('SELECT id FROM books_books')) {
+        expect(await checkBook({ database }, id)).toEqual(noDrifts())
+    }
+}
+
+/** `verifyBook` of the server on the database file. */
+export async function checkBook({ database }: Pick<Ledger, 'database'>, book: string) {
     const file = new DatabaseSync(database)
     try {
         file.exec('PRAGMA busy_timeout = 20000')
@@ -159,9 +166,7 @@ export async function expectCleanBooks({ raw, database }: Pick<Ledger, 'raw' | '
             sql: async (parts: TemplateStringsArray, ...values: (string | number)[]) =>
                 file.prepare(parts.join('?')).all(...values),
         }
-        for (const { id } of raw<{ id: string }>('SELECT id FROM books_books')) {
-            expect(await verifyBook(db as never, id)).toEqual(noDrifts())
-        }
+        return await verifyBook(db as never, book)
     } finally {
         file.close()
     }

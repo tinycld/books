@@ -129,6 +129,10 @@ export const REPAIR_ARCHIVED =
     'The book was archived during the rebuild. Take it out of the archive and start again.'
 /** What the last step of a run rebuilds, where a month is named for the other steps */
 export const REPAIR_TOTALS = 'The totals of the accounts'
+export const REPAIR_TOTALS_KEPT =
+    'The totals of the accounts were not rebuilt, because a month could not be rebuilt.'
+export const repairStuckMessage = (period: string) =>
+    `The rebuild could not go past ${period}, because a date in it is not valid.`
 
 const REPAIR_CAUSES = {
     overflow: 'A sum is above the largest amount Books can store.',
