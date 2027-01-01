@@ -52,9 +52,9 @@ describe('the form host of products', () => {
     })
 
     test('declares the built-ins in order', () => {
-        expect(
-            host().builtin.map(b => [b.key, b.label, b.kind, b.required, b.component])
-        ).toEqual(BUILTINS.map(entry => [...entry]))
+        expect(host().builtin.map(b => [b.key, b.label, b.kind, b.required, b.component])).toEqual(
+            BUILTINS.map(entry => [...entry])
+        )
         const custom = host().builtin.filter(b => b.kind === 'custom')
         expect(custom.map(b => b.chrome)).toEqual(custom.map(() => 'cell'))
     })

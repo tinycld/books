@@ -17,9 +17,9 @@ export const refuse = (field: string, message: string) =>
 export const otherBook = (field: string) => reject('book_link', OTHER_BOOK, { field })
 
 /** The name with no blanks at its ends. `required` of the schema permits a name that nobody sees. */
-export function requireName(field: string, name: string) {
+export function requireName(field: string, name: string, invalid = refuse) {
     const trimmed = name.trim()
-    if (!hasVisibleText(trimmed)) throw refuse(field, NAME_REQUIRED)
+    if (!hasVisibleText(trimmed)) throw invalid(field, NAME_REQUIRED)
     return trimmed
 }
 

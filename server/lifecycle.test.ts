@@ -24,6 +24,7 @@ import {
     customerRow,
     productRow,
     rateRow,
+    serviceRow,
     vendorRow,
 } from './test-masters'
 
@@ -621,7 +622,8 @@ describe('the life of a book', () => {
     const ONE_ROW: Record<string, (book: string, other: string) => Promise<string>> = {
         customers: async book => (await add('books/customers', customerRow(book))).id,
         vendors: async book => (await add('books/vendors', vendorRow(book))).id,
-        products: async book => (await add('books/products', productRow(book))).id,
+        products: async book =>
+            (await add('books/products', await serviceRow(server.records, book))).id,
         tax_agencies: async book => {
             const account = await add('books/accounts', accountRow(book))
             return (await add('books/tax_agencies', agencyRow(book, account.id))).id
@@ -642,7 +644,7 @@ describe('the life of a book', () => {
         const customer = await add('books/customers', customerRow(args.id))
         await add('books/party_contacts', contactRow(args.id, { customer: customer.id }))
         const bundle = await add('books/products', productRow(args.id, { type: 'bundle' }))
-        const item = await add('books/products', productRow(args.id))
+        const item = await add('books/products', await serviceRow(server.records, args.id))
         await add('books/bundle_items', bundleItemRow(args.id, bundle.id, item.id))
         await expect(deleteBook(await owner(), args.id)).rejects.toMatchObject(
             rejected('book_not_empty', 'Only an empty book can be deleted.')

@@ -4,10 +4,7 @@ import * as messages from './product-messages'
 // The texts of the old app, word for word. "Inventory items come later." is new
 describe('the refusals of products and bundles', () => {
     test.each([
-        [
-            messages.productNameTaken('Acme'),
-            'A product or service named “Acme” already exists.',
-        ],
+        [messages.productNameTaken('Acme'), 'A product or service named “Acme” already exists.'],
         [messages.BUNDLE_TYPE_FIXED, 'A bundle cannot change type.'],
         [messages.BUNDLE_ONLY_NEW, 'Only a new product can be a bundle.'],
         [messages.INVENTORY_LATER, 'Inventory items come later.'],

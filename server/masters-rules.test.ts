@@ -38,6 +38,7 @@ import {
     customerRow,
     productRow,
     rateRow,
+    serviceRow,
     vendorRow,
     writeMasters,
 } from './test-masters'
@@ -67,10 +68,14 @@ const DELETED = [
 /** The delete of a default rate, or of a part of a group, needs the checks of the taxes. */
 const KEPT = ['tax_rates', 'tax_rate_components'] as const satisfies readonly Name[]
 /** A client creates and changes a row: the hooks of the collection check it. */
-const OPEN = ['customers', 'vendors', 'party_contacts'] as const satisfies readonly Name[]
-const CLOSED = [
+const OPEN = [
+    'customers',
+    'vendors',
+    'party_contacts',
     'products',
     'bundle_items',
+] as const satisfies readonly Name[]
+const CLOSED = [
     'tax_agencies',
     'tax_rates',
     'tax_rate_components',
@@ -174,13 +179,15 @@ describe('the schema of the masters', () => {
         expect(rules?.delete !== null).toBe(isDeleted)
     })
 
-    // A hook of the parties sets these keys, so no write can show that the database holds them too
+    // A hook of the parties and of the products sets these keys, so no write can show that the database holds them too
     test.each([
         ['customers', ['book', 'name_key']],
         ['customers', ['book', 'code']],
         ['vendors', ['book', 'name_key']],
         ['vendors', ['book', 'code']],
         ['party_contacts', ['primary_key']],
+        ['products', ['book', 'name_key']],
+        ['products', ['book', 'code']],
     ] as const)('%s: the database holds %j one time', (name, fields) => {
         expect(schema.compiled.collections[name]?.indexes).toContainEqual(
             expect.objectContaining({ fields: [...fields], unique: true })
@@ -293,10 +300,10 @@ const ROW: Record<Name, (book: string) => Promise<Row & { id: string }>> = {
         const customer = await create('books/customers', customerRow(book))
         return contactRow(book, { customer: customer.id })
     },
-    products: async book => productRow(book),
+    products: async book => serviceRow(server.records, book),
     bundle_items: async book => {
         const bundle = await create('books/products', productRow(book, { type: 'bundle' }))
-        const item = await create('books/products', productRow(book))
+        const item = await create('books/products', await serviceRow(server.records, book))
         return bundleItemRow(book, bundle.id, item.id)
     },
     tax_agencies: async book => agencyRow(book, await accountOf(book)),
@@ -365,6 +372,8 @@ describe('on a server', () => {
         customers: { notes: 'Changed' },
         vendors: { notes: 'Changed' },
         party_contacts: { role: 'Buyer' },
+        products: { sales_description: 'Changed' },
+        bundle_items: { quantity: 3 },
     }
     const readOnlyBook = { code: 'rejected', reason: 'book_read_only' }
 
@@ -598,7 +607,7 @@ describe('on a server', () => {
         vendors: ['account_number', 'x'.repeat(101), 'Use at most 100 characters.'],
         party_contacts: ['role', 'x'.repeat(101), 'Use at most 100 characters.'],
         products: ['price', -1, 'Enter an amount of zero or more.'],
-        bundle_items: ['quantity', 0, 'Enter a quantity from 0.01'],
+        bundle_items: ['quantity', 0, 'Enter a quantity above 0 with at most 2 decimals.'],
         tax_agencies: ['name', 'x'.repeat(201), 'Use at most 200 characters.'],
         tax_rates: ['rate_ppm', 1_000_001, 'Enter a rate from 0% to 100%.'],
         tax_rate_components: ['position', -1, 'Enter a position of zero or more.'],
@@ -621,8 +630,6 @@ describe('on a server', () => {
             `another row holds this value of the unique fields ${fields}`
 
         test.each([
-            ['products', 'name_key', 'book, name_key'],
-            ['products', 'code', 'book, code'],
             ['tax_agencies', 'name_key', 'book, name_key'],
             ['tax_rates', 'name_key', 'book, name_key'],
         ] as const)('%s: one row of a book holds a %s', async (name, field, index) => {

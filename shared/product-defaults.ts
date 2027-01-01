@@ -1,6 +1,6 @@
 // What the accounts of a new product are
 
-import { type TreeNode, buildAccountTree, defaultSort, type TreeAccount } from './account-tree'
+import { buildAccountTree, defaultSort, type TreeAccount, type TreeNode } from './account-tree'
 import { EMPTY_PRODUCT_FIELDS, type ProductColumns } from './product-schema'
 import type { ProductType } from './product-types'
 

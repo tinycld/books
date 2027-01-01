@@ -13,8 +13,7 @@ export const PRODUCT_EXPENSE_ACCOUNT_LEDGER =
     "A product's expense account cannot be Accounts receivable or Accounts payable."
 
 export const BUNDLE_HAS_NO_OWN = 'A bundle has no price, cost or accounts of its own.'
-export const BUNDLE_NOT_TAXABLE =
-    'A bundle has no tax setting of its own; each item in it has one.'
+export const BUNDLE_NOT_TAXABLE = 'A bundle has no tax setting of its own; each item in it has one.'
 export const STOCK_FIELDS_INVENTORY =
     'Only an Inventory item has an inventory asset account, a reorder point and opening stock.'
 export const PREFERRED_VENDOR_MISSING = 'The preferred vendor does not exist.'

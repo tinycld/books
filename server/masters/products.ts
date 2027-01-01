@@ -4,9 +4,12 @@
 // the hook of the items, which writes the bundle, comes before the hook of the products
 
 import { type Change, hooks, reject, type Tx } from 'ferrobase:server'
-import { EXPENSE_ACCOUNT_INACTIVE, EXPENSE_ACCOUNT_MISSING } from '@tinycld/books/shared/party-messages'
-import * as messages from '@tinycld/books/shared/product-messages'
 import { nameKey, sortName } from '@tinycld/books/shared/name-keys'
+import {
+    EXPENSE_ACCOUNT_INACTIVE,
+    EXPENSE_ACCOUNT_MISSING,
+} from '@tinycld/books/shared/party-messages'
+import * as messages from '@tinycld/books/shared/product-messages'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { keepBook, otherBook, requireName } from './checks'
 import { setCode } from './codes'
@@ -80,8 +83,7 @@ interface Item {
     position?: number | null
 }
 
-const refuse = (field: string, message: string) =>
-    reject('product_invalid', message, { field })
+const refuse = (field: string, message: string) => reject('product_invalid', message, { field })
 
 // A bundle stays a bundle, and only a new product is one. Inventory has no stock yet
 function checkType(record: { type: string }, old?: { type: string }) {
@@ -188,7 +190,7 @@ async function checkProduct(db: Tx, record: Product, old?: Product) {
     record.expense_account ||= null
     record.asset_account ||= null
     record.preferred_vendor ||= null
-    record.name = requireName('name', record.name)
+    record.name = requireName('name', record.name, refuse)
     checkType(record, old)
     checkStockFields(record)
     await checkPreferredVendor(db, record, old)
@@ -267,9 +269,7 @@ function noteOf({ record, old }: Change<typeof ITEMS>) {
     if (is === null) return was && { op: 'delete', ...was }
     if (was === null) return { op: 'create', ...is }
     const same =
-        is.product === was.product &&
-        is.quantity === was.quantity &&
-        is.position === was.position
+        is.product === was.product && is.quantity === was.quantity && is.position === was.position
     return same ? null : { op: 'update', ...is, old: was }
 }
 

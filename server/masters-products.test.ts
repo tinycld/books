@@ -13,7 +13,7 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { productHost } from '../shared/form-hosts'
-import { emailOf, OWNER, TEST_ENV } from './test-books'
+import { OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
 import { agencyRow } from './test-masters'
 
@@ -88,8 +88,7 @@ const add = async (address: string, row: Row & { id: string }) => {
 }
 const addService = (set: Row = {}) => add(PRODUCTS, service(set))
 const addBundle = (set: Row = {}) => add(PRODUCTS, bundle(set))
-const addItem = (of: string, product: string, set: Row = {}) =>
-    add(ITEMS, item(of, product, set))
+const addItem = (of: string, product: string, set: Row = {}) => add(ITEMS, item(of, product, set))
 
 const change = async (address: string, id: string, set: Row) =>
     update(await owner(), address, id, set)
@@ -120,11 +119,9 @@ async function accountOf(type: string, detail: string, book = main, set: Row = {
 }
 const incomeAccount = (book = main, set: Row = {}) =>
     accountOf('income', 'service_income', book, set)
-const expenseAccount = (book = main, set: Row = {}) =>
-    accountOf('expense', 'rent_lease', book, set)
+const expenseAccount = (book = main, set: Row = {}) => accountOf('expense', 'rent_lease', book, set)
 
-const addVendor = async (book = main) =>
-    add(VENDORS, { id: newId(), book, display_name: word() })
+const addVendor = async (book = main) => add(VENDORS, { id: newId(), book, display_name: word() })
 
 const logs = async () => rows(await owner(), 'core/audit_logs')
 const logOf = async (...resources: string[]) =>
@@ -202,11 +199,7 @@ describe('the code of a product', () => {
         const id = await addService({ code: '      zz-typed-1      ' })
         expect(await codeOf(id)).toBe('ZZ-TYPED-1')
         await expect(addService({ code: 'zz-typed-1' })).rejects.toMatchObject(
-            refused(
-                'product_code',
-                'Another product or service has the code ZZ-TYPED-1.',
-                'code'
-            )
+            refused('product_code', 'Another product or service has the code ZZ-TYPED-1.', 'code')
         )
         for (const code of ['A', 'SIXTEENLETTERSXX', 'new']) {
             await expect(addService({ code }), code).rejects.toMatchObject({
@@ -332,8 +325,7 @@ describe('the income account of a product', () => {
 
 describe('the expense account of a product', () => {
     const field = 'expense_account'
-    const LEDGER =
-        "A product's expense account cannot be Accounts receivable or Accounts payable."
+    const LEDGER = "A product's expense account cannot be Accounts receivable or Accounts payable."
     const buying = (set: Row) => service({ purchases: true, ...set })
 
     test('is required while the product is purchased', async () => {
@@ -353,9 +345,9 @@ describe('the expense account of a product', () => {
         )
         for (const type of ['accounts_receivable', 'accounts_payable']) {
             const account = await accountOf(type, type)
-            await expect(
-                add(PRODUCTS, buying({ expense_account: account }))
-            ).rejects.toMatchObject(invalid(LEDGER, field))
+            await expect(add(PRODUCTS, buying({ expense_account: account }))).rejects.toMatchObject(
+                invalid(LEDGER, field)
+            )
         }
     })
 
@@ -401,7 +393,7 @@ describe('the other fields of a product', () => {
             reason: 'field_limit',
             field: 'price',
         })
-        await expect(addService({ cost: 1.5 })).rejects.toMatchObject({ code: 'invalid' })
+        await expect(addService({ cost: 1.5 })).rejects.toMatchObject({ code: 'invalid_row' })
     })
 
     test.each([
@@ -545,9 +537,7 @@ describe('an item of a bundle', () => {
         await expect(addItem(home, there)).rejects.toMatchObject(otherBook('product'))
         await expect(addItem(theirs, cable)).rejects.toMatchObject(otherBook('bundle'))
         const id = await addItem(home, cable)
-        await expect(changeItem(id, { product: there })).rejects.toMatchObject(
-            otherBook('product')
-        )
+        await expect(changeItem(id, { product: there })).rejects.toMatchObject(otherBook('product'))
         await expect(changeItem(id, { book: second })).rejects.toMatchObject(fixed('book'))
     })
 
@@ -720,7 +710,22 @@ describe('the log of a product', () => {
         await drop(PRODUCTS, id)
         const entry = (await logOf(id)).find(row => row.verb === 'deleted')
         expect(metadataOf(entry).book).toBe(main)
-        expect(JSON.stringify(await logs())).not.toContain('name_key')
+        // The entries of the product only: an account of a test has its keys in its entry
+        expect(JSON.stringify(await logOf(id))).not.toContain('name_key')
+    })
+
+    // The delete takes the items with the bundle, by the database: the log must say so
+    test('names the items that a delete and an insert of their bundle removed', async () => {
+        const cable = await addService()
+        const head = bundle()
+        const row = item(head.id, cable)
+        await saveBundle(head, [row])
+        await write([{ op: 'delete', collection: PRODUCTS, id: head.id }, inserted(PRODUCTS, head)])
+        expect(await stored(ITEMS, row.id)).toBeNull()
+        expect(metadataOf(changedEntry(await logOf(head.id))).items).toMatchObject({
+            rows: [{ op: 'delete', product: cable, quantity: 1, position: 0 }],
+            others: 0,
+        })
     })
 
     test('has no entry of a write of server code with no person', async () => {

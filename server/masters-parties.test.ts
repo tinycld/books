@@ -16,7 +16,7 @@ import schema from '../schema'
 import { customerHost, vendorHost } from '../shared/form-hosts'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 import { accountRow } from './test-ledger'
-import { productRow, rateRow } from './test-masters'
+import { rateRow, serviceRow } from './test-masters'
 
 const CUSTOMERS = 'books/customers'
 const VENDORS = 'books/vendors'
@@ -686,7 +686,7 @@ describe('a vendor', () => {
         const id = await tax({ tax_id_type: 'ein', tax_id: '18-5092741' })
         const product = await server.records.create(
             'books/products',
-            productRow(main, { preferred_vendor: id })
+            await serviceRow(server.records, main, { preferred_vendor: id })
         )
         await drop(VENDORS, id)
         expect(await stored(VENDORS, id)).toBeNull()
@@ -704,7 +704,10 @@ const LINKS_KEPT = {
 
 describe('a delete and an insert of one id in one write', () => {
     const preferring = async (id: string) =>
-        server.records.create('books/products', productRow(main, { preferred_vendor: id }))
+        server.records.create(
+            'books/products',
+            await serviceRow(server.records, main, { preferred_vendor: id })
+        )
 
     const again = async (address: string, id: string, row: Row) =>
         (await owner()).connection.write([
