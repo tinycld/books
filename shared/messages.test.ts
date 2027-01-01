@@ -55,6 +55,68 @@ describe('the refusals of the journal', () => {
     })
 })
 
+describe('the refusals of a post', () => {
+    it('holds each text', () => {
+        expect([
+            messages.REQUEST_NOT_VALID,
+            messages.entryCannotMessage('Journal entry 1', 'void', 'posted'),
+            messages.openingExistsMessage(messages.A_SAVED_DRAFT),
+            messages.postClosedMessage('2030-05-31', '2030-05-10'),
+            messages.AUTO_REVERSE_OF_REVERSAL,
+            messages.AUTO_REVERSE_NOT_AFTER,
+            messages.autoReverseClosedMessage('2030-05-31'),
+            messages.TOO_FEW_LINES,
+            messages.lineNegativeMessage(1),
+            messages.lineBothMessage(1),
+            messages.lineEmptyMessage(1),
+            messages.lineLargeMessage(1),
+            messages.lineNoAccountMessage(1),
+            messages.lineInactiveMessage(1, 'Till'),
+            messages.lineCurrencyMessage(1, 'USD'),
+            messages.unbalancedMessage('10.00', '9.00', '1.00'),
+            messages.totalTooLargeMessage('2.00', '1.00'),
+            messages.openingRepeatedMessage(3, 'Till'),
+            messages.openingProfitAndLossMessage(2, 'Fees'),
+            messages.TRANSFER_TWO_LINES,
+            messages.TRANSFER_FROM_CREDIT,
+            messages.TRANSFER_TO_DEBIT,
+            messages.TRANSFER_SAME_ACCOUNT,
+            messages.transferTypeMessage(2, 'Rent'),
+            messages.TRANSFER_AUTO_REVERSE,
+            messages.EDITED_MISSING,
+            messages.balanceOverflowMessage('Till', '2030-05', '1.00'),
+        ]).toEqual([
+            'The request is not valid.',
+            'Journal entry 1 cannot go from void to posted.',
+            'Opening balances are already entered (a saved draft). Edit that entry.',
+            'The books are closed through 2030-05-31. Ask a Books admin for a close-date override to post on 2030-05-10.',
+            'A reversal cannot itself reverse automatically.',
+            'The auto-reverse date must be after the entry date.',
+            'The books are closed through 2030-05-31, so the auto-reverse date must be after it.',
+            'A journal entry needs at least two lines.',
+            'Line 1: amounts cannot be negative.',
+            'Line 1 has both a debit and a credit. Use one per line.',
+            'Line 1 has no amount. Enter an amount or remove the line.',
+            'Line 1: the amount is too large.',
+            'Line 1: the account does not exist.',
+            'Line 1: account Till is inactive.',
+            'Line 1: its currency does not match the entry (USD).',
+            'Debits (10.00) do not equal credits (9.00). The entry is out of balance by 1.00.',
+            'The entry total (2.00) is more than the largest amount Books can store (1.00).',
+            'Opening balances: line 3 repeats Till. Enter one amount for each account.',
+            'Opening balances: line 2 is on Fees, an income or expense account. Use asset, liability and equity accounts.',
+            'A transfer has two lines: the account the money comes from and the account it goes to.',
+            'Line 1: a transfer moves money out of this account, so it takes a credit.',
+            'Line 2: a transfer moves money into this account, so it takes a debit.',
+            'Line 2: choose an account other than the one the money comes from.',
+            'Line 2: Rent cannot be used in a transfer. Choose a bank, credit card, asset, liability or equity account.',
+            'A transfer cannot reverse automatically.',
+            'The entry being edited does not exist.',
+            'Posting this entry would take the balance of Till for 2030-05 past the largest amount Books can store (1.00).',
+        ])
+    })
+})
+
 describe('sequenceUsedMessage', () => {
     it('names the highest used number and the first free number', () => {
         expect(sequenceUsedMessage(1004)).toBe(

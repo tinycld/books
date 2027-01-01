@@ -2,7 +2,6 @@
 // time in 24 hours in a process (G215): a table that then had 2 rows keeps those statistics when it has 500,000. With
 // them, no statement must read a whole table
 
-import { withDatabase } from '@tinycld/core/server/internal/test-server'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { type Ledger, startLedger } from '../tests/ledger-world'
 import { allocateNumber } from './access/sequences'
@@ -13,7 +12,7 @@ let ledger: Ledger
 beforeAll(async () => {
     ledger = await startLedger()
     // The statistics of a database whose tables are small
-    withDatabase(ledger.server, db => {
+    ledger.open(db => {
         db.exec('ANALYZE')
         db.exec('DELETE FROM sqlite_stat1')
         db.exec(`INSERT INTO sqlite_stat1 (tbl, idx, stat)
@@ -77,7 +76,7 @@ test('each statement of the ledger has a case', () => {
 
 test.each(Object.entries(STATEMENTS))('%s reads no whole table', async (_name, run) => {
     const { text, values } = await sent(run)
-    const plan = withDatabase(ledger.server, db =>
+    const plan = ledger.open(db =>
         db
             .prepare(`EXPLAIN QUERY PLAN ${text}`)
             .all(...values)

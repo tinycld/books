@@ -2,13 +2,15 @@
 // written as a client writes it. Only server test files import this file. It is not in `server/`: it takes the helpers
 // of core, which have the types of Node
 
+import { globSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { connect, newId, type Row } from '@ferrobase/client'
-import { withDatabase } from '@tinycld/core/server/internal/test-server'
 import {
     type Client,
     rows,
     startCoreServer,
-    startWithJobs,
 } from '@tinycld/core/server-test-helpers'
 import { expect, vi } from 'vitest'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from '../server/test-books'
@@ -43,8 +45,24 @@ const DETAIL_TYPES = {
     other_asset: 'security_deposits',
 } as const
 
+/** A server whose directory is in one of our own, so that a test can open its database file. */
+async function startInOwnDirectory() {
+    const directory = mkdtempSync(join(tmpdir(), 'books-ledger-'))
+    const before = process.env.TMPDIR
+    process.env.TMPDIR = directory
+    try {
+        const server = await startCoreServer(TEST_ENV)
+        const [path] = globSync(join(directory, '*/db/data.sqlite'))
+        if (path === undefined) throw new Error('the server has no database file')
+        return { server, path, directory }
+    } finally {
+        if (before === undefined) delete process.env.TMPDIR
+        else process.env.TMPDIR = before
+    }
+}
+
 export async function startLedger() {
-    const server = await startWithJobs(() => startCoreServer(TEST_ENV))
+    const { server, path, directory } = await startInOwnDirectory()
     const clients = new Map<string, Client>()
     const books = { main: '', second: '', third: '' }
 
@@ -95,16 +113,29 @@ export async function startLedger() {
     const post = async ({ id, revision }: Pick<Draft, 'id' | 'revision'>, by = owner) =>
         (await by.connection.call('books.postEntry', { id, revision })) as Posted
 
-    /** SQL on the database of the server, for a row that no write of a record makes. */
+    /** The database file of the server. A write there passes no rule, no hook and no limit of the server. */
+    function open<T>(run: (database: DatabaseSync) => T): T {
+        const database = new DatabaseSync(path)
+        try {
+            // A job of the server can hold the writer, and with no wait SQLite fails at once
+            database.exec('PRAGMA busy_timeout = 20000')
+            return run(database)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** SQL on that file, for a row that no write of a record makes. */
     const raw = <T = Row>(text: string, ...values: (string | number | null)[]) =>
-        withDatabase(server, database => database.prepare(text).all(...values) as T[])
+        open(database => database.prepare(text).all(...values) as T[])
 
     async function stop() {
         for (const { connection } of clients.values()) connection.close()
         await server.stop()
+        rmSync(directory, { recursive: true, force: true })
     }
 
-    return { server, books, owner, person, account, draft, post, raw, stop }
+    return { server, books, owner, person, account, draft, post, open, raw, stop }
 }
 
 export type Ledger = Awaited<ReturnType<typeof startLedger>>

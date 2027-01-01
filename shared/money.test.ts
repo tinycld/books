@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     centsToText,
+    formatMinor,
     isWellFormedMoney,
     MAX_LINE_AMOUNT,
     MAX_TOTAL,
@@ -78,6 +79,20 @@ function seededRandom(seed: number) {
         return state
     }
 }
+
+describe('formatMinor', () => {
+    it.each<[number | string, string]>([
+        [0, '0.00'],
+        [5, '0.05'],
+        [123456, '1234.56'],
+        [-1, '-0.01'],
+        [-1050, '-10.50'],
+        // A sum of a draft can be above what a number holds
+        ['10000000000000000000', '100000000000000000.00'],
+    ])('writes %s with two decimals and no groups', (amount, text) => {
+        expect(formatMinor(amount)).toBe(text)
+    })
+})
 
 describe('centsToText', () => {
     it.each([
