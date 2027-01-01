@@ -37,7 +37,25 @@ async function takeNumbers(ctx: SeedContext, book: string) {
     })
 }
 
+/**
+ * The server tests read exact books, members and levels. The rows of the seed name each other by ids of this
+ * environment, so they cannot share a database with the books of another one.
+ */
+async function requireOwnDatabase(ctx: SeedContext) {
+    for (const { slug } of BOOKS_OF_TEST) {
+        const there = await bookWithSlug(ctx, slug)
+        if (there !== null && there !== ctx.id(slug)) {
+            throw new Error(
+                `${TEST_ENV} needs a database of its own: a book with the slug "${slug}" is there`
+            )
+        }
+    }
+}
+
 async function testBooks(ctx: SeedContext) {
+    // Before the first write, so a refused run changes nothing
+    await dropFirstBook(ctx)
+    await requireOwnDatabase(ctx)
     const people = Object.entries(PEOPLE) as [PersonName, (typeof PEOPLE)[PersonName]][]
     const ids = new Map<PersonName, string>()
     for (const [name, { role }] of people) {
@@ -46,7 +64,6 @@ async function testBooks(ctx: SeedContext) {
         ids.set(name, id)
     }
 
-    await dropFirstBook(ctx)
     for (const [sort, book] of BOOKS_OF_TEST.entries()) await putBook(ctx, book, sort)
     await takeNumbers(ctx, ctx.id('third'))
 
@@ -102,7 +119,11 @@ async function putBook(
     await ctx.put('books/settings', { id: ctx.id(`settings-${slug}`), book: id, ...settings })
     for (const [doc_type, fresh] of Object.entries(FRESH_SEQUENCES)) {
         const sequence = ctx.id(`${doc_type}-${slug}`)
-        await ctx.put('books/doc_sequences', { id: sequence, book: id, doc_type, ...fresh })
+        const there = await ctx.db.get('books/doc_sequences', sequence, { fields: ['doc_type'] })
+        // A field that a put does not give keeps its value: a number that a document has must not be given again. The
+        // row is still put, because a run deletes a seeded row that it does not put
+        const values = there ? {} : fresh
+        await ctx.put('books/doc_sequences', { id: sequence, book: id, doc_type, ...values })
     }
 }
 

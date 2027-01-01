@@ -85,6 +85,40 @@ describe('the command `ferrobase seed` with the books', () => {
             env: { ...process.env, FERROBASE_HTTP_PUBLIC_URL: 'http://127.0.0.1' },
         })
 
+    test('a second run keeps the next number of a document', () => {
+        expect(seed('dev').status).toBe(0)
+        const numbers = () => {
+            const database = new DatabaseSync(join(data, 'db/data.sqlite'))
+            try {
+                database.exec('UPDATE books_doc_sequences SET next_number = next_number + 7')
+                return database
+                    .prepare('SELECT id, next_number FROM books_doc_sequences ORDER BY id')
+                    .all()
+            } finally {
+                database.close()
+            }
+        }
+        const before = numbers()
+        expect(seed('dev').status).toBe(0)
+        const database = new DatabaseSync(join(data, 'db/data.sqlite'), { readOnly: true })
+        try {
+            expect(
+                database
+                    .prepare('SELECT id, next_number FROM books_doc_sequences ORDER BY id')
+                    .all()
+            ).toEqual(before)
+        } finally {
+            database.close()
+        }
+    })
+
+    test('the books of the access tests do not go into a database with other books', () => {
+        expect(seed('dev').status).toBe(0)
+        const { status, stderr } = seed('test-books-access')
+        expect(status).not.toBe(0)
+        expect(stderr).toContain('needs a database of its own')
+    })
+
     // The id of a seeded row is of its environment, and a slug is unique
     test('a second run, and a run of another environment, keep one book for each slug', () => {
         for (const env of ['dev', 'dev', 'test', 'test', 'dev']) {
