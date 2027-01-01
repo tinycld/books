@@ -1,11 +1,11 @@
-import { type AccessInput, levelInBook } from '../shared/access-level'
+import type { LevelSource } from '../shared/access-level'
 
-export type OrgRole = 'owner' | 'admin' | 'member' | 'guest'
+/** `manager` is an owner or an admin: a viewer of another role cannot read which of the two. */
+export type OrgRole = 'owner' | 'admin' | 'manager' | 'member' | 'guest'
 export type CoreAccess = 'none' | 'readonly' | 'full'
 export type BooksLevel = 'none' | 'read_only' | 'bookkeeper' | 'admin'
 export type MemberRole = Exclude<BooksLevel, 'none'>
 export type RoleChoice = MemberRole | 'default'
-export type LevelSource = 'org-role' | 'core-access' | 'books-admin' | 'book-role' | 'book-default'
 
 export type LevelWrite =
     | { table: 'org_pkg_access'; op: 'insert'; access: CoreAccess }
@@ -39,11 +39,11 @@ export const levelOption = (value: string) => ACCESS_LEVELS.find(level => level.
 export const levelLabel = (value: string) => levelOption(value)?.label ?? value
 
 const SOURCE_LABELS: Record<LevelSource, string> = {
-    'org-role': 'Organization role',
-    'core-access': 'Core access',
-    'books-admin': 'Books admin',
-    'book-role': 'Role in this book',
-    'book-default': 'Book default',
+    org_role: 'Organization role',
+    package: 'Core access',
+    books_admin: 'Books admin',
+    member: 'Role in this book',
+    default: 'Book default',
 }
 
 export const sourceLabel = (source: LevelSource) => SOURCE_LABELS[source]
@@ -51,72 +51,50 @@ export const sourceLabel = (source: LevelSource) => SOURCE_LABELS[source]
 // With no row of core, the role of the person gives the access
 const defaultCoreAccess = (role: string): CoreAccess => (role === 'guest' ? 'none' : 'full')
 
-/** Why the person has the level, in the order of `shared/access-level.ts`. */
-export function levelSource(input: {
-    orgRole: string
-    coreAccess: CoreAccess | undefined
-    isBooksAdmin: boolean
-    memberRole: string | undefined
-}): LevelSource {
-    const { orgRole, coreAccess, isBooksAdmin, memberRole } = input
-    if (orgRole === 'owner' || orgRole === 'admin') return 'org-role'
-    if ((coreAccess ?? defaultCoreAccess(orgRole)) !== 'full') return 'core-access'
-    if (isBooksAdmin) return 'books-admin'
-    return memberRole ? 'book-role' : 'book-default'
-}
-
-const CORE_ACCESSES: CoreAccess[] = ['none', 'readonly', 'full']
-
 /**
- * The source, or null when the rows that the viewer reads do not give it. Only an owner or an admin of the
- * organization reads the access of core of another person. Each access that gives the level must give one source.
+ * Why a person has no access to a book, or null when the rows that the viewer reads do not say. The row of a person
+ * who has access says its source itself.
  */
-export function knownSource(
-    input: Parameters<typeof levelSource>[0] & {
-        canReadCore: boolean
-        /** The default level of the book */
-        defaultLevel: string
-        level: BooksLevel
-    }
-): LevelSource | null {
-    const { canReadCore, defaultLevel, level, ...person } = input
-    const isFixedByRole = person.orgRole === 'owner' || person.orgRole === 'admin'
-    if (canReadCore || isFixedByRole) return levelSource(person)
-    const sources = CORE_ACCESSES.filter(
-        packageAccess =>
-            (levelInBook({
-                role: person.orgRole,
-                disabled: false,
-                packageAccess,
-                isBooksAdmin: person.isBooksAdmin,
-                memberRole: (person.memberRole as MemberRole | undefined) ?? null,
-                defaultLevel: defaultLevel as AccessInput['defaultLevel'],
-                isArchived: false,
-            }) ?? 'none') === level
-    ).map(coreAccess => levelSource({ ...person, coreAccess }))
-    const [first, ...others] = new Set(sources)
-    return first && others.length === 0 ? first : null
+export function noRowSource(input: {
+    orgRole: OrgRole
+    coreAccess: CoreAccess | undefined
+    canReadCore: boolean
+    memberRole: string | undefined
+    defaultLevel: string
+}): LevelSource | null {
+    const { orgRole, coreAccess, canReadCore, memberRole, defaultLevel } = input
+    // The book gives a level, so only the access of core takes it away
+    if ((memberRole ?? defaultLevel) !== 'none') return 'package'
+    if (!canReadCore) return null
+    return (coreAccess ?? defaultCoreAccess(orgRole)) === 'full' ? 'default' : 'package'
 }
 
 // Only an owner or an admin writes the access rows of core. A Books admin of another role writes `books/admins`
 const LEVELS_WITHOUT_CORE: BooksLevel[] = ['bookkeeper', 'admin']
 
+const LOCKED_ROLES: Partial<Record<OrgRole, string>> = {
+    owner: 'Organization owner',
+    admin: 'Organization admin',
+    manager: 'Organization owner or admin',
+}
+
 export function accessRowControl(input: {
     viewerOrgRole: string
+    viewerIsBooksAdmin: boolean
     viewerIsSelf: boolean
-    targetOrgRole: string
+    targetOrgRole: OrgRole
     level: BooksLevel
 }): { lockedText: string | null; options: BooksLevel[]; disabledText: string | null } {
-    const { viewerOrgRole, viewerIsSelf, targetOrgRole, level } = input
+    const { viewerOrgRole, viewerIsBooksAdmin, viewerIsSelf, targetOrgRole, level } = input
     const locked = (lockedText: string) => ({ lockedText, options: [], disabledText: null })
-    if (targetOrgRole === 'owner') return locked('Organization owner')
-    if (targetOrgRole === 'admin') return locked('Organization admin')
+    const lockedRole = LOCKED_ROLES[targetOrgRole]
+    if (lockedRole) return locked(lockedRole)
     if (viewerIsSelf) return locked('You cannot change your own access.')
     const open = (options: BooksLevel[]) => ({ lockedText: null, options, disabledText: null })
     if (viewerOrgRole === 'owner' || viewerOrgRole === 'admin') {
         return open(ACCESS_LEVELS.map(option => option.value))
     }
-    if (LEVELS_WITHOUT_CORE.includes(level)) return open(LEVELS_WITHOUT_CORE)
+    if (viewerIsBooksAdmin && LEVELS_WITHOUT_CORE.includes(level)) return open(LEVELS_WITHOUT_CORE)
     return {
         lockedText: null,
         options: [],
@@ -133,14 +111,16 @@ const CORE_ACCESS_OF: Record<BooksLevel, CoreAccess> = {
 
 export function levelPlan(input: {
     level: BooksLevel
-    targetOrgRole: string
+    targetOrgRole: OrgRole
+    /** Only an owner or an admin of the organization reads and writes the rows of core */
+    canWriteCore: boolean
     coreRow: { id: string; access: CoreAccess } | undefined
     adminRow: { id: string } | undefined
 }): LevelWrite[] {
-    const { level, targetOrgRole, coreRow, adminRow } = input
+    const { level, targetOrgRole, canWriteCore, coreRow, adminRow } = input
     const access = CORE_ACCESS_OF[level]
     const writes: LevelWrite[] = []
-    if ((coreRow?.access ?? defaultCoreAccess(targetOrgRole)) !== access) {
+    if (canWriteCore && (coreRow?.access ?? defaultCoreAccess(targetOrgRole)) !== access) {
         writes.push(
             coreRow
                 ? { table: 'org_pkg_access', op: 'update', id: coreRow.id, access }

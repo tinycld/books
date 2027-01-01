@@ -6,6 +6,7 @@ import { useAccessPeople } from '../../hooks/use-access-people'
 import { useBook } from '../../hooks/use-book'
 import { useBookAccess } from '../../hooks/use-book-access'
 import { filterPeople } from '../../lib/access-levels'
+import { OwnAccessError } from '../book/BookFrames'
 import { AccessRow } from './AccessRow'
 
 function AccessError({ isVisible, onRetry }: { isVisible: boolean; onRetry: () => void }) {
@@ -57,7 +58,8 @@ function AccessBody() {
     const { people, viewerId, viewerOrgRole, isReady, isError, retry } = useAccessPeople(book.id)
     const { control } = useForm({ defaultValues: { search: '' } })
     const search = useWatch({ control, name: 'search' }).trim()
-    const shown = filterPeople(people, search)
+    const { isBooksAdmin } = useBookAccess()
+    const shown = isReady ? filterPeople(people, search) : []
     const rows = shown.map(person => (
         <AccessRow
             key={person.id}
@@ -65,6 +67,7 @@ function AccessBody() {
             person={person}
             viewerId={viewerId}
             viewerOrgRole={viewerOrgRole}
+            viewerIsBooksAdmin={isBooksAdmin}
         />
     ))
     return (
@@ -86,7 +89,8 @@ function AccessBody() {
 
 /** Who has which access to the book of the screen. Only for an admin of that book. */
 export function AccessSection() {
-    const { isAdmin, isLoading } = useBookAccess()
+    const { isAdmin, isLoading, isError, retry } = useBookAccess()
+    if (isError) return <OwnAccessError onRetry={retry} />
     if (isLoading) return <LoadingState />
     if (!isAdmin) {
         return (

@@ -24,7 +24,7 @@ Only a Books admin can create a book.
 
 ## Choose who can open a book
 
-Open the book, then Settings, then Access. Each person shows a level and where the level comes from, for example Organization role, Books admin, Role in this book or Book default. Only an owner or an admin of the organization sees all of these: for other people, a level shows no source when Books cannot know it. To give a person a role in this book only, choose it in Role in this book. Book default gives them the default access of the book.
+Open the book, then Settings, then Access. Each person shows a level and where the level comes from, for example Organization role, Books admin, Role in this book or Book default. Core access means that the access to Books in the organization limits the person. A person with no access can show no source, when only an owner or an admin of the organization can know the reason. Disabled accounts are not in the list. To give a person a role in this book only, choose it in Role in this book. Book default gives them the default access of the book.
 
 An admin of a book can change the roles in that book. A Books admin can change every book. Only an owner or an admin of the organization can take away the access to Books.
 

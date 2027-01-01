@@ -1,5 +1,5 @@
 import { Avatar } from '@tinycld/core/client/components/Avatar'
-import { SelectInput, useForm } from '@tinycld/core/client/ui/form'
+import { FormErrorSummary, SelectInput, useForm, useFormErrors } from '@tinycld/core/client/ui/form'
 import { Text, View } from 'react-native'
 import { useAccessMutations } from '../../hooks/use-access-mutations'
 import type { AccessPerson } from '../../hooks/use-access-people'
@@ -7,18 +7,21 @@ import type { CurrentBook } from '../../hooks/use-book'
 import {
     ACCESS_LEVELS,
     accessRowControl,
-    knownSource,
+    type BooksLevel,
     levelLabel,
     levelOption,
+    noRowSource,
     ROLE_CHOICES,
     sourceLabel,
 } from '../../lib/access-levels'
+import { rootErrorOnly } from '../../lib/root-errors'
 
 interface AccessRowProps {
     book: CurrentBook
     person: AccessPerson
     viewerId: string
     viewerOrgRole: string
+    viewerIsBooksAdmin: boolean
 }
 
 function Choice({
@@ -28,8 +31,10 @@ function Choice({
     options,
     isDisabled,
     testID,
+    className,
     onChoose,
 }: {
+    className: string
     isVisible: boolean
     label: string
     value: string
@@ -42,7 +47,7 @@ function Choice({
     const { control } = useForm({ values: { choice: value } })
     if (!isVisible) return null
     return (
-        <View className="w-56">
+        <View className={className}>
             <SelectInput
                 control={control}
                 name="choice"
@@ -57,28 +62,44 @@ function Choice({
     )
 }
 
-function useAccessRow({ book, person, viewerId, viewerOrgRole }: AccessRowProps) {
-    const { setLevel, setRole, isPending } = useAccessMutations(book.id, person)
+function useAccessRow({
+    book,
+    person,
+    viewerId,
+    viewerOrgRole,
+    viewerIsBooksAdmin,
+}: AccessRowProps) {
     const isSelf = person.id === viewerId
-    const source = knownSource({
-        orgRole: person.orgRole,
-        coreAccess: person.core?.access,
-        canReadCore: isSelf || viewerOrgRole === 'owner' || viewerOrgRole === 'admin',
-        isBooksAdmin: person.admin !== undefined,
-        memberRole: person.member?.role,
-        defaultLevel: book.defaultLevel,
-        level: person.level,
+    const isViewerManager = viewerOrgRole === 'owner' || viewerOrgRole === 'admin'
+    // No field: this form only carries a refusal of the server to the row
+    const refusal = useForm<Record<string, never>>({ defaultValues: {} })
+    const errors = useFormErrors({ control: refusal.control })
+    const { setLevel, setRole, isPending } = useAccessMutations(book.id, person, {
+        canWriteCore: isViewerManager,
+        form: refusal,
     })
+    // The row of `book_access` says its source. A person with no row has no access
+    const source =
+        person.source ??
+        noRowSource({
+            orgRole: person.orgRole,
+            coreAccess: person.core?.access,
+            canReadCore: isSelf || isViewerManager,
+            memberRole: person.member?.role,
+            defaultLevel: book.defaultLevel,
+        })
     const control = accessRowControl({
         viewerOrgRole,
+        viewerIsBooksAdmin,
         viewerIsSelf: isSelf,
         targetOrgRole: person.orgRole,
         level: person.level,
     })
     // A disabled choice still names the present level, so it lists each level
     const offered = control.disabledText ? ACCESS_LEVELS.map(o => o.value) : control.options
-    const isFixed = source === 'org-role' || source === 'books-admin'
+    const isFixed = source === 'org_role' || source === 'books_admin'
     return {
+        errors: rootErrorOnly(errors),
         note: control.lockedText ?? control.disabledText ?? levelOption(person.level)?.description,
         sourceText: source && sourceLabel(source),
         level: {
@@ -88,7 +109,9 @@ function useAccessRow({ book, person, viewerId, viewerOrgRole }: AccessRowProps)
             isDisabled: control.disabledText !== null || isPending,
             onChoose: (value: string) => {
                 const chosen = levelOption(value)
-                if (chosen) setLevel(chosen.value)
+                if (!chosen) return
+                refusal.clearErrors()
+                setLevel(chosen.value)
             },
         },
         role: {
@@ -104,11 +127,16 @@ function useAccessRow({ book, person, viewerId, viewerOrgRole }: AccessRowProps)
             isDisabled: isFixed || isSelf || isPending,
             onChoose: (value: string) => {
                 const chosen = ROLE_CHOICES.find(choice => choice === value)
-                if (chosen) setRole(chosen)
+                if (!chosen) return
+                refusal.clearErrors()
+                setRole(chosen)
             },
         },
     }
 }
+
+// The choice says "None": the chip says what the person has
+const chipLabel = (level: BooksLevel) => (level === 'none' ? 'No access' : levelLabel(level))
 
 function SourceLine({
     isVisible,
@@ -132,7 +160,7 @@ function SourceLine({
 
 export function AccessRow(props: AccessRowProps) {
     const { book, person } = props
-    const { note, sourceText, level, role } = useAccessRow(props)
+    const { errors, note, sourceText, level, role } = useAccessRow(props)
     return (
         <View
             className="flex-row flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-3"
@@ -160,6 +188,7 @@ export function AccessRow(props: AccessRowProps) {
                 <View className="flex-row items-center gap-2">
                     <Choice
                         {...level}
+                        className="w-44"
                         label={`Access level for ${person.name}`}
                         testID={`books-settings-access-level-${person.id}`}
                     />
@@ -168,14 +197,25 @@ export function AccessRow(props: AccessRowProps) {
                         testID={`books-settings-access-chip-${person.id}`}
                     >
                         <Text className="text-xs font-medium text-accent-foreground">
-                            {levelLabel(person.level)}
+                            {chipLabel(person.level)}
                         </Text>
                     </View>
                 </View>
                 <Choice
                     {...role}
+                    className="w-56"
                     label={`Role in this book for ${person.name}`}
                     testID={`books-settings-access-book-role-${person.id}`}
+                />
+            </View>
+            <View className="w-full">
+                <FormErrorSummary
+                    isEnabled
+                    variant="destructive"
+                    title={null}
+                    testID={`books-settings-access-refusal-${person.id}`}
+                    errors={errors}
+                    showFieldNames={false}
                 />
             </View>
         </View>

@@ -455,8 +455,9 @@ describe('a write reads the live rows', () => {
 // cannot hold it. So the test puts the old row back with full authority, which is the state before the job
 test('before the job, a person who lost the default level reads the book and writes nothing', async () => {
     const person = await newMember()
-    const { user, book, level, can_write, is_admin, is_books_admin } = (await accessOf(person))
-        .main as Row
+    const { user, book, level, can_write, is_admin, is_books_admin, source } = (
+        await accessOf(person)
+    ).main as Row
     const booksAdmin = await newMember()
     await makeBooksAdmin(booksAdmin)
     // Made now: some of them need a new member, who gets the default level
@@ -472,6 +473,7 @@ test('before the job, a person who lost the default level reads the book and wri
         can_write,
         is_admin,
         is_books_admin,
+        source,
     })
     const readsMain = async () =>
         (await rows(person, SETTINGS)).some(row => row.book === bookId('main'))
@@ -553,5 +555,68 @@ describe('a rebuild of more than 100 books', () => {
             .map(row => row.level)
             .sort()
         expect(levels).toEqual(['bookkeeper', ...Array(CHANGED - 1).fill('read_only')])
+    })
+})
+
+describe('a row says where its level comes from', () => {
+    const sourcesOf = async (user: { id: string }) =>
+        Object.fromEntries(
+            Object.entries(await accessOf(user)).map(([slug, row]) => [slug, row.source])
+        )
+
+    test('the role in the organization', async () => {
+        expect(await sourcesOf(owner)).toEqual({
+            main: 'org_role',
+            second: 'org_role',
+            third: 'org_role',
+        })
+    })
+
+    test('the default of the book, then the role in the book', async () => {
+        const user = await newMember()
+        expect(await sourcesOf(user)).toEqual({ main: 'default', third: 'default' })
+        await join(user, 'main', 'bookkeeper')
+        expect((await sourcesOf(user)).main).toBe('member')
+    })
+
+    test('an admin of the package, and the access of core that lowers it', async () => {
+        const user = await newMember()
+        await makeBooksAdmin(user)
+        expect((await sourcesOf(user)).main).toBe('books_admin')
+        await grant(user, 'readonly')
+        expect((await sourcesOf(user)).main).toBe('package')
+    })
+})
+
+describe('who reads the access rows of another person', () => {
+    const othersIn = async (client: SignedInClient, slug: BookSlug) =>
+        (await rows(client, ACCESS)).filter(
+            row => row.user !== client.id && row.book === bookId(slug)
+        ).length
+
+    test('a reader reads none; an admin of a book reads that book only, also archived', async () => {
+        const reader = await newMember()
+        await join(reader, 'main', 'read_only')
+        expect(await othersIn(reader, 'main')).toBe(0)
+
+        const admin = await newMember()
+        await join(admin, 'second', 'admin')
+        expect(await othersIn(admin, 'second')).toBeGreaterThan(0)
+        expect(await othersIn(admin, 'main')).toBe(0)
+
+        await update(owner, BOOKS, bookId('second'), { archived: true })
+        await settleJobs(server)
+        expect(await othersIn(admin, 'second')).toBeGreaterThan(0)
+        await update(owner, BOOKS, bookId('second'), { archived: false })
+        await settleJobs(server)
+    })
+
+    test('an admin of the package reads each book', async () => {
+        const user = await newMember()
+        await makeBooksAdmin(user)
+        await hasLevels(user, { main: 'admin', second: 'admin', third: 'admin' })
+        for (const slug of ['main', 'second', 'third'] as const) {
+            expect(await othersIn(user, slug)).toBeGreaterThan(0)
+        }
     })
 })
