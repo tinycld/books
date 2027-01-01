@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { AUDITED, withBookIn } from './audited'
 import { emailOf, OWNER, TEST_ENV } from './test-books'
 import { accountRow } from './test-ledger'
-import { agencyRow, productRow } from './test-masters'
+import { agencyRow } from './test-masters'
 
 const LOG = 'core/audit_logs'
 
@@ -108,7 +108,6 @@ const WRITES: Record<
         const row = { id: newId(), book: main, name: 'Ada', customer: customer.id }
         return lifeOf('books/party_contacts', row, { role: 'Buyer' })
     },
-    'books/products': () => deleteOf('books/products', productRow(main)),
     'books/tax_agencies': async () => {
         const account = await server.records.create(
             'books/accounts',

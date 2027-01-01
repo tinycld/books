@@ -2,8 +2,8 @@
 // `shared/field-limits.ts`.
 //
 // A client creates and changes a row only where the server has the hooks that check it, normalize it and set its keys:
-// customers, vendors and their contacts. A delete is also open where the database alone keeps each row that another row
-// names
+// customers, vendors, their contacts, products and the items of a bundle. A delete is also open where the database
+// alone keeps each row that another row names
 
 import { bool, collection, enumOf, int, json, real, relation, text } from '@ferrobase/client/schema'
 import { EXEMPTION_REASON_KEYS } from '../shared/exemption-reasons'
@@ -176,7 +176,7 @@ const products = collection({
         quantity_on_po: ofServer,
         low_stock: ofServer,
     },
-    rules: readAndDelete,
+    rules: readAndWrite,
 })
 
 const bundle_items = collection({
@@ -189,7 +189,7 @@ const bundle_items = collection({
         position: int({ default: 0 }),
     },
     indexes: [{ fields: ['bundle', 'position'] }, { fields: ['product'] }],
-    rules: readAndDelete,
+    rules: readAndWrite,
 })
 
 const tax_agencies = collection({

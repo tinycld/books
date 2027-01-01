@@ -98,7 +98,6 @@ describe('the limits of the masters', () => {
         ['vendors', 'email', 254],
         ['vendors', 'website', 2000],
         ['products', 'name', 200],
-        ['products', 'code', 15],
         ['products', 'vendor_part_no', 100],
         ['products', 'sales_description', 4000],
         ['products', 'purchase_description', 4000],

@@ -2,5 +2,6 @@
 import './live'
 import './parties'
 import './contacts'
-// After the checks of the parties, which have texts of their own
+import './products'
+// After the checks of the parties and of the products, which have texts of their own
 import './forms'

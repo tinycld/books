@@ -1,6 +1,7 @@
 // What holds a customer or a vendor, and what loses its link to a record that is deleted
 
 import { kv, type Tx } from 'ferrobase:server'
+import { productOnBundlesMessage } from '@tinycld/books/shared/product-messages'
 
 export interface PartyUse {
     party: 'customer' | 'vendor'
@@ -10,6 +11,25 @@ export interface PartyUse {
 
 // The order is the order of the refusals. Each area of documents adds its records here
 export const partyUses: readonly PartyUse[] = []
+
+export interface ProductUse {
+    count: (db: Tx, id: string) => Promise<number>
+    message: (count: number) => string
+}
+
+// The order is the order of the refusals. Each area of documents adds its records here
+export const productUses: readonly ProductUse[] = [
+    {
+        // The bundles, not the rows: one product can be on two rows of a bundle
+        count: async (db, id) => {
+            const [found] = await db.sql<{ count: number }>`
+                SELECT count(DISTINCT "bundle") AS "count" FROM "books_bundle_items"
+                INDEXED BY "ix_books_bundle_items:product" WHERE "product" = ${id}`
+            return found?.count ?? 0
+        },
+        message: productOnBundlesMessage,
+    },
+]
 
 // How many links the delete of a record cleared, for the entry of the log of that record. The `before` hook of the
 // delete notes it, and the hook of the log takes it in the same write. The note is in `kv`, which is part of the

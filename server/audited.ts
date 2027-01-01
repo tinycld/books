@@ -47,13 +47,8 @@ export const AUDITED = {
         label: 'name',
         typeName: 'Customer or vendor contact',
     },
-    // A person can delete these two, and no more yet
-    'books/products': {
-        book: 'book',
-        label: 'name',
-        redact: ['name_key', 'sort_key', 'items_note'],
-        typeName: 'Product',
-    },
+    // A person can delete this one, and no more yet. Products are not here: `masters/products.ts` writes one entry for
+    // a save, with the items of a bundle
     'books/tax_agencies': {
         book: 'book',
         label: 'name',

@@ -1,4 +1,4 @@
-// The code of a customer and of a vendor: the one that a person typed, checked, or else one made from the name
+// The code of a customer, of a vendor and of a product: the one that a person typed, checked, or else one made from the name
 
 import { reject, type Tx } from 'ferrobase:server'
 import {
@@ -20,6 +20,8 @@ interface Read {
 }
 
 interface Kind {
+    /** The reason of a refusal */
+    reason: 'party_code' | 'product_code'
     label: string
     base: string
     isTaken: (db: Tx, read: Read, code: string) => Promise<boolean>
@@ -31,6 +33,7 @@ interface Kind {
 // the planner can have old statistics (G215), and it gives codes only
 const KINDS = {
     customer: {
+        reason: 'party_code',
         label: 'customer',
         base: 'CUST',
         isTaken: async (db, { book, id }, code) => {
@@ -46,7 +49,25 @@ const KINDS = {
             WHERE "book" = ${book} AND "code" >= ${from} AND "code" < ${to} AND "id" <> ${id}
             ORDER BY "code" LIMIT ${PAGE} OFFSET ${at}`,
     },
+    product: {
+        reason: 'product_code',
+        label: 'product or service',
+        base: 'ITEM',
+        isTaken: async (db, { book, id }, code) => {
+            const found = await db.find('books/products', {
+                where: { book: { _eq: book }, code: { _eq: code }, id: { _neq: id } },
+                fields: ['book'],
+                limit: 1,
+            })
+            return found.length > 0
+        },
+        codes: (db, { book, id }, from, to, at) => db.sql<{ code: string }>`
+            SELECT "code" FROM "books_products" INDEXED BY "ix_books_products:book,code"
+            WHERE "book" = ${book} AND "code" >= ${from} AND "code" < ${to} AND "id" <> ${id}
+            ORDER BY "code" LIMIT ${PAGE} OFFSET ${at}`,
+    },
     vendor: {
+        reason: 'party_code',
         label: 'vendor',
         base: 'VEND',
         isTaken: async (db, { book, id }, code) => {
@@ -84,8 +105,6 @@ async function freeCode(db: Tx, kind: Kind, read: Read, name: string) {
     }
 }
 
-const refuse = (message: string) => reject('party_code', message, { field: 'code' })
-
 export interface Coded {
     id: string
     book: string
@@ -100,11 +119,12 @@ export async function setCode(
     name: string,
     old?: { code?: string | null }
 ) {
+    const of = KINDS[kind]
+    const refuse = (message: string) => reject(of.reason, message, { field: 'code' })
     const parsed = recordCodeSchema.safeParse(record.code ?? '')
     if (!parsed.success) throw refuse(parsed.error.issues[0]?.message ?? '')
     const code = parsed.data
     const read = { book: record.book, id: record.id }
-    const of = KINDS[kind]
     if (code === '') {
         record.code = await freeCode(db, of, read, name)
         return

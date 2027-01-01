@@ -1,8 +1,8 @@
-// The form hosts of customers and vendors. Core checks the built-in fields and the custom fields of each write, after
-// the checks of `parties.ts`, which have texts of their own
+// The form hosts of customers, vendors and products. Core checks the built-in fields and the custom fields of each
+// write, after the checks of `parties.ts` and `products.ts`, which have texts of their own
 
 import { hooks, jsonBytes, log, reject } from 'ferrobase:server'
-import { customerHost, vendorHost } from '@tinycld/books/shared/form-hosts'
+import { customerHost, productHost, vendorHost } from '@tinycld/books/shared/form-hosts'
 import { FIELDS_TOO_LARGE } from '@tinycld/books/shared/party-messages'
 import { bindFormHost } from '@tinycld/core/server/forms'
 
@@ -23,3 +23,4 @@ for (const collection of ['books/customers', 'books/vendors', 'books/products'] 
 
 bindFormHost({ hooks, reject, log }, customerHost)
 bindFormHost({ hooks, reject, log }, vendorHost)
+bindFormHost({ hooks, reject, log }, productHost)

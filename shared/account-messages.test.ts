@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
+    ACCOUNT_AGENCY_ACTIVE,
+    ACCOUNT_AGENCY_TYPE,
     ACCOUNT_CURRENCY_FIXED,
     ACCOUNT_CYCLE,
     ACCOUNT_NAME_TAKEN,
@@ -13,6 +15,8 @@ import {
     accountParentTypeMessage,
     accountSubAccountsMessage,
     accountTypeMessage,
+    accountUsedByAgenciesMessage,
+    accountUsedByProductsMessage,
     BOX_NEEDS_EXPENSE_TYPE,
     DELETE_BLOCKED_JOURNAL_LINES,
     DELETE_BLOCKED_SUB_ACCOUNTS,
@@ -86,6 +90,35 @@ describe('typeLockMessage', () => {
 
     test('returns null when nothing locks the type', () => {
         expect(typeLockMessage({ lines: 0, children: 0 })).toBeNull()
+    })
+})
+
+describe('the refusals for products and tax agencies', () => {
+    test('a delete counts one product and more', () => {
+        expect(accountUsedByProductsMessage(1)).toBe(
+            'This account is used by 1 product or service and cannot be deleted. Make it inactive instead.'
+        )
+        expect(accountUsedByProductsMessage(3)).toBe(
+            'This account is used by 3 products and services and cannot be deleted. Make it inactive instead.'
+        )
+    })
+
+    test('a delete counts one tax agency and more', () => {
+        expect(accountUsedByAgenciesMessage(1)).toBe(
+            'This account is the liability account of 1 tax agency and cannot be deleted. Choose another account for the agency first.'
+        )
+        expect(accountUsedByAgenciesMessage(2)).toBe(
+            'This account is the liability account of 2 tax agencies and cannot be deleted. Choose another account for them first.'
+        )
+    })
+
+    test('an agency holds the type and the active state', () => {
+        expect(ACCOUNT_AGENCY_TYPE).toBe(
+            'This account is the liability account of a tax agency, so it stays an Other current liability account.'
+        )
+        expect(ACCOUNT_AGENCY_ACTIVE).toBe(
+            'This account is the liability account of an active tax agency. Choose another account for the agency or make the agency inactive first.'
+        )
     })
 })
 

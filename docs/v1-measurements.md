@@ -189,3 +189,16 @@ text at its limit.
 
 The CPU time of the `before` hook (100 ms) refuses before `writes.maxChangeBytes` does. This is a known limit: no
 code works around it.
+
+## The save of a bundle of 50 items (A2.3)
+
+`server/measure/bundle-cost.test.ts`, `14:29 up 14 days, 17 hrs, load averages: 13.63 23.32 37.60`. A create writes
+the bundle and 50 items; a replace deletes 50 items and inserts 50. A margin is the smallest limit at which 5 writes
+pass, not a CPU time.
+
+| | Create | Replace | Target | Limit |
+|---|---|---|---|---|
+| Wall time at the client, middle (most) of 5 | 33 (101) ms | 35 (92) ms | | |
+| Margin, `before` of one record | 4 ms | 4 ms | 16 ms | 100 ms |
+| Margin, `beforeCommit` of one collection | 3 ms | 3 ms | 16 ms | 100 ms |
+| Margin, all hooks of the write | 36 ms | 13 ms | 100 ms | 5,000 ms |
