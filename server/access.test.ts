@@ -429,9 +429,11 @@ describe('a write reads the live rows', () => {
 
     test.each(
         Object.entries(WRITES)
-    )('%s is refused after the same write takes the right away', async (_, { needs, write }) => {
+    )('%s is refused after the same write takes the right away', async (key, { needs, write }) => {
         const { user, lose } = await withRight(needs)
         const used = await write()
+        // A case for another collection or operation would leave its key with no test
+        expect(`${used.collection} ${used.op === 'insert' ? 'create' : used.op}`).toBe(key)
         await expect(sendWrites(user, [lose, used])).rejects.toMatchObject(noAccess)
     })
 
