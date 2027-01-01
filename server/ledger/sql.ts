@@ -5,6 +5,13 @@
 
 import type { Tx } from 'ferrobase:server'
 import { MAX_LINE_AMOUNT, MAX_TOTAL } from '@tinycld/books/shared/money'
+import {
+    type BalanceDrift,
+    type EntryDrift,
+    LISTED,
+    type LineDrift,
+    type TotalDrift,
+} from '@tinycld/books/shared/repair-report'
 
 /**
  * `full_name` of each account of a book: the names from the top, with `:` between them. A loop of parents is not below
@@ -372,6 +379,222 @@ export const mirrorLines = (
                row_number() OVER (ORDER BY l."position", l."id") AS n
         FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
         WHERE l."entry" = ${mirror.source})`
+
+// The statements of the check and the rebuild of the balances. A month is `YYYY-MM`, and its days are the texts from
+// `-01` to `-31`: no day of the next month is needed, so each year that a day can have works. A list has at most
+// `LISTED` rows, and `count` of each row is the number of all
+
+const daysOf = (period: string) => ({ from: `${period}-01`, to: `${period}-31` })
+
+/**
+ * The first month after `after` (`''` for the first) that has a month row, an entry or a posted line of the book, or
+ * nothing. A line can have the date of a month with no entry, so each account is asked for its next line. It reads only.
+ */
+export async function nextMonth(db: Tx, book: string, after: string) {
+    const past = after === '' ? '' : daysOf(after).to
+    const [row] = await db.sql<{ period: string | null }>`
+        SELECT min(m) AS "period" FROM (
+            SELECT min("period") AS m FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
+            WHERE "book" = ${book} AND "period" > ${after}
+            UNION ALL
+            SELECT substr(min("date"), 1, 7)
+            FROM "books_journal_entries" INDEXED BY "ix_books_journal_entries:book,date"
+            WHERE "book" = ${book} AND "date" > ${past}
+            UNION ALL
+            SELECT substr(min((
+                SELECT min(l."date") FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:account,date"
+                WHERE l."account" = a."id" AND l."date" > ${past})), 1, 7)
+            FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
+            WHERE a."book" = ${book})`
+    return row?.period ?? null
+}
+
+type Counted<T> = T & { count: number }
+
+/** The month rows of one month that are not the sums of its posted lines. It reads only. */
+export const monthDrifts = (db: Tx, book: string, period: string) => {
+    const { from, to } = daysOf(period)
+    return db.sql<Counted<BalanceDrift>>`
+        WITH g AS (
+            SELECT l."account" AS account, sum(l."debit") AS debit, sum(l."credit") AS credit
+            FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
+            CROSS JOIN "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:account,date"
+                ON l."account" = a."id" AND l."date" >= ${from} AND l."date" <= ${to} AND l."posted" = 1
+            WHERE a."book" = ${book}
+            GROUP BY l."account"),
+        s AS (
+            SELECT "account", "debit_total", "credit_total", "month_start"
+            FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
+            WHERE "book" = ${book} AND "period" = ${period})
+        SELECT coalesce(s."account", g.account) AS "account", ${period} AS "period",
+               CAST(coalesce(s."debit_total", 0) AS TEXT) AS "storedDebit",
+               CAST(coalesce(s."credit_total", 0) AS TEXT) AS "storedCredit",
+               CAST(coalesce(g.debit, 0) AS TEXT) AS "ledgerDebit",
+               CAST(coalesce(g.credit, 0) AS TEXT) AS "ledgerCredit",
+               coalesce(s."month_start", '') AS "storedMonthStart",
+               count(*) OVER () AS "count"
+        FROM s FULL JOIN g ON g.account = s."account"
+        WHERE s."account" IS NULL OR g.account IS NULL
+            OR s."debit_total" <> g.debit OR s."credit_total" <> g.credit OR s."month_start" <> ${from}
+        ORDER BY 1
+        LIMIT ${LISTED}`
+}
+
+/**
+ * Removes each month row of the month that has no posted line.
+ *
+ * Raw SQL runs no rule, validation or hook, and writes no log entry. That is safe: the rows are derived from the lines,
+ * no client writes them, and the run of the rebuild says what it changed.
+ */
+export const removeStrayMonths = (db: Tx, book: string, period: string) => {
+    const { from, to } = daysOf(period)
+    return db.sql`
+        DELETE FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
+        WHERE "book" = ${book} AND "period" = ${period}
+            AND NOT EXISTS (
+                SELECT 1 FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:account,date"
+                WHERE l."account" = "books_account_balances"."account"
+                    AND l."date" >= ${from} AND l."date" <= ${to} AND l."posted" = 1)`
+}
+
+/**
+ * Writes the month rows of one month from its posted lines. It changes only a row that differs.
+ *
+ * The reason that raw SQL is safe is the one of `removeStrayMonths`: each value is a sum of posted lines.
+ */
+export const writeMonths = (
+    db: Tx,
+    rows: { book: string; period: string; currency: string; prefix: string }
+) => {
+    const { from, to } = daysOf(rows.period)
+    return db.sql`
+        INSERT INTO "books_account_balances"
+            ("id", "book", "account", "period", "month_start", "debit_total", "credit_total", "currency")
+        SELECT substr(${rows.prefix}, 1, 22)
+            || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 15) & 31), 1)
+            || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 10) & 31), 1)
+            || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 5) & 31), 1)
+            || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + (n & 31), 1),
+            ${rows.book}, account, ${rows.period}, ${from}, debit, credit, ${rows.currency}
+        FROM (
+            SELECT l."account" AS account, sum(l."debit") AS debit, sum(l."credit") AS credit,
+                   row_number() OVER (ORDER BY l."account") AS n
+            FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
+            CROSS JOIN "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:account,date"
+                ON l."account" = a."id" AND l."date" >= ${from} AND l."date" <= ${to} AND l."posted" = 1
+            WHERE a."book" = ${rows.book}
+            GROUP BY l."account")
+        WHERE true
+        ON CONFLICT ("account", "period") DO UPDATE SET
+            "book" = excluded."book", "month_start" = excluded."month_start",
+            "debit_total" = excluded."debit_total", "credit_total" = excluded."credit_total"
+        WHERE "book" <> excluded."book" OR "month_start" <> excluded."month_start"
+            OR "debit_total" <> excluded."debit_total" OR "credit_total" <> excluded."credit_total"`
+}
+
+/** The totals of the accounts of a book that are not the sums of their month rows. It reads only. */
+export const totalDrifts = (db: Tx, book: string) => db.sql<Counted<TotalDrift>>`
+    WITH g AS (
+        SELECT "account" AS account, sum("debit_total") AS debit, sum("credit_total") AS credit
+        FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
+        WHERE "book" = ${book}
+        GROUP BY "account"),
+    s AS (
+        SELECT t."account", t."debit_total", t."credit_total"
+        FROM "books_accounts" AS a INDEXED BY "ix_books_accounts:book,detail_type"
+        CROSS JOIN "books_account_totals" AS t INDEXED BY "ix_books_account_totals:account" ON t."account" = a."id"
+        WHERE a."book" = ${book})
+    SELECT coalesce(s."account", g.account) AS "account",
+           CAST(coalesce(s."debit_total", 0) AS TEXT) AS "storedDebit",
+           CAST(coalesce(s."credit_total", 0) AS TEXT) AS "storedCredit",
+           CAST(coalesce(g.debit, 0) AS TEXT) AS "ledgerDebit",
+           CAST(coalesce(g.credit, 0) AS TEXT) AS "ledgerCredit",
+           count(*) OVER () AS "count"
+    FROM s FULL JOIN g ON g.account = s."account"
+    WHERE s."account" IS NULL OR g.account IS NULL
+        OR s."debit_total" <> g.debit OR s."credit_total" <> g.credit
+    ORDER BY 1
+    LIMIT ${LISTED}`
+
+/**
+ * Removes each total of an account of the book that has no month row.
+ *
+ * The reason that raw SQL is safe is the one of `removeStrayMonths`: a total is derived from the month rows.
+ */
+export const removeStrayTotals = (db: Tx, book: string) => db.sql`
+    DELETE FROM "books_account_totals" INDEXED BY "ix_books_account_totals:account"
+    WHERE "account" IN (
+            SELECT "id" FROM "books_accounts" INDEXED BY "ix_books_accounts:book,detail_type" WHERE "book" = ${book})
+        AND NOT EXISTS (
+            SELECT 1 FROM "books_account_balances" AS b INDEXED BY "ix_books_account_balances:account,period"
+            WHERE b."account" = "books_account_totals"."account")`
+
+/**
+ * Writes the totals of a book from its month rows. It changes only a row that differs.
+ *
+ * The reason that raw SQL is safe is the one of `removeStrayMonths`: each value is a sum of month rows.
+ */
+export const writeTotals = (db: Tx, rows: { book: string; currency: string; prefix: string }) =>
+    db.sql`
+    INSERT INTO "books_account_totals"
+        ("id", "book", "account", "debit_total", "credit_total", "currency")
+    SELECT substr(${rows.prefix}, 1, 22)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 15) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 10) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 5) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + (n & 31), 1),
+        ${rows.book}, account, debit, credit, ${rows.currency}
+    FROM (
+        SELECT "account" AS account, sum("debit_total") AS debit, sum("credit_total") AS credit,
+               row_number() OVER (ORDER BY "account") AS n
+        FROM "books_account_balances" INDEXED BY "ix_books_account_balances:book,period"
+        WHERE "book" = ${rows.book}
+        GROUP BY "account")
+    WHERE true
+    ON CONFLICT ("account") DO UPDATE SET
+        "book" = excluded."book", "debit_total" = excluded."debit_total", "credit_total" = excluded."credit_total"
+    WHERE "book" <> excluded."book"
+        OR "debit_total" <> excluded."debit_total" OR "credit_total" <> excluded."credit_total"`
+
+/**
+ * The posted and void entries of one month whose debits, credits and stored total are not one amount. Nothing repairs
+ * them. It reads only.
+ */
+export const entryDrifts = (db: Tx, book: string, period: string) => {
+    const { from, to } = daysOf(period)
+    return db.sql<Counted<EntryDrift>>`
+        SELECT e."id" AS "entry", coalesce(e."number", '') AS "number", e."status" AS "status",
+               CAST(e."total" AS TEXT) AS "total",
+               CAST(coalesce(sum(l."debit"), 0) AS TEXT) AS "debits",
+               CAST(coalesce(sum(l."credit"), 0) AS TEXT) AS "credits",
+               count(*) OVER () AS "count"
+        FROM "books_journal_entries" AS e INDEXED BY "ix_books_journal_entries:book,date"
+        LEFT JOIN "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position" ON l."entry" = e."id"
+        WHERE e."book" = ${book} AND e."date" >= ${from} AND e."date" <= ${to} AND e."status" IN ('posted', 'void')
+        GROUP BY e."id"
+        HAVING coalesce(sum(l."debit"), 0) <> coalesce(sum(l."credit"), 0) OR coalesce(sum(l."debit"), 0) <> e."total"
+        ORDER BY e."date", e."id"
+        LIMIT ${LISTED}`
+}
+
+/**
+ * The lines whose stamp does not agree with their entry of the month: a line of a posted or void entry with no stamp or
+ * another date, and a line of a draft with a stamp. Nothing repairs them. It reads only.
+ */
+export const lineDrifts = (db: Tx, book: string, period: string) => {
+    const { from, to } = daysOf(period)
+    return db.sql<Counted<Omit<LineDrift, 'posted'> & { posted: number }>>`
+        SELECT l."id" AS "line", l."entry" AS "entry", e."status" AS "entryStatus", l."posted" AS "posted",
+               coalesce(l."date", '') AS "date", e."date" AS "entryDate",
+               count(*) OVER () AS "count"
+        FROM "books_journal_entries" AS e INDEXED BY "ix_books_journal_entries:book,date"
+        CROSS JOIN "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position" ON l."entry" = e."id"
+        WHERE e."book" = ${book} AND e."date" >= ${from} AND e."date" <= ${to}
+            AND ((e."status" IN ('posted', 'void') AND (l."posted" = 0 OR l."date" IS NOT e."date"))
+                OR (e."status" = 'draft' AND (l."posted" = 1 OR l."date" IS NOT NULL)))
+        ORDER BY l."entry", l."position", l."id"
+        LIMIT ${LISTED}`
+}
 
 // The automatic reversals. An entry waits for one while it is posted and no entry that is no draft reverses it: a
 // reversal that was posted settles it, also after the void of that reversal

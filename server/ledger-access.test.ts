@@ -32,6 +32,12 @@ const readOnly = {
     message: 'Your access to this book is read-only.',
 }
 
+const notAdmin = {
+    code: 'rejected',
+    reason: 'rebuild_admin',
+    message: 'Only a Books admin can rebuild balances.',
+}
+
 const call = (by: Client, name: string, args: unknown) => by.connection.call(name, args as null)
 
 interface Case {
@@ -93,6 +99,12 @@ const FUNCTIONS: Record<keyof typeof functions, Case> = {
         refusal: readOnly,
         allowed: 'manager',
         run: by => call(by, 'books.openingEquityAccount', { book: ledger.books.main }),
+    },
+    // It asks for the level `admin`: a reader gets its own refusal
+    rebuildBalances: {
+        refusal: notAdmin,
+        allowed: 'books',
+        run: (by, _draft, book) => call(by, 'books.rebuildBalances', { book }),
     },
 }
 
@@ -189,7 +201,11 @@ describe('a post reads the live rows', () => {
             )
         ).toHaveLength(1)
         await post(admin, draft, noAccess)
-        for (const name of ['voidJournalEntry', 'reverseJournalEntry'] as const) {
+        for (const name of [
+            'voidJournalEntry',
+            'reverseJournalEntry',
+            'rebuildBalances',
+        ] as const) {
             await expect(FUNCTIONS[name].run(admin, posted, book)).rejects.toMatchObject(noAccess)
         }
         expect(await ledger.server.records.get(ENTRIES, posted.id)).toMatchObject({

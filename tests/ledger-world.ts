@@ -9,8 +9,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { connect, newId, type Row } from '@ferrobase/client'
 import { type Client, rows, startCoreServer } from '@tinycld/core/server-test-helpers'
 import { expect, vi } from 'vitest'
+import { verifyBook } from '../server/ledger/verify'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from '../server/test-books'
 import { accountRow, lineRow } from '../server/test-ledger'
+import { noDrifts } from '../shared/repair-report'
 
 export const ENTRIES = 'books/journal_entries'
 export const LINES = 'books/journal_lines'
@@ -143,8 +145,30 @@ export async function startLedger(settings?: Record<string, string>) {
 
 export type Ledger = Awaited<ReturnType<typeof startLedger>>
 
+/**
+ * `verifyBook` of the server finds nothing in each book: it runs here on the database file, so a test needs no function
+ * of the server. Also the month rows and the totals of all books against sums with SQL of their own, so that a fault of
+ * `verifyBook` does not hide a wrong sum.
+ */
+export async function expectCleanBooks({ raw, database }: Pick<Ledger, 'raw' | 'database'>) {
+    expectBalanced({ raw })
+    const file = new DatabaseSync(database)
+    try {
+        file.exec('PRAGMA busy_timeout = 20000')
+        const db = {
+            sql: async (parts: TemplateStringsArray, ...values: (string | number)[]) =>
+                file.prepare(parts.join('?')).all(...values),
+        }
+        for (const { id } of raw<{ id: string }>('SELECT id FROM books_books')) {
+            expect(await verifyBook(db as never, id)).toEqual(noDrifts())
+        }
+    } finally {
+        file.close()
+    }
+}
+
 /** The month rows are the sums of the posted lines, and the total of each account is the sum of its month rows. */
-export function expectBalanced({ raw }: { raw: Ledger['raw'] }) {
+function expectBalanced({ raw }: { raw: Ledger['raw'] }) {
     const plain = (found: object[]) => found.map(row => ({ ...row }))
     expect(
         plain(

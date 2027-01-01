@@ -2,7 +2,7 @@
 // stop after one entry, so the cursor and the next job do the rest
 
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { expectBalanced, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
+import { expectCleanBooks, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
 
 const LARGEST = 9_007_199_254_740_991
 
@@ -10,7 +10,7 @@ let ledger: Ledger
 
 beforeAll(async () => {
     // With no hold, the hourly run can come between a post and the read of the test
-    ledger = await startLedger({ 'test.cron': 'held', 'pkg.books.autoReverseRunMs': '0' })
+    ledger = await startLedger({ 'test.cron': 'held', 'pkg.books.jobRunMs': '0' })
 })
 
 afterAll(async () => {
@@ -65,5 +65,5 @@ test('goes on in new jobs, past an entry that each run refuses', async () => {
     expect(others.map(reversals)).toEqual([1, 1, 1])
     expect(reversals(failing)).toBe(0)
     ledger.raw(`DELETE FROM books_account_balances WHERE id = '01J00000000000000000000000'`)
-    expectBalanced(ledger)
+    await expectCleanBooks(ledger)
 })

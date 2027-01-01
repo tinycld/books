@@ -120,6 +120,27 @@ it by SQL directly before its post; the wall time has those two writes too. 500,
 | empty | 48 / 50 / 57 | 29 |
 | 500,000 | 51 / 55 / 63 | 30 |
 
+### Rebuild of the balances (`books.rebuildBalances`, M8 of the A1 plan)
+
+Run: `BOOKS_MEASURE=1 pnpm exec vitest run --silent=false packages/books/server/measure/repair-cost.test.ts`.
+100 accounts, entries of 100 lines, written by SQL. A new server, the fixture right after the seed, no restart. Pin
+`3569d9f67`. The machine was shared.
+
+- Wall: from the call to the end of all jobs of the run, min / middle / max. "Right": the derived rows are right before
+  the run. "Wrong": each month row and total is wrong.
+- Margin: the smallest `serverCode.transactionLimitMs` at which 5 of 5 runs end `done`, so the margin of the longest
+  transaction of the run. The limit of the server is 1,000 ms, the target 160 ms.
+
+| Data | Runs timed | Wall, right | Wall, wrong | Margin | `uptime` load (1 min), before → after each number |
+|---|---|---|---|---|---|
+| 1 month, 4,200 lines | 20 | 13 / 19 / 61 | 23 / 25 / 101 | 14 | 77 → 75 → 70 → 49 |
+| 1 month, 42,000 lines | 20 | 56 / 106 / 293 | 121 / 183 / 230 | 81 | 49 → 46 → 52 → 68 |
+| 120 months of 4,200 lines (504,000) | 5 | 820 / 851 / 873 | 1704 / 1747 / 1791 | 17 | 68 → 55 → 45 → 11 |
+| 12 months of 42,000 lines (504,000) | 5 | 1029 / 1099 / 1273 | 1061 / 1263 / 1438 | 85 | 11 → 11 → 10 → 14 |
+
+Each whole run of 500,000 lines ends in one job (a job goes on in a new one after 5 s). The load was far above the 14
+cores for most numbers, so a wall time of one case against another says little.
+
 ### Post, old and new binary
 
 | Case | Old: wall | Margin | New: wall | Margin |

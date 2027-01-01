@@ -3,7 +3,7 @@
 import { newId, type Row } from '@ferrobase/client'
 import { untilPasses } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { expectBalanced, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
+import { expectCleanBooks, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
 
 const BALANCES = 'books/account_balances'
 
@@ -91,7 +91,7 @@ test('a raw insert with ids from SQL reaches a subscriber', async () => {
     for (const row of inserted) expect(row.id).toMatch(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/)
     expect(new Set(inserted.map(row => row.id)).size).toBe(3)
     expect(updated.map(row => row.debit_total).sort()).toEqual([0, 100, 200])
-    expectBalanced(ledger)
+    await expectCleanBooks(ledger)
 })
 
 test('a post adds to one row for each account and month', async () => {
@@ -239,5 +239,5 @@ test('after 260 random writes the month rows are the sums of the lines', async (
     for (const count of Object.values(counts)) expect(count).toBeGreaterThan(10)
     for (const count of Object.values(replaced)) expect(count).toBeGreaterThan(0)
 
-    expectBalanced(ledger)
+    await expectCleanBooks(ledger)
 })

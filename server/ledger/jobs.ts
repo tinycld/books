@@ -1,29 +1,51 @@
-// The job of the ledger, and the check of a close date that the job needs
+// The jobs of the ledger, and the check of a close date that the sweep needs
 
 import { config, cron, hooks, jobs, reject, type Tx } from 'ferrobase:server'
 import { pendingAutoReversalMessage } from '@tinycld/books/shared/messages'
 import { z } from 'zod'
 import { sweep } from './auto-reverse'
 import { entryName } from './entry-name'
+import { endStaleRuns, REPAIR, runRepair } from './repair'
 import { pendingBefore } from './sql'
 
 const AUTO_REVERSE = 'books.auto-reverse'
+const REPAIR_STALE = 'books.repair-stale'
 const FROM_START = { id: '', on: '' }
 
 const cursor = z.object({ id: z.string(), on: z.string() })
+const repairPayload = z.object({ run: z.string() })
+
+// 5,000 by default: half of the 10 s that one run of a job has
+const runMs = () => Number(config.get('jobRunMs'))
 
 // One run at a time: two runs would ask for the same entries
 jobs.define(
     AUTO_REVERSE,
     async ({ payload, db }) => {
-        // 5,000 by default: half of the 10 s that one run has
-        const next = await sweep(db, cursor.parse(payload), Number(config.get('autoReverseRunMs')))
+        const next = await sweep(db, cursor.parse(payload), runMs())
         if (next !== null) await jobs.enqueue(AUTO_REVERSE, next, { key: `${AUTO_REVERSE}.next` })
     },
     { concurrency: 1 }
 )
 // A run that a stop of the server missed runs one time
 cron.schedule(AUTO_REVERSE, '0 * * * *', AUTO_REVERSE, { payload: FROM_START })
+
+// One run at a time: two runs of one rebuild would do the same month
+jobs.define(
+    REPAIR,
+    async ({ payload, db }) => {
+        const { run } = repairPayload.parse(payload)
+        if (await runRepair(db, run, runMs())) {
+            await jobs.enqueue(REPAIR, { run }, { key: `repair-${run}` })
+        }
+    },
+    { concurrency: 1 }
+)
+
+jobs.define(REPAIR_STALE, async ({ db }) => {
+    await db.transaction(tx => endStaleRuns(tx, Date.now()))
+})
+cron.schedule(REPAIR_STALE, '*/10 * * * *', REPAIR_STALE)
 
 /** For the build hook of the package: a new build does not wait for the next hour. */
 export const startAutoReverse = () => jobs.enqueue(AUTO_REVERSE, FROM_START)
