@@ -511,6 +511,14 @@ describe('the life of a book', () => {
         }
     })
 
+    test('a second delete, after a lost answer, ends as the first one', async () => {
+        const args = await made()
+        const admin = await person('books')
+        await deleteBook(admin, args.id)
+        await deleteBook(admin, args.id)
+        await expect(deleteBook(await person('keeper'), args.id)).rejects.toMatchObject(noAccess)
+    })
+
     test('a delete frees the logo of the book', async () => {
         const args = await made()
         const uploader = await server.signInAs(OWNER)

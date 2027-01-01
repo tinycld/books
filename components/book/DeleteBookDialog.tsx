@@ -11,6 +11,7 @@ import { Text, View } from 'react-native'
 import { useDeleteBook } from '../../hooks/use-book-mutations'
 import type { Book } from '../../hooks/use-books'
 import { rootErrorOnly } from '../../lib/root-errors'
+import { useBookStore } from '../../stores/book-store'
 
 function useDeleteBookDialog(book: Book, onClose: () => void) {
     const form = useForm<{ confirm: string }>({
@@ -26,7 +27,10 @@ function useDeleteBookDialog(book: Book, onClose: () => void) {
         isPending: remove.isPending,
         submit: () => void submit(),
         close: () => {
-            if (!remove.isPending) onClose()
+            if (remove.isPending) return
+            // After a lost answer the screen of the book was held
+            useBookStore.getState().leave(null)
+            onClose()
         },
     }
 }

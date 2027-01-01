@@ -10,8 +10,9 @@ import {
     useFormErrors,
     zodResolver,
 } from '@tinycld/core/client/ui/form'
+import { useRef } from 'react'
 import { Text, View } from 'react-native'
-import { useCreateBook } from '../../hooks/use-book-mutations'
+import { type CreateAttempt, useCreateBook } from '../../hooks/use-book-mutations'
 import type { Book } from '../../hooks/use-books'
 import {
     BLANK_BOOK,
@@ -31,13 +32,17 @@ interface NewBookDialogProps {
 }
 
 function useNewBookDialog(books: Book[], onClose: () => void) {
-    // A Books admin reads each book, so these are all the slugs
-    const takenSlugs = new Set(books.map(book => book.slug))
+    const attempt = useRef<CreateAttempt>({ slug: '', name: '', id: '' })
     const form = useForm<BookFormValues>({
-        resolver: zodResolver(bookFormSchema(takenSlugs)),
+        resolver: (values, context, options) => {
+            // A Books admin reads each book, so these are all the slugs. The book of this dialog is not another one
+            const others = books.filter(book => book.id !== attempt.current.id)
+            const schema = bookFormSchema(new Set(others.map(book => book.slug)))
+            return zodResolver(schema)(values, context, options)
+        },
         defaultValues: BLANK_BOOK,
     })
-    const create = useCreateBook(form)
+    const create = useCreateBook(form, attempt)
     const open = (slug: string) => {
         onClose()
         openPage(bookHref(slug, 'dashboard'))

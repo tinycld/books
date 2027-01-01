@@ -3,7 +3,7 @@ import { useFerrobase, usePackage } from '@ferrobase/client/react'
 import type { FormErrorHandler } from '@tinycld/core/client/lib/errors'
 import { handleMutationErrorsWithForm } from '@tinycld/core/client/lib/errors'
 import { useMutation } from '@tinycld/core/client/lib/mutations'
-import { useRef } from 'react'
+import type { RefObject } from 'react'
 import type { FieldValues } from 'react-hook-form'
 import type { Rpc } from '../ferrobase-rpc'
 import { type BookFormValues, SLUG_TAKEN } from '../lib/book-forms'
@@ -24,11 +24,17 @@ const asFormError = (error: unknown) =>
         ? { errors: { slug: SLUG_TAKEN } }
         : error
 
-export function useCreateBook(form: Form<BookFormValues>) {
+/** The book that a dialog tries to make. After a lost answer, its row can be here already. */
+export interface CreateAttempt {
+    slug: string
+    name: string
+    id: string
+}
+
+export function useCreateBook(form: Form<BookFormValues>, attempt: RefObject<CreateAttempt>) {
     const connection = useRpc()
     const show = onForm(form, 'books.create')
     // The same book keeps its id: after a lost answer, a second press of Create gives the book that the first one made
-    const attempt = useRef({ slug: '', name: '', id: '' })
     const idFor = ({ slug, name }: BookFormValues) => {
         if (attempt.current.slug !== slug || attempt.current.name !== name) {
             attempt.current = { slug, name, id: newId() }
@@ -61,7 +67,9 @@ export function useDeleteBook(form: Form<{ confirm: string }>) {
         // Also when the dialog is gone
         onSuccess: (_, { slug }) => useBookStore.getState().remove(slug),
         onError: error => {
-            useBookStore.getState().leave(null)
+            // With a lost answer the book can be gone: the screen of it stays until the dialog ends
+            const isLost = error instanceof FerrobaseError && error.code === 'unknown_outcome'
+            if (!isLost) useBookStore.getState().leave(null)
             show(error)
         },
     })
