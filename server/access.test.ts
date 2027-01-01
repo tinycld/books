@@ -16,7 +16,9 @@ import {
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
+import { accountRow } from './test-ledger'
 
+const ACCOUNTS = 'books/accounts'
 const BOOKS = 'books/books'
 const MEMBERS = 'books/book_members'
 const ADMINS = 'books/admins'
@@ -296,9 +298,23 @@ const overrideRow = async () => ({
 type Write = Parameters<Client['connection']['write']>[0][number]
 interface LiveCase {
     /** The right that the write needs: a row of `book_members` or of `admins` gives it */
-    needs: 'admin of the book' | 'admin of books'
+    needs: 'admin of second' | 'admin of the book' | 'admin of books'
     write: () => Promise<Write>
 }
+
+// An account of the book `second`, which gives no one the right by its default level
+const newAccount = () =>
+    accountRow(bookId('second'), {
+        id: newId(),
+        name: `A ${newId()}`,
+        type: 'bank',
+        detail_type: 'checking',
+    })
+const clientAccount = () => {
+    const { id, book, name, type, detail_type } = newAccount()
+    return { id, book, name, type, detail_type }
+}
+const otherAccountRow = () => server.records.create(ACCOUNTS, newAccount())
 
 /** One write for each collection and operation that a rule of the schema permits to a user. */
 const WRITES: Record<string, LiveCase> = {
@@ -333,6 +349,27 @@ const WRITES: Record<string, LiveCase> = {
             op: 'delete',
             collection: ADMINS,
             id: (await otherAdminRow()).id,
+        }),
+    },
+    'books/accounts create': {
+        needs: 'admin of second',
+        write: async () => ({ op: 'insert', collection: ACCOUNTS, row: clientAccount() }),
+    },
+    'books/accounts update': {
+        needs: 'admin of second',
+        write: async () => ({
+            op: 'update',
+            collection: ACCOUNTS,
+            id: (await otherAccountRow()).id,
+            set: { description: 'changed' },
+        }),
+    },
+    'books/accounts delete': {
+        needs: 'admin of second',
+        write: async () => ({
+            op: 'delete',
+            collection: ACCOUNTS,
+            id: (await otherAccountRow()).id,
         }),
     },
     'books/book_members create': {
@@ -402,10 +439,12 @@ const WRITES: Record<string, LiveCase> = {
 /** A new member with the right, and the write that takes the right away again. */
 async function withRight(needs: LiveCase['needs']) {
     const user = await newMember()
+    // An admin takes the own right away in the write. `second` gives no one the right by its default level
+    const member = () => join(user, needs === 'admin of second' ? 'second' : 'main', 'admin')
     const [collection, row] =
         needs === 'admin of books'
             ? [ADMINS, await makeBooksAdmin(user)]
-            : [MEMBERS, await join(user, 'main', 'admin')]
+            : [MEMBERS, await member()]
     const lose: Write = { op: 'delete', collection, id: row.id }
     return { user, lose }
 }

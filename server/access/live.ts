@@ -10,7 +10,7 @@ interface Write {
     readonly db: ReadDb
 }
 
-function writerOf({ user, db }: Write) {
+export function writerOf({ user, db }: Write) {
     // `db.as(user)` of a job names no user to a hook, so there is no one to ask for
     if (user === null) throw reject('book_no_access', 'You do not have access to this book.')
     return { user, admin: { db } }
