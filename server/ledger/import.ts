@@ -8,11 +8,9 @@ import {
     accountTypeMessage,
 } from '@tinycld/books/shared/account-messages'
 import { accountTypeDef } from '@tinycld/books/shared/account-types'
+import { MAX_IMPORT_ROWS } from '@tinycld/books/shared/csv'
 import { z } from 'zod'
 import { requireBook } from '../access/level'
-
-// One write logs one entry for each account, and about 200 rows are the limit of one write (G199)
-export const MAX_IMPORT_ROWS = 200
 
 const accountRow = z.object({
     id: z.string().min(1),

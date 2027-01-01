@@ -1,5 +1,8 @@
 export const csvLimits = { maxRows: 2000, maxBytes: 1048576 } as const
 
+// One write logs one entry for each account, and about 200 rows are the limit of one write (G199)
+export const MAX_IMPORT_ROWS = 200
+
 export type ParsedCsv = { header: string[]; rows: string[][]; error: string | null }
 
 export function parseCsv(text: string): ParsedCsv {

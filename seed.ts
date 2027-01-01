@@ -12,7 +12,8 @@ import {
     TEST_PASSWORD,
 } from './server/test-books'
 import { ACCOUNTS_ENV } from './server/test-ensure'
-import { MAIN_BOOK, SEED_BOOKS } from './shared/seed-data/books'
+import { MAIN_BOOK, SECOND_BOOK, SEED_BOOKS } from './shared/seed-data/books'
+import { SEEDED_ACCOUNTS, SEEDED_ENTRIES, seededSums } from './shared/seed-data/ledger'
 
 /**
  * Nothing posts yet, so `allocateNumber` has no caller that a test can reach. The seed runs it in the server, and
@@ -191,6 +192,70 @@ async function writeAccess(ctx: SeedContext, books: string[]) {
     }
 }
 
+// With full authority: no user can write an entry or a sum
+async function putLedger(ctx: SeedContext, book: string) {
+    const idOf = (kind: string, key: string) => ctx.id(`${kind}-${key}`)
+    const currency = 'USD'
+    for (const { key, parent, inactive = false, ...account } of SEEDED_ACCOUNTS) {
+        await ctx.put('books/accounts', {
+            ...account,
+            id: idOf('account', key),
+            book,
+            parent: parent ? idOf('account', parent) : null,
+            inactive,
+        })
+    }
+    for (const { key, date, lines } of SEEDED_ENTRIES) {
+        const entry = idOf('entry', key)
+        const total = lines.reduce((sum, each) => sum + each.debit, 0)
+        const posted = { status: 'posted', doc_type: 'journal', currency }
+        await ctx.put('books/journal_entries', {
+            id: entry,
+            book,
+            date,
+            origin: 'manual',
+            total,
+            ...posted,
+        })
+        for (const [position, { account, debit, credit }] of lines.entries()) {
+            await ctx.put('books/journal_lines', {
+                id: idOf('line', `${key}-${position}`),
+                book,
+                entry,
+                account: idOf('account', account),
+                debit,
+                credit,
+                position: position + 1,
+                posted: true,
+                date,
+                doc_type: 'journal',
+                currency,
+            })
+        }
+    }
+    const { months, totals } = seededSums()
+    for (const { account, period, ...sums } of months) {
+        await ctx.put('books/account_balances', {
+            id: idOf('balance', `${account}-${period}`),
+            book,
+            account: idOf('account', account),
+            period,
+            month_start: `${period}-01`,
+            currency,
+            ...sums,
+        })
+    }
+    for (const [account, sums] of totals) {
+        await ctx.put('books/account_totals', {
+            id: idOf('total', account),
+            book,
+            account: idOf('account', account),
+            currency,
+            ...sums,
+        })
+    }
+}
+
 async function seededBooks(ctx: SeedContext) {
     await dropFirstBook(ctx)
     const books: string[] = []
@@ -198,7 +263,10 @@ async function seededBooks(ctx: SeedContext) {
         // A slug is unique. A book of a run with another environment has another id, and stays as it is
         const there = await bookWithSlug(ctx, book.slug)
         const own = ctx.id(book.slug)
-        if (there === null || there === own) await putBook(ctx, book, book.sort, book.settings)
+        if (there === null || there === own) {
+            await putBook(ctx, book, book.sort, book.settings)
+            if (book.slug === SECOND_BOOK.slug) await putLedger(ctx, own)
+        }
         books.push(there ?? own)
     }
     await writeAccess(ctx, books)
