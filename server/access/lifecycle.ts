@@ -15,7 +15,7 @@ import {
 } from '@tinycld/books/shared/messages'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { type CopyKind, copyBook } from './copy'
-import { noAccess, requireBooksAdmin } from './level'
+import { requireBooksAdmin } from './level'
 import { RECORDS_OF_A_BOOK, ROWS_OF_A_BOOK } from './of-a-book'
 import { FRESH_SEQUENCES } from './sequences'
 
@@ -163,7 +163,8 @@ export async function removeBook(
 ) {
     await requireBooksAdmin({ user, admin: { db } })
     const book = await db.get('books/books', id, { fields: ['name'] })
-    if (book === null) throw noAccess()
+    // A second call, after a lost answer: the book is gone, which is what the caller asked for
+    if (book === null) return
     const [all] = await db.aggregate('books/books', {
         measures: [{ fn: 'count', as: 'count' }],
     })

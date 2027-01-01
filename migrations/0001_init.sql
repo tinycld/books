@@ -15,6 +15,7 @@ CREATE TABLE "books_book_access" (
     "is_admin" INTEGER NOT NULL DEFAULT 0 CONSTRAINT "ck_books_book_access_is_admin" CHECK ("is_admin" IN (0, 1)),
     "is_books_admin" INTEGER NOT NULL DEFAULT 0 CONSTRAINT "ck_books_book_access_is_books_admin" CHECK ("is_books_admin" IN (0, 1)),
     "level" TEXT NOT NULL CONSTRAINT "ck_books_book_access_level" CHECK ("level" IN ('read_only', 'bookkeeper', 'admin')),
+    "source" TEXT NOT NULL CONSTRAINT "ck_books_book_access_source" CHECK ("source" IN ('org_role', 'books_admin', 'member', 'default', 'package')),
     "user" TEXT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
     "_version" INTEGER NOT NULL DEFAULT 1,
     "_seq" INTEGER NOT NULL DEFAULT 0
