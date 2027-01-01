@@ -482,6 +482,34 @@ test.runIf(runs('M5h'))('M5h: the hooks of a void', { timeout: 3_600_000 }, asyn
     }
 })
 
+/** A draft with one line on each of 1,000 accounts, on the state that `before` made. */
+const openingOn =
+    (before: Fixture): Fixture =>
+    async ledger => {
+        await before(ledger)
+        const accounts = await accountsOf(ledger, 1000)
+        return (_at, set) => ledger.draft(linesOf(accounts, 1000, 0), set)
+    }
+
+// A book has one opening entry, so each draft becomes it directly before its post, by SQL, and the one before it stops
+// being it
+const postOpening: Action = (ledger, made) => {
+    ledger.raw(
+        `UPDATE books_journal_entries SET origin = 'manual', opening_key = NULL
+         WHERE origin = 'opening_balance'`
+    )
+    ledger.raw(
+        `UPDATE books_journal_entries SET origin = 'opening_balance', opening_key = book WHERE id = ?`,
+        made.id
+    )
+    return ledger.post(made)
+}
+
+test.runIf(runs('M8'))('M8: the post of an opening entry', { timeout: 3_600_000 }, async () => {
+    await measure('M8 empty', openingOn(plain(2, 1)), false, postOpening)
+    await measure('M8 500,000 in the table', openingOn(manyRows(2)), false, postOpening)
+})
+
 // No restart: the statistics of the server are those of its start, when each table was small
 test.runIf(runs('M5b'))('M5b: the same with 500,000 lines', { timeout: 3_600_000 }, async () => {
     for (const lines of [2, 100, 1000]) {

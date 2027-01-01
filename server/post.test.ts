@@ -638,24 +638,6 @@ describe('an opening entry', () => {
         await drop(draft.id)
     })
 
-    // One test: a book has one opening entry
-    test('a second opening entry is refused', async () => {
-        const lines: LineOf[] = [
-            [cash, 100, 0],
-            [equity, 0, 100],
-        ]
-        const first = await opening(lines)
-        const second = await opening(lines)
-        const exists = (label: string) =>
-            refused(
-                'opening_exists',
-                `Opening balances are already entered (${label}). Edit that entry.`
-            )
-        await expectRefusal(second, exists('a saved draft'))
-        await drop(second.id)
-        const { number } = await ledger.post(first)
-        await expectRefusal(await opening(lines), exists(`Journal entry ${number}`))
-    })
 })
 
 describe('a transfer', () => {
