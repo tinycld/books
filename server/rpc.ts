@@ -3,6 +3,9 @@ import { z } from 'zod'
 import { COPY_KINDS } from './access/copy'
 import { makeBook, type NewBook, removeBook } from './access/lifecycle'
 
+// The types of the functions that a client calls come from the exports of this file
+export { importAccounts } from './ledger/import'
+
 const newBookArgs = z.object({
     id: z.string().min(1),
     // A `before` hook refuses a blank name, on the field
@@ -27,7 +30,7 @@ export const createBook = rpc.define(
     'books.createBook',
     async (args: Omit<NewBook, 'copyKinds'> & { copyKinds?: NewBook['copyKinds'] }, ctx) => {
         const book = parsed(newBookArgs, args)
-        return ctx.admin.db.transaction(db => makeBook(db, ctx.user, book))
+        return ctx.admin.db.transaction(db => makeBook(db, ctx, book))
     }
 )
 

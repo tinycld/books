@@ -18,6 +18,7 @@ import schema from '../schema'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
 
+const ACCOUNTS = 'books/accounts'
 const ENTRIES = 'books/journal_entries'
 const LINES = 'books/journal_lines'
 const BOOKS = 'books/books'
@@ -303,6 +304,20 @@ interface LiveCase {
     write: () => Promise<Write>
 }
 
+// An account of the book `second`, which gives no one the right by its default level
+const newAccount = () =>
+    accountRow(bookId('second'), {
+        id: newId(),
+        name: `A ${newId()}`,
+        type: 'bank',
+        detail_type: 'checking',
+    })
+const clientAccount = () => {
+    const { id, book, name, type, detail_type } = newAccount()
+    return { id, book, name, type, detail_type }
+}
+const otherAccountRow = () => server.records.create(ACCOUNTS, newAccount())
+
 /** One write for each collection and operation that a rule of the schema permits to a user. */
 const WRITES: Record<string, LiveCase> = {
     'books/books update': {
@@ -336,6 +351,27 @@ const WRITES: Record<string, LiveCase> = {
             op: 'delete',
             collection: ADMINS,
             id: (await otherAdminRow()).id,
+        }),
+    },
+    'books/accounts create': {
+        needs: 'admin of the second book',
+        write: async () => ({ op: 'insert', collection: ACCOUNTS, row: clientAccount() }),
+    },
+    'books/accounts update': {
+        needs: 'admin of the second book',
+        write: async () => ({
+            op: 'update',
+            collection: ACCOUNTS,
+            id: (await otherAccountRow()).id,
+            set: { description: 'changed' },
+        }),
+    },
+    'books/accounts delete': {
+        needs: 'admin of the second book',
+        write: async () => ({
+            op: 'delete',
+            collection: ACCOUNTS,
+            id: (await otherAccountRow()).id,
         }),
     },
     'books/book_members create': {
@@ -465,13 +501,12 @@ async function serverEntry() {
 /** A new member with the right, and the write that takes the right away again. */
 async function withRight(needs: LiveCase['needs']) {
     const user = await newMember()
+    // An admin takes the own right away in the write. `second` gives no one the right by its default level
+    const member = () => join(user, needs === 'admin of the book' ? 'main' : 'second', 'admin')
     const [collection, row] =
         needs === 'admin of books'
             ? [ADMINS, await makeBooksAdmin(user)]
-            : [
-                  MEMBERS,
-                  await join(user, needs === 'admin of the book' ? 'main' : 'second', 'admin'),
-              ]
+            : [MEMBERS, await member()]
     const lose: Write = { op: 'delete', collection, id: row.id }
     return { user, lose }
 }

@@ -1,5 +1,6 @@
 import { defineSeed, type SeedContext } from '@ferrobase/client/seed'
 import { allocateNumber, FRESH_SEQUENCES } from './server/access/sequences'
+import { ensureAccount } from './server/ledger/ensure-account'
 // The server writes the rows of `book_access` from these sources
 import {
     BOOKS_OF_TEST,
@@ -9,6 +10,7 @@ import {
     TEST_ENV,
     TEST_PASSWORD,
 } from './server/test-books'
+import { ACCOUNTS_ENV } from './server/test-ensure'
 
 /**
  * Nothing posts yet, so `allocateNumber` has no caller that a test can reach. The seed runs it in the server, and
@@ -75,6 +77,53 @@ async function testBooks(ctx: SeedContext) {
     }
 }
 
+const ENSURED = [
+    'retained_earnings',
+    'accounts_receivable',
+    'accounts_payable',
+    'undeposited_funds',
+    'inventory_asset',
+    'cost_of_goods_sold',
+    'inventory_shrinkage',
+    'opening_balance_equity',
+] as const
+
+/**
+ * Nothing posts yet, so `ensureAccount` has no caller that a test can reach. The seed runs it in the server, on a
+ * corporation whose chart has an inactive receivable account and two payable accounts, and `server/accounts.test.ts`
+ * reads the chart. The id that it gives for the payable account goes to the settings of the book.
+ */
+async function ensureAccounts(ctx: SeedContext, book: string) {
+    const settings = ctx.id('settings-third')
+    const present = [
+        {
+            name: 'Accounts receivable',
+            type: 'accounts_receivable',
+            number: '1100',
+            inactive: true,
+        },
+        { name: 'Payable, no number', type: 'accounts_payable', number: '' },
+        { name: 'Accounts payable', type: 'accounts_payable', number: '2000' },
+    ]
+    await ctx.db.update('books/settings', settings, { ownership: 'corporation' })
+    for (const account of present) {
+        const id = ctx.id(`account-${account.name}-third`)
+        await ctx.put('books/accounts', { id, book, detail_type: account.type, ...account })
+    }
+    const payable = await ctx.db.transaction(async tx => {
+        const ids = new Map<string, string>()
+        for (const kind of [...ENSURED, ...ENSURED]) {
+            ids.set(kind, await ensureAccount(tx, book, kind))
+        }
+        return ids.get('accounts_payable') ?? ''
+    })
+    await ctx.db.update('books/settings', settings, { address: payable })
+}
+
 export default defineSeed(async ctx => {
     if (ctx.env === TEST_ENV) await testBooks(ctx)
+    if (ctx.env === ACCOUNTS_ENV) {
+        await testBooks(ctx)
+        await ensureAccounts(ctx, ctx.id('third'))
+    }
 })

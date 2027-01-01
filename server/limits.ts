@@ -1,7 +1,7 @@
 import { hooks, reject } from 'ferrobase:server'
 import { brokenLimit } from '@tinycld/books/shared/field-limits'
 
-const COLLECTIONS = ['books', 'settings', 'doc_sequences', 'close_overrides'] as const
+const COLLECTIONS = ['books', 'settings', 'doc_sequences', 'close_overrides', 'accounts'] as const
 
 for (const collection of COLLECTIONS) {
     const check = ({ record }: { record: Record<string, unknown> }) => {

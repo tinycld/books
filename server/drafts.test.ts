@@ -136,7 +136,7 @@ beforeAll(async () => {
                 name_key: ':rent',
                 full_name: 'Rent',
                 type: 'expense',
-                detail_type: 'rent_or_lease',
+                detail_type: 'rent_lease',
             })
         )
     ).id

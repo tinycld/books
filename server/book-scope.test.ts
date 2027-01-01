@@ -11,6 +11,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
 
+const ACCOUNTS = 'books/accounts'
 const ENTRIES = 'books/journal_entries'
 const LINES = 'books/journal_lines'
 
@@ -98,6 +99,16 @@ const entry = (set: Row) => ({
     origin: 'manual',
     ...set,
 })
+const account = (set: Row) => ({
+    id: newId(),
+    book: main.book,
+    name: `Below ${newId()}`,
+    type: 'bank',
+    detail_type: 'checking',
+    ...set,
+})
+// An account has its own text for its parent
+const otherParent = { code: 'rejected', reason: 'account_parent' }
 
 test.each<[string, () => Write[], object]>([
     [
@@ -136,6 +147,16 @@ test.each<[string, () => Write[], object]>([
         () => [insert(ENTRIES, entry({ replaces: second.posted }))],
         otherBook,
     ],
+    [
+        'a new account below an account of another book',
+        () => [insert(ACCOUNTS, account({ parent: second.account }))],
+        otherParent,
+    ],
+    [
+        'an account that moves below an account of another book',
+        () => [update(ACCOUNTS, main.account, { parent: second.account })],
+        otherParent,
+    ],
 ])('%s is refused', async (name, writes, refusal) => {
     revision = Number((await server.records.get(ENTRIES, main.entry))?.revision)
     // The entry of the other book is stated too, so that only the link can refuse the line on it
@@ -143,21 +164,19 @@ test.each<[string, () => Write[], object]>([
         name === 'a new line on an entry of another book'
             ? [update(ENTRIES, second.entry, { seen: 0 })]
             : []
-    const before = await Promise.all([
-        server.records.get(ENTRIES, main.entry),
-        server.records.get(LINES, main.line),
-    ])
+    const held = () =>
+        Promise.all([
+            server.records.get(ENTRIES, main.entry),
+            server.records.get(LINES, main.line),
+            server.records.get(ACCOUNTS, main.account),
+        ])
+    const before = await held()
 
     await expect(
         connection.write([...stated, ...writes()], { jsonFields: new Set() })
     ).rejects.toMatchObject(refusal)
 
-    expect(
-        await Promise.all([
-            server.records.get(ENTRIES, main.entry),
-            server.records.get(LINES, main.line),
-        ])
-    ).toEqual(before)
+    expect(await held()).toEqual(before)
 })
 
 test('the same writes with rows of one book pass', async () => {
@@ -168,6 +187,7 @@ test('the same writes with rows of one book pass', async () => {
             insert(LINES, line({})),
             update(LINES, main.line, { account: main.account }),
             insert(ENTRIES, entry({ replaces: main.posted })),
+            insert(ACCOUNTS, account({ parent: main.account })),
         ],
         { jsonFields: new Set() }
     )

@@ -19,6 +19,7 @@ auditCollection({ hooks }, 'books/doc_sequences', {
     label: 'doc_type',
     typeName: 'Document numbering',
 })
+auditCollection({ hooks }, 'books/accounts', { label: 'name', typeName: 'Account' })
 auditCollection({ hooks }, 'books/close_overrides', {
     label: 'reason',
     typeName: 'Close date override',
