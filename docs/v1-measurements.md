@@ -161,3 +161,20 @@ The plans of `node:sqlite` (not the SQLite of the server) on the database of a t
 - With the statistics of tables of 2 rows, as in `ledger-plans.test.ts`, `lineSums`, `firstBadLine`,
   `firstBadOpeningLine`, `transferLines`, `firstOverflow`, `setFullNames` and `levelsFrom` read a whole table with no
   `INDEXED BY`. No statement of a void, a reversal or the sweep does. Each statement keeps `INDEXED BY`.
+
+## Writes of many parties with one raw statement (A2.2)
+
+`server/measure/masters-largest-cost.test.ts`, one run for each size, load 9 (`13:55 up 14 days, 16:27, load
+averages: 7.69 17.89 42.27`). A large row has notes of 20,000 bytes, custom fields of 60,000 bytes, and each other
+text at its limit.
+
+| Write | Rows | Result |
+|---|---|---|
+| Delete of an account that vendors name | 10,000 small | passes, 235 ms |
+| | 25, 50, 100, 200 large | pass, 18 to 143 ms |
+| | 400, 700, 1,000 large | refused, `hook_timeout` `record` |
+| Rename of a customer with sub-customers | 25, 50, 100, 200 large | pass, 17 to 115 ms |
+| | 400, 700, 1,000 large | refused, `hook_timeout` `record` |
+
+The CPU time of the `before` hook (100 ms) refuses before `writes.maxChangeBytes` does. This is a known limit: no
+code works around it.
