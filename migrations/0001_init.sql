@@ -36,8 +36,8 @@ CREATE INDEX "ix_books_book_members:_seq" ON "books_book_members" ("_seq");
 CREATE TABLE "books_books" (
     "id" TEXT PRIMARY KEY NOT NULL,
     "archived" INTEGER NOT NULL DEFAULT 0 CONSTRAINT "ck_books_books_archived" CHECK ("archived" IN (0, 1)),
-    "copy_from" TEXT,
-    "copy_kinds" TEXT CONSTRAINT "ck_books_books_copy_kinds" CHECK (json_valid("copy_kinds")),
+    "create_request" TEXT,
+    "created_by" TEXT REFERENCES "users"("id") ON DELETE SET NULL,
     "default_level" TEXT NOT NULL CONSTRAINT "ck_books_books_default_level" CHECK ("default_level" IN ('none', 'read_only', 'bookkeeper')),
     "name" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
@@ -64,6 +64,7 @@ CREATE TABLE "books_doc_sequences" (
     "id" TEXT PRIMARY KEY NOT NULL,
     "book" TEXT NOT NULL REFERENCES "books_books"("id") ON DELETE CASCADE,
     "doc_type" TEXT NOT NULL CONSTRAINT "ck_books_doc_sequences_doc_type" CHECK ("doc_type" IN ('journal', 'transfer', 'invoice', 'sales_receipt', 'credit_memo', 'refund_receipt', 'estimate', 'bill', 'purchase_order', 'expense', 'vendor_credit', 'payment', 'bill_payment', 'vendor_refund', 'write_off', 'deposit', 'inventory_adjustment', 'statement')),
+    "last_used" INTEGER NOT NULL DEFAULT 0 CONSTRAINT "ck_books_doc_sequences_last_used" CHECK ("last_used" BETWEEN -9007199254740991 AND 9007199254740991),
     "next_number" INTEGER NOT NULL CONSTRAINT "ck_books_doc_sequences_next_number" CHECK ("next_number" BETWEEN -9007199254740991 AND 9007199254740991),
     "prefix" TEXT,
     "_version" INTEGER NOT NULL DEFAULT 1,

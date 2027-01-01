@@ -22,14 +22,3 @@ hooks.before('books/book_members', 'update', ({ record, old }) => {
     if (record.book !== old.book) throw fixed('book')
     if (record.user !== old.user) throw fixed('user')
 })
-
-hooks.before('books/close_overrides', 'update', ({ record, old }) => {
-    if (record.book !== old.book) throw fixed('book')
-    if (record.user !== old.user) throw fixed('user')
-    if (record.reason !== old.reason) throw fixed('reason')
-})
-
-// The log names the person who gave the override. No client writes the field
-hooks.before('books/close_overrides', 'create', ({ record, user, authority }) => {
-    if (authority === 'user' && user !== null) record.granted_by = user.id
-})

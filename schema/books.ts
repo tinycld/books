@@ -5,7 +5,7 @@ import {
     enumOf,
     file,
     int,
-    json,
+    or,
     relation,
     text,
 } from '@ferrobase/client/schema'
@@ -34,11 +34,18 @@ const books = collection({
         default_level: enumOf(['none', 'read_only', 'bookkeeper'], { required: true }),
         archived: bool({ default: false }),
         sort: int(),
-        copy_from: text(),
-        copy_kinds: json(),
+        // A second call of `createBook` after a lost answer has the same person and the same arguments. Both are null:
+        // the server made the book
+        created_by: relation('users', { onDelete: 'setNull' }),
+        create_request: text(),
     },
     indexes: [{ fields: ['slug'], unique: true }],
-    fieldRules: { slug: ofServer, copy_from: ofServer, copy_kinds: ofServer },
+    fieldRules: {
+        slug: ofServer,
+        created_by: ofServer,
+        // The arguments name the source of a copy, which a reader of this book need not know
+        create_request: { read: () => or(), write: () => or() },
+    },
     rules: { read: mayReadBook, update: isBooksAdminOf },
 })
 
@@ -102,9 +109,11 @@ const doc_sequences = collection({
         doc_type: enumOf(Object.keys(DOC_TYPES), { required: true }),
         prefix: text(),
         next_number: int({ required: true }),
+        // The highest number that a document has. The next number stays above it
+        last_used: int({ default: 0 }),
     },
     indexes: [{ fields: ['book', 'doc_type'], unique: true }],
-    fieldRules: { book: ofServer, doc_type: ofServer },
+    fieldRules: { book: ofServer, doc_type: ofServer, last_used: ofServer },
     rules: { read: mayRead, update: mayAdmin },
 })
 

@@ -429,9 +429,11 @@ describe('a write reads the live rows', () => {
 
     test.each(
         Object.entries(WRITES)
-    )('%s is refused after the same write takes the right away', async (_, { needs, write }) => {
+    )('%s is refused after the same write takes the right away', async (key, { needs, write }) => {
         const { user, lose } = await withRight(needs)
         const used = await write()
+        // A case for another collection or operation would leave its key with no test
+        expect(`${used.collection} ${used.op === 'insert' ? 'create' : used.op}`).toBe(key)
         await expect(sendWrites(user, [lose, used])).rejects.toMatchObject(noAccess)
     })
 
@@ -545,7 +547,11 @@ describe('a rebuild of more than 100 books', () => {
         )
         // A cut read makes the job create a row that is there, and the job fails
         await settleJobs(many)
-        const levels = (await rows(keeper, ACCESS)).map(row => row.level).sort()
+        // Without the first book, which the server made at its start
+        const levels = (await rows(keeper, ACCESS))
+            .filter(row => ids.includes(String(row.book)))
+            .map(row => row.level)
+            .sort()
         expect(levels).toEqual(['bookkeeper', ...Array(CHANGED - 1).fill('read_only')])
     })
 })

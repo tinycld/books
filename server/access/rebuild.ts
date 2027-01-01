@@ -69,7 +69,8 @@ async function booksOf(db: Tx, ids: readonly string[] | undefined): Promise<Book
         )
     }
     const found: Book[] = []
-    for (const some of parts(ids, VALUES)) {
+    // A book two times in the list would give its rows two times, and the second pass deletes a row that must stay
+    for (const some of parts([...new Set(ids)], VALUES)) {
         const rows = await db.find('books/books', {
             where: { id: { _in: some } },
             fields,

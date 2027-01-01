@@ -76,7 +76,7 @@ export interface AccessContext {
 }
 
 // A book that the user cannot read gives the same answer as a book that is not there
-const noAccess = () => reject('book_no_access', 'You do not have access to this book.')
+export const noAccess = () => reject('book_no_access', 'You do not have access to this book.')
 const readOnly = () => reject('book_read_only', 'Your access to this book is read-only.')
 
 /**
