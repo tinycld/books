@@ -6,6 +6,9 @@ import { fold } from '@ferrobase/client/text'
 import {
     ACCOUNT_CURRENCY_FIXED,
     ACCOUNT_CYCLE,
+    ACCOUNT_NAME_REQUIRED,
+    ACCOUNT_NAME_TAKEN,
+    ACCOUNT_NUMBER_TAKEN,
     ACCOUNT_PARENT_ACTIVE_FIRST,
     ACCOUNT_PARENT_INACTIVE,
     ACCOUNT_PARENT_MISSING,
@@ -27,6 +30,11 @@ import { accountUses, countLines } from './account-uses'
 import { levelsFrom, setFullNames } from './sql'
 
 const RETAINED = 'retained_earnings'
+
+interface Keys {
+    name_key?: string | null
+    number?: string | null
+}
 
 interface Account {
     id: string
@@ -155,9 +163,36 @@ function normalize(record: Account) {
     if (!record.parent) record.parent = null
 }
 
+// `required` of the schema permits a text of blanks
+function requireName(record: Account) {
+    if (record.name.trim() === '') throw refuse('name', ACCOUNT_NAME_REQUIRED, 'name')
+}
+
 /** One name is once below one parent, in each case of the letters. The index of `name_key` holds that. */
 const setNameKey = (record: Account & { name_key?: string | null }) => {
     record.name_key = `${record.parent ?? ''}:${fold(record.name)}`
+}
+
+async function isOfAnother(db: Tx, record: Account, field: 'name_key' | 'number', value: string) {
+    const found = await db.find('books/accounts', {
+        where: { book: { _eq: record.book }, [field]: { _eq: value }, id: { _neq: record.id } },
+        fields: ['book'],
+        limit: 1,
+    })
+    return found.length > 0
+}
+
+// The unique indexes hold this too, but their refusal names a field that no client writes. The one writer runs the
+// hook, so no other write comes between the read and the write
+async function checkTaken(db: Tx, record: Account & { name_key?: string | null }, old?: Keys) {
+    const key = record.name_key
+    if (key && key !== old?.name_key && (await isOfAnother(db, record, 'name_key', key))) {
+        throw refuse('name', ACCOUNT_NAME_TAKEN, 'name')
+    }
+    const { number } = record
+    if (number && number !== old?.number && (await isOfAnother(db, record, 'number', number))) {
+        throw refuse('number', ACCOUNT_NUMBER_TAKEN, 'number')
+    }
 }
 
 hooks.before('books/accounts', 'create', async ({ record, db }) => {
@@ -170,11 +205,13 @@ hooks.before('books/accounts', 'create', async ({ record, db }) => {
     if (settings) record.currency = settings.currency
     // The `beforeCommit` hook sets the path of a sub-account, after the last write of its parents
     record.full_name = record.name
+    requireName(record)
     checkKind(record)
     await checkRetained(db, record)
     await checkParent(db, record)
     await checkActiveParent(db, record)
     setNameKey(record)
+    await checkTaken(db, record)
 })
 
 hooks.before('books/accounts', 'update', async ({ record, old, db }) => {
@@ -184,12 +221,14 @@ hooks.before('books/accounts', 'update', async ({ record, old, db }) => {
     if (record.currency !== old.currency) {
         throw refuse('currency', ACCOUNT_CURRENCY_FIXED, 'currency')
     }
+    requireName(record)
     checkKind(record)
     await checkRetained(db, record, old)
     await checkParent(db, record, old)
     await checkActiveParent(db, record, old)
     await checkChange(db, record, old)
     setNameKey(record)
+    await checkTaken(db, record, old)
 })
 
 hooks.before('books/accounts', 'delete', async ({ record, db }) => {

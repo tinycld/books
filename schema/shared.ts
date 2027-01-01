@@ -10,6 +10,7 @@ import {
     relation,
     user,
 } from '@ferrobase/client/schema'
+import { LEVEL_SOURCES } from '../shared/access-level'
 
 /** Only server code with full authority writes such a field. */
 export const ofServer = { write: () => or() }
@@ -22,6 +23,8 @@ const accessFields = {
     is_admin: bool({ required: true, default: false }),
     // An admin of the whole package: makes books and archives them
     is_books_admin: bool({ required: true, default: false }),
+    // Why the person has the level: a client cannot read each fact of another person
+    source: enumOf(LEVEL_SOURCES, { required: true }),
 }
 
 // Server code writes each row. No row: no access.
