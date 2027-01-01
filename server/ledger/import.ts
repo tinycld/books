@@ -1,22 +1,22 @@
-// `books.importAccounts`: the accounts of a file in one write with the rules of the caller. One refused row saves none,
-// and the answer names each refused row
+// `books.importAccounts`: the accounts of one call in one write, for a person with the right to write in the book. One
+// refused row saves none, and the answer names each refused row. A second call with the same ids answers as the first
 
-import { type FerrobaseError, reject, rpc, type UserDb } from 'ferrobase:server'
-import {
-    ACCOUNT_NAME_TAKEN,
-    ACCOUNT_NUMBER_TAKEN,
-    accountTypeMessage,
-} from '@tinycld/books/shared/account-messages'
+import { type FerrobaseError, type RpcContext, reject, rpc, type Tx } from 'ferrobase:server'
+import { accountTypeMessage } from '@tinycld/books/shared/account-messages'
 import { accountTypeDef } from '@tinycld/books/shared/account-types'
+import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { z } from 'zod'
 import { requireBook } from '../access/level'
 
 // One write logs one entry for each account, and about 200 rows are the limit of one write (G199)
 export const MAX_IMPORT_ROWS = 200
 
+// A ULID, as `newId` makes it
+const id = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/)
+
 const accountRow = z.object({
-    id: z.string().min(1),
-    parent: z.string().nullable().default(null),
+    id,
+    parent: id.nullable().default(null),
     name: z.string(),
     number: z.string().default(''),
     type: z.string(),
@@ -27,8 +27,16 @@ const accountRow = z.object({
 
 const importArgs = z.object({
     book: z.string().min(1),
-    rows: z.array(accountRow).min(1).max(MAX_IMPORT_ROWS),
+    rows: z
+        .array(accountRow)
+        .min(1)
+        .max(MAX_IMPORT_ROWS)
+        .refine(rows => new Set(rows.map(row => row.id)).size === rows.length),
 })
+
+const refusedArguments = () => reject('bad_arguments', 'These accounts cannot be imported.')
+
+type Writer = Pick<RpcContext, 'user' | 'session'>
 
 type Row = z.infer<typeof accountRow>
 
@@ -63,68 +71,105 @@ function parentsFirst(rows: Row[]) {
     return [...ordered]
 }
 
-async function takenProblem(tx: UserDb, book: string, { number }: Row) {
-    if (number !== '') {
-        const found = await tx.find('books/accounts', {
-            where: { book: { _eq: book }, number: { _eq: number } },
-            fields: ['book'],
-            limit: 1,
-        })
-        if (found.length > 0) return { field: 'number', message: ACCOUNT_NUMBER_TAKEN }
-    }
-    return { field: 'name', message: ACCOUNT_NAME_TAKEN }
-}
-
 // A refusal of one row. Each other error ends the call
-async function problemOf(tx: UserDb, book: string, row: Row, error: unknown) {
+function problemOf(error: unknown) {
     const { code, field, message } = error as FerrobaseError
-    if (code === 'conflict') return takenProblem(tx, book, row)
     if (code === 'rejected') return { field: field ?? '', message }
     throw error
 }
 
-const ROLLBACK = new Error('a row of the import is refused')
+// The server takes at most 100 values in one list of a filter
+const MOST_IN_LIST = 100
+
+async function countSaved(tx: Tx, book: string, rows: Row[]) {
+    let saved = 0
+    for (let at = 0; at < rows.length; at += MOST_IN_LIST) {
+        const ids = rows.slice(at, at + MOST_IN_LIST).map(row => row.id)
+        const found = await tx.find('books/accounts', {
+            where: { book: { _eq: book }, id: { _in: ids } },
+            fields: ['book'],
+            limit: MOST_IN_LIST,
+        })
+        saved += found.length
+    }
+    return saved
+}
+
+/** Makes each row, and gives the problem of each refused one. */
+async function createRows(tx: Tx, book: string, rows: Row[]) {
+    const problems: ImportProblem[] = []
+    const failed = new Set<string>()
+    for (const row of parentsFirst(rows)) {
+        const index = rows.indexOf(row)
+        if (row.parent && failed.has(row.parent)) {
+            failed.add(row.id)
+            problems.push({ row: index, field: 'parent', message: PARENT_ROW_FAILED })
+            continue
+        }
+        // The schema refuses an unknown type before the hooks, with a text for a programmer
+        if (!accountTypeDef(row.type)) {
+            failed.add(row.id)
+            problems.push({ row: index, field: 'type', message: accountTypeMessage(row.type) })
+            continue
+        }
+        try {
+            await tx.create('books/accounts', { ...row, book }, { record: false })
+        } catch (error) {
+            failed.add(row.id)
+            problems.push({ row: index, ...problemOf(error) })
+        }
+    }
+    return problems.sort((a, b) => a.row - b.row)
+}
+
+// The one entry that names the book: each account has its own entry too
+async function logImport(tx: Tx, { user, session }: Writer, book: string, accounts: number) {
+    const found = await tx.get('books/books', book, { fields: ['name'] })
+    await auditEvent(tx, {
+        key: null,
+        verb: 'books.accounts_imported',
+        resourceType: 'books/books',
+        resourceId: book,
+        label: found?.name,
+        actor: user.id,
+        via: viaOf(session),
+        metadata: { book, accounts },
+    })
+}
+
+class Refused extends Error {
+    constructor(readonly problems: ImportProblem[]) {
+        super('a row of the import is refused')
+    }
+}
 
 export const importAccounts = rpc.define(
     'books.importAccounts',
     async (args: { book: string; rows: z.input<typeof accountRow>[] }, ctx) => {
         const parsed = importArgs.safeParse(args)
-        if (!parsed.success) throw reject('bad_arguments', 'These accounts cannot be imported.')
+        if (!parsed.success) throw refusedArguments()
         const { book, rows } = parsed.data
-        // Before the first row: a reader gets one refusal, and not one for each row
-        await requireBook(ctx, book, 'write')
-        const problems: ImportProblem[] = []
+        const done: ImportResult = { created: rows.length, problems: [] }
         try {
-            await ctx.db.transaction(async tx => {
-                const failed = new Set<string>()
-                for (const row of parentsFirst(rows)) {
-                    const index = rows.indexOf(row)
-                    if (row.parent && failed.has(row.parent)) {
-                        failed.add(row.id)
-                        problems.push({ row: index, field: 'parent', message: PARENT_ROW_FAILED })
-                        continue
-                    }
-                    // The schema refuses an unknown type before the hooks, with a text for a programmer
-                    if (!accountTypeDef(row.type)) {
-                        failed.add(row.id)
-                        const message = accountTypeMessage(row.type)
-                        problems.push({ row: index, field: 'type', message })
-                        continue
-                    }
-                    try {
-                        await tx.create('books/accounts', { ...row, book }, { record: false })
-                    } catch (error) {
-                        failed.add(row.id)
-                        problems.push({ row: index, ...(await problemOf(tx, book, row, error)) })
-                    }
-                }
-                if (problems.length > 0) throw ROLLBACK
+            // Full authority, so the access is asked one time and not for each row. This skips the create rule, the
+            // package guard and the live check of `live.ts`: `requireBook` on `tx` does their work, on the rows of
+            // now. The checks of each row, and its log entry, run for each authority. zod keeps only the fields that a
+            // client writes, and `book` is the book that the check asked
+            await ctx.admin.db.transaction(async tx => {
+                await requireBook({ user: ctx.user, admin: { db: tx } }, book, 'write')
+                // A call after a lost answer: its rows are there
+                const saved = await countSaved(tx, book, rows)
+                if (saved === rows.length) return
+                if (saved > 0) throw refusedArguments()
+                const problems = await createRows(tx, book, rows)
+                if (problems.length > 0) throw new Refused(problems)
+                await logImport(tx, ctx, book, rows.length)
             })
         } catch (error) {
-            if (error !== ROLLBACK) throw error
+            if (!(error instanceof Refused)) throw error
+            const refused: ImportResult = { created: 0, problems: error.problems }
+            return refused
         }
-        problems.sort((a, b) => a.row - b.row)
-        const result: ImportResult = { created: problems.length ? 0 : rows.length, problems }
-        return result
+        return done
     }
 )
