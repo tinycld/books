@@ -2,10 +2,7 @@
 
 import { hooks, reject, type Tx } from 'ferrobase:server'
 import { FIELD_FIXED } from '@tinycld/books/shared/messages'
-import {
-    CONTACT_ONE_PARTY,
-    CONTACT_PARTY_MISSING,
-} from '@tinycld/books/shared/party-messages'
+import { CONTACT_ONE_PARTY, CONTACT_PARTY_MISSING } from '@tinycld/books/shared/party-messages'
 import { checkEmail, keepBook, otherBook, requireName } from './checks'
 
 interface Contact {

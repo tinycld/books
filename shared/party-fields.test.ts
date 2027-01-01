@@ -9,8 +9,7 @@ const address = {
     postal_code: '98101',
     country: 'US',
 }
-const full = (text: string) =>
-    Object.fromEntries(Object.keys(address).map(part => [part, text]))
+const full = (text: string) => Object.fromEntries(Object.keys(address).map(part => [part, text]))
 
 describe('an address', () => {
     test('has six texts', () => {
@@ -56,10 +55,13 @@ describe('a web address', () => {
         expect(isWebsite(value)).toBe(true)
     })
 
-    test.each(['not a url', 'x', 'javascript:alert(1)', 'https://', 'ftp://example.com'])(
-        '%j is none',
-        value => {
-            expect(isWebsite(value)).toBe(false)
-        }
-    )
+    test.each([
+        'not a url',
+        'x',
+        'javascript:alert(1)',
+        'https://',
+        'ftp://example.com',
+    ])('%j is none', value => {
+        expect(isWebsite(value)).toBe(false)
+    })
 })

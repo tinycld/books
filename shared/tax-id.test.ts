@@ -28,12 +28,15 @@ describe('tax IDs', () => {
         expect(normalizeTaxID('123 - 45 - 6789')).toBe('123456789')
     })
 
-    test.each(['12345678', '1234567890', '12-34A6789', '123.456.789', '１２３４５６７８９'])(
-        '%j is no tax ID',
-        bad => {
-            expect(normalizeTaxID(bad)).toBeNull()
-        }
-    )
+    test.each([
+        '12345678',
+        '1234567890',
+        '12-34A6789',
+        '123.456.789',
+        '１２３４５６７８９',
+    ])('%j is no tax ID', bad => {
+        expect(normalizeTaxID(bad)).toBeNull()
+    })
 
     test('are stored with the dashes of their type', () => {
         expect(dashTaxID('123456789', 'ein')).toBe('12-3456789')

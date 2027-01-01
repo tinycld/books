@@ -14,6 +14,7 @@ import {
 import { ACCOUNTS_ENV } from './server/test-ensure'
 import { MAIN_BOOK, SECOND_BOOK, SEED_BOOKS } from './shared/seed-data/books'
 import { SEEDED_ACCOUNTS, SEEDED_ENTRIES, seededSums } from './shared/seed-data/ledger'
+import { SEEDED_CONTACTS, SEEDED_CUSTOMERS, SEEDED_VENDORS } from './shared/seed-data/parties'
 
 /**
  * A post takes one number. The seed runs `allocateNumber` in the server with the cases that no post makes: a prefix, and
@@ -337,6 +338,34 @@ async function putLedger(ctx: SeedContext, book: string) {
     }
 }
 
+// The hooks of the parties set their keys, as for a write of a person
+async function putParties(ctx: SeedContext, book: string) {
+    const idOf = (kind: string, key: string) => ctx.id(`${kind}-${key}`)
+    for (const { key, parent, ...customer } of SEEDED_CUSTOMERS) {
+        await ctx.put('books/customers', {
+            ...customer,
+            id: idOf('customer', key),
+            book,
+            parent: parent ? idOf('customer', parent) : null,
+        })
+    }
+    for (const { key, ...vendor } of SEEDED_VENDORS) {
+        await ctx.put('books/vendors', { ...vendor, id: idOf('vendor', key), book })
+    }
+    for (const { key, ...contact } of SEEDED_CONTACTS) {
+        const party =
+            'customer' in contact
+                ? { customer: idOf('customer', contact.customer) }
+                : { vendor: idOf('vendor', contact.vendor) }
+        await ctx.put('books/party_contacts', {
+            id: idOf('contact', key),
+            book,
+            name: contact.name,
+            ...party,
+        })
+    }
+}
+
 async function seededBooks(ctx: SeedContext) {
     await dropFirstBook(ctx)
     const books: string[] = []
@@ -346,7 +375,10 @@ async function seededBooks(ctx: SeedContext) {
         const own = ctx.id(book.slug)
         if (there === null || there === own) {
             await putBook(ctx, book, book.sort, book.settings)
-            if (book.slug === SECOND_BOOK.slug) await putLedger(ctx, own)
+            if (book.slug === SECOND_BOOK.slug) {
+                await putLedger(ctx, own)
+                await putParties(ctx, own)
+            }
         }
         books.push(there ?? own)
     }

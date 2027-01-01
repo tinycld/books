@@ -1,7 +1,7 @@
 // Customers, vendors and their contacts: the checks of each write, the keys and the codes that the server sets, and
 // the log
 
-import { connect, newId, type Row } from '@ferrobase/client'
+import { connect, newId, type Row, type SubscriptionQuery } from '@ferrobase/client'
 import {
     type Client,
     insert,
@@ -109,7 +109,12 @@ afterAll(async () => {
 })
 
 const KINDS = [
-    ['customer', CUSTOMERS, customer, (name: string) => `A customer named “${name}” already exists here.`],
+    [
+        'customer',
+        CUSTOMERS,
+        customer,
+        (name: string) => `A customer named “${name}” already exists here.`,
+    ],
     ['vendor', VENDORS, vendor, (name: string) => `A vendor named “${name}” already exists.`],
 ] as const
 
@@ -142,9 +147,9 @@ describe.each(KINDS)('the name of a %s', (_, address, row, taken) => {
         const [one, two] = [word(), word()]
         await add(address, row({ display_name: one }))
         const id = await add(address, row({ display_name: two }))
-        await expect(change(address, id, { display_name: one.toLowerCase() })).rejects.toMatchObject(
-            refused('party_name', taken(one.toLowerCase()), 'display_name')
-        )
+        await expect(
+            change(address, id, { display_name: one.toLowerCase() })
+        ).rejects.toMatchObject(refused('party_name', taken(one.toLowerCase()), 'display_name'))
         await change(address, id, { display_name: two.toUpperCase() })
         expect((await stored(address, id))?.display_name).toBe(two.toUpperCase())
     })
@@ -224,7 +229,13 @@ describe('the keys of a party', () => {
 
         // An emoji is one character for the database and two for JavaScript
         await changeCustomer(alder, { display_name: `${tag} 😀 Zinc` })
-        expect(await order()).toEqual(['Alder Farms', 'Birch', '😀 Zinc', 'beta annex', 'Zeta Annex'])
+        expect(await order()).toEqual([
+            'Alder Farms',
+            'Birch',
+            '😀 Zinc',
+            'beta annex',
+            'Zeta Annex',
+        ])
         const above = String((await stored(CUSTOMERS, alder))?.sort_key)
         expect((await stored(CUSTOMERS, zeta))?.sort_key).toBe(
             `${above}\u001e${tag.toLowerCase()} zeta annex\u001f${zeta}`
@@ -300,11 +311,7 @@ describe('the parent of a customer', () => {
         await addCustomer({ display_name: name.toLowerCase(), parent: p2 })
         const id = await addCustomer({ display_name: name, parent: p1 })
         await expect(changeCustomer(id, { parent: p2 })).rejects.toMatchObject(
-            refused(
-                'party_name',
-                `A customer named “${name}” already exists here.`,
-                'display_name'
-            )
+            refused('party_name', `A customer named “${name}” already exists here.`, 'display_name')
         )
         expect((await stored(CUSTOMERS, id))?.parent).toBe(p1)
     })
@@ -497,9 +504,7 @@ describe('the code', () => {
         const taken = 'Another customer has the code ASP-1.'
         await expect(addCustomer({ code: 'asp-1' })).rejects.toMatchObject(badCode(taken))
         const other = await addCustomer()
-        await expect(changeCustomer(other, { code: 'ASP-1' })).rejects.toMatchObject(
-            badCode(taken)
-        )
+        await expect(changeCustomer(other, { code: 'ASP-1' })).rejects.toMatchObject(badCode(taken))
         await expect(addVendor({ code: 'ASP-1' })).resolves.toBeDefined()
         await expect(addVendor({ code: 'asp-1' })).rejects.toMatchObject(
             badCode('Another vendor has the code ASP-1.')
@@ -548,7 +553,10 @@ describe('the code', () => {
 
     test('of 1,200 names with the base CUST is one of 1,200', async () => {
         const all = Array.from({ length: 1200 }, (_, at) =>
-            customer({ book: second, display_name: `客 ${'〇一二三四五六七八九'[at % 10]}${'あ'.repeat(at / 10 + 1)}` })
+            customer({
+                book: second,
+                display_name: `客 ${'〇一二三四五六七八九'[at % 10]}${'あ'.repeat(at / 10 + 1)}`,
+            })
         )
         await inBatches(CUSTOMERS, all, 100)
         const codes = (await rows(await owner(), CUSTOMERS))
@@ -584,15 +592,17 @@ describe('a vendor', () => {
         expect((await stored(VENDORS, id))?.tax_id).toBe('123-45-6789')
     })
 
-    test.each(['12345678', '1234567890', '12-34A6789', '123.456.789'])(
-        'takes no tax ID %j',
-        async tax_id => {
-            await expect(tax({ tax_id_type: 'ein', tax_id })).rejects.toMatchObject(digits)
-            const id = await tax({ tax_id_type: 'ein', tax_id: '12-3456789' })
-            await expect(changeVendor(id, { tax_id })).rejects.toMatchObject(digits)
-            expect((await stored(VENDORS, id))?.tax_id).toBe('12-3456789')
-        }
-    )
+    test.each([
+        '12345678',
+        '1234567890',
+        '12-34A6789',
+        '123.456.789',
+    ])('takes no tax ID %j', async tax_id => {
+        await expect(tax({ tax_id_type: 'ein', tax_id })).rejects.toMatchObject(digits)
+        const id = await tax({ tax_id_type: 'ein', tax_id: '12-3456789' })
+        await expect(changeVendor(id, { tax_id })).rejects.toMatchObject(digits)
+        expect((await stored(VENDORS, id))?.tax_id).toBe('12-3456789')
+    })
 
     test('needs a type for a tax ID, and none for no tax ID', async () => {
         await expect(tax({ tax_id: '123456789' })).rejects.toMatchObject(
@@ -691,9 +701,9 @@ describe('a contact', () => {
         await expect(change(CONTACTS, id, { customer: other })).rejects.toMatchObject(
             fixed('customer')
         )
-        await expect(
-            change(CONTACTS, id, { customer: null, vendor: maker })
-        ).rejects.toMatchObject({ code: 'rejected', reason: 'field_fixed' })
+        await expect(change(CONTACTS, id, { customer: null, vendor: maker })).rejects.toMatchObject(
+            { code: 'rejected', reason: 'field_fixed' }
+        )
         await change(CONTACTS, id, { role: 'Buyer' })
     })
 
@@ -861,4 +871,70 @@ describe('the form and the fields', () => {
             'The custom fields are too large.'
         )
     })
+})
+
+/** The ids that a search of the owner finds. */
+async function found(address: string, text: string): Promise<string[]> {
+    const { connection } = await owner()
+    const query: SubscriptionQuery = {
+        where: { book: { _eq: main } },
+        search: { text },
+        orderBy: [{ field: 'id', direction: 'asc', nulls: 'last' }],
+        limit: 50,
+    }
+    return new Promise((resolve, reject) => {
+        const end = connection.subscribe(address, query, {
+            onSnapshot(all) {
+                resolve(all.map(row => String(row.id)))
+                queueMicrotask(() => end())
+            },
+            onDelta() {},
+            onInsert() {},
+            onUpdate() {},
+            onDelete() {},
+            onError: reject,
+        })
+    })
+}
+
+// The search of a list is in the client, over the search index of the schema
+describe.each([
+    ['customer', CUSTOMERS, customer],
+    ['vendor', VENDORS, vendor],
+] as const)('the search of a %s', (_, address, row) => {
+    test('finds it by its code, names, email and phone, and by no other field', async () => {
+        const id = await add(
+            address,
+            row({
+                display_name: 'Zéphyr Studio',
+                code: 'QX-7',
+                company: 'Quillworks Ltd',
+                email: 'mira@kestrel.example',
+                phone: '555-0199',
+                notes: 'Prefers orchid invoices',
+            })
+        )
+        for (const term of ['zephyr', 'ZÉPH', 'quillwork', 'kestrel', 'QX-7', '0199']) {
+            expect(await found(address, term), term).toEqual([id])
+        }
+        expect(await found(address, 'orchid')).toEqual([])
+        await change(address, id, { display_name: 'Basalt Goods' })
+        expect(await found(address, 'zephyr')).toEqual([])
+        expect(await found(address, 'basalt')).toEqual([id])
+        await drop(address, id)
+        expect(await found(address, 'basalt')).toEqual([])
+    })
+})
+
+test('the search of a vendor finds its legal name, and no account number and no tax ID', async () => {
+    const id = await addVendor({
+        legal_name: 'Tamarind Holdings',
+        account_number: 'ACCT-88412',
+        tax_id_type: 'ein',
+        tax_id: '864208642',
+    })
+    expect(await found(VENDORS, 'tamarind')).toEqual([id])
+    for (const term of ['88412', '864208642', '86-4208642', '4208642']) {
+        expect(await found(VENDORS, term), term).toEqual([])
+    }
 })

@@ -2,14 +2,7 @@
 
 import { z } from 'zod'
 
-export const ADDRESS_PARTS = [
-    'line1',
-    'line2',
-    'city',
-    'region',
-    'postal_code',
-    'country',
-] as const
+export const ADDRESS_PARTS = ['line1', 'line2', 'city', 'region', 'postal_code', 'country'] as const
 
 export type AddressPart = (typeof ADDRESS_PARTS)[number]
 

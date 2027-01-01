@@ -34,7 +34,7 @@ import {
     requireName,
 } from './checks'
 import { setCode } from './codes'
-import { clearPreferredVendor, partyUses } from './uses'
+import { clearExpenseAccount, clearPreferredVendor, partyUses } from './uses'
 
 // The separators of a sort key: below each character that `sortName` keeps
 const BEFORE_ID = '\u001f'
@@ -72,8 +72,7 @@ interface Vendor extends Party {
 
 const inactiveRefusal = (message: string) => reject('party_inactive', message)
 
-const ownSortKey = (record: Party) =>
-    `${sortName(record.display_name)}${BEFORE_ID}${record.id}`
+const ownSortKey = (record: Party) => `${sortName(record.display_name)}${BEFORE_ID}${record.id}`
 
 // An empty choice is none: the database takes null for none, and no empty text
 function checkParty(record: Party) {
@@ -282,6 +281,9 @@ hooks.before('books/vendors', 'delete', async ({ record, db }) => {
     await checkUses(db, 'vendor', record)
     await clearPreferredVendor(db, record.id)
 })
+
+// After the checks of the delete of an account: a vendor that names it loses the name, and the delete goes on
+hooks.before('books/accounts', 'delete', ({ record, db }) => clearExpenseAccount(db, record.id))
 
 // A delete and a new insert of one id are one change, which runs no update hook
 for (const collection of ['books/customers', 'books/vendors'] as const) {

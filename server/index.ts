@@ -17,6 +17,5 @@ import './access/offboard'
 import './rpc'
 // After each other `beforeCommit` hook that writes a record
 import './audit'
-import './masters/log-bind'
 
 export { unguardedCollections } from './access/guard'

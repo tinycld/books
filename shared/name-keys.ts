@@ -3,8 +3,7 @@
 import { fold } from '@ferrobase/client/text'
 
 /** NFD, fold, NFC: composed and decomposed letters give one name (Unicode D145). */
-export const nameKey = (name: string) =>
-    (fold(name.trim().normalize('NFD')) ?? '').normalize('NFC')
+export const nameKey = (name: string) => (fold(name.trim().normalize('NFD')) ?? '').normalize('NFC')
 
 /** As `nameKey`, with no accents and no control characters: the order of a list. */
 export const sortName = (name: string) =>

@@ -66,6 +66,15 @@ const DELETED = [
 ] as const satisfies readonly Name[]
 /** The delete of a default rate, or of a part of a group, needs the checks of the taxes. */
 const KEPT = ['tax_rates', 'tax_rate_components'] as const satisfies readonly Name[]
+/** A client creates and changes a row: the hooks of the collection check it. */
+const OPEN = ['customers', 'vendors', 'party_contacts'] as const satisfies readonly Name[]
+const CLOSED = [
+    'products',
+    'bundle_items',
+    'tax_agencies',
+    'tax_rates',
+    'tax_rate_components',
+] as const satisfies readonly Name[]
 
 /** The fields that only server code writes. Each other field is of the client. */
 const SERVER_FIELDS: Record<Name, readonly string[]> = {
@@ -156,12 +165,26 @@ describe('the schema of the masters', () => {
         expect(ofServer.sort()).toEqual([...SERVER_FIELDS[name]].sort())
     })
 
-    test.each(COLLECTIONS)('%s: a client creates and changes no row', name => {
+    test.each(COLLECTIONS)('%s: a client writes only what the server checks', name => {
         const rules = schema.compiled.collections[name]?.rules
-        expect([rules?.create, rules?.update]).toEqual([null, null])
+        const isOpen = (OPEN as readonly Name[]).includes(name)
+        expect([rules?.create !== null, rules?.update !== null]).toEqual([isOpen, isOpen])
         expect(rules?.read).not.toBeNull()
         const isDeleted = (DELETED as readonly Name[]).includes(name)
         expect(rules?.delete !== null).toBe(isDeleted)
+    })
+
+    // A hook of the parties sets these keys, so no write can show that the database holds them too
+    test.each([
+        ['customers', ['book', 'name_key']],
+        ['customers', ['book', 'code']],
+        ['vendors', ['book', 'name_key']],
+        ['vendors', ['book', 'code']],
+        ['party_contacts', ['primary_key']],
+    ] as const)('%s: the database holds %j one time', (name, fields) => {
+        expect(schema.compiled.collections[name]?.indexes).toContainEqual(
+            expect.objectContaining({ fields: [...fields], unique: true })
+        )
     })
 
     test('the choices are those of the shared lists', () => {
@@ -332,7 +355,76 @@ describe('on a server', () => {
     // A guest has no access to the package, and its guard answers before the rules
     const noPackage = { code: 'rejected', reason: 'package_no_access' }
 
-    test.each(COLLECTIONS)('%s: no person creates or changes a row', async name => {
+    // A row as a client writes it: the server sets the other fields
+    async function clientRow(name: Name, slug: BookSlug = 'main') {
+        const row = await ROW[name](bookId(slug))
+        const ofClient = Object.entries(row).filter(([key]) => !SERVER_FIELDS[name].includes(key))
+        return Object.fromEntries(ofClient) as Row & { id: string }
+    }
+    const CHANGE: Record<(typeof OPEN)[number], Row> = {
+        customers: { notes: 'Changed' },
+        vendors: { notes: 'Changed' },
+        party_contacts: { role: 'Buyer' },
+    }
+    const readOnlyBook = { code: 'rejected', reason: 'book_read_only' }
+
+    test.each(OPEN)('%s: a person who may write in the book creates and changes', async name => {
+        for (const who of ['guest', 'reader'] as const) {
+            const client = await person(who)
+            const refusal = who === 'guest' ? noPackage : denied
+            const there = await freshRow(name)
+            const row = await clientRow(name)
+            await expect(insert(client, address(name), row), who).rejects.toMatchObject(refusal)
+            await expect(
+                update(client, address(name), there, CHANGE[name]),
+                who
+            ).rejects.toMatchObject(refusal)
+        }
+        for (const who of ['keeper', 'manager', 'books', 'owner'] as const) {
+            const client = await person(who)
+            const row = await clientRow(name)
+            await insert(client, address(name), row)
+            await update(client, address(name), row.id, CHANGE[name])
+            expect(await stored(name, row.id), who).toMatchObject(CHANGE[name])
+        }
+    })
+
+    test.each(OPEN)('%s: a person with no role in a book writes none', async name => {
+        const there = await freshRow(name, 'second')
+        const keeper = await person('keeper')
+        const row = await clientRow(name, 'second')
+        await expect(insert(keeper, address(name), row)).rejects.toMatchObject(denied)
+        await expect(update(keeper, address(name), there, CHANGE[name])).rejects.toMatchObject(
+            unseen
+        )
+        // The control: a member of that book
+        await insert(await person('other'), address(name), row)
+        await update(await person('other'), address(name), there, CHANGE[name])
+    })
+
+    // `book_access` gives a right that the live rows do not give, as after a change of a role (G135)
+    test.each(OPEN)('%s: a person who lost the right writes no row', async name => {
+        const reader = await person('reader')
+        const access = (await rows(await owner(), 'books/book_access')).find(
+            row => row.user === reader.id && row.book === bookId('main')
+        )
+        const there = await freshRow(name)
+        const row = await clientRow(name)
+        await server.records.update('books/book_access', String(access?.id), { can_write: true })
+        try {
+            await expect(insert(reader, address(name), row)).rejects.toMatchObject(readOnlyBook)
+            await expect(update(reader, address(name), there, CHANGE[name])).rejects.toMatchObject(
+                readOnlyBook
+            )
+        } finally {
+            await server.records.update('books/book_access', String(access?.id), {
+                can_write: false,
+            })
+        }
+        await insert(await person('keeper'), address(name), row)
+    })
+
+    test.each(CLOSED)('%s: no person creates or changes a row', async name => {
         const there = seeded('main', name)
         const before = await stored(name, there)
         for (const who of EACH_PERSON) {
@@ -351,8 +443,7 @@ describe('on a server', () => {
         expect(await stored(name, there)).toEqual(before)
     })
 
-    // A bookkeeper of `main` has no row in `second`, and `other` is a member there. Only a delete is open, so only a
-    // delete can tell the two apart: A2.2 to A2.4 add the create and the update of each collection that they open
+    // A bookkeeper of `main` has no row in `second`, and `other` is a member there
     test.each(DELETED)('%s: a person with no role in a book deletes none', async name => {
         const id = await freshRow(name, 'second')
         await expect(remove(await person('keeper'), address(name), id)).rejects.toMatchObject(
@@ -432,6 +523,28 @@ describe('on a server', () => {
         await remove(await person('other'), address(name), id)
     })
 
+    test.each(OPEN)('%s: an archived book takes no create and no change', async name => {
+        const admin = await owner()
+        const there = await freshRow(name, 'second')
+        const row = await clientRow(name, 'second')
+        await update(admin, 'books/books', bookId('second'), { archived: true })
+        await settleJobs(server)
+        try {
+            for (const who of ['other', 'books', 'owner'] as const) {
+                const client = await person(who)
+                await expect(insert(client, address(name), row), who).rejects.toMatchObject(denied)
+                await expect(
+                    update(client, address(name), there, CHANGE[name]),
+                    who
+                ).rejects.toMatchObject(denied)
+            }
+        } finally {
+            await update(admin, 'books/books', bookId('second'), { archived: false })
+            await settleJobs(server)
+        }
+        await insert(await person('other'), address(name), row)
+    })
+
     test('read-only package access refuses each write', async () => {
         const limited = await person('limited')
         const grant = { id: newId(), user: limited.id, pkg: 'books', access: 'readonly' }
@@ -482,7 +595,7 @@ describe('on a server', () => {
     // The field, a value past its limit, and the start of the refusal
     const PAST_LIMIT: Record<Name, [string, string | number, string]> = {
         customers: ['display_name', 'x'.repeat(201), 'Use at most 200 characters.'],
-        vendors: ['tax_id', 'x'.repeat(12), 'Use at most 11 characters.'],
+        vendors: ['account_number', 'x'.repeat(101), 'Use at most 100 characters.'],
         party_contacts: ['role', 'x'.repeat(101), 'Use at most 100 characters.'],
         products: ['price', -1, 'Enter an amount of zero or more.'],
         bundle_items: ['quantity', 0, 'Enter a quantity from 0.01'],
@@ -508,10 +621,6 @@ describe('on a server', () => {
             `another row holds this value of the unique fields ${fields}`
 
         test.each([
-            ['customers', 'name_key', 'book, name_key'],
-            ['customers', 'code', 'book, code'],
-            ['vendors', 'name_key', 'book, name_key'],
-            ['vendors', 'code', 'book, code'],
             ['products', 'name_key', 'book, name_key'],
             ['products', 'code', 'book, code'],
             ['tax_agencies', 'name_key', 'book, name_key'],
@@ -528,18 +637,14 @@ describe('on a server', () => {
             await create(address(name), { ...inOther, [field]: value })
         })
 
-        test('one primary contact for a party, and one default rate for a book', async () => {
+        test('one default rate for a book', async () => {
             const book = bookId('main')
+            const name = 'tax_rates'
             const key = newId()
-            for (const [name, field] of [
-                ['party_contacts', 'primary_key'],
-                ['tax_rates', 'default_key'],
-            ] as const) {
-                await create(address(name), { ...(await ROW[name](book)), [field]: key })
-                const next = { ...(await ROW[name](book)), [field]: key }
-                await expect(create(address(name), next)).rejects.toThrow(clash(field))
-                await create(address(name), await ROW[name](book))
-            }
+            await create(address(name), { ...(await ROW[name](book)), default_key: key })
+            const next = { ...(await ROW[name](book)), default_key: key }
+            await expect(create(address(name), next)).rejects.toThrow(clash('default_key'))
+            await create(address(name), await ROW[name](book))
         })
 
         test('a group has a rate one time', async () => {

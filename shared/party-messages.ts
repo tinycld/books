@@ -8,8 +8,7 @@ export const ADDRESS_SHAPE =
     'An address has only street, street line 2, city, state or region, postal code and country, each at most 200 characters.'
 export const FIELDS_TOO_LARGE = 'The custom fields are too large.'
 
-export const customerNameTaken = (name: string) =>
-    `A customer named “${name}” already exists here.`
+export const customerNameTaken = (name: string) => `A customer named “${name}” already exists here.`
 export const PARENT_MISSING = 'The parent customer does not exist.'
 export const PARENT_NOT_TOP_LEVEL = 'A sub-customer cannot have sub-customers of its own.'
 export const PARENT_SELF = 'A customer cannot be its own parent.'

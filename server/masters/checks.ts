@@ -1,6 +1,7 @@
 // The checks that a customer, a vendor and a contact share
 
 import { reject } from 'ferrobase:server'
+import { FIELD_FIXED, OTHER_BOOK } from '@tinycld/books/shared/messages'
 import { isAddress, isEmail, isWebsite } from '@tinycld/books/shared/party-fields'
 import {
     ADDRESS_SHAPE,
@@ -8,7 +9,6 @@ import {
     NAME_REQUIRED,
     WEBSITE_INVALID,
 } from '@tinycld/books/shared/party-messages'
-import { FIELD_FIXED, OTHER_BOOK } from '@tinycld/books/shared/messages'
 
 export const refuse = (field: string, message: string) =>
     reject('party_invalid', message, { field })
