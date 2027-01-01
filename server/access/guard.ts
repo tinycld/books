@@ -11,6 +11,14 @@ guardPackageWrites({ hooks, reject }, 'books', [
     'books/close_overrides',
     'books/accounts',
     'books/journal_entries',
+    'books/customers',
+    'books/vendors',
+    'books/party_contacts',
+    'books/products',
+    'books/bundle_items',
+    'books/tax_agencies',
+    'books/tax_rates',
+    'books/tax_rate_components',
 ])
 
 const serverOnly = 'The rules refuse each user. Only server code writes it.'
