@@ -19,8 +19,9 @@ const RESERVED = 'NEW'
 export const recordCodeSchema = z
     .string()
     .trim()
+    // Before the capitals: `toUpperCase` makes ASCII letters of `ß`, of a ligature and of a dotless i
+    .regex(/^(?:[A-Z0-9][A-Z0-9-]{1,14})?$/i, CODE_SHAPE)
     .toUpperCase()
-    .regex(/^(?:[A-Z0-9][A-Z0-9-]{1,14})?$/, CODE_SHAPE)
     .refine(code => code !== RESERVED, CODE_RESERVED)
 
 /** The code that a name suggests, or `fallback` when the name has no usable letters. */

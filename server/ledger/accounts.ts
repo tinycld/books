@@ -25,7 +25,7 @@ import {
 import { maxAccountDepth } from '@tinycld/books/shared/account-tree'
 import { accountTypeDef } from '@tinycld/books/shared/account-types'
 import { FIELD_FIXED } from '@tinycld/books/shared/messages'
-import { nameKey } from '@tinycld/books/shared/name-keys'
+import { hasVisibleText, nameKey } from '@tinycld/books/shared/name-keys'
 import { accountUses, countLines } from './account-uses'
 import { levelsFrom, setFullNames } from './sql'
 
@@ -171,9 +171,9 @@ function normalize(record: Account) {
     if (!record.parent) record.parent = null
 }
 
-// `required` of the schema permits a text of blanks
+// `required` of the schema permits a name that nobody sees
 function requireName(record: Account) {
-    if (record.name.trim() === '') throw refuse('name', ACCOUNT_NAME_REQUIRED, 'name')
+    if (!hasVisibleText(record.name)) throw refuse('name', ACCOUNT_NAME_REQUIRED, 'name')
 }
 
 /** One name is once below one parent, in each case of the letters. The index of `name_key` holds that. */

@@ -1,6 +1,6 @@
 // What holds a customer or a vendor, and what loses its link to a record that is deleted
 
-import type { Tx } from 'ferrobase:server'
+import { kv, type Tx } from 'ferrobase:server'
 import { productOnBundlesMessage } from '@tinycld/books/shared/product-messages'
 
 export interface PartyUse {
@@ -32,17 +32,25 @@ export const productUses: readonly ProductUse[] = [
 ]
 
 // How many links the delete of a record cleared, for the entry of the log of that record. The `before` hook of the
-// delete notes it, and the hook of the log takes it in the same write
-const cleared = new Map<string, Record<string, number>>()
+// delete notes it, and the hook of the log takes it in the same write. The note is in `kv`, which is part of the
+// transaction: a write that fails leaves none, and the module keeps nothing
 
-export function noteCleared(id: string, name: string, count: number) {
-    if (count > 0) cleared.set(id, { [name]: count })
-    else cleared.delete(id)
+export type Cleared = 'books/accounts' | 'books/vendors'
+
+const keyOf = (collection: Cleared, id: string) => `cleared:${collection}:${id}`
+
+async function noteCleared(collection: Cleared, id: string, name: string, count: number) {
+    if (count > 0) await kv.set(keyOf(collection, id), { [name]: count })
 }
 
-export function takeCleared(id: string) {
-    const found = cleared.get(id)
-    cleared.delete(id)
+export async function hasCleared(collection: Cleared, id: string) {
+    return (await kv.get(keyOf(collection, id))) !== null
+}
+
+export async function takeCleared(collection: Cleared, id: string) {
+    const key = keyOf(collection, id)
+    const found = await kv.get<Record<string, number>>(key)
+    if (found !== null) await kv.delete(key)
     return found
 }
 
@@ -58,7 +66,7 @@ export async function clearExpenseAccount(db: Tx, account: string) {
     await db.sql`
         UPDATE "books_vendors" INDEXED BY "ix_books_vendors:expense_account"
         SET "expense_account" = NULL WHERE "expense_account" = ${account}`
-    noteCleared(account, 'cleared_vendors', found?.count ?? 0)
+    await noteCleared('books/accounts', account, 'cleared_vendors', found?.count ?? 0)
 }
 
 export async function clearPreferredVendor(db: Tx, vendor: string) {
@@ -68,5 +76,5 @@ export async function clearPreferredVendor(db: Tx, vendor: string) {
     await db.sql`
         UPDATE "books_products" INDEXED BY "ix_books_products:preferred_vendor"
         SET "preferred_vendor" = NULL WHERE "preferred_vendor" = ${vendor}`
-    noteCleared(vendor, 'cleared_products', found?.count ?? 0)
+    await noteCleared('books/vendors', vendor, 'cleared_products', found?.count ?? 0)
 }

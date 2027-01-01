@@ -50,22 +50,32 @@ async function checkParty(db: Tx, record: Contact) {
     if (found.book !== record.book) throw otherBook(party)
 }
 
-// One primary contact for each party: the others lose the mark before this one gets it
+// One primary contact for each party: the others lose the mark before this one gets it. A customer and a vendor can
+// have one id, so the key names the kind. The write here has full authority, so the read asks for the book and the
+// party field of this contact, which the caller may write
 async function setPrimary(db: Tx, record: Contact) {
     if (!record.is_primary) {
         record.primary_key = null
         return
     }
-    const party = record.customer ?? record.vendor ?? ''
+    const id = record.customer ?? record.vendor ?? ''
+    const kind = record.customer ? 'customer' : 'vendor'
+    const key = `${kind}:${id}`
+    const party = kind === 'customer' ? { customer: { _eq: id } } : { vendor: { _eq: id } }
     const others = await db.find('books/party_contacts', {
-        where: { primary_key: { _eq: party }, id: { _neq: record.id } },
+        where: {
+            ...party,
+            book: { _eq: record.book },
+            primary_key: { _eq: key },
+            id: { _neq: record.id },
+        },
         fields: ['book'],
         limit: 1,
     })
-    for (const { id } of others) {
-        await db.update('books/party_contacts', id, { is_primary: false })
+    for (const other of others) {
+        await db.update('books/party_contacts', other.id, { is_primary: false })
     }
-    record.primary_key = party
+    record.primary_key = key
 }
 
 hooks.before('books/party_contacts', 'create', async ({ record, db }) => {

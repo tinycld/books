@@ -2,6 +2,7 @@
 
 import { reject } from 'ferrobase:server'
 import { FIELD_FIXED, OTHER_BOOK } from '@tinycld/books/shared/messages'
+import { hasVisibleText } from '@tinycld/books/shared/name-keys'
 import { isAddress, isEmail, isWebsite } from '@tinycld/books/shared/party-fields'
 import {
     ADDRESS_SHAPE,
@@ -15,10 +16,10 @@ export const refuse = (field: string, message: string) =>
 
 export const otherBook = (field: string) => reject('book_link', OTHER_BOOK, { field })
 
-/** The name with no blanks at its ends. `required` of the schema permits a text of blanks. */
+/** The name with no blanks at its ends. `required` of the schema permits a name that nobody sees. */
 export function requireName(field: string, name: string) {
     const trimmed = name.trim()
-    if (trimmed === '') throw refuse(field, NAME_REQUIRED)
+    if (!hasVisibleText(trimmed)) throw refuse(field, NAME_REQUIRED)
     return trimmed
 }
 
