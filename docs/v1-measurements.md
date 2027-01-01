@@ -86,6 +86,16 @@ A correction is the post of a draft that replaces a posted entry of the same lin
 The bar of a void of 1,000 lines is 427 ms of `main`, and the target of the plan is a margin of 160 ms. Both are met.
 The empty runs at 1,000 lines had a load near 100.
 
+The void writes the state of its entry with a record write. Measured again at 1,000 lines, load 28 to 431:
+
+| Lines | Call | Empty: wall | Margin | 500,000: wall | Margin |
+|---|---|---|---|---|---|
+| 1,000 | void | 33 / 42 / 134 | 23 | 46 / 72 / 167 | 46 |
+| 1,000 | reverse | 29 / 38 / 63 | 32 | 46 / 68 / 136 | 31 |
+| 1,000 | correct | 91 / 157 / 283 | 56 | 81 / 454 / 858 | 75 |
+
+The record write does not show in the margins. The wall times with 500,000 lines had a load of 230 to 430.
+
 ### Post, old and new binary
 
 | Case | Old: wall | Margin | New: wall | Margin |
