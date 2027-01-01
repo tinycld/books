@@ -296,14 +296,39 @@ export async function reversalOf(db: Tx, entry: string) {
     return row
 }
 
-/** The reversal that the void of an entry wrote, or nothing. It reads only. */
-export async function voidReversalOf(db: Tx, entry: string) {
+/** The posted reversal that the void of an entry wrote in its book, or nothing. It reads only. */
+export async function voidReversalOf(db: Tx, { entry, book }: { entry: string; book: string }) {
     const [row] = await db.sql<{ id: string; number: string }>`
         SELECT "id" AS "id", "number" AS "number"
         FROM "books_journal_entries" INDEXED BY "ix_books_journal_entries:reverses"
-        WHERE "reverses" = ${entry} AND "origin" = 'void_reversal'
+        WHERE "reverses" = ${entry} AND "origin" = 'void_reversal' AND "status" = 'posted' AND "book" = ${book}
         LIMIT 1`
     return row
+}
+
+/**
+ * Whether the lines of a reversal are not the mirror of the lines of its source: for each account the same number of
+ * lines, and the debits of the one are the credits of the other. It reads only. A draft and a posted entry have at most
+ * 1,000 lines of at most 10^15, so no sum passes 64 bits.
+ */
+export async function unmirrored(
+    db: Tx,
+    { source, reversal }: { source: string; reversal: string }
+) {
+    const found = await db.sql`
+        SELECT 1 AS "off"
+        FROM (
+            SELECT l."account" AS account, 1 AS n, l."debit" AS debit, l."credit" AS credit
+            FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+            WHERE l."entry" = ${source}
+            UNION ALL
+            SELECT l."account", -1, -l."credit", -l."debit"
+            FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+            WHERE l."entry" = ${reversal})
+        GROUP BY account
+        HAVING sum(n) <> 0 OR sum(debit) <> 0 OR sum(credit) <> 0
+        LIMIT 1`
+    return found.length > 0
 }
 
 /**

@@ -8,9 +8,6 @@ import { type Due, dueReversals, isDue } from './sql'
 
 /** The entries of one read. */
 const PAGE = 200
-/** Half of the 10 s that one run has. */
-const RUN_BUDGET_MS = 5_000
-
 /** A day in UTC: the days of Books are text with no zone. */
 const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10)
 
@@ -43,10 +40,13 @@ async function reverseOne(db: AdminDb, { id, on }: Due, today: string) {
     })
 }
 
-/** Goes through the due entries after `after`. It gives where the next run goes on, or null at the end. */
-export async function sweep(db: AdminDb, after: Due): Promise<Due | null> {
+/**
+ * Goes through the due entries after `after`, for `runMs` milliseconds and at least one entry. It gives where the next
+ * run goes on, or null at the end.
+ */
+export async function sweep(db: AdminDb, after: Due, runMs: number): Promise<Due | null> {
     const today = dayOf(Date.now())
-    const end = Date.now() + RUN_BUDGET_MS
+    const end = Date.now() + runMs
     let last = after
     while (true) {
         const due = await db.transaction(tx => dueReversals(tx, today, last, PAGE))

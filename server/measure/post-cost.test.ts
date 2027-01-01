@@ -350,8 +350,19 @@ async function withLedger<T>(
     }
 }
 
-const passes = (fixture: Fixture, ms: number, again: boolean, act: Action) =>
-    withLedger(limitOf(ms), fixture, again, RUNS, async (drafts, ledger) => {
+/** The limit of the `beforeCommit` hooks of one collection. */
+const beforeCommitOf = (ms: number) => ({ 'serverCode.beforeCommitLimitMs': String(ms) })
+
+type Limits = (ms: number) => Record<string, string>
+
+const passes = (
+    fixture: Fixture,
+    ms: number,
+    again: boolean,
+    act: Action,
+    limits: Limits = limitOf
+) =>
+    withLedger(limits(ms), fixture, again, RUNS, async (drafts, ledger) => {
         for (const made of drafts) {
             const failed = await act(ledger, made).then(
                 () => null,
@@ -369,14 +380,25 @@ const passes = (fixture: Fixture, ms: number, again: boolean, act: Action) =>
  * The smallest limit at which each call passes, by halves, to 1 ms or to 5 %. `at most` is a margin that the search could
  * not go below, because the server does not start there.
  */
-async function margin(fixture: Fixture, again: boolean, act: Action) {
+async function margin(
+    fixture: Fixture,
+    again: boolean,
+    act: Action,
+    { limits, most }: { limits: Limits; most: number } = {
+        limits: limitOf,
+        most: 1000,
+    }
+) {
     let failed = 0
-    let passed = 1000
-    expect(await passes(fixture, passed, again, act), 'at the limit of the server').toBe(true)
+    let passed = most
+    expect(
+        await passes(fixture, passed, again, act, limits),
+        'at the limit of the server'
+    ).toBe(true)
     while (passed - failed > Math.max(1, passed / 20)) {
         const middle = Math.floor((passed + failed) / 2)
         try {
-            if (await passes(fixture, middle, again, act)) passed = middle
+            if (await passes(fixture, middle, again, act, limits)) passed = middle
             else failed = middle
         } catch (error) {
             if (!(error instanceof SeedTooSlow)) throw error
@@ -443,6 +465,20 @@ test.runIf(runs('M4'))('M4: the post', { timeout: 3_600_000 }, async () => {
 test.runIf(runs('M5'))('M5: void, reverse and correct', { timeout: 3_600_000 }, async () => {
     for (const lines of [2, 100, 1000]) {
         await measureUndo(`M5 ${lines} lines, 50 accounts`, plain(lines, 50))
+    }
+})
+
+// The check of a void reads the lines in `beforeCommit`: 100 ms for one collection, so 16 ms here
+test.runIf(runs('M5h'))('M5h: the hooks of a void', { timeout: 3_600_000 }, async () => {
+    const only = { limits: beforeCommitOf, most: 100 }
+    const cases: [string, Fixture, Action][] = [
+        ['void', posted(plain(1000, 50)), voidIt],
+        ['correct', corrected(plain(1000, 50)), post],
+        ['void, 500,000 in the table', posted(manyRows(1000)), voidIt],
+        ['correct, 500,000 in the table', corrected(manyRows(1000)), post],
+    ]
+    for (const [name, fixture, act] of cases) {
+        say(`M5h ${name}: beforeCommit margin ${await margin(fixture, false, act, only)} ms`)
     }
 })
 

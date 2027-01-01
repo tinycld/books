@@ -1,6 +1,6 @@
 // The job of the ledger, and the check of a close date that the job needs
 
-import { cron, hooks, jobs, reject, type Tx } from 'ferrobase:server'
+import { config, cron, hooks, jobs, reject, type Tx } from 'ferrobase:server'
 import { pendingAutoReversalMessage } from '@tinycld/books/shared/messages'
 import { z } from 'zod'
 import { sweep } from './auto-reverse'
@@ -16,7 +16,8 @@ const cursor = z.object({ id: z.string(), on: z.string() })
 jobs.define(
     AUTO_REVERSE,
     async ({ payload, db }) => {
-        const next = await sweep(db, cursor.parse(payload))
+        // 5,000 by default: half of the 10 s that one run has
+        const next = await sweep(db, cursor.parse(payload), Number(config.get('autoReverseRunMs')))
         if (next !== null) await jobs.enqueue(AUTO_REVERSE, next, { key: `${AUTO_REVERSE}.next` })
     },
     { concurrency: 1 }

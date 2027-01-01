@@ -65,7 +65,8 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
     setFullNames: db => statements.setFullNames(db, 'b'),
     levelsFrom: db => statements.levelsFrom(db, 'a', 5),
     reversalOf: db => statements.reversalOf(db, 'e'),
-    voidReversalOf: db => statements.voidReversalOf(db, 'e'),
+    voidReversalOf: db => statements.voidReversalOf(db, { entry: 'e', book: 'b' }),
+    unmirrored: db => statements.unmirrored(db, { source: 'e', reversal: 'r' }),
     mirrorLines: db =>
         statements.mirrorLines(db, { source: 'e', reversal: 'r', day: '2030-05-10', prefix: 'p' }),
     dueReversals: db => statements.dueReversals(db, '2030-05-10', { id: '', on: '' }, 200),

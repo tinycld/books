@@ -1,6 +1,6 @@
 import { hooks } from 'ferrobase:server'
 import { type AuditHookDb, type AuditHooks, auditCollection } from '@tinycld/core/server/audit'
-import { AUDITED } from './audited'
+import { AUDITED, withBookIn } from './audited'
 
 // The history of a record finds its book in `metadata` of each entry, also when the record is gone.
 // `auditCollection` has no option for it, so the entries get it on their way into the log. A second entry from Books
@@ -24,7 +24,10 @@ const withBook = (field: 'id' | 'book'): AuditHooks => ({
                             create,
                             record: {
                                 ...record,
-                                metadata: { book: bookOf.get(record.resource_id) },
+                                metadata: withBookIn(
+                                    record.metadata,
+                                    bookOf.get(record.resource_id)
+                                ),
                             },
                         }))
                     ),

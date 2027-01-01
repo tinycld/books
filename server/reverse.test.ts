@@ -457,6 +457,60 @@ describe('a reversal', () => {
         })
     })
 
+    // The first answer would say that the reversal is there
+    test('a second call after the void of the reversal gets the text of a changed entry', async () => {
+        const entry = await posted()
+        const id = newId()
+        await reverse(entry.id, { newId: id })
+        await voidEntry(id)
+        await expectRefusal(
+            () => reverse(entry.id, { newId: id }),
+            refused(
+                'conflict_revision',
+                'This entry changed after you opened it. Load it again, then review it before you save or post.'
+            )
+        )
+    })
+
+    test('an id of another book gets the answer of each used id', async () => {
+        const entry = await posted()
+        const book = ledger.books.second
+        const theirs = await ledger.draft(
+            [
+                [await ledger.account('bank', {}, book), 100, 0],
+                [await ledger.account('bank', {}, book), 0, 100],
+            ],
+            {},
+            book
+        )
+        const used = await posted()
+        const answer = refused('conflict', 'This reversal could not be saved. Try again.')
+        for (const id of [theirs.id, used.id]) {
+            await expectRefusal(() => reverse(entry.id, { newId: id }), answer)
+        }
+    })
+
+    test.each<[string, (id: string) => Promise<unknown>]>([
+        ['a void entry', voidEntry],
+        ['a reversed entry', reverse],
+    ])('a client deletes no line of %s', async (_name, undo) => {
+        const entry = await posted()
+        await undo(entry.id)
+        const status = String((await stored(entry.id)).status)
+        const message =
+            status === 'void'
+                ? `Journal entry ${entry.number} is void, so its lines cannot change.`
+                : `Journal entry ${entry.number} is posted, so its lines cannot change. Void the entry or edit it instead.`
+        const [line] = linesOf(entry.id)
+        await expectRefusal(
+            () =>
+                ledger.owner.connection.write([
+                    { op: 'delete', collection: LINES, id: String(line?.id) },
+                ]),
+            refused('line_fixed', message)
+        )
+    })
+
     test('two reversals at one time: one is refused', async () => {
         const entry = await posted()
         const results = await Promise.allSettled([reverse(entry.id), reverse(entry.id)])

@@ -116,7 +116,7 @@ describe('a post reads the live rows', () => {
     })
 
     // The membership goes with no hook, so the row of `book_access` stays: the state before the rows follow
-    test('a removed admin posts nothing before the rows follow', async () => {
+    test('a removed admin posts, voids and reverses nothing before the rows follow', async () => {
         const book = ledger.books.second
         const admin = await ledger.person('other')
         const own: LineOf[] = [
@@ -124,6 +124,8 @@ describe('a post reads the live rows', () => {
             [await ledger.account('bank', {}, book), 0, 100],
         ]
         const draft = await ledger.draft(own, {}, book)
+        const posted = await ledger.draft(own, {}, book)
+        await ledger.post(posted)
         const member = (await rows(ledger.owner, 'books/book_members')).find(
             (row: Row) => row.user === admin.id
         )
@@ -136,5 +138,14 @@ describe('a post reads the live rows', () => {
             )
         ).toHaveLength(1)
         await post(admin, draft, noAccess)
+        for (const name of ['voidJournalEntry', 'reverseJournalEntry'] as const) {
+            await expect(FUNCTIONS[name].run(admin, posted)).rejects.toMatchObject(noAccess)
+        }
+        expect(await ledger.server.records.get(ENTRIES, posted.id)).toMatchObject({
+            status: 'posted',
+        })
+        expect(
+            ledger.raw('SELECT id FROM books_journal_entries WHERE reverses = ?', posted.id)
+        ).toEqual([])
     })
 })

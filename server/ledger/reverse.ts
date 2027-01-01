@@ -65,6 +65,8 @@ export async function reverseEntry(tx: Tx, input: ReverseInput): Promise<Reverse
         if (made.reverses !== target.id || made.origin !== origin) {
             throw reject('conflict', messages.REVERSAL_CONFLICT)
         }
+        // Someone voided it since: the first answer would say that it is there
+        if (made.status === 'void') throw reject('conflict_revision', messages.ENTRY_CONFLICT)
         return { reversal: made.id, sequence: made.sequence ?? 0, number: made.number ?? '' }
     }
     const { book, doc_type: docType } = target

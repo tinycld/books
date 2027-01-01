@@ -7,6 +7,12 @@ interface Audited extends AuditConfig {
     book: 'id' | 'book' | null
 }
 
+/** The metadata of an entry of the log with the id of its book. What the entry has stays. */
+export const withBookIn = (metadata: unknown, book: unknown) => ({
+    ...(metadata as object | null | undefined),
+    book,
+})
+
 export const AUDITED = {
     // The request names the source of a copy, which a reader of the log need not know
     'books/books': { book: 'id', label: 'name', redact: ['create_request'], typeName: 'Book' },

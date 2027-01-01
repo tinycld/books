@@ -122,7 +122,7 @@ export async function voidEntry(tx: Tx, input: VoidInput): Promise<VoidResult> {
     }
     // A void entry changes no more, so a second call, also after a lost answer, gives the first answer
     if (entry.status === 'void') {
-        const first = await voidReversalOf(tx, entry.id)
+        const first = await voidReversalOf(tx, { entry: entry.id, book: entry.book })
         if (first === undefined) throw new Error('books found no reversal of a void entry')
         return { reversal: first.id, number: first.number }
     }
