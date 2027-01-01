@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { fiscalYearOf, isDay, monthOf } from './days'
+import { dayProblem, fiscalYearOf, isDay, monthOf } from './days'
+
+describe('dayProblem', () => {
+    it('is null for a day, and else says what is wrong with the text', () => {
+        expect(dayProblem('2026-02-28')).toBeNull()
+        expect(dayProblem('2026-02-30')).toBe('"2026-02-30" is not a date in YYYY-MM-DD form')
+        expect(dayProblem('soon')).toBe('"soon" is not a date in YYYY-MM-DD form')
+        expect(dayProblem('1899-12-31')).toBe(
+            '"1899-12-31" is before 1900, the first year Books accepts'
+        )
+    })
+})
 
 describe('isDay', () => {
     it.each([

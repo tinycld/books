@@ -5,12 +5,21 @@ const FIRST_YEAR = 1900
 
 /** A real day, in the year 1900 or later. */
 export function isDay(text: string): boolean {
+    return dayProblem(text) === null
+}
+
+/** Why the text is not a day that Books takes, or null. */
+export function dayProblem(text: string): string | null {
+    const noDay = `"${text}" is not a date in YYYY-MM-DD form`
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
-    if (!match) return false
+    if (!match) return noDay
     const [year = 0, month = 0, day = 0] = match.slice(1).map(Number)
-    if (year < FIRST_YEAR || month < 1 || month > 12 || day < 1) return false
-    // Day 0 of the next month is the last day of this month
-    return day <= new Date(Date.UTC(year, month, 0)).getUTCDate()
+    if (month < 1 || month > 12 || day < 1) return noDay
+    // Day 0 of the next month is the last day of this month. A leap year repeats each 400 years, and `Date.UTC` reads
+    // the years 0 to 99 as 1900 to 1999
+    if (day > new Date(Date.UTC(year + 2000, month, 0)).getUTCDate()) return noDay
+    if (year < FIRST_YEAR) return `"${text}" is before ${FIRST_YEAR}, the first year Books accepts`
+    return null
 }
 
 /** The month of a day, `YYYY-MM`. */

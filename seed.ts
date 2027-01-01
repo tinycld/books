@@ -124,6 +124,65 @@ async function ensureAccounts(ctx: SeedContext, book: string) {
 }
 
 /**
+ * Server code writes the line of a posted entry, as itself and through `tx.as(user)`, and then the line of a draft
+ * through `tx.as(user)`, which passes. `server/drafts.test.ts` reads the answers from the settings of `second`. Then the
+ * rows go again.
+ */
+async function writePostedLine(ctx: SeedContext) {
+    const book = ctx.id('third')
+    const user = await ctx.users.get(emailOf('books'))
+    if (user === null) throw new Error('the seed made no Books admin')
+    const [account, entry, line] = [ctx.newId(), ctx.newId(), ctx.newId()]
+    await ctx.db.transaction(async tx => {
+        await tx.create('books/accounts', {
+            id: account,
+            book,
+            name: 'Seed probe',
+            name_key: ':seed probe',
+            full_name: 'Seed probe',
+            type: 'bank',
+            detail_type: 'checking',
+            currency: 'USD',
+        })
+        await tx.create('books/journal_entries', {
+            id: entry,
+            book,
+            date: '2030-05-10',
+            status: 'draft',
+            doc_type: 'journal',
+            origin: 'manual',
+        })
+        await tx.create('books/journal_lines', {
+            id: line,
+            book,
+            entry,
+            account,
+            debit: 100,
+            position: 1,
+        })
+    })
+    const answer = (write: Parameters<SeedContext['db']['transaction']>[0]) =>
+        ctx.db.transaction(write).then(
+            () => 'written',
+            (error: Error & { reason?: string }) => error.reason ?? error.message
+        )
+    const asUser = (memo: string) =>
+        answer(tx => tx.as(user).update('books/journal_lines', line, { memo }))
+    await ctx.db.update('books/journal_entries', entry, { status: 'posted', number: '1' })
+    const own = await answer(tx => tx.update('books/journal_lines', line, { memo: 'own' }))
+    const posted = await asUser('as')
+    await ctx.db.update('books/journal_entries', entry, { status: 'draft', number: null })
+    const draft = await asUser('draft')
+    await ctx.db.delete('books/journal_entries', entry)
+    await ctx.db.delete('books/accounts', account)
+    await ctx.put('books/settings', {
+        id: ctx.id('settings-second'),
+        book: ctx.id('second'),
+        default_customer_message: JSON.stringify({ own, posted, draft }),
+    })
+}
+
+/**
  * The server makes this book in a new installation, before the seed. Nobody made it and it has no name of a business.
  * Its id is not one of the seed, so the seed deletes it and puts a book of its own.
  */
@@ -207,8 +266,10 @@ async function seededBooks(ctx: SeedContext) {
 export default defineSeed(async ctx => {
     // A server that nobody has set up
     if (ctx.env === 'firstrun') return
-    if (ctx.env === TEST_ENV) await testBooks(ctx)
-    else if (ctx.env === ACCOUNTS_ENV) {
+    if (ctx.env === TEST_ENV) {
+        await testBooks(ctx)
+        await writePostedLine(ctx)
+    } else if (ctx.env === ACCOUNTS_ENV) {
         await testBooks(ctx)
         await ensureAccounts(ctx, ctx.id('third'))
     } else await seededBooks(ctx)
