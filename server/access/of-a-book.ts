@@ -50,4 +50,46 @@ export const RECORDS_OF_A_BOOK: Readonly<Record<string, HasRecords>> = {
                 (SELECT "id" FROM "books_journal_entries" WHERE "book" = ${book})) AS "there"`
         return found?.there !== 0
     },
+    // Each collection of the masters has its own `EXISTS`: a name of a table is never from a variable. Contacts, bundle
+    // items and the rates of groups have no index on `book`: they are small, and the delete of a book is rare
+    customers: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_customers" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
+    vendors: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_vendors" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
+    party_contacts: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_party_contacts" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
+    products: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_products" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
+    bundle_items: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_bundle_items" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
+    tax_agencies: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_tax_agencies" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
+    tax_rates: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_tax_rates" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
+    tax_rate_components: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_tax_rate_components" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
 }

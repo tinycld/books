@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
+import { writeMasters } from './test-masters'
 
 const ACCOUNTS = 'books/accounts'
 const ENTRIES = 'books/journal_entries'
@@ -475,6 +476,23 @@ const WRITES: Record<string, LiveCase> = {
             id: (await serverEntry()).line,
         }),
     },
+    'books/customers delete': masterDelete('customers'),
+    'books/vendors delete': masterDelete('vendors'),
+    'books/party_contacts delete': masterDelete('party_contacts'),
+    'books/products delete': masterDelete('products'),
+    'books/bundle_items delete': masterDelete('bundle_items'),
+    'books/tax_agencies delete': masterDelete('tax_agencies'),
+}
+
+/** The delete of a row of the masters in the second book. A function, so that `WRITES` can call it above. */
+function masterDelete(name: keyof Awaited<ReturnType<typeof writeMasters>>): LiveCase {
+    return {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { id } = (await writeMasters(server, bookId('second')))[name]
+            return { op: 'delete', collection: `books/${name}`, id }
+        },
+    }
 }
 
 const clientEntry = () => ({

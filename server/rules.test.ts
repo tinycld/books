@@ -23,6 +23,7 @@ import {
     TEST_ENV,
 } from './test-books'
 import { writeLedger } from './test-ledger'
+import { writeMasters } from './test-masters'
 
 const BOOKS = 'books/books'
 const MEMBERS = 'books/book_members'
@@ -41,8 +42,19 @@ const LEDGER = [
     'books/repair_runs',
 ]
 
+const MASTERS = [
+    'books/customers',
+    'books/vendors',
+    'books/party_contacts',
+    'books/products',
+    'books/bundle_items',
+    'books/tax_agencies',
+    'books/tax_rates',
+    'books/tax_rate_components',
+]
+
 /** Each collection whose rows belong to a book. */
-const OF_A_BOOK = [MEMBERS, ACCESS, SETTINGS, SEQUENCES, OVERRIDES, ...LEDGER]
+const OF_A_BOOK = [MEMBERS, ACCESS, SETTINGS, SEQUENCES, OVERRIDES, ...LEDGER, ...MASTERS]
 const COLLECTIONS = [BOOKS, ADMINS, ...OF_A_BOOK]
 
 const readOnly = { code: 'rejected', reason: 'package_read_only' }
@@ -105,6 +117,7 @@ beforeAll(async () => {
     await insert(await owner(), OVERRIDES, overrideRow('second', (await person('other')).id))
     await insert(await owner(), OVERRIDES, overrideRow('main', (await person('keeper')).id))
     await writeLedger(server, bookId('second'))
+    await writeMasters(server, bookId('second'))
 })
 
 afterAll(async () => {

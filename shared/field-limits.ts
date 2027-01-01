@@ -10,6 +10,9 @@ type Check = (value: unknown) => string | null
 /** The most lines of one journal entry. */
 export const MAX_ENTRY_LINES = 1000
 
+/** The largest quantity of stock, and of an item of a bundle. */
+const MAX_QUANTITY = 1_000_000
+
 // The limits of the old app. The schema of Ferrobase cannot state them
 const text =
     (max: number, min = 0): Check =>
@@ -24,12 +27,29 @@ const whole =
     value =>
         Number(value) >= min && Number(value) <= max ? null : message
 
+const day: Check = value => (isDay(String(value)) ? null : 'Enter a date.')
+const cents = whole(0, Number.MAX_SAFE_INTEGER, 'Enter an amount of zero or more.')
+const stock = whole(0, MAX_QUANTITY, 'Enter a quantity from 0 to 1,000,000.')
+const position = whole(0, Number.MAX_SAFE_INTEGER, 'Enter a position of zero or more.')
+
+/** The texts of a customer and of a vendor. */
+const party = {
+    display_name: text(200),
+    company: text(200),
+    first_name: text(100),
+    last_name: text(100),
+    phone: text(40),
+    mobile: text(40),
+    notes: text(5000),
+    code: text(15),
+}
+
 const LIMITS = {
     books: { name: text(120) },
     settings: {
-        close_date: value => (isDay(String(value)) ? null : 'Enter a date.'),
+        close_date: day,
         fiscal_year_start_month: whole(1, 12, 'Choose a month.'),
-        threshold_1099: whole(0, Number.MAX_SAFE_INTEGER, 'Enter an amount of zero or more.'),
+        threshold_1099: cents,
         business_name: text(200),
         tax_id: text(20),
         address: text(500),
@@ -56,6 +76,33 @@ const LIMITS = {
                 : 'Use at most 20 letters, digits, dots and dashes.',
         description: text(1000),
     },
+    customers: { ...party, exemption_number: text(100) },
+    // `tax_id` holds the dashed form
+    vendors: { ...party, account_number: text(100), legal_name: text(200), tax_id: text(11) },
+    party_contacts: { name: text(200), role: text(100), phone: text(40) },
+    products: {
+        name: text(200),
+        code: text(15),
+        vendor_part_no: text(100),
+        sales_description: text(4000),
+        purchase_description: text(4000),
+        price: cents,
+        cost: cents,
+        opening_value: cents,
+        reorder_point: stock,
+        opening_quantity: stock,
+        opening_date: day,
+    },
+    bundle_items: {
+        quantity: whole(0.01, MAX_QUANTITY, 'Enter a quantity from 0.01 to 1,000,000.'),
+        position,
+    },
+    tax_agencies: { name: text(200) },
+    tax_rates: {
+        name: text(200),
+        rate_ppm: whole(0, 1_000_000, 'Enter a rate from 0% to 100%.'),
+    },
+    tax_rate_components: { position },
 } satisfies Record<string, Record<string, Check>>
 
 /** The first field of the record that breaks its limit. An empty value breaks none. */

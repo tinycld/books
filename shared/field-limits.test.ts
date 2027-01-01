@@ -69,3 +69,65 @@ describe('the limits of the fields', () => {
         expect(fieldOf('doc_sequences', { next_number: 1_000_000_000 })).toBe('next_number')
     })
 })
+
+describe('the limits of the masters', () => {
+    test.each([
+        ['customers', 'display_name', 200],
+        ['customers', 'company', 200],
+        ['customers', 'first_name', 100],
+        ['customers', 'last_name', 100],
+        ['customers', 'phone', 40],
+        ['customers', 'mobile', 40],
+        ['customers', 'notes', 5000],
+        ['customers', 'code', 15],
+        ['customers', 'exemption_number', 100],
+        ['vendors', 'display_name', 200],
+        ['vendors', 'company', 200],
+        ['vendors', 'first_name', 100],
+        ['vendors', 'last_name', 100],
+        ['vendors', 'phone', 40],
+        ['vendors', 'mobile', 40],
+        ['vendors', 'notes', 5000],
+        ['vendors', 'code', 15],
+        ['vendors', 'account_number', 100],
+        ['vendors', 'legal_name', 200],
+        ['vendors', 'tax_id', 11],
+        ['party_contacts', 'name', 200],
+        ['party_contacts', 'role', 100],
+        ['party_contacts', 'phone', 40],
+        ['products', 'name', 200],
+        ['products', 'code', 15],
+        ['products', 'vendor_part_no', 100],
+        ['products', 'sales_description', 4000],
+        ['products', 'purchase_description', 4000],
+        ['tax_agencies', 'name', 200],
+        ['tax_rates', 'name', 200],
+    ] as const)('%s.%s has at most %i characters', (collection, field, max) => {
+        expect(fieldOf(collection, { [field]: 'é'.repeat(max) })).toBeNull()
+        expect(fieldOf(collection, { [field]: 'é'.repeat(max + 1) })).toBe(field)
+    })
+
+    test.each([
+        ['products', 'price', 0, Number.MAX_SAFE_INTEGER],
+        ['products', 'cost', 0, Number.MAX_SAFE_INTEGER],
+        ['products', 'opening_value', 0, Number.MAX_SAFE_INTEGER],
+        ['products', 'reorder_point', 0, 1_000_000],
+        ['products', 'opening_quantity', 0, 1_000_000],
+        ['bundle_items', 'quantity', 0.01, 1_000_000],
+        ['bundle_items', 'position', 0, Number.MAX_SAFE_INTEGER],
+        ['tax_rates', 'rate_ppm', 0, 1_000_000],
+        ['tax_rate_components', 'position', 0, Number.MAX_SAFE_INTEGER],
+    ] as const)('%s.%s is from %d to %d', (collection, field, min, max) => {
+        expect(fieldOf(collection, { [field]: min })).toBeNull()
+        expect(fieldOf(collection, { [field]: max })).toBeNull()
+        expect(fieldOf(collection, { [field]: min > 0 ? 0 : -1 })).toBe(field)
+        if (max < Number.MAX_SAFE_INTEGER) {
+            expect(fieldOf(collection, { [field]: max + 1 })).toBe(field)
+        }
+    })
+
+    test('the day of the opening stock is a day', () => {
+        expect(fieldOf('products', { opening_date: '2030-02-28' })).toBeNull()
+        expect(fieldOf('products', { opening_date: '2030-02-30' })).toBe('opening_date')
+    })
+})
