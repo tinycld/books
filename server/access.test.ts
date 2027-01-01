@@ -1,0 +1,551 @@
+import { connect, newId, type Row } from '@ferrobase/client'
+import {
+    type Client,
+    insert,
+    remove,
+    rows,
+    type SignedInClient,
+    settleJobs,
+    startCoreServer,
+    startWithJobs,
+    type TestServer,
+    testClients,
+    untilPasses,
+    update,
+} from '@tinycld/core/server-test-helpers'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import schema from '../schema'
+import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
+
+const BOOKS = 'books/books'
+const MEMBERS = 'books/book_members'
+const ADMINS = 'books/admins'
+const ACCESS = 'books/book_access'
+const SETTINGS = 'books/settings'
+const LEVELS = 'core/org_pkg_access'
+const SEQUENCES = 'books/doc_sequences'
+const OVERRIDES = 'books/close_overrides'
+
+const noAccess = { code: 'rejected', reason: 'book_no_access' }
+const readOnlyBook = { code: 'rejected', reason: 'book_read_only' }
+const refused = (error: { code?: string; reason?: string }) =>
+    ['rule_denied', 'not_found'].includes(error.code ?? '') || error.reason !== undefined
+
+let server: TestServer
+let clients: ReturnType<typeof testClients>
+let owner: Client
+const books = new Map<BookSlug, string>()
+
+const bookId = (slug: BookSlug) => books.get(slug) ?? ''
+
+async function signedInOwner(of: TestServer = server): Promise<Client> {
+    const { id, token } = await of.signInAs(OWNER)
+    const url = `${of.url.replace(/^http/, 'ws')}/ws`
+    const connection = connect({ url, auth: () => token })
+    await vi.waitFor(() => expect(connection.status()).toBe('open'), { timeout: 5_000 })
+    return { id, connection }
+}
+
+/** The access row of the user in each book, as its owner sees it. */
+async function accessOf(user: { id: string }): Promise<Record<string, Row>> {
+    const mine = (await rows(owner, ACCESS)).filter(row => row.user === user.id)
+    return Object.fromEntries(
+        BOOKS_OF_TEST.flatMap(({ slug }) => {
+            const row = mine.find(found => found.book === bookId(slug))
+            return row ? [[slug, row]] : []
+        })
+    )
+}
+
+const levelsOf = async (user: { id: string }) =>
+    Object.fromEntries(Object.entries(await accessOf(user)).map(([slug, row]) => [slug, row.level]))
+
+/** Waits for the rows of a new user, which an `after` hook writes. */
+const hasLevels = (user: { id: string }, levels: Record<string, string>) =>
+    untilPasses(async () => expect(await levelsOf(user)).toEqual(levels))
+
+/** A new member, who has the default level of `main`. */
+async function newMember() {
+    const member = await clients.signIn('member')
+    await hasLevels(member, { main: 'bookkeeper', third: 'read_only' })
+    return member
+}
+
+const join = (user: { id: string }, slug: BookSlug, role: string) =>
+    insert(owner, MEMBERS, { id: newId(), book: bookId(slug), user: user.id, role })
+
+const grant = (user: { id: string }, access: string) =>
+    insert(owner, LEVELS, { id: newId(), user: user.id, pkg: 'books', access })
+
+const makeBooksAdmin = (user: { id: string }) =>
+    insert(owner, ADMINS, { id: newId(), user: user.id })
+
+async function setUser(user: { id: string }, set: Record<string, unknown>) {
+    const admin = await server.signInAs(OWNER)
+    const answer = await admin.fetch(`/api/auth/admin/users/${user.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(set),
+    })
+    expect(answer.status).toBe(200)
+}
+
+const settingsOf = async (slug: BookSlug) =>
+    String((await rows(owner, SETTINGS)).find(row => row.book === bookId(slug))?.id)
+
+beforeAll(async () => {
+    server = await startWithJobs(() => startCoreServer(TEST_ENV))
+    clients = testClients(server)
+    owner = await signedInOwner()
+    const found = await rows(owner, BOOKS)
+    for (const { slug } of BOOKS_OF_TEST) {
+        books.set(slug, found.find(row => row.slug === slug)?.id as string)
+    }
+    // A default level that no book of the seed has
+    await update(owner, BOOKS, bookId('third'), { default_level: 'read_only' })
+    await settleJobs(server)
+})
+
+afterAll(async () => {
+    clients?.close()
+    owner?.connection.close()
+    await server?.stop()
+})
+
+describe('the rows of the table of levels', () => {
+    interface Case {
+        name: string
+        role: 'member' | 'guest'
+        level?: 'none' | 'readonly' | 'full'
+        booksAdmin?: true
+        member?: 'read_only' | 'bookkeeper' | 'admin'
+        book: BookSlug
+        want: string | undefined
+    }
+    const cases: Case[] = [
+        {
+            name: 'books admin in a private book',
+            role: 'member',
+            booksAdmin: true,
+            book: 'second',
+            want: 'admin',
+        },
+        { name: 'member, open book', role: 'member', book: 'main', want: 'bookkeeper' },
+        { name: 'member, private book', role: 'member', book: 'second', want: undefined },
+        {
+            name: 'member, private book, read_only row',
+            role: 'member',
+            member: 'read_only',
+            book: 'second',
+            want: 'read_only',
+        },
+        {
+            name: 'member, read-only book, admin row',
+            role: 'member',
+            member: 'admin',
+            book: 'third',
+            want: 'admin',
+        },
+        {
+            name: 'core readonly, admin row, capped',
+            role: 'member',
+            level: 'readonly',
+            member: 'admin',
+            book: 'second',
+            want: 'read_only',
+        },
+        {
+            name: 'core readonly, private book, no row',
+            role: 'member',
+            level: 'readonly',
+            book: 'second',
+            want: undefined,
+        },
+        {
+            name: 'core readonly, books admin, private book, no row',
+            role: 'member',
+            level: 'readonly',
+            booksAdmin: true,
+            book: 'second',
+            want: undefined,
+        },
+        {
+            name: 'core none, admin row',
+            role: 'member',
+            level: 'none',
+            member: 'admin',
+            book: 'main',
+            want: undefined,
+        },
+        { name: 'guest, open book, no core grant', role: 'guest', book: 'main', want: undefined },
+        {
+            name: 'guest with a core grant',
+            role: 'guest',
+            level: 'full',
+            book: 'main',
+            want: 'bookkeeper',
+        },
+    ]
+
+    test.each(cases)('$name', async ({ role, level, booksAdmin, member, book, want }) => {
+        const user = role === 'member' ? await newMember() : await clients.signIn('guest')
+        // Each of these writes has the rows in it
+        if (level) await grant(user, level)
+        if (booksAdmin) await makeBooksAdmin(user)
+        if (member) await join(user, book, member)
+        expect((await levelsOf(user))[book]).toBe(want)
+    })
+
+    test('an owner and an admin are admin of each book', async () => {
+        const levels = { main: 'admin', second: 'admin', third: 'admin' }
+        expect(await levelsOf(owner)).toEqual(levels)
+        const admin = await clients.signIn('admin')
+        await hasLevels(admin, levels)
+    })
+})
+
+describe('the rows follow their sources', () => {
+    const readable = async (user: SignedInClient) =>
+        (await rows(user, SETTINGS)).map(row => row.book).sort()
+
+    test('a new member of a book gets the row in the same write', async () => {
+        const user = await newMember()
+        const row = await join(user, 'second', 'bookkeeper')
+        expect(await readable(user)).toContain(bookId('second'))
+        await update(owner, MEMBERS, row.id, { role: 'read_only' })
+        expect((await levelsOf(user)).second).toBe('read_only')
+        await remove(owner, MEMBERS, row.id)
+        expect(await readable(user)).not.toContain(bookId('second'))
+    })
+
+    test('a change of the package access changes the rows in the same write', async () => {
+        const user = await newMember()
+        const row = await grant(user, 'none')
+        expect(await rows(user, SETTINGS)).toEqual([])
+        await update(owner, LEVELS, row.id, { access: 'readonly' })
+        expect(await levelsOf(user)).toEqual({ main: 'read_only', third: 'read_only' })
+        await remove(owner, LEVELS, row.id)
+        expect((await levelsOf(user)).main).toBe('bookkeeper')
+    })
+
+    test('a books admin gets and loses the row in the same write', async () => {
+        const user = await newMember()
+        const row = await makeBooksAdmin(user)
+        expect(await accessOf(user)).toMatchObject({
+            second: { level: 'admin', is_books_admin: true },
+        })
+        await remove(owner, ADMINS, row.id)
+        expect(await accessOf(user)).not.toHaveProperty('second')
+    })
+
+    test('a member who becomes a guest loses the rows, and writes nothing before that', async () => {
+        const user = await newMember()
+        await join(user, 'main', 'admin')
+        const settings = await settingsOf('main')
+        await setUser(user, { role: 'guest' })
+        await expect(update(user, SETTINGS, settings, { phone: '1' })).rejects.toSatisfy(refused)
+        await untilPasses(async () => expect(await rows(user, SETTINGS)).toEqual([]))
+        expect(await rows(user, ACCESS)).toEqual([])
+    })
+
+    test('a disabled user and a removed user have no row', async () => {
+        const disabled = await newMember()
+        const removed = await newMember()
+        // The server ends the sessions of these users, and an open connection prints that as an error
+        disabled.connection.close()
+        removed.connection.close()
+        await setUser(disabled, { disabled: true })
+        const admin = await server.signInAs(OWNER)
+        const answer = await admin.fetch(`/api/auth/admin/users/${removed.id}`, {
+            method: 'DELETE',
+            headers: { 'content-type': 'application/json' },
+            body: '{}',
+        })
+        expect(answer.status).toBe(200)
+        await hasLevels(disabled, {})
+        await hasLevels(removed, {})
+    })
+
+    test('an archived book is read-only for its admin, and an admin of the package takes it back', async () => {
+        const user = await newMember()
+        await join(user, 'second', 'admin')
+        const settings = await settingsOf('second')
+        await update(owner, BOOKS, bookId('second'), { archived: true })
+        await settleJobs(server)
+        await hasLevels(user, { main: 'bookkeeper', second: 'read_only', third: 'read_only' })
+        expect(await accessOf(user)).toMatchObject({
+            second: { can_write: false, is_admin: true },
+        })
+        await expect(update(user, SETTINGS, settings, { phone: '1' })).rejects.toSatisfy(refused)
+        await update(owner, BOOKS, bookId('second'), { archived: false })
+        await settleJobs(server)
+        await untilPasses(async () => expect((await levelsOf(user)).second).toBe('admin'))
+    })
+})
+
+const otherMemberRow = async () => join(await newMember(), 'main', 'read_only')
+const otherAdminRow = async () => makeBooksAdmin(await newMember())
+const overrideRow = async () => ({
+    id: newId(),
+    book: bookId('main'),
+    user: (await newMember()).id,
+    reason: 'A late bill',
+    expires_at: Date.now() + 3_600_000,
+})
+
+type Write = Parameters<Client['connection']['write']>[0][number]
+interface LiveCase {
+    /** The right that the write needs: a row of `book_members` or of `admins` gives it */
+    needs: 'admin of the book' | 'admin of books'
+    write: () => Promise<Write>
+}
+
+/** One write for each collection and operation that a rule of the schema permits to a user. */
+const WRITES: Record<string, LiveCase> = {
+    'books/books update': {
+        needs: 'admin of books',
+        write: async () => ({
+            op: 'update',
+            collection: BOOKS,
+            id: bookId('main'),
+            set: { name: 'Mine' },
+        }),
+    },
+    'books/admins create': {
+        needs: 'admin of books',
+        write: async () => ({
+            op: 'insert',
+            collection: ADMINS,
+            row: { id: newId(), user: (await newMember()).id },
+        }),
+    },
+    'books/admins update': {
+        needs: 'admin of books',
+        write: async () => {
+            const { id } = await otherAdminRow()
+            const user = (await newMember()).id
+            return { op: 'update', collection: ADMINS, id, set: { user } }
+        },
+    },
+    'books/admins delete': {
+        needs: 'admin of books',
+        write: async () => ({
+            op: 'delete',
+            collection: ADMINS,
+            id: (await otherAdminRow()).id,
+        }),
+    },
+    'books/book_members create': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'insert',
+            collection: MEMBERS,
+            row: {
+                id: newId(),
+                book: bookId('main'),
+                user: (await newMember()).id,
+                role: 'read_only',
+            },
+        }),
+    },
+    'books/book_members update': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'update',
+            collection: MEMBERS,
+            id: (await otherMemberRow()).id,
+            set: { role: 'admin' },
+        }),
+    },
+    'books/book_members delete': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'delete',
+            collection: MEMBERS,
+            id: (await otherMemberRow()).id,
+        }),
+    },
+    'books/settings update': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'update',
+            collection: SETTINGS,
+            id: await settingsOf('main'),
+            set: { phone: '1' },
+        }),
+    },
+    'books/doc_sequences update': {
+        needs: 'admin of the book',
+        write: async () => {
+            const sequences = await rows(owner, SEQUENCES)
+            const id = String(sequences.find(row => row.book === bookId('main'))?.id)
+            return { op: 'update', collection: SEQUENCES, id, set: { prefix: 'X-' } }
+        },
+    },
+    'books/close_overrides create': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'insert',
+            collection: OVERRIDES,
+            row: await overrideRow(),
+        }),
+    },
+    'books/close_overrides update': {
+        needs: 'admin of the book',
+        write: async () => {
+            const { id } = await insert(owner, OVERRIDES, await overrideRow())
+            return { op: 'update', collection: OVERRIDES, id, set: { expires_at: 1 } }
+        },
+    },
+}
+
+/** A new member with the right, and the write that takes the right away again. */
+async function withRight(needs: LiveCase['needs']) {
+    const user = await newMember()
+    const [collection, row] =
+        needs === 'admin of books'
+            ? [ADMINS, await makeBooksAdmin(user)]
+            : [MEMBERS, await join(user, 'main', 'admin')]
+    const lose: Write = { op: 'delete', collection, id: row.id }
+    return { user, lose }
+}
+
+// The writes have values that are no text, and the client must not refuse them
+const sendWrites = (user: Client, writes: Write[]) =>
+    user.connection.write(writes, { jsonFields: new Set(['expires_at']) })
+
+// The rules read `book_access`, which changes at the end of a write. So a write that takes the right away and uses it
+// in one batch passes the rules with the old row, as a write after a change of a role does before the rows follow
+describe('a write reads the live rows', () => {
+    // A new collection or a new rule for a write needs a case here, and the case passes only with a live check
+    test('each write that a rule permits has a case', () => {
+        const permitted = Object.entries(schema.compiled.collections).flatMap(([name, { rules }]) =>
+            (['create', 'update', 'delete'] as const)
+                .filter(operation => rules[operation] !== null)
+                .map(operation => `books/${name} ${operation}`)
+        )
+        expect(Object.keys(WRITES).sort()).toEqual(permitted.sort())
+    })
+
+    test.each(
+        Object.entries(WRITES)
+    )('%s is refused after the same write takes the right away', async (_, { needs, write }) => {
+        const { user, lose } = await withRight(needs)
+        const used = await write()
+        await expect(sendWrites(user, [lose, used])).rejects.toMatchObject(noAccess)
+    })
+
+    test('a book that the same write archives takes no write of its settings', async () => {
+        const user = await newMember()
+        await makeBooksAdmin(user)
+        const settings = await settingsOf('third')
+        await expect(
+            user.connection.write([
+                { op: 'update', collection: BOOKS, id: bookId('third'), set: { archived: true } },
+                { op: 'update', collection: SETTINGS, id: settings, set: { phone: '1' } },
+            ])
+        ).rejects.toMatchObject(readOnlyBook)
+    })
+})
+
+// A lower default level reaches the people who are no members with the job, and not with the write (the same kind of
+// late read as G135: one write cannot change the rows of each user in its limit). The job runs at once and the harness
+// cannot hold it. So the test puts the old row back with full authority, which is the state before the job
+test('before the job, a person who lost the default level reads the book and writes nothing', async () => {
+    const person = await newMember()
+    const { user, book, level, can_write, is_admin, is_books_admin } = (await accessOf(person))
+        .main as Row
+    const booksAdmin = await newMember()
+    await makeBooksAdmin(booksAdmin)
+    // Made now: some of them need a new member, who gets the default level
+    const attempts: [string, Write][] = []
+    for (const [name, { write }] of Object.entries(WRITES)) attempts.push([name, await write()])
+    await update(booksAdmin, BOOKS, bookId('main'), { default_level: 'none' })
+    await settleJobs(server)
+    await server.records.create(ACCESS, {
+        id: newId(),
+        user,
+        book,
+        level,
+        can_write,
+        is_admin,
+        is_books_admin,
+    })
+    const readsMain = async () =>
+        (await rows(person, SETTINGS)).some(row => row.book === bookId('main'))
+    expect(await readsMain()).toBe(true)
+
+    // By the default level the person was a bookkeeper, and no rule gives a bookkeeper a write. So the old row passes no
+    // rule of a write, and the rules answer before the live check
+    const byRule = (error: { code?: string }) =>
+        ['rule_denied', 'not_found'].includes(error.code ?? '')
+    for (const [name, attempt] of attempts) {
+        await expect(sendWrites(person, [attempt]), name).rejects.toSatisfy(byRule)
+    }
+
+    await server.cron.run('books', 'books.access')
+    await settleJobs(server)
+    expect(await readsMain()).toBe(false)
+    await update(booksAdmin, BOOKS, bookId('main'), { default_level: 'bookkeeper' })
+    await settleJobs(server)
+})
+
+test('a second run of the rebuild changes no row', async () => {
+    await settleJobs(server)
+    const before = await rows(owner, ACCESS)
+    await server.cron.run('books', 'books.access')
+    await settleJobs(server)
+    const after = await rows(owner, ACCESS)
+    const inOrder = (found: Row[]) =>
+        [...found].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+    expect(inOrder(after)).toEqual(inOrder(before))
+})
+
+// A read gives at most 10,000 rows. A part of the job for 101 books has 19 users: 3 of the seed, the keeper and 15
+// admins. The owners and the admins have a row in each book, so 17 users have more than 10,000 rows in 650 books
+describe('a rebuild of more than 100 books', () => {
+    const BOOK_COUNT = 650
+    const ADMIN_COUNT = 15
+    const CHANGED = 101
+    let many: TestServer
+    let manyClients: ReturnType<typeof testClients>
+    let manyOwner: Client
+    let keeper: SignedInClient
+    const ids: string[] = []
+
+    beforeAll(async () => {
+        many = await startWithJobs(() => startCoreServer())
+        manyClients = testClients(many)
+        for (let n = 0; n < BOOK_COUNT; n++) {
+            const book = { name: `Book ${n}`, slug: `book-${n}`, default_level: 'none' }
+            ids.push((await many.records.create(BOOKS, book)).id)
+        }
+        // Before the admins: the users are in the order of their ids, which is the order of their start
+        keeper = await manyClients.signIn('member')
+        await many.records.create(MEMBERS, { book: ids[0], user: keeper.id, role: 'bookkeeper' })
+        for (let n = 0; n < ADMIN_COUNT; n++) await many.signIn({ role: 'admin' })
+        await settleJobs(many)
+        manyOwner = await signedInOwner(many)
+    })
+
+    afterAll(async () => {
+        manyClients?.close()
+        manyOwner?.connection.close()
+        await many?.stop()
+    })
+
+    test('reads each row of its users', async () => {
+        await manyOwner.connection.write(
+            ids.slice(0, CHANGED).map(id => ({
+                op: 'update' as const,
+                collection: BOOKS,
+                id,
+                set: { default_level: 'read_only' },
+            }))
+        )
+        // A cut read makes the job create a row that is there, and the job fails
+        await settleJobs(many)
+        const levels = (await rows(keeper, ACCESS)).map(row => row.level).sort()
+        expect(levels).toEqual(['bookkeeper', ...Array(CHANGED - 1).fill('read_only')])
+    })
+})
