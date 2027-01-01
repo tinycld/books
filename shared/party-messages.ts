@@ -16,6 +16,7 @@ export const PARENT_LOCKED = 'A customer with sub-customers cannot be a sub-cust
 export const PARENT_INACTIVE = 'The parent customer is inactive.'
 export const PARENT_ACTIVE_FIRST = 'Make the parent customer active first.'
 export const HAS_SUB_CUSTOMERS = 'This customer has sub-customers, so it cannot be deleted.'
+export const LINKS_KEPT = 'A record with links cannot be deleted and made again in one save.'
 export const EXEMPTION_REASON_REQUIRED = 'Choose an exemption reason.'
 export const DEFAULT_TAX_MISSING = 'The default sales tax does not exist.'
 export const DEFAULT_TAX_INACTIVE = 'The default sales tax is inactive.'

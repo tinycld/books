@@ -128,6 +128,18 @@ describe.each(KINDS)('the name of a %s', (_, address, row, taken) => {
         await expect(change(address, id, { display_name: ' ' })).rejects.toMatchObject(blank)
     })
 
+    // Zero width space, word joiner, Hangul filler, a combining mark alone
+    test.each([
+        '\u200B',
+        ' \u2060 ',
+        '\u3164',
+        '\u0301',
+    ])('that nobody sees, %j, is blank', async name => {
+        await expect(add(address, row({ display_name: name }))).rejects.toMatchObject(
+            invalid('Enter a name.', 'display_name')
+        )
+    })
+
     test.each([
         ['in another case', 'Acme', 'ACME'],
         ['with other letters', 'Ärzte', 'ärzte'],
@@ -512,6 +524,13 @@ describe('the code', () => {
         await changeCustomer(id, { code: 'asp-1' })
         await changeCustomer(id, { code: 'ASPEN' })
         expect(await codeOf(CUSTOMERS, id)).toBe('ASPEN')
+        // Free in each book
+        await addCustomer({ code: 'ASPEN', book: second })
+    })
+
+    // Only the letters A to Z get capitals: these would come out as `SS1`, `FIX` and `AI`
+    test.each(['ß1', 'ﬁx', 'aı'])('is not %j', async code => {
+        await expect(addCustomer({ code })).rejects.toMatchObject(badCode(SHAPE))
     })
 
     test('is made again when an update empties it', async () => {
@@ -677,6 +696,73 @@ describe('a vendor', () => {
     })
 })
 
+const LINKS_KEPT = {
+    code: 'rejected',
+    reason: 'cleared_links',
+    message: 'A record with links cannot be deleted and made again in one save.',
+}
+
+describe('a delete and an insert of one id in one write', () => {
+    const preferring = async (id: string) =>
+        server.records.create('books/products', productRow(main, { preferred_vendor: id }))
+
+    const again = async (address: string, id: string, row: Row) =>
+        (await owner()).connection.write([
+            { op: 'delete', collection: address, id },
+            { op: 'insert', collection: address, row: { ...row, id } },
+        ])
+
+    test('of an account does not clear the accounts of vendors', async () => {
+        const account = await accountOf('expense', 'rent_lease')
+        const id = await addVendor({ expense_account: account })
+        // The fields that a client may write
+        const row = { book: main, name: word(), type: 'expense', detail_type: 'rent_lease' }
+        await expect(again('books/accounts', account, row)).rejects.toMatchObject(LINKS_KEPT)
+        expect((await stored(VENDORS, id))?.expense_account).toBe(account)
+    })
+
+    test('of a vendor does not clear the products that prefer it', async () => {
+        const id = await addVendor()
+        const product = await preferring(id)
+        await expect(again(VENDORS, id, vendor())).rejects.toMatchObject(LINKS_KEPT)
+        expect((await stored('books/products', product.id))?.preferred_vendor).toBe(id)
+    })
+
+    test('is permitted for a vendor that nothing names', async () => {
+        const id = await addVendor()
+        await again(VENDORS, id, vendor())
+        expect(await stored(VENDORS, id)).not.toBeNull()
+    })
+
+    // What a write notes for the log goes with the write
+    test('leaves no count when the write is refused', async () => {
+        const account = await accountOf('expense', 'rent_lease')
+        await addVendor({ expense_account: account })
+        const { connection } = await owner()
+        await expect(
+            connection.write([
+                { op: 'delete', collection: 'books/accounts', id: account },
+                { op: 'insert', collection: CUSTOMERS, row: customer({ display_name: ' ' }) },
+            ])
+        ).rejects.toMatchObject({ code: 'rejected' })
+        await addCustomer({ id: account })
+        await drop(CUSTOMERS, account)
+        const entry = (await logOf(account)).find(row => row.verb === 'deleted')
+        expect(entry?.metadata).toEqual({ book: main })
+    })
+
+    test('leaves no count after a delete of server code', async () => {
+        const id = await addVendor()
+        await preferring(id)
+        await server.records.delete(VENDORS, id)
+        await add(VENDORS, vendor({ id }))
+        await changeVendor(id, { notes: 'Back.' })
+        await drop(VENDORS, id)
+        const entry = (await logOf(id)).find(row => row.verb === 'deleted')
+        expect(entry?.metadata).toEqual({ book: main })
+    })
+})
+
 describe('a contact', () => {
     const ONE_PARTY = 'A contact belongs to exactly one customer or vendor.'
     const GONE = 'That customer or vendor no longer exists.'
@@ -709,9 +795,11 @@ describe('a contact', () => {
 
     test('has a name', async () => {
         const party = await addCustomer()
-        await expect(addContact({ customer: party, name: '  ' })).rejects.toMatchObject(
-            invalid('Enter a name.', 'name')
-        )
+        for (const name of ['  ', '\u200B']) {
+            await expect(addContact({ customer: party, name })).rejects.toMatchObject(
+                invalid('Enter a name.', 'name')
+            )
+        }
     })
 
     test('is the one primary contact of its party', async () => {
@@ -724,13 +812,52 @@ describe('a contact', () => {
         const theirs = await addContact({ customer: other, is_primary: true })
         const next = await addContact({ customer: party, is_primary: true })
         expect(await primary(first)).toEqual([false, null])
-        expect(await primary(next)).toEqual([true, party])
-        expect(await primary(theirs)).toEqual([true, other])
+        expect(await primary(next)).toEqual([true, `customer:${party}`])
+        expect(await primary(theirs)).toEqual([true, `customer:${other}`])
         await change(CONTACTS, first, { is_primary: true })
-        expect(await primary(first)).toEqual([true, party])
+        expect(await primary(first)).toEqual([true, `customer:${party}`])
         expect(await primary(next)).toEqual([false, null])
         // Two records changed, so each has an entry
         expect((await logOf(next)).map(row => row.verb)).toContain('updated')
+    })
+
+    // A customer and a vendor are two collections, so one id can be in both, also in two books
+    test('stays when a vendor with the id of its customer gets one in another book', async () => {
+        const party = await addCustomer({ book: second })
+        const contact = await addContact({ book: second, customer: party, is_primary: true })
+        const before = await stored(CONTACTS, contact)
+        const entries = (await logOf(contact)).length
+        const keeper = await person('keeper')
+        // The control: the keeper has no right in the other book
+        await expect(
+            insert(keeper, CONTACTS, { id: newId(), book: second, name: 'Bo', customer: party })
+        ).rejects.toMatchObject({ code: 'rule_denied' })
+        await insert(keeper, VENDORS, vendor({ id: party }))
+        await insert(keeper, CONTACTS, {
+            id: newId(),
+            book: main,
+            name: 'Bo',
+            vendor: party,
+            is_primary: true,
+        })
+        expect(await stored(CONTACTS, contact)).toMatchObject({
+            is_primary: true,
+            _version: before?._version,
+        })
+        expect(await logOf(contact)).toHaveLength(entries)
+    })
+
+    test('is one for a customer and one for a vendor with the same id', async () => {
+        const party = await addCustomer()
+        await addVendor({ id: party })
+        const theirs = await addContact({ customer: party, is_primary: true })
+        const ours = await addContact({ vendor: party, is_primary: true })
+        expect((await stored(CONTACTS, theirs))?.is_primary).toBe(true)
+        expect((await stored(CONTACTS, ours))?.is_primary).toBe(true)
+        const next = await addContact({ vendor: party, is_primary: true })
+        expect((await stored(CONTACTS, ours))?.is_primary).toBe(false)
+        expect((await stored(CONTACTS, next))?.is_primary).toBe(true)
+        expect((await stored(CONTACTS, theirs))?.is_primary).toBe(true)
     })
 
     test('goes with its party', async () => {
@@ -832,12 +959,24 @@ describe('the log', () => {
     })
 
     test('names no tax ID in a refusal', async () => {
-        const bad = addVendor({ tax_id_type: 'ein', tax_id: '135792468-1' })
-        await expect(bad).rejects.toMatchObject({ message: 'A tax ID has 9 digits.' })
-        await expect(bad).rejects.not.toHaveProperty(
-            'message',
-            expect.stringContaining('135792468')
-        )
+        const taken = word()
+        await addVendor({ display_name: taken })
+        const refusals: Row[] = [
+            { tax_id_type: 'ein', tax_id: '135792468-1' },
+            { tax_id: '135792468' },
+            { tax_id_type: 'ein', tax_id: '135792468', display_name: taken },
+        ]
+        for (const set of refusals) {
+            const error = await addVendor(set).then(
+                () => null,
+                (refusal: Error) => refusal
+            )
+            expect(error, JSON.stringify(set)).not.toBeNull()
+            // Each part of the refusal, not only the message
+            const parts = JSON.stringify({ ...error, message: error?.message })
+            expect(parts).not.toContain('135792468')
+            expect(parts).not.toContain('13-5792468')
+        }
     })
 })
 

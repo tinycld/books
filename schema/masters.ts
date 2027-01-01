@@ -104,7 +104,7 @@ const party_contacts = collection({
         email: text(),
         phone: text(),
         is_primary: bool({ default: false }),
-        // The id of the party when primary, else null: one primary contact for a party
+        // The kind and the id of the party when primary, else null: one primary contact for a party
         primary_key: text(),
     },
     indexes: [

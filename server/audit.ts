@@ -9,7 +9,16 @@ import { takeCleared } from './masters/uses'
 const withBook = (field: 'id' | 'book'): AuditHooks => ({
     beforeCommit(address, run) {
         // The type of the hooks wants the name of one collection
-        hooks.beforeCommit(address as 'books/accounts', ({ changes, user, db }) => {
+        hooks.beforeCommit(address as 'books/accounts', async ({ changes, user, db }) => {
+            // Each delete takes its note, also one of no user, which gets no entry
+            const cleared = new Map<string, Record<string, number>>()
+            if (address === 'books/accounts' || address === 'books/vendors') {
+                for (const { id, record } of changes) {
+                    if (record !== null) continue
+                    const found = await takeCleared(address, id)
+                    if (found !== null) cleared.set(id, found)
+                }
+            }
             const bookOf = new Map(
                 changes.map(({ id, record, old }) => {
                     const row: Readonly<Record<string, unknown>> | null = record ?? old
@@ -29,7 +38,7 @@ const withBook = (field: 'id' | 'book'): AuditHooks => ({
                                     book: bookOf.get(record.resource_id),
                                     // The links that the delete of this record cleared
                                     ...(record.verb === 'deleted' &&
-                                        takeCleared(record.resource_id)),
+                                        cleared.get(record.resource_id)),
                                 },
                             },
                         }))

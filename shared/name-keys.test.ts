@@ -1,5 +1,23 @@
 import { describe, expect, test } from 'vitest'
-import { nameKey, sortName } from './name-keys'
+import { hasVisibleText, nameKey, sortName } from './name-keys'
+
+describe('a name that a person sees', () => {
+    test.each(['a', ' . ', '日', '😀', 'A\u200B', '\u3164x', 'e\u0301'])('%j is one', name => {
+        expect(hasVisibleText(name)).toBe(true)
+    })
+
+    // White space, format characters, combining marks, control characters and the Hangul fillers
+    test.each([
+        '',
+        ' \u00A0\u3000',
+        '\u200B\u2060\uFEFF\u200D',
+        '\u0301\u20DD',
+        '\u0001\u001f',
+        '\u115F\u1160\u3164\uFFA0',
+    ])('%j is none', name => {
+        expect(hasVisibleText(name)).toBe(false)
+    })
+})
 
 describe('the key of a name', () => {
     // Each pair is one name

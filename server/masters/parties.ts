@@ -13,6 +13,7 @@ import {
     EXPENSE_ACCOUNT_LEDGER,
     EXPENSE_ACCOUNT_MISSING,
     HAS_SUB_CUSTOMERS,
+    LINKS_KEPT,
     PARENT_ACTIVE_FIRST,
     PARENT_INACTIVE,
     PARENT_LOCKED,
@@ -34,7 +35,7 @@ import {
     requireName,
 } from './checks'
 import { setCode } from './codes'
-import { clearExpenseAccount, clearPreferredVendor, partyUses } from './uses'
+import { clearExpenseAccount, clearPreferredVendor, hasCleared, partyUses } from './uses'
 
 // The separators of a sort key: below each character that `sortName` keeps
 const BEFORE_ID = '\u001f'
@@ -284,6 +285,18 @@ hooks.before('books/vendors', 'delete', async ({ record, db }) => {
 
 // After the checks of the delete of an account: a vendor that names it loses the name, and the delete goes on
 hooks.before('books/accounts', 'delete', ({ record, db }) => clearExpenseAccount(db, record.id))
+
+// A delete and an insert of one id in one write are one change, which the log calls `updated`: the links that the
+// delete cleared would have no trace. This hook is before that of the log, which takes the note
+for (const collection of ['books/accounts', 'books/vendors'] as const) {
+    hooks.beforeCommit(collection, async ({ changes }) => {
+        for (const { id, record } of changes) {
+            if (record !== null && (await hasCleared(collection, id))) {
+                throw reject('cleared_links', LINKS_KEPT)
+            }
+        }
+    })
+}
 
 // A delete and a new insert of one id are one change, which runs no update hook
 for (const collection of ['books/customers', 'books/vendors'] as const) {

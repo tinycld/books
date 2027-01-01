@@ -14,7 +14,18 @@ describe('a code', () => {
         expect(parsed(code)).toBe(code)
     })
 
-    test.each(['A', '-AR', 'A B', 'VERYLONGSINGLEWX', 'AR_D', 'ÉA'])('%j is no code', code => {
+    // The last three get ASCII capitals from `toUpperCase`
+    test.each([
+        'A',
+        '-AR',
+        'A B',
+        'VERYLONGSINGLEWX',
+        'AR_D',
+        'ÉA',
+        'ß1',
+        'ﬁx',
+        'aı',
+    ])('%j is no code', code => {
         expect(parsed(code)).toBe(SHAPE)
     })
 

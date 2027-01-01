@@ -28,3 +28,7 @@ export const isEmail = (value: string) => email.safeParse(value).success
 const website = /^(?:https?:\/\/)?[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?::\d+)?(?:[/?#]\S*)?$/iu
 
 export const isWebsite = (value: string) => website.test(value)
+
+/** The address to open. `my.app:8080` is a host, and with no scheme before it a screen would take `my.app` as one. */
+export const websiteHref = (value: string) =>
+    /^https?:\/\//i.test(value) ? value : `https://${value}`

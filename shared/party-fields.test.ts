@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isAddress, isEmail, isWebsite } from './party-fields'
+import { isAddress, isEmail, isWebsite, websiteHref } from './party-fields'
 
 const address = {
     line1: '1450 Waterfront Avenue',
@@ -61,7 +61,21 @@ describe('a web address', () => {
         'javascript:alert(1)',
         'https://',
         'ftp://example.com',
+        'mailto:ada@example.com',
+        'data.x:text/html',
     ])('%j is none', value => {
         expect(isWebsite(value)).toBe(false)
+    })
+
+    // A host with a port has the shape of a scheme with a path, so a screen must not open the text as it is
+    test.each([
+        ['example.com', 'https://example.com'],
+        ['example.com:8080/a', 'https://example.com:8080/a'],
+        ['my.app:1/x', 'https://my.app:1/x'],
+        ['HTTP://example.com', 'HTTP://example.com'],
+        ['https://example.com', 'https://example.com'],
+    ])('%j opens as %j', (value, href) => {
+        expect(isWebsite(value)).toBe(true)
+        expect(websiteHref(value)).toBe(href)
     })
 })
