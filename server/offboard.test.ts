@@ -18,6 +18,8 @@ const OVERRIDES = 'books/close_overrides'
 let server: TestServer
 let owner: Client
 const books = new Map<string, string>()
+/** The leaver of the first test. A deleted user has no address, so `idOf` cannot find the person again. */
+let first = ''
 
 beforeAll(async () => {
     server = await startCoreServer(TEST_ENV)
@@ -65,6 +67,7 @@ async function override(user: string, slug: string, expires_at: number) {
 
 test('the leaver loses the access, open overrides end now and stay with the name', async () => {
     const leaver = await idOf('leaver')
+    first = leaver
     const stayer = await idOf('manager')
     await insert(owner, ADMINS, { id: newId(), user: leaver })
     await insert(owner, MEMBERS, {
@@ -98,10 +101,60 @@ test('the leaver loses the access, open overrides end now and stay with the name
     expect(await ofUser(MEMBERS, stayer)).not.toEqual([])
 })
 
+const entriesOf = async (user: string) =>
+    (await rows(owner, 'core/audit_logs')).filter(
+        entry => entry.resource_type === 'users' && entry.resource_id === user
+    )
+
+test('the log has one entry for the leaver', async () => {
+    const entries = await entriesOf(first)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({
+        verb: 'books.access_removed',
+        actor: owner.id,
+        metadata: {
+            booksAdminRights: 1,
+            bookMemberships: 2,
+            books: expect.arrayContaining([books.get('main'), books.get('second')]),
+            closeOverridesEnded: 1,
+        },
+    })
+})
+
 test('a guest can be the new owner', async () => {
     const leaver = await idOf('other')
     const guest = await idOf('guest')
     await removeUser(leaver, `?transferTo=${guest}`)
     expect(await ofUser(MEMBERS, leaver)).toEqual([])
     expect(await ofUser(MEMBERS, guest)).toEqual([])
+})
+
+test('a person with no access to take leaves no entry', async () => {
+    const leaver = await idOf('guest')
+    const answer = await removeUser(leaver)
+    expect(answer.packages.books).toEqual({
+        booksAdminRights: 0,
+        bookMemberships: 0,
+        closeOverridesEnded: 0,
+    })
+    expect(await entriesOf(leaver)).toEqual([])
+})
+
+test('the entry names at most 50 books', async () => {
+    const leaver = await idOf('reader')
+    for (let count = 0; count < 50; count += 1) {
+        const book = newId()
+        await server.records.create('books/books', {
+            id: book,
+            name: 'More',
+            slug: `more-${count}`,
+            default_level: 'none',
+        })
+        await server.records.create(MEMBERS, { book, user: leaver, role: 'read_only' })
+    }
+    await removeUser(leaver)
+    const [entry] = await entriesOf(leaver)
+    const metadata = entry?.metadata as { bookMemberships: number; books: string[] }
+    expect(metadata.bookMemberships).toBe(51)
+    expect(metadata.books).toHaveLength(50)
 })
