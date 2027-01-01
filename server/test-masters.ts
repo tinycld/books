@@ -1,6 +1,7 @@
 // The smallest row of each collection of the masters, for the server tests. A test writes them with full authority
 
-import { newId, type Row } from '@ferrobase/client'
+import { connect, newId, type Row } from '@ferrobase/client'
+import { OWNER } from './test-books'
 import { accountRow } from './test-ledger'
 
 type Values = Row
@@ -80,31 +81,76 @@ export const rateRow = (book: string, set: Values = {}) => ({
     id: newId(),
     book,
     type: 'rate',
-    ...named('name', set),
     rate_ppm: 10_000,
+    ...named('name', set),
 })
 
-export const componentRow = (book: string, parent: string, rate: string) => ({
+export const componentRow = (book: string, parent: string, rate: string, position = 1) => ({
     id: newId(),
     book,
     parent,
     rate,
-    position: 1,
+    position,
 })
 
-/** One row of each collection of the masters in a book, by the name of the collection. */
-export async function writeMasters({ records }: { records: Records }, book: string) {
+/** An account that a tax agency can name. */
+export async function liabilityAccount(records: Records, book: string) {
     const name = `Tax ${newId()}`
-    const account = await records.create(
-        'books/accounts',
-        accountRow(book, {
-            name,
-            name_key: `:${name}`,
-            full_name: name,
-            type: 'other_current_liability',
-            detail_type: 'sales_tax_payable',
-        })
-    )
+    const row = accountRow(book, {
+        name,
+        name_key: `:${name}`,
+        full_name: name,
+        type: 'other_current_liability',
+        detail_type: 'sales_tax_payable',
+    })
+    return (await records.create('books/accounts', row)).id
+}
+
+/** A rate with an agency and an account of its own: a write of a rate needs them, also of server code. */
+export async function ownRateRow(records: Records, book: string, set: Values = {}) {
+    const account = await liabilityAccount(records, book)
+    const agency = await records.create('books/tax_agencies', agencyRow(book, account))
+    return rateRow(book, { agency: agency.id, ...set })
+}
+
+/** The part of the harness of core that a write of a group needs. */
+interface Server {
+    records: Records
+    url: string
+    signInAs(email: string): Promise<{ id: string; token: string }>
+}
+
+/**
+ * A group and its rates in one write, as the owner. A group needs at least two rates, so that a write of one record at a
+ * time, which is all that `records` has, cannot make one.
+ */
+export async function writeGroup(server: Server, book: string, rates: string[], set: Values = {}) {
+    const group = rateRow(book, { type: 'group', rate_ppm: 0, ...set })
+    const components = rates.map((rate, at) => componentRow(book, group.id, rate, at + 1))
+    const { token } = await server.signInAs(OWNER)
+    const url = `${server.url.replace(/^http/, 'ws')}/ws`
+    const connection = connect({ url, auth: () => token })
+    try {
+        // The server sets the key of the name
+        const { name_key: _, ...row } = group as typeof group & { name_key: string }
+        await connection.write([
+            { op: 'insert', collection: 'books/tax_rates', row },
+            ...components.map(part => ({
+                op: 'insert' as const,
+                collection: 'books/tax_rate_components',
+                row: part,
+            })),
+        ])
+    } finally {
+        connection.close()
+    }
+    return { group, components }
+}
+
+/** One row of each collection of the masters in a book, by the name of the collection. */
+export async function writeMasters(server: Server, book: string) {
+    const { records } = server
+    const account = await liabilityAccount(records, book)
     const customers = await records.create('books/customers', customerRow(book))
     const vendors = await records.create('books/vendors', vendorRow(book))
     const party_contacts = await records.create(
@@ -119,16 +165,14 @@ export async function writeMasters({ records }: { records: Records }, book: stri
         'books/bundle_items',
         bundleItemRow(book, bundle.id, onBundle.id)
     )
-    const tax_agencies = await records.create('books/tax_agencies', agencyRow(book, account.id))
-    const tax_rates = await records.create(
-        'books/tax_rates',
-        rateRow(book, { agency: tax_agencies.id })
-    )
-    const group = await records.create('books/tax_rates', rateRow(book, { type: 'group' }))
-    const tax_rate_components = await records.create(
-        'books/tax_rate_components',
-        componentRow(book, group.id, tax_rates.id)
-    )
+    const tax_agencies = await records.create('books/tax_agencies', agencyRow(book, account))
+    const rate = async () =>
+        (await records.create('books/tax_rates', rateRow(book, { agency: tax_agencies.id }))).id
+    // A group of three, so that a person can delete one of its rows. The rate of the result is in no group
+    const parts = [await rate(), await rate(), await rate()]
+    const { components } = await writeGroup(server, book, parts)
+    const tax_rates = { id: await rate() }
+    const tax_rate_components = { id: (components[2] as { id: string }).id }
     return {
         customers,
         vendors,

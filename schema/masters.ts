@@ -1,9 +1,7 @@
 // Customers, vendors, their contacts, products and sales tax. The longest text of each field is in
 // `shared/field-limits.ts`.
 //
-// A client creates and changes a row only where the server has the hooks that check it, normalize it and set its keys:
-// customers, vendors, their contacts, products and the items of a bundle. A delete is also open where the database
-// alone keeps each row that another row names
+// A client writes each of these collections: the hooks of the server check each write, normalize it and set its keys
 
 import { bool, collection, enumOf, int, json, real, relation, text } from '@ferrobase/client/schema'
 import { EXEMPTION_REASON_KEYS } from '../shared/exemption-reasons'
@@ -21,9 +19,7 @@ const formAnswers = () => json({ maxBytes: 64 * 1024 })
 const notes = () => text({ maxBytes: 20_000 })
 const address = () => json({ maxBytes: 8 * 1024 })
 
-const readOnly = { read: mayRead }
-const readAndDelete = { read: mayRead, delete: mayWrite }
-const readAndWrite = { ...readAndDelete, create: mayWrite, update: mayWrite }
+const readAndWrite = { read: mayRead, create: mayWrite, update: mayWrite, delete: mayWrite }
 
 /** The fields of a customer and of a vendor. */
 const partyFields = () => ({
@@ -202,7 +198,7 @@ const tax_agencies = collection({
     },
     indexes: [{ fields: ['book', 'name_key'], unique: true }, { fields: ['account'] }],
     fieldRules: { name_key: ofServer },
-    rules: readAndDelete,
+    rules: readAndWrite,
 })
 
 /** A rate, or a group of rates. The two share one set of names. */
@@ -227,8 +223,7 @@ const tax_rates = collection({
         { fields: ['agency'] },
     ],
     fieldRules: { name_key: ofServer, default_key: ofServer, items_note: ofServer },
-    // A default is not deleted, and no rule of the database says so
-    rules: readOnly,
+    rules: readAndWrite,
 })
 
 /** The rates of a group. `parent` is the group: `group` is a word of SQL. */
@@ -244,8 +239,7 @@ const tax_rate_components = collection({
         { fields: ['rate'] },
         { fields: ['book'] },
     ],
-    // A group keeps at least two rates, and no rule of the database says so
-    rules: readOnly,
+    rules: readAndWrite,
 })
 
 export const masterCollections = {

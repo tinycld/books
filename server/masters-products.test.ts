@@ -99,7 +99,8 @@ const stored = async (address: string, id: string) =>
     (await server.records.get(address, id)) as Row | null
 
 type Write = Parameters<Client['connection']['write']>[0][number]
-const write = async (ops: Write[]) => (await owner()).connection.write(ops)
+const JSON_FIELDS = { jsonFields: new Set(['fields']) }
+const write = async (ops: Write[]) => (await owner()).connection.write(ops, JSON_FIELDS)
 const inserted = (collection: string, row: Row & { id: string }): Write => ({
     op: 'insert',
     collection,
@@ -737,38 +738,57 @@ describe('the log of a product', () => {
         expect((await stored(PRODUCTS, head.id))?.items_note).toBeNull()
     })
 
-    // Each name has letters of 4 bytes, and the save replaces all rows
+    /** Text fields on the form of the products, which the first product of a person made. */
+    const addCustomFields = async (keys: string[]) => {
+        const [form] = await rows(await owner(), 'core/forms')
+        const definition = form?.definition as { fields: object[] }
+        const custom = keys.map(key => ({
+            key,
+            kind: 'textarea',
+            label: key,
+            page: 'main',
+            width: 'full',
+            required: false,
+            hidden: false,
+        }))
+        await server.records.update('core/forms', String(form?.id), {
+            definition: { ...definition, fields: [...definition.fields, ...custom] },
+        })
+    }
+
+    // The worst case: each letter of a text is a control character, which is 6 bytes in JSON, each of 50 rows changes
+    // with the longest numbers, and two long custom fields change
     test('is below 32 KiB for the largest save of a bundle', async () => {
         const cable = await addService()
-        const long = (length: number) => '😀'.repeat(length - 14) + newId().slice(-14)
-        const head = bundle({
-            name: long(200),
-            vendor_part_no: '😀'.repeat(100),
-            sales_description: '😀'.repeat(4000),
+        const long = (letter: string, length: number) =>
+            letter.repeat(length - 14) + newId().slice(-14)
+        const texts = (letter: string) => ({
+            name: long(letter, 200),
+            vendor_part_no: letter.repeat(100),
+            sales_description: letter.repeat(4000),
+            fields: { shelf: letter.repeat(400), aisle: letter.repeat(400) },
         })
-        const many = () =>
-            Array.from({ length: 50 }, (_, at) =>
-                item(head.id, cable, { quantity: 999999.99, position: at })
-            )
-        const first = many()
-        await saveBundle(head, first)
+        await addCustomFields(['shelf', 'aisle'])
+        const head = bundle(texts('\u0001'))
+        const largest = Number.MAX_SAFE_INTEGER
+        const rows50 = Array.from({ length: 50 }, (_, at) =>
+            item(head.id, cable, { quantity: 999999.99, position: largest - at })
+        )
+        await saveBundle(head, rows50)
         await write([
-            {
-                op: 'update',
-                collection: PRODUCTS,
-                id: head.id,
-                set: {
-                    name: long(200),
-                    vendor_part_no: '𝄞'.repeat(100),
-                    sales_description: '𝄞'.repeat(4000),
-                },
-            },
-            ...first.map(({ id }): Write => ({ op: 'delete', collection: ITEMS, id })),
-            ...many().map(row => inserted(ITEMS, row)),
+            { op: 'update', collection: PRODUCTS, id: head.id, set: texts('\u0002') },
+            ...rows50.map(
+                ({ id }, at): Write => ({
+                    op: 'update',
+                    collection: ITEMS,
+                    id,
+                    set: { quantity: 999999.98, position: largest - 50 - at },
+                })
+            ),
         ])
         const entry = changedEntry(await logOf(head.id))
-        expect(metadataOf(entry).items).toMatchObject({ others: 50 })
         expect((metadataOf(entry).items as { rows: unknown[] }).rows).toHaveLength(50)
+        expect(metadataOf(entry).changes).toHaveProperty('fields')
         expect(Buffer.byteLength(JSON.stringify(entry))).toBeLessThan(32 * 1024)
     })
 })

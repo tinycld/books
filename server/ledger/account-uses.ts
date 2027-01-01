@@ -30,7 +30,8 @@ export async function countLines(db: Tx, account: string) {
     return found?.lines ?? 0
 }
 
-// `UNION` counts a product that names the account in two fields one time
+// `UNION` counts a product that names the account in two fields one time. Each part names its index (G215): without it
+// the planner can read each product of the book
 async function countProducts(db: Tx, account: string) {
     const [found] = await db.sql<{ count: number }>`
         SELECT count(*) AS "count" FROM (
@@ -46,6 +47,7 @@ async function countProducts(db: Tx, account: string) {
     return found?.count ?? 0
 }
 
+// The index is named (G215), so that the count reads only the agencies of the account
 async function countAgencies(db: Tx, account: string) {
     const [found] = await db.sql<{ count: number; active: number | null }>`
         SELECT count(*) AS "count", sum("inactive" IS NOT TRUE) AS "active"

@@ -16,7 +16,7 @@ import schema from '../schema'
 import { customerHost, vendorHost } from '../shared/form-hosts'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 import { accountRow } from './test-ledger'
-import { rateRow, serviceRow } from './test-masters'
+import { ownRateRow, serviceRow, writeGroup } from './test-masters'
 
 const CUSTOMERS = 'books/customers'
 const VENDORS = 'books/vendors'
@@ -439,8 +439,13 @@ describe('the address, the email and the web address', () => {
 })
 
 describe('the sales tax of a customer', () => {
-    const rate = async (set: Row = {}) =>
-        (await server.records.create('books/tax_rates', rateRow(main, set))).id
+    const rate = async (set: Row = {}, book = main) =>
+        (
+            await server.records.create(
+                'books/tax_rates',
+                await ownRateRow(server.records, book, set)
+            )
+        ).id
 
     test('needs a reason for an exempt customer', async () => {
         const reason = invalid('Choose an exemption reason.', 'exemption_reason')
@@ -451,7 +456,7 @@ describe('the sales tax of a customer', () => {
 
     test('checks a default that the write sets or changes', async () => {
         const closed = await rate({ inactive: true })
-        const elsewhere = (await server.records.create('books/tax_rates', rateRow(second))).id
+        const elsewhere = await rate({}, second)
         const field = 'default_tax_rate'
         await expect(addCustomer({ default_tax_rate: newId() })).rejects.toMatchObject(
             invalid('The default sales tax does not exist.', field)
@@ -462,7 +467,8 @@ describe('the sales tax of a customer', () => {
         await expect(addCustomer({ default_tax_rate: elsewhere })).rejects.toMatchObject(
             otherBook(field)
         )
-        const group = await rate({ type: 'group', rate_ppm: 0 })
+        const parts = [await rate(), await rate()]
+        const group = (await writeGroup(server, main, parts)).group.id
         const id = await addCustomer({ default_tax_rate: group })
         // A default that became inactive stays
         await server.records.update('books/tax_rates', group, { inactive: true })
