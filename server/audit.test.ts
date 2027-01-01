@@ -11,7 +11,7 @@ import {
     update,
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
-import { AUDITED } from './audited'
+import { AUDITED, withBookIn } from './audited'
 import { emailOf, OWNER, TEST_ENV } from './test-books'
 import { accountRow } from './test-ledger'
 import { agencyRow, productRow } from './test-masters'
@@ -130,6 +130,52 @@ beforeAll(async () => {
 afterAll(async () => {
     owner?.connection.close()
     await server?.stop()
+})
+
+const eventsOf = async (verb: string, ids: string[]) =>
+    (await rows(owner, LOG)).filter(
+        row => row.verb === verb && ids.includes(String(row.resource_id))
+    )
+const bookIn = (entry: Row) => (entry.metadata as { book?: string } | null)?.book
+
+describe('the book of an entry of the log', () => {
+    test('is added to the metadata that an entry has', () => {
+        expect(withBookIn({ from: 'x' }, 'b')).toEqual({ from: 'x', book: 'b' })
+        expect(withBookIn(null, 'b')).toEqual({ book: 'b' })
+        expect(withBookIn(undefined, undefined)).toEqual({ book: undefined })
+    })
+
+    test('is the book of each row of one write over two books', async () => {
+        const accounts = [main, third].map(book => {
+            const { id, name, type, detail_type } = accountRow(book, { name: `Till ${newId()}` })
+            return { id, book, name, type, detail_type }
+        })
+        await owner.connection.write(
+            accounts.map(row => ({ op: 'insert', collection: 'books/accounts', row }))
+        )
+
+        const entries = await eventsOf(
+            'created',
+            accounts.map(account => account.id)
+        )
+        expect(entries.map(bookIn).sort()).toEqual([main, third].sort())
+    })
+
+    // The other rows of a book go with no entry of their own: one entry counts them
+    test('is the book of each entry of the delete of a book', async () => {
+        const book = newId()
+        await owner.connection.call('books.createBook', {
+            id: book,
+            name: 'Gone',
+            slug: 'gone',
+            defaultLevel: 'none',
+        })
+        await owner.connection.call('books.deleteBook', { id: book })
+
+        for (const verb of ['deleted', 'books.rows_removed']) {
+            expect((await eventsOf(verb, [book])).map(bookIn), verb).toEqual([book])
+        }
+    })
 })
 
 describe.each(Object.keys(AUDITED) as (keyof typeof AUDITED)[])('the log of %s', address => {

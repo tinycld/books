@@ -22,6 +22,7 @@ import {
     checkTransfer,
     type Entry,
 } from './validate'
+import { voidPosted } from './void'
 
 const ENTRIES = 'books/journal_entries'
 
@@ -54,6 +55,14 @@ function answered(entry: Entry, revision: number | undefined): PostResult | null
     }
 }
 
+/** Voids the entry that a correction replaces. The result is its number. */
+async function voidReplaced(tx: Tx, id: string, { actor, now, via }: PostInput) {
+    const original = await tx.get(ENTRIES, id)
+    if (original === null) throw reject('correct_target', messages.EDITED_MISSING)
+    await voidPosted(tx, original, { actor, now, via })
+    return { sequence: original.sequence ?? 0, number: original.number ?? '' }
+}
+
 export async function postEntry(tx: Tx, input: PostInput): Promise<PostResult> {
     const { actor, now, revision, via } = input
     const entry = await tx.get(ENTRIES, input.entry)
@@ -84,11 +93,11 @@ export async function postEntry(tx: Tx, input: PostInput): Promise<PostResult> {
     await checkOpeningLines(tx, entry)
     await checkTransfer(tx, entry)
     await checkReplaced(tx, entry)
-    // The void of the replaced entry comes with the void. Until then a correction must not post beside its original
-    if (entry.replaces) throw new Error('books does not void a replaced entry yet')
+    // A correction voids its original first, which frees the number that it takes
+    const original = entry.replaces ? await voidReplaced(tx, entry.replaces, input) : null
 
     if (touchesProfitAndLoss) await ensureAccount(tx, book, 'retained_earnings')
-    const { sequence, number } = await allocateNumber(tx, book, docType)
+    const { sequence, number } = original ?? (await allocateNumber(tx, book, docType))
     const cardPayment = entry.card_payment === true
     await stampLines(tx, entry.id, { day, currency, cardPayment, docType })
     await applyToBalances(tx, { entry: entry.id, book, day, currency })
