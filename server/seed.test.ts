@@ -1,3 +1,8 @@
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { connect, type Row } from '@ferrobase/client'
 import {
     type Client,
@@ -5,7 +10,7 @@ import {
     startCoreServer,
     type TestServer,
 } from '@tinycld/core/server-test-helpers'
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SEED_BOOKS } from '../shared/seed-data/books'
 import { OWNER } from './test-books'
 
@@ -57,5 +62,41 @@ describe('the seed of the books', () => {
 
         expect(slugsOfAccess(ownAccess, books, owner.id)).toEqual(['main', 'second'])
         expect(slugsOfAccess(theirAccess, books, collaborator.id)).toEqual(['main'])
+    })
+})
+
+const app = resolve(import.meta.dirname, '../../..')
+const binary = process.env.FERROBASE_BIN ?? resolve(app, '../ferrobase/ferrobase')
+
+describe('the command `ferrobase seed` with the books', () => {
+    let data: string
+
+    beforeEach(() => {
+        data = mkdtempSync(join(tmpdir(), 'books-seed-'))
+    })
+
+    afterEach(() => {
+        rmSync(data, { recursive: true, force: true })
+    })
+
+    const seed = (env: string) =>
+        spawnSync(binary, ['seed', '--env', env, '--app', app, '--data', data], {
+            encoding: 'utf8',
+            env: { ...process.env, FERROBASE_HTTP_PUBLIC_URL: 'http://127.0.0.1' },
+        })
+
+    // The id of a seeded row is of its environment, and a slug is unique
+    test('a second run, and a run of another environment, keep one book for each slug', () => {
+        for (const env of ['dev', 'dev', 'test', 'test', 'dev']) {
+            const { status, stderr } = seed(env)
+            expect(status, `${env}: ${stderr}`).toBe(0)
+        }
+        const database = new DatabaseSync(join(data, 'db/data.sqlite'), { readOnly: true })
+        try {
+            const books = database.prepare('SELECT slug FROM books_books ORDER BY slug').all()
+            expect(books).toEqual(SEED_BOOKS.map(book => ({ slug: book.slug })))
+        } finally {
+            database.close()
+        }
     })
 })

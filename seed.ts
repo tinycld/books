@@ -60,17 +60,34 @@ async function testBooks(ctx: SeedContext) {
     }
 }
 
-// The server makes this book in a new installation, before the seed. It is empty, and its id is not one of the seed, so
-// `put` refuses it. The seed deletes it and puts a book of its own. A book that a person made has `created_by`, and stays
+/**
+ * The server makes this book in a new installation, before the seed. Nobody made it and it has no name of a business.
+ * Its id is not one of the seed, so the seed deletes it and puts a book of its own.
+ */
 async function dropFirstBook(ctx: SeedContext) {
-    const first = await ctx.db.find('books/books', {
+    const [first] = await ctx.db.find('books/books', {
         where: { slug: { _eq: MAIN_BOOK.slug } },
-        fields: ['created_by'],
+        fields: ['name', 'created_by'],
         limit: 1,
     })
-    for (const { id, created_by } of first) {
-        if (id !== ctx.id(MAIN_BOOK.slug) && !created_by) await ctx.db.delete('books/books', id)
-    }
+    if (!first || first.id === ctx.id(MAIN_BOOK.slug)) return
+    if (first.created_by || first.name !== MAIN_BOOK.name) return
+    const [settings] = await ctx.db.find('books/settings', {
+        where: { book: { _eq: first.id } },
+        fields: ['business_name'],
+        limit: 1,
+    })
+    if (!settings?.business_name) await ctx.db.delete('books/books', first.id)
+}
+
+/** The id of the book that has the slug, or null. */
+async function bookWithSlug(ctx: SeedContext, slug: string) {
+    const [found] = await ctx.db.find('books/books', {
+        where: { slug: { _eq: slug } },
+        fields: ['slug'],
+        limit: 1,
+    })
+    return found?.id ?? null
 }
 
 async function putBook(
@@ -95,8 +112,7 @@ const ACCOUNTS_AT_ONCE = 100
  * The hooks and the job of `server/access/bind.ts` write the rows of `book_access` too, but for a new user only after
  * the seed. The seed writes them itself, with the same code, so each row is there when the server takes a request.
  */
-async function writeAccess(ctx: SeedContext) {
-    const books = SEED_BOOKS.map(book => ctx.id(book.slug))
+async function writeAccess(ctx: SeedContext, books: string[]) {
     for (let after: string | undefined; ; ) {
         const page = await ctx.users.list({ after, limit: ACCOUNTS_AT_ONCE })
         const users = page.map(user => user.id)
@@ -110,8 +126,15 @@ async function writeAccess(ctx: SeedContext) {
 
 async function seededBooks(ctx: SeedContext) {
     await dropFirstBook(ctx)
-    for (const book of SEED_BOOKS) await putBook(ctx, book, book.sort, book.settings)
-    await writeAccess(ctx)
+    const books: string[] = []
+    for (const book of SEED_BOOKS) {
+        // A slug is unique. A book of a run with another environment has another id, and stays as it is
+        const there = await bookWithSlug(ctx, book.slug)
+        const own = ctx.id(book.slug)
+        if (there === null || there === own) await putBook(ctx, book, book.sort, book.settings)
+        books.push(there ?? own)
+    }
+    await writeAccess(ctx, books)
 }
 
 export default defineSeed(async ctx => {
