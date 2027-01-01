@@ -5,6 +5,7 @@ import {
     enumOf,
     eq,
     exists,
+    inList,
     or,
     type RuleExpr,
     relation,
@@ -61,8 +62,17 @@ const hasAccess = (book: BookRef) =>
 export const mayReadBook = (row: { id: BookRef }) => inBooks(hasAccess(row.id))
 export const mayRead = (row: BookRow) => inBooks(hasAccess(row.book))
 export const mayReadAsAdmin = (row: BookRow) => inBooks(mayAdmin(row))
-/** For a row of no book, which each person of a book reads. */
-export const mayReadWithAnyBook = () => inBooks(exists(book_access, a => eq(a.user, user.id)))
+// The share of a guest is the own membership, which the guard of the package reads with the rights of the person
+export const mayReadMembership = (row: BookRow & { user: BookRef }) =>
+    inBooks(or(eq(row.user, user.id), mayAdmin(row)))
+/** For a row of no book, which each person of a book reads, but no guest. */
+export const mayReadWithAnyBook = () =>
+    inBooks(
+        and(
+            inList(user.role, ['owner', 'admin', 'member']),
+            exists(book_access, a => eq(a.user, user.id))
+        )
+    )
 
 // The rules of the writes
 /** An archived book, a reader and a person with read-only access to the package have no row with this right. */

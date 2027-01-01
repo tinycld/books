@@ -160,10 +160,13 @@ describe('reads', () => {
         expect(new Set(seen.map(row => row.book))).toEqual(new Set([bookId('main')]))
     })
 
+    // A person reads the own membership: it is the share of a guest
     test('members and overrides are for the admins of the book', async () => {
         for (const name of ['reader', 'keeper'] as const) {
-            expect(await rows(await person(name), MEMBERS)).toEqual([])
-            expect(await rows(await person(name), OVERRIDES)).toEqual([])
+            const client = await person(name)
+            const others = (await rows(client, MEMBERS)).filter(row => row.user !== client.id)
+            expect(others).toEqual([])
+            expect(await rows(client, OVERRIDES)).toEqual([])
         }
         expect(await rows(await person('manager'), MEMBERS)).not.toEqual([])
         expect(await rows(await person('manager'), OVERRIDES)).not.toEqual([])
@@ -190,7 +193,11 @@ describe('writes', () => {
         const admin = await owner()
         const settings = await rowOfBook(client, SETTINGS, 'main')
         const sequence = await rowOfBook(client, SEQUENCES, 'main')
-        const member = await rowOfBook(admin, MEMBERS, 'main')
+        // Of another person: the caller reads the own membership, and no other
+        const members = await rows(admin, MEMBERS)
+        const member = {
+            id: idOf(members.find(row => row.book === bookId('main') && row.user !== client.id)),
+        }
         const override = await rowOfBook(admin, OVERRIDES, 'main')
         const grant = idOf((await rows(client, ADMINS))[0])
 

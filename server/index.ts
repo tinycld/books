@@ -14,6 +14,8 @@ import './masters'
 import './access/bind'
 import './access/overrides'
 import './access/sequence-guard'
+// After the live check, which answers a person who is no admin
+import './access/guests'
 import './access/offboard'
 import './rpc'
 // After each other `beforeCommit` hook that writes a record

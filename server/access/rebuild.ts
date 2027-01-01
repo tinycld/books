@@ -1,6 +1,6 @@
 import type { BatchOperation, Tx } from 'ferrobase:server'
 import type { AccessLevel } from '@tinycld/books/shared/access-level'
-import { type PackageAccessDb, packageAccessOf } from '@tinycld/core/server/pkgaccess'
+import { type PackageAccessDb, packageGrantOf } from '@tinycld/core/server/pkgaccess'
 import { type AccessValues, accessValues, type Person } from './level'
 
 // Full authority, with no guard and no hook of `book_access`: each row is derived from rows that were validated
@@ -153,7 +153,7 @@ async function factsOf(db: Tx, accounts: readonly Account[], books: readonly Boo
 
 type Facts = Awaited<ReturnType<typeof factsOf>>
 
-/** `packageAccessOf` with the rows that are read already. */
+/** `packageGrantOf` with the rows that are read already. */
 function readRows(account: Account, facts: Facts): PackageAccessDb {
     return {
         get: async () => account,
@@ -171,7 +171,7 @@ async function wantedRows(accounts: readonly Account[], books: readonly Book[], 
         const person: Person = {
             role: account.role ?? '',
             disabled: account.disabled !== false,
-            packageAccess: await packageAccessOf(readRows(account, facts), { id: user }, 'books'),
+            packageAccess: await packageGrantOf(readRows(account, facts), { id: user }, 'books'),
             isBooksAdmin: admins.has(user),
         }
         for (const { id: book, default_level, archived } of books) {

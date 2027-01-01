@@ -78,7 +78,9 @@ const WRITES: Record<
         ),
     // An admin of Books is of no book
     'books/admins': async () => {
-        const row = { id: newId(), user: guest }
+        // A guest never is a Books admin
+        const { id: member } = await server.signInAs(emailOf('keeper'))
+        const row = { id: newId(), user: member }
         await insert(owner, 'books/admins', row)
         return { id: row.id, book: undefined, events: 1 }
     },
