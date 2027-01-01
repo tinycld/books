@@ -1,7 +1,10 @@
 // The set statements of the ledger. Each one names its index: the planner of SQLite has the statistics of the start of
-// the server, and with old ones it can read each row of the table for each row of a join (G215)
+// the server, and with old ones it can read each row of the table for each row of a join (G215). Also the id of an
+// account: its index is the one that SQLite makes for a primary key, `sqlite_autoindex_books_accounts_1`.
+// `ledger-plans.test.ts` holds the plan of each statement
 
 import type { Tx } from 'ferrobase:server'
+import { MAX_LINE_AMOUNT, MAX_TOTAL } from '@tinycld/books/shared/money'
 
 /**
  * `full_name` of each account of a book: the names from the top, with `:` between them. A loop of parents is not below
@@ -35,3 +38,245 @@ export async function levelsFrom(db: Tx, account: string, limit: number) {
         SELECT max(level) AS "levels" FROM below`
     return found?.levels ?? 1
 }
+
+/**
+ * The number of lines of a draft and the sum of their debits, held at MAX_TOTAL. It reads only. `total` adds as a float,
+ * which cannot overflow as `sum` can: it is exact up to MAX_TOTAL, and above it the limit is the result. A record
+ * aggregate gives an error for such a sum, and a draft can be above the limit while a person edits it.
+ */
+export async function draftSum(db: Tx, entry: string) {
+    const [row] = await db.sql<{ count: number; total: number }>`
+        SELECT count(*) AS "count",
+               CAST(min(total("debit"), ${MAX_TOTAL}) AS INTEGER) AS "total"
+        FROM "books_journal_lines" INDEXED BY "ix_books_journal_lines:entry,position"
+        WHERE "entry" = ${entry}`
+    return { count: row?.count ?? 0, total: row?.total ?? 0 }
+}
+
+// The statements of a post. A draft has at most 1,000 lines of at most 10^15, so no sum of its lines passes 64 bits. A
+// sum comes back as text and each comparison with MAX_TOTAL is in SQL: a number of JavaScript is wrong above 2^53
+
+export interface LineSums {
+    lines: number
+    debits: string
+    credits: string
+    balanced: number
+    tooLarge: number
+    bad: number
+    touchesProfitAndLoss: number
+}
+
+interface Checked {
+    entry: string
+    book: string
+    currency: string
+    allowInactive: boolean
+}
+
+/** What a post asks of all lines of an entry at one time. It reads only. */
+export async function lineSums(db: Tx, { entry, book, currency, allowInactive }: Checked) {
+    const [row] = await db.sql<LineSums>`
+        SELECT count(*) AS "lines",
+               CAST(coalesce(sum(l."debit"), 0) AS TEXT) AS "debits",
+               CAST(coalesce(sum(l."credit"), 0) AS TEXT) AS "credits",
+               coalesce(sum(l."debit"), 0) = coalesce(sum(l."credit"), 0) AS "balanced",
+               coalesce(sum(l."debit"), 0) > ${MAX_TOTAL} AS "tooLarge",
+               coalesce(sum(
+                   l."debit" < 0 OR l."credit" < 0
+                   OR (l."debit" > 0 AND l."credit" > 0)
+                   OR (l."debit" = 0 AND l."credit" = 0)
+                   OR l."debit" > ${MAX_LINE_AMOUNT} OR l."credit" > ${MAX_LINE_AMOUNT}
+                   OR a."id" IS NULL OR a."book" <> ${book}
+                   OR (a."inactive" = 1 AND ${allowInactive ? 1 : 0} = 0)
+                   OR coalesce(a."currency", '') <> ${currency}), 0) AS "bad",
+               coalesce(max(a."type" IN ('income', 'other_income', 'cost_of_goods_sold', 'expense', 'other_expense')), 0)
+                   AS "touchesProfitAndLoss"
+        FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+        LEFT JOIN "books_accounts" AS a INDEXED BY "sqlite_autoindex_books_accounts_1" ON a."id" = l."account"
+        WHERE l."entry" = ${entry}`
+    if (row === undefined) throw new Error('books got no sums of the lines')
+    return row
+}
+
+export type LineKind =
+    | 'negative'
+    | 'both'
+    | 'empty'
+    | 'large'
+    | 'no_account'
+    | 'inactive'
+    | 'currency'
+
+/** The first line that a post refuses, in the order of the lines. `n` counts from 1. It reads only. */
+export async function firstBadLine(db: Tx, { entry, book, currency, allowInactive }: Checked) {
+    const [row] = await db.sql<{ n: number; kind: LineKind; name: string | null }>`
+        SELECT n AS "n", kind AS "kind", name AS "name" FROM (
+            SELECT row_number() OVER (ORDER BY l."position", l."id") AS n,
+                   a."name" AS name,
+                   CASE
+                       WHEN l."debit" < 0 OR l."credit" < 0 THEN 'negative'
+                       WHEN l."debit" > 0 AND l."credit" > 0 THEN 'both'
+                       WHEN l."debit" = 0 AND l."credit" = 0 THEN 'empty'
+                       WHEN l."debit" > ${MAX_LINE_AMOUNT} OR l."credit" > ${MAX_LINE_AMOUNT} THEN 'large'
+                       WHEN a."id" IS NULL OR a."book" <> ${book} THEN 'no_account'
+                       WHEN a."inactive" = 1 AND ${allowInactive ? 1 : 0} = 0 THEN 'inactive'
+                       WHEN coalesce(a."currency", '') <> ${currency} THEN 'currency'
+                   END AS kind
+            FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+            LEFT JOIN "books_accounts" AS a INDEXED BY "sqlite_autoindex_books_accounts_1" ON a."id" = l."account"
+            WHERE l."entry" = ${entry})
+        WHERE kind IS NOT NULL
+        ORDER BY n
+        LIMIT 1`
+    return row
+}
+
+/** The first line that an opening entry cannot hold: one line for each account of the balance sheet. It reads only. */
+export async function firstBadOpeningLine(db: Tx, entry: string) {
+    const [row] = await db.sql<{ n: number; kind: 'repeated' | 'profit_and_loss'; name: string }>`
+        SELECT n AS "n", kind AS "kind", name AS "name" FROM (
+            SELECT row_number() OVER (ORDER BY l."position", l."id") AS n,
+                   a."name" AS name,
+                   CASE
+                       WHEN row_number() OVER (PARTITION BY l."account" ORDER BY l."position", l."id") > 1
+                           THEN 'repeated'
+                       WHEN a."type" IN ('income', 'other_income', 'cost_of_goods_sold', 'expense', 'other_expense')
+                           THEN 'profit_and_loss'
+                   END AS kind
+            FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+            CROSS JOIN "books_accounts" AS a INDEXED BY "sqlite_autoindex_books_accounts_1" ON a."id" = l."account"
+            WHERE l."entry" = ${entry})
+        WHERE kind IS NOT NULL
+        ORDER BY n
+        LIMIT 1`
+    return row
+}
+
+/** The first 3 lines of an entry with their accounts: a transfer has 2. It reads only. */
+export const transferLines = (db: Tx, entry: string) => db.sql<{
+    debit: number
+    credit: number
+    account: string
+    name: string
+    type: string
+}>`
+    SELECT l."debit" AS "debit", l."credit" AS "credit", l."account" AS "account",
+           a."name" AS "name", a."type" AS "type"
+    FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+    CROSS JOIN "books_accounts" AS a INDEXED BY "sqlite_autoindex_books_accounts_1" ON a."id" = l."account"
+    WHERE l."entry" = ${entry}
+    ORDER BY l."position", l."id"
+    LIMIT 3`
+
+/**
+ * The stamp of the lines of an entry that is posted now.
+ *
+ * Raw SQL runs no rule, validation or hook of a line, and writes no log entry. That is safe: `lineSums` proved the
+ * lines in this transaction, the values come from the validated entry, no client writes these fields, and the entry
+ * has its own entry of the log.
+ */
+export const stampLines = (
+    db: Tx,
+    entry: string,
+    stamp: { day: string; currency: string; cardPayment: boolean; docType: string }
+) => db.sql`
+    UPDATE "books_journal_lines" INDEXED BY "ix_books_journal_lines:entry,position"
+    SET "posted" = 1, "date" = ${stamp.day}, "currency" = ${stamp.currency},
+        "card_payment" = ${stamp.cardPayment ? 1 : 0}, "doc_type" = ${stamp.docType}
+    WHERE "entry" = ${entry}`
+
+interface Month {
+    entry: string
+    period: string
+}
+
+/**
+ * The first account, in the order of the lines, whose month row or total would pass MAX_TOTAL with the lines of this
+ * entry. It reads only, before the two statements that add: the `CHECK` of each column would stop them with an error
+ * that no person can read.
+ */
+export async function firstOverflow(db: Tx, { entry, period }: Month) {
+    const [row] = await db.sql<{ name: string }>`
+        SELECT a."name" AS "name"
+        FROM (
+            SELECT l."account" AS account, sum(l."debit") AS debit, sum(l."credit") AS credit,
+                   min(l."position") AS position
+            FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+            WHERE l."entry" = ${entry}
+            GROUP BY l."account") AS s
+        CROSS JOIN "books_accounts" AS a INDEXED BY "sqlite_autoindex_books_accounts_1" ON a."id" = s.account
+        LEFT JOIN "books_account_balances" AS b INDEXED BY "ix_books_account_balances:account,period"
+            ON b."account" = s.account AND b."period" = ${period}
+        LEFT JOIN "books_account_totals" AS t INDEXED BY "ix_books_account_totals:account"
+            ON t."account" = s.account
+        WHERE coalesce(b."debit_total", 0) > ${MAX_TOTAL} - s.debit
+            OR coalesce(b."credit_total", 0) > ${MAX_TOTAL} - s.credit
+            OR coalesce(t."debit_total", 0) > ${MAX_TOTAL} - s.debit
+            OR coalesce(t."credit_total", 0) > ${MAX_TOTAL} - s.credit
+        ORDER BY s.position, s.account
+        LIMIT 1`
+    return row
+}
+
+// The ids of the new rows: 22 characters of `idPrefix` and 4 for the number of the row, in the alphabet of a ULID. No
+// SQL function makes an id, and no SQL text is made from a variable, so each statement holds the lines in full
+
+interface MonthRows extends Month {
+    book: string
+    monthStart: string
+    currency: string
+    prefix: string
+}
+
+/**
+ * Adds the lines of a posted entry to the month row of each of their accounts.
+ *
+ * Raw SQL runs no rule, validation or hook, and writes no log entry. That is safe: the collection has no rule for a
+ * write, each value is a sum of lines that were proved in this transaction, and `firstOverflow` held the limit.
+ */
+export const addToMonths = (db: Tx, rows: MonthRows) => db.sql`
+    INSERT INTO "books_account_balances"
+        ("id", "book", "account", "period", "month_start", "debit_total", "credit_total", "currency")
+    SELECT substr(${rows.prefix}, 1, 22)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 15) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 10) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 5) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + (n & 31), 1),
+        ${rows.book}, account, ${rows.period}, ${rows.monthStart}, debit, credit, ${rows.currency}
+    FROM (
+        SELECT l."account" AS account, sum(l."debit") AS debit, sum(l."credit") AS credit,
+               row_number() OVER (ORDER BY l."account") AS n
+        FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+        WHERE l."entry" = ${rows.entry}
+        GROUP BY l."account")
+    WHERE true
+    ON CONFLICT ("account", "period") DO UPDATE SET
+        "debit_total" = "debit_total" + excluded."debit_total",
+        "credit_total" = "credit_total" + excluded."credit_total"`
+
+/**
+ * Adds the lines of a posted entry to the total of each of their accounts. The reason that it is safe is the one of
+ * `addToMonths`.
+ */
+export const addToTotals = (
+    db: Tx,
+    rows: { entry: string; book: string; currency: string; prefix: string }
+) => db.sql`
+    INSERT INTO "books_account_totals"
+        ("id", "book", "account", "debit_total", "credit_total", "currency")
+    SELECT substr(${rows.prefix}, 1, 22)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 15) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 10) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 5) & 31), 1)
+        || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + (n & 31), 1),
+        ${rows.book}, account, debit, credit, ${rows.currency}
+    FROM (
+        SELECT l."account" AS account, sum(l."debit") AS debit, sum(l."credit") AS credit,
+               row_number() OVER (ORDER BY l."account") AS n
+        FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
+        WHERE l."entry" = ${rows.entry}
+        GROUP BY l."account")
+    WHERE true
+    ON CONFLICT ("account") DO UPDATE SET
+        "debit_total" = "debit_total" + excluded."debit_total",
+        "credit_total" = "credit_total" + excluded."credit_total"`

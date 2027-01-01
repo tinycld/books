@@ -2,6 +2,7 @@ import { reject, rpc } from 'ferrobase:server'
 import { z } from 'zod'
 import { COPY_KINDS } from './access/copy'
 import { makeBook, type NewBook, removeBook } from './access/lifecycle'
+import { postEntry } from './ledger/post'
 
 // The types of the functions that a client calls come from the exports of this file
 export { importAccounts } from './ledger/import'
@@ -23,6 +24,19 @@ function parsed<T>(schema: z.ZodType<T>, args: unknown): T {
     if (!result.success) throw reject('bad_arguments', 'The book cannot be changed.')
     return result.data
 }
+
+const postArgs = z.object({
+    id: z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/),
+    revision: z.number().int().min(0),
+})
+
+export const postJournalEntry = rpc.define(
+    'books.postEntry',
+    async (args: z.input<typeof postArgs>, ctx) => {
+        const { id, revision } = parsed(postArgs, args)
+        return ctx.admin.db.transaction(tx => postEntry(tx, { entry: id, revision }))
+    }
+)
 
 // Both write with full authority, after the check of the live rows in the same transaction
 

@@ -37,9 +37,10 @@ export async function allocateNumber(
     docType: string
 ): Promise<{ sequence: number; number: string }> {
     // Raw SQL runs no hook, no validation and no audit entry. The two numbers come from a row that was validated, and
-    // the document that gets the number has its own entry. One statement, so two calls never get one number
+    // the document that gets the number has its own entry. One statement, so two calls never get one number. It names its
+    // index: with old statistics SQLite reads the whole table (G215)
     const [row] = await tx.sql<{ sequence: number; prefix: string | null }>`
-        UPDATE "books_doc_sequences"
+        UPDATE "books_doc_sequences" INDEXED BY "ix_books_doc_sequences:book,doc_type"
         SET "last_used" = "next_number", "next_number" = "next_number" + 1
         WHERE "book" = ${book} AND "doc_type" = ${docType}
         RETURNING "last_used" AS "sequence", "prefix"`

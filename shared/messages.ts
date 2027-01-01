@@ -53,3 +53,6 @@ export const CORRECTION_OPENING =
     'An opening balance entry can be edited only on the Opening balances screen.'
 export const entryDateMessage = (problem: string) => `Date: ${problem}.`
 export const autoReverseDateMessage = (problem: string) => `Auto-reverse date: ${problem}.`
+
+export const balanceOverflowMessage = (account: string, period: string, most: string) =>
+    `Posting this entry would take the balance of ${account} for ${period} past the largest amount Books can store (${most}).`

@@ -10,9 +10,9 @@ import * as messages from '@tinycld/books/shared/messages'
 import { MAX_LINE_AMOUNT } from '@tinycld/books/shared/money'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { noAccess, requireBook } from '../access/level'
-import { draftSum } from './draft-sum'
 import { entryLabel, entryName, entryNouns } from './entry-name'
 import { type BookLink, checkLinks, MOST_IN_LIST, partsOf } from './scope'
+import { draftSum } from './sql'
 
 // A later kind of document adds its two collections to these unions
 type Parent = 'books/journal_entries'

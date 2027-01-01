@@ -1,0 +1,142 @@
+// A server with the books of the test of the ledger, and the writes and reads that its tests share. Each draft is
+// written as a client writes it. Only server test files import this file. It is not in `server/`: it takes the helpers
+// of core, which have the types of Node
+
+import { connect, newId, type Row } from '@ferrobase/client'
+import { withDatabase } from '@tinycld/core/server/internal/test-server'
+import {
+    type Client,
+    rows,
+    startCoreServer,
+    startWithJobs,
+} from '@tinycld/core/server-test-helpers'
+import { expect, vi } from 'vitest'
+import { emailOf, OWNER, type PersonName, TEST_ENV } from '../server/test-books'
+import { accountRow, lineRow } from '../server/test-ledger'
+
+export const ENTRIES = 'books/journal_entries'
+export const LINES = 'books/journal_lines'
+export const ACCOUNTS = 'books/accounts'
+export const DAY = '2030-05-10'
+
+/** One line: the account, the debit and the credit. */
+export type LineOf = [account: string, debit: number, credit: number]
+
+export interface Draft {
+    id: string
+    revision: number
+    lines: string[]
+}
+
+export interface Posted {
+    sequence: number
+    number: string
+    total: number
+    revision: number
+}
+
+const DETAIL_TYPES = {
+    bank: 'checking',
+    expense: 'rent_lease',
+    income: 'service_income',
+    equity: 'owners_equity',
+    other_asset: 'security_deposits',
+} as const
+
+export async function startLedger() {
+    const server = await startWithJobs(() => startCoreServer(TEST_ENV))
+    const clients = new Map<string, Client>()
+    const books = { main: '', second: '', third: '' }
+
+    const person = async (name: PersonName | 'owner'): Promise<Client> => {
+        const known = clients.get(name)
+        if (known !== undefined) return known
+        const email = name === 'owner' ? OWNER : emailOf(name)
+        const { id, token } = await server.signInAs(email)
+        const url = `${server.url.replace(/^http/, 'ws')}/ws`
+        const connection = connect({ url, auth: () => token })
+        const client = { id, connection }
+        clients.set(name, client)
+        await vi.waitFor(() => expect(connection.status()).toBe('open'), { timeout: 5_000 })
+        return client
+    }
+
+    const owner = await person('owner')
+    const found = await rows(owner, 'books/books')
+    for (const slug of ['main', 'second', 'third'] as const) {
+        books[slug] = String(found.find(row => row.slug === slug)?.id)
+    }
+
+    /** An account with a name of its own. */
+    async function account(type: keyof typeof DETAIL_TYPES, set: Row = {}, book = books.main) {
+        const name = `Account ${newId()}`
+        const row = accountRow(book, { name, type, detail_type: DETAIL_TYPES[type], ...set })
+        return (await server.records.create(ACCOUNTS, row)).id
+    }
+
+    /** A draft as the owner's client saves it: the entry and its lines in one write. */
+    async function draft(lines: LineOf[], set: Row = {}, book = books.main): Promise<Draft> {
+        const id = newId()
+        const made = lines.map(([of, debit, credit], at) =>
+            lineRow(book, id, of, { debit, credit, position: at + 1 })
+        )
+        const row = { id, book, date: DAY, doc_type: 'journal', origin: 'manual', ...set }
+        await owner.connection.write(
+            [
+                { op: 'insert', collection: ENTRIES, row },
+                ...made.map(line => ({ op: 'insert' as const, collection: LINES, row: line })),
+            ],
+            { jsonFields: new Set() }
+        )
+        const stored = await server.records.get(ENTRIES, id)
+        return { id, revision: Number(stored?.revision), lines: made.map(line => line.id) }
+    }
+
+    const post = async ({ id, revision }: Pick<Draft, 'id' | 'revision'>, by = owner) =>
+        (await by.connection.call('books.postEntry', { id, revision })) as Posted
+
+    /** SQL on the database of the server, for a row that no write of a record makes. */
+    const raw = <T = Row>(text: string, ...values: (string | number | null)[]) =>
+        withDatabase(server, database => database.prepare(text).all(...values) as T[])
+
+    async function stop() {
+        for (const { connection } of clients.values()) connection.close()
+        await server.stop()
+    }
+
+    return { server, books, owner, person, account, draft, post, raw, stop }
+}
+
+export type Ledger = Awaited<ReturnType<typeof startLedger>>
+
+/** The month rows are the sums of the posted lines, and the total of each account is the sum of its month rows. */
+export function expectBalanced({ raw }: { raw: Ledger['raw'] }) {
+    const plain = (found: object[]) => found.map(row => ({ ...row }))
+    expect(
+        plain(
+            raw(`SELECT account, period, CAST(debit_total AS TEXT) AS debit,
+                     CAST(credit_total AS TEXT) AS credit
+                 FROM books_account_balances ORDER BY account, period`)
+        )
+    ).toEqual(
+        plain(
+            raw(`SELECT account, substr(date, 1, 7) AS period, CAST(sum(debit) AS TEXT) AS debit,
+                     CAST(sum(credit) AS TEXT) AS credit
+                 FROM books_journal_lines WHERE posted = 1 GROUP BY account, period
+                 ORDER BY account, period`)
+        )
+    )
+    expect(
+        plain(
+            raw(`SELECT account, CAST(debit_total AS TEXT) AS debit,
+                     CAST(credit_total AS TEXT) AS credit
+                 FROM books_account_totals ORDER BY account`)
+        )
+    ).toEqual(
+        plain(
+            raw(`SELECT account, CAST(sum(debit_total) AS TEXT) AS debit,
+                     CAST(sum(credit_total) AS TEXT) AS credit
+                 FROM books_account_balances GROUP BY account ORDER BY account`)
+        )
+    )
+}
