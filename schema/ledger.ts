@@ -120,6 +120,7 @@ const journal_entries = collection({
         { fields: ['replaces'] },
         { fields: ['status', 'auto_reverse_on'] },
         { fields: ['document', 'doc_type'] },
+        { fields: ['close_override'] },
     ],
     fieldRules: {
         status: ofServer,

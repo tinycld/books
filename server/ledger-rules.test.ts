@@ -358,10 +358,21 @@ describe('the keys of the ledger', () => {
     })
 
     test('an account with a line stays, and the lines of a draft go with it', async () => {
+        // Its own account, with no balance and no total: only the line can hold it
+        const name = `Held ${newId()}`
+        const row = accountRow(book, { name, name_key: `:${name}`, full_name: name })
+        const account = await create(ACCOUNTS, row)
         const entry = await create(ENTRIES, entryRow(book))
-        const line = await create(LINES, lineRow(book, entry.id, ledger.accounts.id))
-        await expect(server.records.delete(ACCOUNTS, ledger.accounts.id)).rejects.toThrow()
+        const line = await create(LINES, lineRow(book, entry.id, account.id))
+        await expect(server.records.delete(ACCOUNTS, account.id)).rejects.toThrow()
         await server.records.delete(ENTRIES, entry.id)
         expect(await server.records.get(LINES, String(line.id))).toBeNull()
+        await server.records.delete(ACCOUNTS, account.id)
+    })
+
+    // The delete of a book deletes its overrides, and each one asks for the entries that name it
+    test('the entries of an override are found by an index', () => {
+        const { indexes } = schema.compiled.collections.journal_entries ?? {}
+        expect(indexes?.map(index => index.fields)).toContainEqual(['close_override'])
     })
 })

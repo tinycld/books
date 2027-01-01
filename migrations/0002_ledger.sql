@@ -91,6 +91,7 @@ CREATE INDEX "ix_books_journal_entries:reverses" ON "books_journal_entries" ("re
 CREATE INDEX "ix_books_journal_entries:replaces" ON "books_journal_entries" ("replaces");
 CREATE INDEX "ix_books_journal_entries:status,auto_reverse_on" ON "books_journal_entries" ("status", "auto_reverse_on");
 CREATE INDEX "ix_books_journal_entries:document,doc_type" ON "books_journal_entries" ("document", "doc_type");
+CREATE INDEX "ix_books_journal_entries:close_override" ON "books_journal_entries" ("close_override");
 CREATE INDEX "ix_books_journal_entries:_seq" ON "books_journal_entries" ("_seq");
 CREATE TABLE "books_journal_lines" (
     "id" TEXT PRIMARY KEY NOT NULL,
