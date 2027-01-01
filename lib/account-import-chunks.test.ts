@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { ImportRow } from '../shared/account-import'
-import { importChunks } from './account-import-chunks'
+import { importChunks, rowIds } from './account-import-chunks'
 
 const row = (line: number, name: string, parentPath = ''): ImportRow => ({
     line,
@@ -46,6 +46,15 @@ describe('importChunks', () => {
         const chunks = importChunks(rows, [], ids(), 2)
         expect(chunks.map(chunk => chunk.map(each => each.line))).toEqual([[1, 2], [3]])
         expect(chunks[1][0].account.parent).toBe('id1')
+    })
+
+    // The server answers a second call with the same ids as the first one
+    test('a repeat gives each row the id that it had', () => {
+        const idOf = rowIds(ids())
+        const rows = [row(1, 'A'), row(2, 'B', 'A')]
+        const first = importChunks(rows, [], idOf, 200)
+        expect(importChunks(rows, [], idOf, 200)).toEqual(first)
+        expect(importChunks([row(3, 'C')], [], idOf, 200)[0][0].account.id).toBe('id3')
     })
 
     test('says which row has a parent that is not there', () => {

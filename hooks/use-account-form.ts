@@ -1,5 +1,4 @@
 // The two forms of the account panel: a new account, and one that is there
-import { FerrobaseError } from '@ferrobase/client'
 import { usePackage } from '@ferrobase/client/react'
 import { handleMutationErrorsWithForm } from '@tinycld/core/client/lib/errors'
 import { useMutation } from '@tinycld/core/client/lib/mutations'
@@ -15,23 +14,10 @@ import {
     accountWrite,
 } from '../lib/account-schema'
 import schema from '../schema'
-import { ACCOUNT_NAME_TAKEN, ACCOUNT_NUMBER_TAKEN } from '../shared/account-messages'
 import { useAccountsUiStore } from '../stores/accounts-ui-store'
-import type { Account } from './use-accounts'
 import { useBook } from './use-book'
 
 const useAccountRows = () => usePackage('books').collection(schema.accounts)
-
-// The server says `conflict` with a text for a developer. The chart of this page tells which of the two is taken
-function asFormError(error: unknown, accounts: Account[], number: string, ownId: string) {
-    if (!(error instanceof FerrobaseError) || error.code !== 'conflict') return error
-    const isNumber =
-        error.field === 'number' ||
-        (number !== '' && accounts.some(row => row.id !== ownId && row.number === number))
-    return isNumber
-        ? { errors: { number: ACCOUNT_NUMBER_TAKEN } }
-        : { errors: { name: ACCOUNT_NAME_TAKEN } }
-}
 
 /** A refusal of no field is about the values as they were, so it leaves with the next change. */
 function useClearRootOnEdit<T extends FieldValues>({ watch, clearErrors }: UseFormReturn<T>) {
@@ -43,11 +29,10 @@ function useClearRootOnEdit<T extends FieldValues>({ watch, clearErrors }: UseFo
 
 interface NewAccountInput {
     defaults: AccountFormValues
-    accounts: Account[]
     close: () => void
 }
 
-export function useNewAccount({ defaults, accounts, close }: NewAccountInput) {
+export function useNewAccount({ defaults, close }: NewAccountInput) {
     const book = useBook()
     const rows = useAccountRows()
     const record = useNewRecordId()
@@ -84,7 +69,7 @@ export function useNewAccount({ defaults, accounts, close }: NewAccountInput) {
                         Object.assign(draft, accountWrite(changed))
                     }),
             }),
-        onError: (error, values) => show(asFormError(error, accounts, values.number, record.id)),
+        onError: show,
     })
 
     const submit = (afterSave: () => void) =>
@@ -114,12 +99,11 @@ export function useNewAccount({ defaults, accounts, close }: NewAccountInput) {
 interface EditAccountInput {
     id: string
     /** Undefined when another person deleted it */
-    account: Account | undefined
-    accounts: Account[]
+    account: Parameters<typeof accountFormValues>[0] | undefined
     close: () => void
 }
 
-export function useEditAccount({ id, account, accounts, close }: EditAccountInput) {
+export function useEditAccount({ id, account, close }: EditAccountInput) {
     const rows = useAccountRows()
     const live = useLiveForm<AccountFormValues>({
         schema: accountFormSchema,
@@ -138,8 +122,7 @@ export function useEditAccount({ id, account, accounts, close }: EditAccountInpu
         onSuccess: (_saved, changes) => {
             if (live.markSaved(changes).isClean) close()
         },
-        onError: (error, changes) =>
-            live.onError(asFormError(error, accounts, live.form.getValues('number'), id), changes),
+        onError: live.onError,
     })
     const onSave = async () => {
         const changes = await live.changes()

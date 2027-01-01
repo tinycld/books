@@ -201,7 +201,7 @@ function NewPanel({ parentId, accounts, isInline }: PanelProps & { parentId: str
     const defaults = parent
         ? { ...BLANK_ACCOUNT, parent: parent.id, type: parent.type }
         : BLANK_ACCOUNT
-    const { form, save, saveAndNew, isSaving } = useNewAccount({ defaults, accounts, close })
+    const { form, save, saveAndNew, isSaving } = useNewAccount({ defaults, close })
     const footer = (
         <>
             <CancelButton label="Cancel" />
@@ -288,7 +288,7 @@ function EditPanel({ id, accounts, isInline }: PanelProps & { id: string }) {
     const scopeOwner = useCloseKey(close, isInline)
     const { canWrite } = useBookAccess()
     const account = accounts.find(each => each.id === id)
-    const { form, save, isSaving } = useEditAccount({ id, account, accounts, close })
+    const { form, save, isSaving } = useEditAccount({ id, account, close })
     const lock = useTypeLock(id, accounts)
     const isGone = account === undefined
     return (

@@ -33,17 +33,30 @@ function accountOf(row: ImportRow, id: string, parent: string | null) {
     return { id, parent, name, number, type, detail_type, description, inactive }
 }
 
+/**
+ * The id of the account of each line of one file, the same at each ask: a second call after a lost answer has the ids of
+ * the first, and the server then answers as it did. A new file or a new mapping of the columns needs new ids.
+ */
+export function rowIds(makeId: () => string) {
+    const ids = new Map<number, string>()
+    return ({ line }: ImportRow) => {
+        const id = ids.get(line) ?? makeId()
+        ids.set(line, id)
+        return id
+    }
+}
+
 export function importChunks(
     rows: readonly ImportRow[],
     existing: readonly ExistingAccount[],
-    makeId: () => string,
+    idOf: (row: ImportRow) => string,
     size: number
 ) {
     const ids = existingIds(existing)
     const all = rows.map(row => {
         const parent = row.parentPath === '' ? null : ids.get(foldName(row.parentPath))
         if (parent === undefined) throw new ParentMissing(row)
-        const id = makeId()
+        const id = idOf(row)
         const path = row.parentPath === '' ? row.name : `${row.parentPath}:${row.name}`
         ids.set(foldName(path), id)
         return { line: row.line, account: accountOf(row, id, parent) }

@@ -7,7 +7,7 @@ import { log } from '@tinycld/core/client/lib/logger'
 import { useForm, useWatch, zodResolver } from '@tinycld/core/client/ui/form'
 import { useRef, useState } from 'react'
 import type { Rpc } from '../ferrobase-rpc'
-import { importChunks, ParentMissing } from '../lib/account-import-chunks'
+import { importChunks, ParentMissing, rowIds } from '../lib/account-import-chunks'
 import { columnMapSchema } from '../lib/column-map-schema'
 import { type CsvFile, readableCsv, readCsvText } from '../lib/csv-file'
 import {
@@ -50,6 +50,12 @@ function dropProblem(files: File[]) {
     return file && !looksLikeCsv(file) ? ONLY_CSV : null
 }
 
+interface ImportRun {
+    idOf: ReturnType<typeof rowIds>
+    saved: Set<string>
+    skipped: number
+}
+
 interface Failure {
     line: number
     name: string
@@ -71,8 +77,9 @@ export function useAccountImport(existing: ExistingAccount[]) {
     // Two presses in one tick see the same state, so refs
     const inFlight = useRef(false)
     const chosen = useRef(0)
-    // The rows that earlier, stopped runs of this file created, and those that its first preview skipped
-    const carried = useRef<{ created: number; skipped: number } | null>(null)
+    // The runs of one file with one mapping: the ids of its rows, the ids of the accounts that its calls saved, and
+    // the count of the rows that its first preview skipped
+    const run = useRef<ImportRun | null>(null)
 
     const mapForm = useForm<ColumnMap>({
         resolver: zodResolver(columnMapSchema),
@@ -108,6 +115,7 @@ export function useAccountImport(existing: ExistingAccount[]) {
             setFileError(outcome)
             return
         }
+        run.current = null
         setParsed(outcome)
         mapForm.reset(autoMatchColumns(outcome.header))
         setStep(2)
@@ -153,14 +161,14 @@ export function useAccountImport(existing: ExistingAccount[]) {
     })
 
     const goToMap = () => {
-        carried.current = null
+        run.current = null
         clearRun()
         setStep(2)
     }
 
     const reset = () => {
         chosen.current += 1
-        carried.current = null
+        run.current = null
         mapForm.reset(NO_COLUMNS)
         setParsed(null)
         setFileError(null)
@@ -170,8 +178,8 @@ export function useAccountImport(existing: ExistingAccount[]) {
     }
 
     // Each call saves all of its rows or none. The preview of a second run skips the rows of the calls before
-    const send = async (rows: ImportRow[], before: { created: number; skipped: number }) => {
-        const chunks = importChunks(orderForInsert(rows), existing, newId, MAX_IMPORT_ROWS)
+    const send = async (rows: ImportRow[], { idOf, saved, skipped }: ImportRun) => {
+        const chunks = importChunks(orderForInsert(rows), existing, idOf, MAX_IMPORT_ROWS)
         const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0)
         let done = 0
         setProgress({ done, total })
@@ -191,11 +199,12 @@ export function useAccountImport(existing: ExistingAccount[]) {
                 return
             }
             done += chunk.length
-            carried.current = { ...before, created: before.created + done }
+            // A set: a call after a lost answer counts its rows one time
+            for (const { account } of chunk) saved.add(account.id)
             setProgress({ done, total })
         }
-        setResult({ created: before.created + done, skipped: before.skipped })
-        carried.current = null
+        setResult({ created: saved.size, skipped })
+        run.current = null
         setStep(4)
     }
 
@@ -203,15 +212,15 @@ export function useAccountImport(existing: ExistingAccount[]) {
         if (inFlight.current || step !== 3) return
         if (!preview.some(row => row.status === 'ready')) return
         inFlight.current = true
-        const before = carried.current ?? {
-            created: 0,
+        run.current ??= {
+            idOf: rowIds(newId),
+            saved: new Set(),
             skipped: preview.filter(row => row.status === 'skipped').length,
         }
-        carried.current = before
         setFrozen(preview)
         setFailure(null)
         try {
-            await send(preview, before)
+            await send(preview, run.current)
         } catch (error) {
             log.error('books.import', error)
             const row = error instanceof ParentMissing ? error.row : undefined
