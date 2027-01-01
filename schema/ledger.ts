@@ -80,7 +80,7 @@ const accounts = collection({
         { fields: ['book', 'detail_type'] },
     ],
     fieldRules: { name_key: ofServer, full_name: ofServer, currency: ofServer },
-    rules: { read: mayRead },
+    rules: { read: mayRead, create: mayWrite, update: mayWrite, delete: mayWrite },
 })
 
 const journal_entries = collection({

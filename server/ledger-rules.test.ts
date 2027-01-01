@@ -1,3 +1,7 @@
+import { globSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { connect, newId, type Row } from '@ferrobase/client'
 import {
     type Client,
@@ -9,6 +13,7 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
+import { ACCOUNT_NAME_TAKEN, ACCOUNT_NUMBER_TAKEN } from '../shared/account-messages'
 import { ACCOUNT_TYPES } from '../shared/account-types'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 import {
@@ -96,8 +101,26 @@ function send({ connection }: Client, writes: Write[]) {
 const stored = async (collection: string, id: string) =>
     (await server.records.get(collection, id)) as Row
 
+// The directory of the server, for the one test that opens its database file
+const serverTmp = mkdtempSync(join(tmpdir(), 'books-ledger-'))
+let databasePath = ''
+
+async function startInOwnDirectory() {
+    const before = process.env.TMPDIR
+    process.env.TMPDIR = serverTmp
+    try {
+        const started = await startCoreServer(TEST_ENV)
+        const [path] = globSync(join(serverTmp, '*/db/data.sqlite'))
+        databasePath = path ?? ''
+        return started
+    } finally {
+        if (before === undefined) delete process.env.TMPDIR
+        else process.env.TMPDIR = before
+    }
+}
+
 beforeAll(async () => {
-    server = await startCoreServer(TEST_ENV)
+    server = await startInOwnDirectory()
     book = String((await rows(await owner(), 'books/books')).find(row => row.slug === 'main')?.id)
     ledger = await writeLedger(server, book)
 })
@@ -105,13 +128,14 @@ beforeAll(async () => {
 afterAll(async () => {
     for (const { connection } of clients.values()) connection.close()
     await server?.stop()
+    rmSync(serverTmp, { recursive: true, force: true })
 })
 
 // A row that a client would send: with no field of the server, else a field rule refuses it first
 const clientAccount = () => ({
     id: newId(),
     book,
-    name: 'Mine',
+    name: `Mine ${newId()}`,
     type: 'bank',
     detail_type: 'checking',
 })
@@ -150,7 +174,7 @@ describe('the fields', () => {
 })
 
 /** A person with the right to write in the book writes these. */
-const WRITTEN = new Set(['journal_entries', 'journal_lines'])
+const WRITTEN = new Set(['accounts', 'journal_entries', 'journal_lines'])
 
 // A rule for a write comes with the live check of that write
 describe('no client writes the ledger', () => {
@@ -259,7 +283,7 @@ describe('no client writes a field of the server', () => {
     })
 
     // Without this, a write that something else refuses would pass each test above
-    test('the same writes with no field of the server pass', async () => {
+    test('the same writes of a draft with no field of the server pass', async () => {
         const admin = await owner()
         // A write of a draft states the revision that the writer saw
         const statement = async (set: Values = {}) => {
@@ -278,6 +302,27 @@ describe('no client writes a field of the server', () => {
         expect(await stored(ENTRIES, entry.id)).toMatchObject({ status: 'draft' })
         expect(await stored(LINES, line.id)).toMatchObject({ posted: false })
         expect(await stored(LINES, ledger.journal_lines.id)).toMatchObject({ memo: 'control' })
+    })
+
+    // The control of each refusal above: the field is the one cause of it
+    test.each([
+        'name_key',
+        'full_name',
+        'currency',
+    ])('accounts: the same write without %s passes', async field => {
+        const admin = await owner()
+        const value = values(admin.id).accounts[field]
+        const row = clientAccount()
+        const withField = insertOf(ACCOUNTS, { ...row, [field]: value })
+        await expect(send(admin, [withField])).rejects.toMatchObject(denied)
+        await send(admin, [insertOf(ACCOUNTS, row)])
+        const before = await stored(ACCOUNTS, row.id)
+        const set = { description: 'changed' }
+        const refused = updateOf(ACCOUNTS, row.id, { ...set, [field]: value })
+        await expect(send(admin, [refused])).rejects.toMatchObject(denied)
+        expect(await stored(ACCOUNTS, row.id)).toEqual(before)
+        await send(admin, [updateOf(ACCOUNTS, row.id, set)])
+        expect(await stored(ACCOUNTS, row.id)).toMatchObject({ ...set, [field]: before[field] })
     })
 
     test('one write with a stamp on a line changes nothing', async () => {
@@ -411,13 +456,36 @@ describe('the keys of the ledger', () => {
     test('an account number and a name are once in one book', async () => {
         const row = { name: 'Rent', name_key: ':rent', full_name: 'Rent', number: '6000' }
         await create(ACCOUNTS, accountRow(book, row))
+        // The hook refuses before the unique index, which no write of the server can thus reach
         await expect(
             create(ACCOUNTS, accountRow(book, { ...row, number: '6001' }))
-        ).rejects.toThrow(clash('book, name_key'))
+        ).rejects.toThrow(ACCOUNT_NAME_TAKEN)
         await expect(
-            create(ACCOUNTS, accountRow(book, { ...row, name_key: ':rent2' }))
-        ).rejects.toThrow(clash('book, number'))
+            create(ACCOUNTS, accountRow(book, { ...row, name: 'Rent 2' }))
+        ).rejects.toThrow(ACCOUNT_NUMBER_TAKEN)
         await create(ACCOUNTS, accountRow(await otherBook(), row))
+    })
+
+    // A write to the database file passes no hook, so only the indexes can refuse it
+    test('the unique indexes hold the name and the number also with no hook', async () => {
+        const held = { name: 'Held name', name_key: ':held name', full_name: 'Held name' }
+        await create(ACCOUNTS, accountRow(book, { ...held, number: '6100' }))
+        const other = accountRow(book, { name: 'Other', number: '6101' })
+        await create(ACCOUNTS, other)
+        const database = new DatabaseSync(databasePath)
+        try {
+            database.exec('PRAGMA busy_timeout = 20000')
+            const set = (column: 'name_key' | 'number') =>
+                database.prepare(`UPDATE "books_accounts" SET "${column}" = ? WHERE "id" = ?`)
+            expect(() => set('name_key').run(':held name', other.id)).toThrow(
+                'UNIQUE constraint failed: books_accounts.book, books_accounts.name_key'
+            )
+            expect(() => set('number').run('6100', other.id)).toThrow(
+                'UNIQUE constraint failed: books_accounts.book, books_accounts.number'
+            )
+        } finally {
+            database.close()
+        }
     })
 
     test('an account has one row for a month and one total', async () => {

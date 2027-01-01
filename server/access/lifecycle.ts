@@ -2,7 +2,7 @@
 // Each function runs in one transaction, and the server runs one write transaction at a time: of two calls, the second
 // sees what the first did
 
-import { hooks, newId, type RpcContext, reject, type Tx, type User } from 'ferrobase:server'
+import { hooks, newId, type RpcContext, reject, type Tx } from 'ferrobase:server'
 import { isUsableSlug } from '@tinycld/books/shared/book-slug'
 import {
     BOOK_ID_TAKEN,
@@ -15,7 +15,7 @@ import {
 } from '@tinycld/books/shared/messages'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { type CopyKind, copyBook } from './copy'
-import { noAccess, requireBooksAdmin } from './level'
+import { requireBooksAdmin } from './level'
 import { RECORDS_OF_A_BOOK, ROWS_OF_A_BOOK } from './of-a-book'
 import { FRESH_SEQUENCES } from './sequences'
 
@@ -114,7 +114,11 @@ const requestOf = ({ name, slug, defaultLevel, copyFrom, copyKinds }: NewBook) =
  * The client gives the id, so a second call after a lost answer finds the book and gives the same answer. It is
  * compared with the first call, and not with the book: an admin can change the book between the two.
  */
-export async function makeBook(db: Tx, user: Pick<User, 'id'>, book: NewBook) {
+export async function makeBook(
+    db: Tx,
+    { user, session }: Pick<RpcContext, 'user' | 'session'>,
+    book: NewBook
+) {
     await requireBooksAdmin({ user, admin: { db } })
     const { id, name, slug, defaultLevel, copyFrom, copyKinds } = book
     const request = requestOf(book)
@@ -133,7 +137,22 @@ export async function makeBook(db: Tx, user: Pick<User, 'id'>, book: NewBook) {
         create_request: request,
     }
     await startBook(db, values, settings)
-    if (copyFrom) await copyBook(db, copyFrom, id, copyKinds)
+    if (copyFrom) {
+        const counts = await copyBook(db, copyFrom, id, copyKinds)
+        // The one entry for the rows that came with no entry of their own
+        if (Object.values(counts).some(count => count > 0)) {
+            await auditEvent(db, {
+                key: null,
+                verb: 'books.rows_copied',
+                resourceType: 'books/books',
+                resourceId: id,
+                label: name,
+                actor: user.id,
+                via: viaOf(session),
+                metadata: { book: id, from: copyFrom, ...counts },
+            })
+        }
+    }
     return { id }
 }
 
@@ -144,7 +163,8 @@ export async function removeBook(
 ) {
     await requireBooksAdmin({ user, admin: { db } })
     const book = await db.get('books/books', id, { fields: ['name'] })
-    if (book === null) throw noAccess()
+    // A second call, after a lost answer: the book is gone, which is what the caller asked for
+    if (book === null) return
     const [all] = await db.aggregate('books/books', {
         measures: [{ fn: 'count', as: 'count' }],
     })

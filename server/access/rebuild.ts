@@ -111,7 +111,8 @@ const differs = (old: AccessValues, now: AccessValues) =>
     old.level !== now.level ||
     old.can_write !== now.can_write ||
     old.is_admin !== now.is_admin ||
-    old.is_books_admin !== now.is_books_admin
+    old.is_books_admin !== now.is_books_admin ||
+    old.source !== now.source
 
 /**
  * The facts of some users, each read one time. The rows of the books are read in parts of one `_in`: a pair of user and
@@ -143,7 +144,7 @@ async function factsOf(db: Tx, accounts: readonly Account[], books: readonly Boo
     const rows = await inParts(bookParts, some =>
         db.find('books/book_access', {
             where: { user: users, book: { _in: some } },
-            fields: ['user', 'book', 'level', 'can_write', 'is_admin', 'is_books_admin'],
+            fields: ['user', 'book', 'level', 'can_write', 'is_admin', 'is_books_admin', 'source'],
             limit: ROWS,
         })
     )

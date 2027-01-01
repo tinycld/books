@@ -3,9 +3,10 @@
 // matters: a `beforeCommit` hook cannot write a collection whose hook had its turn. So the hook of the lines, which
 // writes the document, comes before the hook of the document
 //
-// No code of books writes a document or a line with `tx.as(user)`. In a transaction with full authority, a
-// `beforeCommit` hook gets the authority `full` also for such a write, so the live check of the right and the statement
-// of the revision do not run. The checks of the draft run for each authority
+// No server code of books writes a document or a line with `tx.as(user)`; only `seed.ts` of the tests does, to prove the
+// checks. In a transaction with full authority, a `beforeCommit` hook gets the authority `full` also for such a write, so
+// the live check of the right and the statement of the revision do not run. The checks of the draft run for each
+// authority
 
 import { type Change, hooks, reject, type Tx } from 'ferrobase:server'
 import { dayProblem } from '@tinycld/books/shared/days'

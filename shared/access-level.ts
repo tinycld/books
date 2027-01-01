@@ -22,6 +22,17 @@ function levelOfOpenBook(input: AccessInput): AccessLevel | null {
     return grant === 'none' ? null : grant
 }
 
+export const LEVEL_SOURCES = ['org_role', 'books_admin', 'member', 'default', 'package'] as const
+export type LevelSource = (typeof LEVEL_SOURCES)[number]
+
+/** Which fact gives the level that `levelInBook` gives. It says nothing when that level is null. */
+export function sourceOfLevel(input: AccessInput): LevelSource {
+    if (input.role === 'owner' || input.role === 'admin') return 'org_role'
+    if (input.packageAccess !== 'full') return 'package'
+    if (input.isBooksAdmin) return 'books_admin'
+    return input.memberRole ? 'member' : 'default'
+}
+
 /** null: no access. An archived book gives at most `read_only`, also to its admins. */
 export function levelInBook(input: AccessInput): AccessLevel | null {
     if (input.disabled) return null

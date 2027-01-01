@@ -3,8 +3,9 @@ import './access/guard'
 // The live check of a write comes before the other `before` hooks
 import './access/live'
 import './limits'
-// The journal: first the live check of a write, then the drafts
+// The ledger: first the live check of a write, then the chart of accounts, then the drafts of the journal
 import './ledger/live'
+import './ledger/accounts'
 import './ledger/drafts'
 import './access/bind'
 import './access/overrides'

@@ -48,6 +48,14 @@ const LIMITS = {
     close_overrides: { reason: text(500, 3) },
     journal_entries: { memo: text(4000) },
     journal_lines: { memo: text(1000) },
+    accounts: {
+        name: text(200),
+        number: value =>
+            /^[0-9A-Za-z.-]{0,20}$/.test(String(value))
+                ? null
+                : 'Use at most 20 letters, digits, dots and dashes.',
+        description: text(1000),
+    },
 } satisfies Record<string, Record<string, Check>>
 
 /** The first field of the record that breaks its limit. An empty value breaks none. */

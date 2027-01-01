@@ -4,7 +4,8 @@ import { expect, login, navigateToPackage, openSettings, test } from '@tinycld/c
 
 type Page = Parameters<typeof login>[0]
 
-const heading = (page: Page) => page.getByRole('heading', { name: 'Books', exact: true })
+// Books opens on the dashboard of a book
+const heading = (page: Page) => page.getByRole('heading', { name: 'Dashboard', exact: true })
 const helpDialog = (page: Page) => page.getByRole('dialog', { name: 'Keyboard shortcuts' })
 
 /** The key comes after a load of the entry of the package. The open list of shortcuts shows it then. */

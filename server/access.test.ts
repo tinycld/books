@@ -18,6 +18,7 @@ import schema from '../schema'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
 
+const ACCOUNTS = 'books/accounts'
 const ENTRIES = 'books/journal_entries'
 const LINES = 'books/journal_lines'
 const BOOKS = 'books/books'
@@ -303,6 +304,20 @@ interface LiveCase {
     write: () => Promise<Write>
 }
 
+// An account of the book `second`, which gives no one the right by its default level
+const newAccount = () =>
+    accountRow(bookId('second'), {
+        id: newId(),
+        name: `A ${newId()}`,
+        type: 'bank',
+        detail_type: 'checking',
+    })
+const clientAccount = () => {
+    const { id, book, name, type, detail_type } = newAccount()
+    return { id, book, name, type, detail_type }
+}
+const otherAccountRow = () => server.records.create(ACCOUNTS, newAccount())
+
 /** One write for each collection and operation that a rule of the schema permits to a user. */
 const WRITES: Record<string, LiveCase> = {
     'books/books update': {
@@ -336,6 +351,27 @@ const WRITES: Record<string, LiveCase> = {
             op: 'delete',
             collection: ADMINS,
             id: (await otherAdminRow()).id,
+        }),
+    },
+    'books/accounts create': {
+        needs: 'admin of the second book',
+        write: async () => ({ op: 'insert', collection: ACCOUNTS, row: clientAccount() }),
+    },
+    'books/accounts update': {
+        needs: 'admin of the second book',
+        write: async () => ({
+            op: 'update',
+            collection: ACCOUNTS,
+            id: (await otherAccountRow()).id,
+            set: { description: 'changed' },
+        }),
+    },
+    'books/accounts delete': {
+        needs: 'admin of the second book',
+        write: async () => ({
+            op: 'delete',
+            collection: ACCOUNTS,
+            id: (await otherAccountRow()).id,
         }),
     },
     'books/book_members create': {
@@ -465,13 +501,12 @@ async function serverEntry() {
 /** A new member with the right, and the write that takes the right away again. */
 async function withRight(needs: LiveCase['needs']) {
     const user = await newMember()
+    // An admin takes the own right away in the write. `second` gives no one the right by its default level
+    const member = () => join(user, needs === 'admin of the book' ? 'main' : 'second', 'admin')
     const [collection, row] =
         needs === 'admin of books'
             ? [ADMINS, await makeBooksAdmin(user)]
-            : [
-                  MEMBERS,
-                  await join(user, needs === 'admin of the book' ? 'main' : 'second', 'admin'),
-              ]
+            : [MEMBERS, await member()]
     const lose: Write = { op: 'delete', collection, id: row.id }
     return { user, lose }
 }
@@ -521,8 +556,9 @@ describe('a write reads the live rows', () => {
 // cannot hold it. So the test puts the old row back with full authority, which is the state before the job
 test('before the job, a person who lost the default level reads the book and writes nothing', async () => {
     const person = await newMember()
-    const { user, book, level, can_write, is_admin, is_books_admin } = (await accessOf(person))
-        .main as Row
+    const { user, book, level, can_write, is_admin, is_books_admin, source } = (
+        await accessOf(person)
+    ).main as Row
     const booksAdmin = await newMember()
     await makeBooksAdmin(booksAdmin)
     // Made now: some of them need a new member, who gets the default level
@@ -538,6 +574,7 @@ test('before the job, a person who lost the default level reads the book and wri
         can_write,
         is_admin,
         is_books_admin,
+        source,
     })
     const readsMain = async () =>
         (await rows(person, SETTINGS)).some(row => row.book === bookId('main'))
@@ -620,5 +657,68 @@ describe('a rebuild of more than 100 books', () => {
             .map(row => row.level)
             .sort()
         expect(levels).toEqual(['bookkeeper', ...Array(CHANGED - 1).fill('read_only')])
+    })
+})
+
+describe('a row says where its level comes from', () => {
+    const sourcesOf = async (user: { id: string }) =>
+        Object.fromEntries(
+            Object.entries(await accessOf(user)).map(([slug, row]) => [slug, row.source])
+        )
+
+    test('the role in the organization', async () => {
+        expect(await sourcesOf(owner)).toEqual({
+            main: 'org_role',
+            second: 'org_role',
+            third: 'org_role',
+        })
+    })
+
+    test('the default of the book, then the role in the book', async () => {
+        const user = await newMember()
+        expect(await sourcesOf(user)).toEqual({ main: 'default', third: 'default' })
+        await join(user, 'main', 'bookkeeper')
+        expect((await sourcesOf(user)).main).toBe('member')
+    })
+
+    test('an admin of the package, and the access of core that lowers it', async () => {
+        const user = await newMember()
+        await makeBooksAdmin(user)
+        expect((await sourcesOf(user)).main).toBe('books_admin')
+        await grant(user, 'readonly')
+        expect((await sourcesOf(user)).main).toBe('package')
+    })
+})
+
+describe('who reads the access rows of another person', () => {
+    const othersIn = async (client: SignedInClient, slug: BookSlug) =>
+        (await rows(client, ACCESS)).filter(
+            row => row.user !== client.id && row.book === bookId(slug)
+        ).length
+
+    test('a reader reads none; an admin of a book reads that book only, also archived', async () => {
+        const reader = await newMember()
+        await join(reader, 'main', 'read_only')
+        expect(await othersIn(reader, 'main')).toBe(0)
+
+        const admin = await newMember()
+        await join(admin, 'second', 'admin')
+        expect(await othersIn(admin, 'second')).toBeGreaterThan(0)
+        expect(await othersIn(admin, 'main')).toBe(0)
+
+        await update(owner, BOOKS, bookId('second'), { archived: true })
+        await settleJobs(server)
+        expect(await othersIn(admin, 'second')).toBeGreaterThan(0)
+        await update(owner, BOOKS, bookId('second'), { archived: false })
+        await settleJobs(server)
+    })
+
+    test('an admin of the package reads each book', async () => {
+        const user = await newMember()
+        await makeBooksAdmin(user)
+        await hasLevels(user, { main: 'admin', second: 'admin', third: 'admin' })
+        for (const slug of ['main', 'second', 'third'] as const) {
+            expect(await othersIn(user, slug)).toBeGreaterThan(0)
+        }
     })
 })
