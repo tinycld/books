@@ -54,7 +54,7 @@ If the account you chose becomes inactive later, the vendor keeps it until you c
 
 ## Track payments for 1099
 
-If you send a vendor a 1099 form, turn on Track payments for 1099 on the vendor. Then fill in the Legal name, Tax ID type and Tax ID from the vendor's W-9. For the full steps, see [1099 tracking](help://books:1099-tracking).
+If you send a vendor a 1099 form, turn on Track payments for 1099 on the vendor. Then fill in the Legal name, Tax ID type and Tax ID from the vendor's W-9. For the full steps, see [1099 tracking](help://books:tracking-1099).
 
 ## Make a vendor inactive
 

@@ -1,12 +1,5 @@
 {
-    "extends": "@tinycld/core/tsconfig.package-base.json",
-    "compilerOptions": {
-        // Playwright specs import core's e2e-helpers, which import with a `.ts` extension.
-        "allowImportingTsExtensions": true,
-        "paths": {
-            "~/tinycld/books/*": ["./tinycld/books/*"]
-        }
-    },
-    "include": ["tinycld/**/*.ts", "tinycld/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx"],
-    "exclude": ["node_modules", "server", "pb-migrations"]
+    "extends": ["../../tsconfig.json", "./tsconfig.ferrobase.json"],
+    "include": [".", "../../*.d.ts", "../core/ferrobase-slots.ts"],
+    "exclude": ["node_modules", "**/dist", "tests", "**/*.test.ts", "**/*.test.tsx", "*.config.ts"]
 }
