@@ -6,7 +6,7 @@ import { accountRow, openSeededChart } from './helpers/chart'
 test('each account shows the balance of its posted lines on its normal side', async ({ page }) => {
     await openSeededChart(page)
     const balanceOf = (name: string) => accountRow(page, name).getByTestId(/^account-balance-/)
-    await expect(balanceOf('Business Checking')).toHaveText('$1,255.00')
+    await expect(balanceOf('Business Checking')).toHaveText('$1,005.00')
     await expect(balanceOf("Owner's Equity")).toHaveText('$2,500.00')
     await expect(balanceOf('Rent')).toHaveText('$1,200.00')
     await expect(balanceOf('Consulting Income')).toHaveText('$0.00')

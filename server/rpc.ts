@@ -3,7 +3,9 @@ import { REQUEST_NOT_VALID } from '@tinycld/books/shared/messages'
 import { viaOf } from '@tinycld/core/server/audit'
 import { z } from 'zod'
 import { COPY_KINDS } from './access/copy'
+import { requireBook } from './access/level'
 import { makeBook, type NewBook, removeBook } from './access/lifecycle'
+import { ensureAccount } from './ledger/ensure-account'
 import { postEntry } from './ledger/post'
 import { reverseEntry } from './ledger/reverse'
 import { voidEntry } from './ledger/void'
@@ -88,6 +90,22 @@ export const reverseJournalEntry = rpc.define(
                 via,
             })
         )
+    }
+)
+
+const equityArgs = z.object({ book: ulid })
+
+// The account that takes the difference of the opening balances. The screen of the opening balances asks for it before
+// it saves the first line on it. Full authority, as the numbers of the accounts of Books need a read of the whole chart:
+// `requireBook` on `tx` protects the book. The account has its own entry of the log, with the caller
+export const openingEquityAccount = rpc.define(
+    'books.openingEquityAccount',
+    async (args: z.input<typeof equityArgs>, ctx) => {
+        const { book } = parsed(equityArgs, args, REQUEST_NOT_VALID)
+        return ctx.admin.db.transaction(async tx => {
+            await requireBook({ user: ctx.user, admin: { db: tx } }, book, 'write')
+            return { account: await ensureAccount(tx, book, 'opening_balance_equity') }
+        })
     }
 )
 
