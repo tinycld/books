@@ -651,10 +651,7 @@ describe('a record write of the status', () => {
         }))
         for (const line of lines(mirror)) {
             const { account, ...set } = line
-            await server.records.create(
-                LINES,
-                lineRow(book, entry.id, String(account), set as Row)
-            )
+            await server.records.create(LINES, lineRow(book, entry.id, String(account), set as Row))
         }
         if (status === 'posted') await server.records.update(ENTRIES, entry.id, { status })
         return entry.id
@@ -729,7 +726,8 @@ describe('a record write of the status', () => {
         const id = await postedEntry('45')
         await reversalFor(id)
 
-        for (const set of [{ number_key: 999_999 }, { reversal_key: id }, { opening_key: id }]) {
+        const sets: Row[] = [{ number_key: 999_999 }, { reversal_key: id }, { opening_key: id }]
+        for (const set of sets) {
             await expect(voidWrite(id, set)).rejects.toMatchObject(refused('cannot change'))
         }
         expect(await stored(id)).toMatchObject({ status: 'posted' })

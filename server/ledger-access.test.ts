@@ -38,6 +38,8 @@ interface Case {
     refusal: object
     /** A person for whom the call passes */
     allowed: 'books' | 'manager'
+    /** The call takes a posted entry, so the control posts its draft first */
+    onPosted?: true
     /** `book` is the book that `deleteBook` deletes */
     run(by: Client, draft: Draft, book: string): Promise<unknown>
 }
@@ -76,10 +78,14 @@ const FUNCTIONS: Record<keyof typeof functions, Case> = {
     },
     voidJournalEntry: {
         refusal: readOnly,
+        allowed: 'manager',
+        onPosted: true,
         run: (by, { id }) => call(by, 'books.voidEntry', { id }),
     },
     reverseJournalEntry: {
         refusal: readOnly,
+        allowed: 'manager',
+        onPosted: true,
         run: (by, { id }) =>
             call(by, 'books.reverseEntry', { id, newId: newId(), date: '2030-06-01' }),
     },
@@ -97,12 +103,14 @@ test.each(
     Object.entries(FUNCTIONS)
 )('%s refuses a person with the level none, before the rows of the access follow', async (_name, {
     allowed,
+    onPosted,
     run,
 }) => {
     const by = await ledger.person(allowed)
     const book = newId()
     await newBook(await ledger.person('books'), book)
     const draft = await ledger.draft(lines)
+    if (onPosted) await ledger.post(draft)
     const row = newId()
     ledger.raw(
         'INSERT INTO core_org_pkg_access (id, user, pkg, access) VALUES (?, ?, ?, ?)',
@@ -177,7 +185,7 @@ describe('a post reads the live rows', () => {
         ).toHaveLength(1)
         await post(admin, draft, noAccess)
         for (const name of ['voidJournalEntry', 'reverseJournalEntry'] as const) {
-            await expect(FUNCTIONS[name].run(admin, posted)).rejects.toMatchObject(noAccess)
+            await expect(FUNCTIONS[name].run(admin, posted, book)).rejects.toMatchObject(noAccess)
         }
         expect(await ledger.server.records.get(ENTRIES, posted.id)).toMatchObject({
             status: 'posted',

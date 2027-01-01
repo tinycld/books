@@ -391,10 +391,9 @@ async function margin(
 ) {
     let failed = 0
     let passed = most
-    expect(
-        await passes(fixture, passed, again, act, limits),
-        'at the limit of the server'
-    ).toBe(true)
+    expect(await passes(fixture, passed, again, act, limits), 'at the limit of the server').toBe(
+        true
+    )
     while (passed - failed > Math.max(1, passed / 20)) {
         const middle = Math.floor((passed + failed) / 2)
         try {
