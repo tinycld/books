@@ -141,7 +141,7 @@ test.each<[string, () => Write[], object]>([
     // The entry of the other book is stated too, so that only the link can refuse the line on it
     const stated =
         name === 'a new line on an entry of another book'
-            ? [update(ENTRIES, second.entry, { seen: 0 })]
+            ? [update(ENTRIES, second.entry, { seen: 1 })]
             : []
     const before = await Promise.all([
         server.records.get(ENTRIES, main.entry),

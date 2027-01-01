@@ -415,7 +415,7 @@ const WRITES: Record<string, LiveCase> = {
         needs: 'admin of the second book',
         write: async () => ({ op: 'delete', collection: ENTRIES, id: (await serverEntry()).id }),
     },
-    // A draft of server code has no statement to make, so a write of its lines alone passes with the right
+    // The live check of the lines comes before the check of the statement, which these writes do not make
     'books/journal_lines create': {
         needs: 'admin of the second book',
         write: async () => {
@@ -543,8 +543,9 @@ test('before the job, a person who lost the default level reads the book and wri
         (await rows(person, SETTINGS)).some(row => row.book === bookId('main'))
     expect(await readsMain()).toBe(true)
 
-    // By the default level the person was a bookkeeper, and no rule gives a bookkeeper a write. So the old row passes no
-    // rule of a write, and the rules answer before the live check
+    // By the default level the person was a bookkeeper of `main`. The writes that a rule gives to a bookkeeper (the
+    // accounts and the journal) are of the second book here. So the old row passes no rule of these writes, and the rules
+    // answer before the live check
     const byRule = (error: { code?: string }) =>
         ['rule_denied', 'not_found'].includes(error.code ?? '')
     for (const [name, attempt] of attempts) {

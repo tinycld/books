@@ -393,7 +393,7 @@ describe('the keys of the ledger', () => {
                 reversal_key: null,
                 opening_key: null,
                 total: 0,
-                revision: 0,
+                revision: 1,
             })
         }
     })
