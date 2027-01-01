@@ -1,7 +1,6 @@
 import {
     and,
     bool,
-    type CollectionDefinition,
     collection,
     enumOf,
     eq,
@@ -27,7 +26,7 @@ const accessFields = {
 
 // Server code writes each row. No row: no access.
 // A person sees the own rows. An admin of a book sees each row of that book, for the page of the members.
-export const book_access: CollectionDefinition<typeof accessFields> = collection({
+export const book_access = collection({
     fields: accessFields,
     indexes: [{ fields: ['user', 'book'], unique: true }, { fields: ['book'] }],
     rules: {

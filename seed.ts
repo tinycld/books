@@ -1,10 +1,9 @@
 import { defineSeed, type SeedContext } from '@ferrobase/client/seed'
-import { levelInBook } from '@tinycld/books/shared/access-level'
 import { DOC_TYPES } from '@tinycld/books/shared/doc-types'
+// The server writes the rows of `book_access` from these sources
 import {
     BOOKS_OF_TEST,
     emailOf,
-    OWNER,
     PEOPLE,
     type PersonName,
     TEST_ENV,
@@ -19,7 +18,6 @@ async function testBooks(ctx: SeedContext) {
         const { id } = await ctx.users.create({ email, role, password: TEST_PASSWORD })
         ids.set(name, id)
     }
-    const owner = await ctx.users.get(OWNER)
 
     for (const [sort, book] of BOOKS_OF_TEST.entries()) {
         const id = ctx.id(book.slug)
@@ -42,35 +40,6 @@ async function testBooks(ctx: SeedContext) {
         for (const [slug, role] of Object.entries(member ?? {})) {
             const id = ctx.id(`member-${name}-${slug}`)
             await ctx.put('books/book_members', { id, book: ctx.id(slug), user, role })
-        }
-    }
-
-    const access = [
-        ...people.map(([name, person]) => ({ key: name, user: ids.get(name) ?? '', ...person })),
-        { key: 'owner', user: owner?.id ?? '', role: 'owner', booksAdmin: false, member: {} },
-    ]
-    for (const { key, user, role, booksAdmin, member } of access) {
-        const isManager = role === 'owner' || role === 'admin'
-        for (const book of BOOKS_OF_TEST) {
-            const level = levelInBook({
-                role,
-                disabled: false,
-                packageAccess: role === 'guest' ? 'none' : 'full',
-                isBooksAdmin: booksAdmin === true,
-                memberRole: member?.[book.slug] ?? null,
-                defaultLevel: book.default_level,
-                isArchived: false,
-            })
-            if (level === null) continue
-            await ctx.put('books/book_access', {
-                id: ctx.id(`access-${key}-${book.slug}`),
-                user,
-                book: ctx.id(book.slug),
-                level,
-                can_write: level !== 'read_only',
-                is_admin: level === 'admin',
-                is_books_admin: isManager || booksAdmin === true,
-            })
         }
     }
 }

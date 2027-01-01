@@ -60,10 +60,12 @@ const person = (name: PersonName) => signedIn(emailOf(name))
 const owner = () => signedIn(OWNER)
 const bookId = (slug: BookSlug) => books.get(slug) ?? ''
 
-async function rowOfBook(client: Client, address: string, slug: BookSlug): Promise<Row> {
+const idOf = (row: Row | undefined) => String(row?.id)
+
+async function rowOfBook(client: Client, address: string, slug: BookSlug) {
     const row = (await rows(client, address)).find(found => found.book === bookId(slug))
     if (row === undefined) throw new Error(`no row of ${slug} in ${address}`)
-    return row
+    return { ...row, id: idOf(row) }
 }
 
 const memberRow = (slug: BookSlug, user: string) => ({
@@ -163,7 +165,7 @@ describe('writes', () => {
         const sequence = await rowOfBook(client, SEQUENCES, 'main')
         const member = await rowOfBook(admin, MEMBERS, 'main')
         const override = await rowOfBook(admin, OVERRIDES, 'main')
-        const grant = (await rows(client, ADMINS))[0]?.id ?? ''
+        const grant = idOf((await rows(client, ADMINS))[0])
 
         await expect(update(client, SETTINGS, settings.id, { phone: '1' })).rejects.toMatchObject(
             denied
@@ -211,7 +213,7 @@ describe('writes', () => {
         const sequence = await rowOfBook(admin, SEQUENCES, 'main')
         const member = await rowOfBook(admin, MEMBERS, 'main')
         const override = await rowOfBook(admin, OVERRIDES, 'main')
-        const grant = (await rows(admin, ADMINS))[0]?.id ?? ''
+        const grant = idOf((await rows(admin, ADMINS))[0])
 
         const writes = [
             () => update(limited, BOOKS, bookId('main'), { name: 'Mine' }),
@@ -246,9 +248,9 @@ describe('writes', () => {
         await expect(insert(admin, ACCESS, forged)).rejects.toMatchObject(denied)
         await expect(insert(keeper, ACCESS, forged)).rejects.toMatchObject(denied)
         await expect(
-            update(admin, ACCESS, mine?.id ?? '', { level: 'read_only' })
+            update(admin, ACCESS, idOf(mine), { level: 'read_only' })
         ).rejects.toMatchObject(denied)
-        await expect(remove(admin, ACCESS, mine?.id ?? '')).rejects.toMatchObject(denied)
+        await expect(remove(admin, ACCESS, idOf(mine))).rejects.toMatchObject(denied)
     })
 
     test('no client creates or deletes a book, its settings or a sequence', async () => {
