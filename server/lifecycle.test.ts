@@ -104,15 +104,23 @@ const FIELDS_OF_A_BOOK = Object.entries(schema.compiled.collections).flatMap(([n
         .map(([field]) => ({ name, field }))
 )
 
-// A new collection with a relation to a book must be in one of the two lists of `server/access/of-a-book.ts`
-test('each collection of a book goes with it or blocks its delete', () => {
+/** The fields of a book that are in neither list of `server/access/of-a-book.ts`. */
+function inNoList(fields: readonly { name: string; field: string }[]) {
     const goes = Object.keys(ROWS_OF_A_BOOK)
-    const open = FIELDS_OF_A_BOOK.filter(({ name, field }) => {
-        const found = schema.compiled.collections[name]?.fields[field]
-        if (goes.includes(name)) return found?.type !== 'relation' || found.onDelete !== 'cascade'
-        return !(name in RECORDS_OF_A_BOOK)
-    }).map(({ name, field }) => `${name}.${field}`)
-    expect(open).toEqual([])
+    return fields
+        .filter(({ name, field }) => {
+            if (!goes.includes(name)) return !Object.hasOwn(RECORDS_OF_A_BOOK, name)
+            const found = schema.compiled.collections[name]?.fields[field]
+            return found?.type !== 'relation' || found.onDelete !== 'cascade'
+        })
+        .map(({ name, field }) => `${name}.${field}`)
+}
+
+// A new collection with a relation to a book must be in one of the two lists
+test('each collection of a book goes with it or blocks its delete', () => {
+    expect(inNoList(FIELDS_OF_A_BOOK)).toEqual([])
+    // A name that each object has is in no list
+    expect(inNoList([{ name: 'constructor', field: 'book' }])).toEqual(['constructor.book'])
 })
 
 /** The rows of a collection as this user has them now, kept up to date by a subscription. */
@@ -295,6 +303,7 @@ describe('a new installation', () => {
             const book = await firstBook()
             expect(book).toMatchObject({ name: 'Books', slug: 'main' })
             expect(book.default_level).toBe('bookkeeper')
+            expect(book.sort).toBe(0)
             expect(await ofBook(owner, SETTINGS, String(book.id))).toHaveLength(1)
             expect(await sequencesOf(owner, String(book.id))).toEqual(FRESH)
         })
@@ -549,6 +558,31 @@ describe('the life of a book', () => {
         // The first call again, also after a change of the book
         await update(await owner(), BOOKS, copy.id, { default_level: 'read_only', name: 'New' })
         expect(await create(await owner(), copy)).toEqual({ id: copy.id })
+    })
+
+    const sortOf = async (id: string) => (await bookRow(await owner(), id))?.sort
+
+    test('a new book comes last in the list', async () => {
+        const sorts = (await rows(await owner(), BOOKS)).map(row => Number(row.sort ?? 0))
+        const highest = Math.max(...sorts)
+        const first = await made()
+        expect(await sortOf(first.id)).toBe(highest + 1)
+        const second = await made()
+        expect(await sortOf(second.id)).toBe(highest + 2)
+    })
+
+    // The request names the source of a copy, which a reader of the log need not know
+    test('the log has no request of a deleted book', async () => {
+        const source = await made()
+        const copy = await made({ copyFrom: source.id, copyKinds: ['accounts'] })
+        const request = (await server.records.get(BOOKS, copy.id))?.create_request
+        expect(request).toContain(source.id)
+        await deleteBook(await owner(), copy.id)
+        const entries = (await rows(await owner(), 'core/audit_logs')).filter(
+            entry => entry.resource_id === copy.id
+        )
+        expect(entries.map(entry => entry.verb)).toContain('deleted')
+        expect(JSON.stringify(entries)).not.toContain(source.id)
     })
 
     describe('who may call', () => {

@@ -52,8 +52,17 @@ hooks.before('books/books', 'update', ({ record, old }) => {
     if (record.slug !== old.slug) throw reject('book_slug_fixed', SLUG_FIXED, { field: 'slug' })
 })
 
+/** The place of a new book in the list: the last one. */
+async function nextSort(db: Tx) {
+    const [found] = await db.aggregate('books/books', {
+        measures: [{ fn: 'max', field: 'sort', as: 'sort' }],
+    })
+    const highest = found?.values.sort
+    return typeof highest === 'number' ? highest + 1 : 0
+}
+
 async function startBook(db: Tx, book: BookValues, settings?: CopiedSettings) {
-    await db.create('books/books', book)
+    await db.create('books/books', { ...book, sort: await nextSort(db) })
     await db.create('books/settings', { id: newId(), book: book.id, ...settings })
     await db.batch(
         Object.entries(FRESH_SEQUENCES).map(([doc_type, fresh]) => ({
@@ -144,10 +153,17 @@ export async function removeBook(
     for (const hasRecords of Object.values(RECORDS_OF_A_BOOK)) {
         if (await hasRecords(db, id)) throw reject('book_not_empty', BOOK_NOT_EMPTY)
     }
-    const gone = new Map<string, number>()
-    for (const [collection, deleteRows] of Object.entries(ROWS_OF_A_BOOK)) {
-        gone.set(collection, (await deleteRows(db, id)).length)
+    // The log entry names how many of these rows went
+    const countOf = async (collection: 'books/book_members' | 'books/close_overrides') => {
+        const [found] = await db.aggregate(collection, {
+            where: { book: { _eq: id } },
+            measures: [{ fn: 'count', as: 'count' }],
+        })
+        return Number(found?.values.count ?? 0)
     }
+    const members = await countOf('books/book_members')
+    const overrides = await countOf('books/close_overrides')
+    for (const deleteRows of Object.values(ROWS_OF_A_BOOK)) await deleteRows(db, id)
     await db.delete('books/books', id)
     // The one entry for the rows that went with no entry of their own
     await auditEvent(db, {
@@ -158,10 +174,6 @@ export async function removeBook(
         label: book.name,
         actor: user.id,
         via: viaOf(session),
-        metadata: {
-            book: id,
-            members: gone.get('book_members'),
-            overrides: gone.get('close_overrides'),
-        },
+        metadata: { book: id, members, overrides },
     })
 }
