@@ -17,8 +17,9 @@ export async function openSeededChart(page: Page) {
     await expect(accountRow(page, 'Business Checking')).toBeVisible()
 }
 
+/** A row of the table, or a card: beside an open panel the list can be too narrow for the table. */
 export const accountRow = (page: Page, name: string) =>
-    page.getByTestId(/^account-row-/).filter({ hasText: name, visible: true })
+    page.getByTestId(/^account-(row|card)-/).filter({ hasText: name, visible: true })
 
 export const panel = (page: Page) => page.getByTestId('account-panel')
 

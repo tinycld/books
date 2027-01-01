@@ -1,6 +1,7 @@
 import { Button, ButtonText } from '@tinycld/core/client/ui/button'
-import { FormErrorSummary } from '@tinycld/core/client/ui/form'
+import { FormErrorSummary, useFormErrors } from '@tinycld/core/client/ui/form'
 import { PickMenu } from '@tinycld/core/client/ui/pick-menu'
+import { useFormState } from 'react-hook-form'
 import { Text, View } from 'react-native'
 import type { AccountImport } from '../../../hooks/use-account-import'
 import { IMPORT_FIELDS } from '../../../shared/account-import'
@@ -52,6 +53,8 @@ function FieldRow({ state, field: { field, label, required } }: FieldRowProps) {
 }
 
 export function MapStep({ state }: { state: AccountImport }) {
+    const errors = useFormErrors({ control: state.mapForm.control })
+    const { isSubmitted } = useFormState({ control: state.mapForm.control })
     const rows = IMPORT_FIELDS.map(field => (
         <FieldRow key={field.field} state={state} field={field} />
     ))
@@ -62,9 +65,9 @@ export function MapStep({ state }: { state: AccountImport }) {
                 Type need a column.
             </Text>
             <FormErrorSummary
-                errors={state.mapForm.formState.errors}
+                errors={errors}
                 testID="account-import-map-errors"
-                isEnabled={state.mapForm.formState.isSubmitted}
+                isEnabled={isSubmitted}
                 showFieldNames={false}
             />
             {rows}

@@ -15,11 +15,12 @@ import {
     SelectInput,
     TextAreaInput,
     TextInput,
+    useFormErrors,
     useWatch,
 } from '@tinycld/core/client/ui/form'
 import { ShortcutButton } from '@tinycld/core/client/ui/shortcut-button'
 import { type ReactNode, useMemo } from 'react'
-import type { UseFormReturn } from 'react-hook-form'
+import { type UseFormReturn, useFormState } from 'react-hook-form'
 import { Text, View } from 'react-native'
 import { useEditAccount, useNewAccount } from '../../hooks/use-account-form'
 import { useAccountLines } from '../../hooks/use-account-usage'
@@ -59,7 +60,10 @@ function parentOptions(accounts: Account[], type: string, editingId: string) {
 }
 
 function AccountFields({ form, accounts, editingId, isReadOnly, lock }: FieldsProps) {
-    const { control, setValue, clearErrors, formState } = form
+    const { control, setValue, clearErrors } = form
+    // Hooks, and not `form.formState`: this component draws again only for what it watches
+    const errors = useFormErrors({ control })
+    const { isSubmitted } = useFormState({ control })
     const type = useWatch({ control, name: 'type' })
     const detailTypes = (accountTypeDef(type)?.detailTypes ?? []).map(({ key, label }) => ({
         value: key,
@@ -76,9 +80,9 @@ function AccountFields({ form, accounts, editingId, isReadOnly, lock }: FieldsPr
     return (
         <View className="gap-3">
             <FormErrorSummary
-                errors={formState.errors}
+                errors={errors}
                 testID="account-form-errors"
-                isEnabled={formState.isSubmitted}
+                isEnabled={isSubmitted}
                 showFieldNames={false}
             />
             <TextInput

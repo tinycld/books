@@ -63,11 +63,14 @@ test('a row opens the panel, and a used account keeps its type', async ({ page }
     await panel(page).getByRole('button', { name: 'Cancel' }).click()
     await expect(panel(page)).toHaveCount(0)
 
+    // The open panel can leave room for cards only, so wait for the table before a row takes the focus
+    await expect(page.getByTestId('account-table')).toBeVisible()
     await row.focus()
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(panel(page)).toHaveCount(0)
+    await expect(page.getByTestId('account-table')).toBeVisible()
     await row.focus()
     await page.keyboard.press(' ')
     await expect(panel(page)).toBeVisible()
