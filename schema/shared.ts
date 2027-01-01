@@ -49,6 +49,9 @@ const hasAccess = (book: BookRef) =>
 
 export const mayReadBook = (row: { id: BookRef }) => hasAccess(row.id)
 export const mayRead = (row: BookRow) => hasAccess(row.book)
+/** An archived book, a reader and a person with read-only access to the package have no row with this right. */
+export const mayWrite = (row: BookRow) =>
+    exists(book_access, a => and(eq(a.user, user.id), eq(a.book, row.book), eq(a.can_write, true)))
 export const mayAdmin = (row: BookRow) =>
     exists(book_access, a =>
         and(eq(a.user, user.id), eq(a.book, row.book), eq(a.is_admin, true), eq(a.can_write, true))

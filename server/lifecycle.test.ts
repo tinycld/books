@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
 import { RECORDS_OF_A_BOOK, ROWS_OF_A_BOOK } from './access/of-a-book'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
+import { accountRow, balanceRow, entryRow, lineRow, repairRow, totalRow } from './test-ledger'
 
 const BOOKS = 'books/books'
 const MEMBERS = 'books/book_members'
@@ -217,6 +218,16 @@ describe('a book with many rows', () => {
             })),
             100
         )
+        // A chart of three levels, and the rows that the ledger derives: no entry, so the book is empty
+        const { records } = server
+        const top = await records.create('books/accounts', accountRow(book))
+        const sub = { name: 'Petty', name_key: `${top.id}:petty`, parent: top.id }
+        const middle = await records.create('books/accounts', accountRow(book, sub))
+        const low = { name: 'Till', name_key: `${middle.id}:till`, parent: middle.id }
+        await records.create('books/accounts', accountRow(book, low))
+        await records.create('books/account_balances', balanceRow(book, top.id))
+        await records.create('books/account_totals', totalRow(book, top.id))
+        await records.create('books/repair_runs', repairRow(book))
         await server.jobs.idle()
     })
 
@@ -229,8 +240,9 @@ describe('a book with many rows', () => {
 
     test('is deleted, leaves no row and gives one entry with the counts', async () => {
         expect(await rows(owner, BOOKS)).toHaveLength(MANY_BOOKS)
+        const goes = FIELDS_OF_A_BOOK.filter(({ name }) => Object.hasOwn(ROWS_OF_A_BOOK, name))
         const open = await Promise.all(
-            [{ name: 'books', field: 'id' }, ...FIELDS_OF_A_BOOK].map(async ({ name, field }) => ({
+            [{ name: 'books', field: 'id' }, ...goes].map(async ({ name, field }) => ({
                 name,
                 field,
                 rows: await liveRows(watcher, `books/${name}`),
@@ -269,7 +281,7 @@ describe('a book with many rows', () => {
         expect(entries.find(entry => entry.verb === 'books.rows_removed')).toMatchObject({
             actor: owner.id,
             resource_type: BOOKS,
-            metadata: { book, members: MANY_MEMBERS, overrides: MANY_OVERRIDES },
+            metadata: { book, members: MANY_MEMBERS, overrides: MANY_OVERRIDES, accounts: 3 },
         })
     })
 })
@@ -558,6 +570,27 @@ describe('the life of a book', () => {
         // The first call again, also after a change of the book
         await update(await owner(), BOOKS, copy.id, { default_level: 'read_only', name: 'New' })
         expect(await create(await owner(), copy)).toEqual({ id: copy.id })
+    })
+
+    test.each([
+        'a draft with no line',
+        'a draft with a line',
+        'a posted entry',
+    ])('%s blocks the delete of its book', async kind => {
+        const args = await made()
+        const { records } = server
+        const account = await records.create('books/accounts', accountRow(args.id))
+        const status = kind === 'a posted entry' ? 'posted' : 'draft'
+        const entry = await records.create('books/journal_entries', entryRow(args.id, { status }))
+        if (kind !== 'a draft with no line') {
+            const line = lineRow(args.id, entry.id, account.id)
+            await records.create('books/journal_lines', line)
+        }
+        await expect(deleteBook(await owner(), args.id)).rejects.toMatchObject(
+            rejected('book_not_empty', 'Only an empty book can be deleted.')
+        )
+        expect(await bookRow(await owner(), args.id)).toBeDefined()
+        expect(await records.get('books/accounts', account.id)).not.toBeNull()
     })
 
     const sortOf = async (id: string) => (await bookRow(await owner(), id))?.sort
