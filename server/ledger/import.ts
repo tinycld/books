@@ -73,6 +73,8 @@ function parentsFirst(rows: Row[]) {
 function problemOf(error: unknown) {
     const { code, field, message } = error as FerrobaseError
     if (code === 'rejected') return { field: field ?? '', message }
+    // The hooks refuse a taken name and number, so this is the id of a row of another book. No word on where it is
+    if (code === 'conflict') throw refusedArguments()
     throw error
 }
 
