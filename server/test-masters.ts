@@ -43,6 +43,23 @@ export const productRow = (book: string, set: Values = {}) => ({
     ...set,
 })
 
+/** A service with an income account of its own: a write of a service needs one, and a write of server code too. */
+export async function serviceRow(records: Records, book: string, set: Values = {}) {
+    const name = `Income ${newId()}`
+    const account = await records.create(
+        'books/accounts',
+        accountRow(book, {
+            name,
+            name_key: `:${name}`,
+            full_name: name,
+            type: 'income',
+            detail_type: 'service_income',
+        })
+    )
+    // An account in `set` wins
+    return { income_account: account.id, ...productRow(book, set) }
+}
+
 export const bundleItemRow = (book: string, bundle: string, product: string) => ({
     id: newId(),
     book,
@@ -94,11 +111,13 @@ export async function writeMasters({ records }: { records: Records }, book: stri
         'books/party_contacts',
         contactRow(book, { customer: customers.id })
     )
-    const products = await records.create('books/products', productRow(book))
+    // A product on no bundle, which a person can delete, and another one for the item
+    const products = await records.create('books/products', await serviceRow(records, book))
+    const onBundle = await records.create('books/products', await serviceRow(records, book))
     const bundle = await records.create('books/products', productRow(book, { type: 'bundle' }))
     const bundle_items = await records.create(
         'books/bundle_items',
-        bundleItemRow(book, bundle.id, products.id)
+        bundleItemRow(book, bundle.id, onBundle.id)
     )
     const tax_agencies = await records.create('books/tax_agencies', agencyRow(book, account.id))
     const tax_rates = await records.create(

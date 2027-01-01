@@ -161,7 +161,8 @@ describe('the name, the number and the type', () => {
     test('an account has a name, also in the import', async () => {
         const blank = refused('account_name', ACCOUNT_NAME_REQUIRED, 'name')
         const id = await add(book)
-        for (const name of ['', '   ']) {
+        // The last two are a zero width space and a Hangul filler, which nobody sees
+        for (const name of ['', '   ', '\u200B', '\u3164']) {
             await expect(add(book, { name })).rejects.toMatchObject(blank)
             await expect(change(id, { name })).rejects.toMatchObject(blank)
         }

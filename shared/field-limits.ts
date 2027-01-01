@@ -1,4 +1,5 @@
 import { isDay } from './days'
+import { ITEM_QUANTITY } from './product-messages'
 
 interface Broken {
     field: string
@@ -32,7 +33,14 @@ const cents = whole(0, Number.MAX_SAFE_INTEGER, 'Enter an amount of zero or more
 const stock = whole(0, MAX_QUANTITY, 'Enter a quantity from 0 to 1,000,000.')
 const position = whole(0, Number.MAX_SAFE_INTEGER, 'Enter a position of zero or more.')
 
-/** The texts of a customer and of a vendor. */
+// Above 0 with at most 2 decimals. The round trip through hundredths gives the same number only for such a value
+const itemQuantity: Check = value => {
+    const quantity = Number(value)
+    const inRange = quantity > 0 && quantity <= MAX_QUANTITY
+    return inRange && Math.round(quantity * 100) / 100 === quantity ? null : ITEM_QUANTITY
+}
+
+/** The texts of a customer and of a vendor. The party hooks check `code` and `tax_id`, which they normalize first. */
 const party = {
     display_name: text(200),
     company: text(200),
@@ -41,9 +49,8 @@ const party = {
     phone: text(40),
     mobile: text(40),
     notes: text(5000),
-    code: text(15),
-    email: text(200),
-    website: text(200),
+    email: text(254),
+    website: text(2000),
 }
 
 const LIMITS = {
@@ -79,12 +86,10 @@ const LIMITS = {
         description: text(1000),
     },
     customers: { ...party, exemption_number: text(100) },
-    // `tax_id` holds the dashed form
-    vendors: { ...party, account_number: text(100), legal_name: text(200), tax_id: text(11) },
-    party_contacts: { name: text(200), role: text(100), phone: text(40), email: text(200) },
+    vendors: { ...party, account_number: text(100), legal_name: text(200) },
+    party_contacts: { name: text(200), role: text(100), phone: text(40), email: text(254) },
     products: {
         name: text(200),
-        code: text(15),
         vendor_part_no: text(100),
         sales_description: text(4000),
         purchase_description: text(4000),
@@ -96,7 +101,7 @@ const LIMITS = {
         opening_date: day,
     },
     bundle_items: {
-        quantity: whole(0.01, MAX_QUANTITY, 'Enter a quantity from 0.01 to 1,000,000.'),
+        quantity: itemQuantity,
         position,
     },
     tax_agencies: { name: text(200) },

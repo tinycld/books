@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
-import { writeMasters } from './test-masters'
+import { bundleItemRow, productRow, serviceRow, writeMasters } from './test-masters'
 
 const ACCOUNTS = 'books/accounts'
 const ENTRIES = 'books/journal_entries'
@@ -476,12 +476,72 @@ const WRITES: Record<string, LiveCase> = {
             id: (await serverEntry()).line,
         }),
     },
+    'books/customers create': partyCreate('customers'),
+    'books/vendors create': partyCreate('vendors'),
+    'books/party_contacts create': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { id: customer } = (await writeMasters(server, bookId('second'))).customers
+            const row = { id: newId(), book: bookId('second'), name: 'Ada', customer }
+            return { op: 'insert', collection: 'books/party_contacts', row }
+        },
+    },
+    'books/customers update': masterUpdate('customers', { notes: 'Changed' }),
+    'books/vendors update': masterUpdate('vendors', { notes: 'Changed' }),
+    'books/party_contacts update': masterUpdate('party_contacts', { role: 'Buyer' }),
     'books/customers delete': masterDelete('customers'),
     'books/vendors delete': masterDelete('vendors'),
     'books/party_contacts delete': masterDelete('party_contacts'),
+    'books/products create': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const row = await serviceRow(server.records, bookId('second'))
+            const { id, book, type, name, income_account } = { ...row, name: `N ${newId()}` }
+            const client = { id, book, type, name, income_account }
+            return { op: 'insert', collection: 'books/products', row: client }
+        },
+    },
+    'books/bundle_items create': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const book = bookId('second')
+            const add = (row: Row & { id: string }) => server.records.create('books/products', row)
+            const bundle = await add(productRow(book, { type: 'bundle' }))
+            const item = await add(await serviceRow(server.records, book))
+            const row = bundleItemRow(book, bundle.id, item.id)
+            return { op: 'insert', collection: 'books/bundle_items', row }
+        },
+    },
+    'books/products update': masterUpdate('products', { sales_description: 'Changed' }),
+    'books/bundle_items update': masterUpdate('bundle_items', { quantity: 3 }),
     'books/products delete': masterDelete('products'),
     'books/bundle_items delete': masterDelete('bundle_items'),
     'books/tax_agencies delete': masterDelete('tax_agencies'),
+}
+
+/** A new customer or vendor in the second book, as a client writes it. */
+function partyCreate(name: 'customers' | 'vendors'): LiveCase {
+    return {
+        needs: 'admin of the second book',
+        write: async () => {
+            const row = { id: newId(), book: bookId('second'), display_name: `N ${newId()}` }
+            return { op: 'insert', collection: `books/${name}`, row }
+        },
+    }
+}
+
+/** A change of a row of the masters in the second book. */
+function masterUpdate(
+    name: keyof Awaited<ReturnType<typeof writeMasters>>,
+    set: Record<string, string | number>
+): LiveCase {
+    return {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { id } = (await writeMasters(server, bookId('second')))[name]
+            return { op: 'update', collection: `books/${name}`, id, set }
+        },
+    }
 }
 
 /** The delete of a row of the masters in the second book. A function, so that `WRITES` can call it above. */

@@ -1,8 +1,9 @@
 // Customers, vendors, their contacts, products and sales tax. The longest text of each field is in
 // `shared/field-limits.ts`.
 //
-// No client creates or changes a row: a write needs the hooks that check it, normalize it and set its keys. A delete is
-// open where the database alone keeps each row that another row names
+// A client creates and changes a row only where the server has the hooks that check it, normalize it and set its keys:
+// customers, vendors, their contacts, products and the items of a bundle. A delete is also open where the database
+// alone keeps each row that another row names
 
 import { bool, collection, enumOf, int, json, real, relation, text } from '@ferrobase/client/schema'
 import { EXEMPTION_REASON_KEYS } from '../shared/exemption-reasons'
@@ -22,6 +23,7 @@ const address = () => json({ maxBytes: 8 * 1024 })
 
 const readOnly = { read: mayRead }
 const readAndDelete = { read: mayRead, delete: mayWrite }
+const readAndWrite = { ...readAndDelete, create: mayWrite, update: mayWrite }
 
 /** The fields of a customer and of a vendor. */
 const partyFields = () => ({
@@ -70,7 +72,7 @@ const customers = collection({
     indexes: [...partyIndexes, { fields: ['parent'] }, { fields: ['default_tax_rate'] }],
     search: { fields: [...PARTY_SEARCH], analyzer: 'words' },
     fieldRules: { name_key: ofServer, sort_key: ofServer },
-    rules: readAndDelete,
+    rules: readAndWrite,
 })
 
 const vendors = collection({
@@ -88,7 +90,7 @@ const vendors = collection({
     // Never `tax_id`: a search would show it in part to each reader, also in a snippet
     search: { fields: [...PARTY_SEARCH, 'legal_name'], analyzer: 'words' },
     fieldRules: { name_key: ofServer, sort_key: ofServer },
-    rules: readAndDelete,
+    rules: readAndWrite,
 })
 
 /** A person at a customer or a vendor: exactly one of the two is set. */
@@ -102,7 +104,7 @@ const party_contacts = collection({
         email: text(),
         phone: text(),
         is_primary: bool({ default: false }),
-        // The id of the party when primary, else null: one primary contact for a party
+        // The kind and the id of the party when primary, else null: one primary contact for a party
         primary_key: text(),
     },
     indexes: [
@@ -111,7 +113,7 @@ const party_contacts = collection({
         { fields: ['primary_key'], unique: true },
     ],
     fieldRules: { primary_key: ofServer },
-    rules: readAndDelete,
+    rules: readAndWrite,
 })
 
 const products = collection({
@@ -174,7 +176,7 @@ const products = collection({
         quantity_on_po: ofServer,
         low_stock: ofServer,
     },
-    rules: readAndDelete,
+    rules: readAndWrite,
 })
 
 const bundle_items = collection({
@@ -187,7 +189,7 @@ const bundle_items = collection({
         position: int({ default: 0 }),
     },
     indexes: [{ fields: ['bundle', 'position'] }, { fields: ['product'] }],
-    rules: readAndDelete,
+    rules: readAndWrite,
 })
 
 const tax_agencies = collection({

@@ -2,7 +2,6 @@
 // `live.ts` asks before this file whether the caller may write
 
 import { hooks, reject, type Tx } from 'ferrobase:server'
-import { fold } from '@ferrobase/client/text'
 import {
     ACCOUNT_CURRENCY_FIXED,
     ACCOUNT_CYCLE,
@@ -26,6 +25,7 @@ import {
 import { maxAccountDepth } from '@tinycld/books/shared/account-tree'
 import { accountTypeDef } from '@tinycld/books/shared/account-types'
 import { FIELD_FIXED } from '@tinycld/books/shared/messages'
+import { hasVisibleText, nameKey } from '@tinycld/books/shared/name-keys'
 import { accountUses, countLines } from './account-uses'
 import { levelsFrom, setFullNames } from './sql'
 
@@ -150,10 +150,18 @@ async function checkChange(db: Tx, record: Account, old: Account) {
         }
         const message = typeLockMessage(usage)
         if (message !== null) throw refuse('type', message, 'type')
+        for (const use of accountUses) {
+            const locked = await use.typeLock?.(db, record.id)
+            if (locked) throw refuse('type', locked, 'type')
+        }
     }
     if (record.inactive && !old.inactive) {
         const active = await countChildren(db, record.id, true)
         if (active > 0) throw refuse('inactive', inactiveRefusalMessage(active), 'inactive')
+        for (const use of accountUses) {
+            const locked = await use.inactiveLock?.(db, record.id)
+            if (locked) throw refuse('inactive', locked, 'inactive')
+        }
     }
 }
 
@@ -163,14 +171,14 @@ function normalize(record: Account) {
     if (!record.parent) record.parent = null
 }
 
-// `required` of the schema permits a text of blanks
+// `required` of the schema permits a name that nobody sees
 function requireName(record: Account) {
-    if (record.name.trim() === '') throw refuse('name', ACCOUNT_NAME_REQUIRED, 'name')
+    if (!hasVisibleText(record.name)) throw refuse('name', ACCOUNT_NAME_REQUIRED, 'name')
 }
 
 /** One name is once below one parent, in each case of the letters. The index of `name_key` holds that. */
 const setNameKey = (record: Account & { name_key?: string | null }) => {
-    record.name_key = `${record.parent ?? ''}:${fold(record.name)}`
+    record.name_key = `${record.parent ?? ''}:${nameKey(record.name)}`
 }
 
 async function isOfAnother(db: Tx, record: Account, field: 'name_key' | 'number', value: string) {

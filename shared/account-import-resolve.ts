@@ -1,5 +1,5 @@
-import { fold } from '@ferrobase/client/text'
 import { maxAccountDepth } from './account-tree'
+import { nameKey } from './name-keys'
 
 export type ExistingAccount = {
     id: string
@@ -41,7 +41,7 @@ function outcomeOf(reason: string | null, exists: boolean): Pick<ResolvedRow, 's
 
 // The folding of `name_key`, which holds one name below one parent on the server
 export function foldName(text: string): string {
-    return fold(text) ?? ''
+    return nameKey(text)
 }
 
 type ExistingNode = {

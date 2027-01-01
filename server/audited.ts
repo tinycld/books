@@ -29,4 +29,30 @@ export const AUDITED = {
     'books/doc_sequences': { book: 'book', label: 'doc_type', typeName: 'Document numbering' },
     'books/accounts': { book: 'book', label: 'name', typeName: 'Account' },
     'books/close_overrides': { book: 'book', label: 'reason', typeName: 'Close date override' },
+    // A key of a name holds the name, and of a sub-customer the id of its parent: nothing that a reader needs
+    'books/customers': {
+        book: 'book',
+        label: 'display_name',
+        redact: ['name_key', 'sort_key'],
+        typeName: 'Customer',
+    },
+    'books/vendors': {
+        book: 'book',
+        label: 'display_name',
+        redact: ['name_key', 'sort_key', 'tax_id'],
+        typeName: 'Vendor',
+    },
+    'books/party_contacts': {
+        book: 'book',
+        label: 'name',
+        typeName: 'Customer or vendor contact',
+    },
+    // A person can delete this one, and no more yet. Products are not here: `masters/products.ts` writes one entry for
+    // a save, with the items of a bundle
+    'books/tax_agencies': {
+        book: 'book',
+        label: 'name',
+        redact: ['name_key'],
+        typeName: 'Tax agency',
+    },
 } satisfies Record<string, Audited>
