@@ -8,16 +8,15 @@ import { transferLines } from './sql'
 interface Transfer {
     id: string
     doc_type: string
-    reverses: string | null
     auto_reverse_on: string | null
 }
 
 const refuse = (message: string, n?: number) =>
     reject('transfer_shape', message, n === undefined ? {} : { field: `lines.${n - 1}` })
 
-/** It runs after the checks of all lines, so each line has one side and an account. A reversal is the mirror. */
+/** It runs after the checks of all lines, so each line has one side and an account. */
 export async function checkTransfer(tx: Tx, entry: Transfer) {
-    if (entry.doc_type !== 'transfer' || entry.reverses) return
+    if (entry.doc_type !== 'transfer') return
     const [from, to, more] = await transferLines(tx, entry.id)
     if (from === undefined || to === undefined || more !== undefined) {
         throw refuse(messages.TRANSFER_TWO_LINES)
