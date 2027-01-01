@@ -14,6 +14,17 @@ type DeleteRows = (db: Tx, book: string) => Promise<unknown>
  * comes from these rows, and the log gets one entry for the book
  */
 export const ROWS_OF_A_BOOK = {
+    // The derived rows of the ledger name an account, so they go before the chart
+    account_balances: (db, book) =>
+        db.sql`DELETE FROM "books_account_balances" WHERE "book" = ${book}`,
+    account_totals: (db, book) => db.sql`DELETE FROM "books_account_totals" WHERE "book" = ${book}`,
+    repair_runs: (db, book) => db.sql`DELETE FROM "books_repair_runs" WHERE "book" = ${book}`,
+    // A chart of accounts alone is an empty book. A parent with a sub-account is not deleted, also by one statement
+    // that deletes both, so the links go first
+    accounts: async (db, book) => {
+        await db.sql`UPDATE "books_accounts" SET "parent" = NULL WHERE "book" = ${book}`
+        await db.sql`DELETE FROM "books_accounts" WHERE "book" = ${book}`
+    },
     book_access: (db, book) => db.sql`DELETE FROM "books_book_access" WHERE "book" = ${book}`,
     book_members: (db, book) => db.sql`DELETE FROM "books_book_members" WHERE "book" = ${book}`,
     close_overrides: (db, book) =>
@@ -26,4 +37,17 @@ export const ROWS_OF_A_BOOK = {
 type HasRecords = (db: Tx, book: string) => Promise<boolean>
 
 // Each area adds its collections of records here, by the name of the collection
-export const RECORDS_OF_A_BOOK: Readonly<Record<string, HasRecords>> = {}
+export const RECORDS_OF_A_BOOK: Readonly<Record<string, HasRecords>> = {
+    journal_entries: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_journal_entries" WHERE "book" = ${book}) AS "there"`
+        return found?.there !== 0
+    },
+    // The lines have no index on `book`, and a line is in the book of its entry
+    journal_lines: async (db, book) => {
+        const [found] = await db.sql<{ there: number }>`
+            SELECT EXISTS (SELECT 1 FROM "books_journal_lines" WHERE "entry" IN
+                (SELECT "id" FROM "books_journal_entries" WHERE "book" = ${book})) AS "there"`
+        return found?.there !== 0
+    },
+}

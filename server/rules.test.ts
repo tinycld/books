@@ -22,6 +22,7 @@ import {
     type PersonName,
     TEST_ENV,
 } from './test-books'
+import { writeLedger } from './test-ledger'
 
 const BOOKS = 'books/books'
 const MEMBERS = 'books/book_members'
@@ -31,8 +32,17 @@ const SETTINGS = 'books/settings'
 const SEQUENCES = 'books/doc_sequences'
 const OVERRIDES = 'books/close_overrides'
 
+const LEDGER = [
+    'books/accounts',
+    'books/journal_entries',
+    'books/journal_lines',
+    'books/account_balances',
+    'books/account_totals',
+    'books/repair_runs',
+]
+
 /** Each collection whose rows belong to a book. */
-const OF_A_BOOK = [MEMBERS, ACCESS, SETTINGS, SEQUENCES, OVERRIDES]
+const OF_A_BOOK = [MEMBERS, ACCESS, SETTINGS, SEQUENCES, OVERRIDES, ...LEDGER]
 const COLLECTIONS = [BOOKS, ADMINS, ...OF_A_BOOK]
 
 const readOnly = { code: 'rejected', reason: 'package_read_only' }
@@ -94,6 +104,7 @@ beforeAll(async () => {
     // A row of the second book in each collection that has no row from the seed
     await insert(await owner(), OVERRIDES, overrideRow('second', (await person('other')).id))
     await insert(await owner(), OVERRIDES, overrideRow('main', (await person('keeper')).id))
+    await writeLedger(server, bookId('second'))
 })
 
 afterAll(async () => {

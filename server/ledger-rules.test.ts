@@ -1,0 +1,378 @@
+import { connect, newId, type Row } from '@ferrobase/client'
+import {
+    type Client,
+    denied,
+    rows,
+    startCoreServer,
+    type TestServer,
+    unseen,
+} from '@tinycld/core/server-test-helpers'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import schema from '../schema'
+import { ACCOUNT_TYPES } from '../shared/account-types'
+import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
+import {
+    accountRow,
+    balanceRow,
+    entryRow,
+    lineRow,
+    repairRow,
+    totalRow,
+    writeLedger,
+} from './test-ledger'
+
+const ACCOUNTS = 'books/accounts'
+const ENTRIES = 'books/journal_entries'
+const LINES = 'books/journal_lines'
+
+/** The fields that a client writes. Each other field of the three collections is of the server. */
+const CLIENT_FIELDS = {
+    accounts: [
+        'book',
+        'parent',
+        'name',
+        'number',
+        'type',
+        'detail_type',
+        'description',
+        'inactive',
+        'form_1099_box',
+    ],
+    journal_entries: [
+        'book',
+        'date',
+        'doc_type',
+        'origin',
+        'memo',
+        'auto_reverse_on',
+        'seen',
+        'replaces',
+    ],
+    journal_lines: ['book', 'entry', 'account', 'debit', 'credit', 'memo', 'position'],
+}
+
+let server: TestServer
+const clients = new Map<string, Client>()
+let book = ''
+let ledger: Awaited<ReturnType<typeof writeLedger>>
+
+async function signedIn(email: string): Promise<Client> {
+    const known = clients.get(email)
+    if (known !== undefined) return known
+    const { id, token } = await server.signInAs(email)
+    const url = `${server.url.replace(/^http/, 'ws')}/ws`
+    const connection = connect({ url, auth: () => token })
+    const client = { id, connection }
+    clients.set(email, client)
+    await vi.waitFor(() => expect(connection.status()).toBe('open'), { timeout: 5_000 })
+    return client
+}
+
+const owner = () => signedIn(OWNER)
+const person = (name: PersonName) => signedIn(emailOf(name))
+
+type Write = Parameters<Client['connection']['write']>[0][number]
+type Values = Row
+
+const insertOf = (collection: string, row: Values & { id: string }): Write => ({
+    op: 'insert',
+    collection,
+    row,
+})
+const updateOf = (collection: string, id: string, set: Values): Write => ({
+    op: 'update',
+    collection,
+    id,
+    set,
+})
+
+// The client must not refuse a value that is no text: the server does
+function send({ connection }: Client, writes: Write[]) {
+    const fields = writes.flatMap(write => Object.keys(write.op === 'insert' ? write.row : {}))
+    const set = writes.flatMap(write => Object.keys(write.op === 'update' ? write.set : {}))
+    return connection.write(writes, { jsonFields: new Set([...fields, ...set]) })
+}
+
+const stored = async (collection: string, id: string) =>
+    (await server.records.get(collection, id)) as Row
+
+beforeAll(async () => {
+    server = await startCoreServer(TEST_ENV)
+    book = String((await rows(await owner(), 'books/books')).find(row => row.slug === 'main')?.id)
+    ledger = await writeLedger(server, book)
+})
+
+afterAll(async () => {
+    for (const { connection } of clients.values()) connection.close()
+    await server?.stop()
+})
+
+// A row that a client would send: with no field of the server, else a field rule refuses it first
+const clientAccount = () => ({
+    id: newId(),
+    book,
+    name: 'Mine',
+    type: 'bank',
+    detail_type: 'checking',
+})
+const clientEntry = () => ({
+    id: newId(),
+    book,
+    date: '2030-05-10',
+    doc_type: 'journal',
+    origin: 'manual',
+})
+const clientLine = () =>
+    lineRow(book, String(ledger.journal_entries.id), String(ledger.accounts.id))
+
+describe('the fields', () => {
+    test.each(
+        Object.entries(CLIENT_FIELDS)
+    )('%s: a client writes these fields only', (name, expected) => {
+        const fields = Object.entries(schema.compiled.collections[name]?.fields ?? {})
+        const open = fields.filter(([, field]) => field.write === undefined).map(([key]) => key)
+        expect(open.sort()).toEqual([...expected].sort())
+    })
+
+    test.each([
+        'account_balances',
+        'account_totals',
+        'repair_runs',
+    ])('%s has no rule for a write', name => {
+        const { create, update, delete: remove } = schema.compiled.collections[name]?.rules ?? {}
+        expect([create, update, remove]).toEqual([null, null, null])
+    })
+
+    test('the types of an account are those of the shared list', () => {
+        const type = schema.compiled.collections.accounts?.fields.type
+        expect(type?.type === 'enum' && type.values).toEqual(ACCOUNT_TYPES.map(({ key }) => key))
+    })
+})
+
+// No rule of the ledger lets a user write yet: the rules come with the live check of each write
+describe('no client writes the ledger', () => {
+    const rowsOfAll = () => ({
+        accounts: clientAccount(),
+        journal_entries: clientEntry(),
+        journal_lines: clientLine(),
+        account_balances: balanceRow(book, ledger.accounts.id, { period: '2030-06' }),
+        account_totals: totalRow(book, ledger.accounts.id),
+        repair_runs: repairRow(book),
+    })
+
+    test.each([
+        'owner',
+        'manager',
+        'keeper',
+        'reader',
+    ] as const)('%s writes nothing', async name => {
+        const client = name === 'owner' ? await owner() : await person(name)
+        for (const [collection, row] of Object.entries(rowsOfAll())) {
+            const address = `books/${collection}`
+            const there = ledger[collection as keyof typeof ledger]
+            const before = await stored(address, there.id)
+            await expect(send(client, [insertOf(address, row)]), address).rejects.toMatchObject(
+                denied
+            )
+            // A row that the user cannot read is not there for a write
+            const isHidden =
+                collection === 'repair_runs' && (name === 'keeper' || name === 'reader')
+            for (const write of [
+                updateOf(address, there.id, { book: newId() }),
+                { op: 'delete' as const, collection: address, id: there.id },
+            ]) {
+                await expect(send(client, [write]), address).rejects.toMatchObject(
+                    isHidden ? unseen : denied
+                )
+            }
+            expect(await server.records.get(address, row.id), address).toBeNull()
+            expect(await stored(address, there.id), address).toEqual(before)
+        }
+    })
+})
+
+describe('no client writes a field of the server', () => {
+    const STAMP = Date.UTC(2030, 4, 10)
+    /** A value that a client would send, for each field of the server. */
+    const values = (user: string): Record<keyof typeof CLIENT_FIELDS, Values> => ({
+        accounts: { name_key: ':other', full_name: 'Other', currency: 'EUR' },
+        journal_entries: {
+            status: 'posted',
+            document: newId(),
+            card_payment: true,
+            number: '12',
+            sequence: 12,
+            number_key: 12,
+            reversal_key: newId(),
+            opening_key: book,
+            total: 100,
+            revision: 3,
+            lines_note: { lines: [] },
+            currency: 'EUR',
+            reverses: ledger.journal_entries.id,
+            posted_at: STAMP,
+            voided_at: STAMP,
+            posted_by: user,
+            voided_by: user,
+            created_by: user,
+            close_override: newId(),
+        },
+        journal_lines: {
+            posted: true,
+            date: '2030-05-10',
+            currency: 'EUR',
+            card_payment: true,
+            doc_type: 'expense',
+            reverses_line: ledger.journal_lines.id,
+        },
+    })
+
+    test.each(
+        Object.keys(CLIENT_FIELDS) as (keyof typeof CLIENT_FIELDS)[]
+    )('%s: on a create and on an update, also an owner', async name => {
+        const admin = await owner()
+        const address = `books/${name}`
+        const fields = values(admin.id)[name]
+        const there = ledger[name]
+        const before = await stored(address, there.id)
+        const compiled = Object.entries(schema.compiled.collections[name]?.fields ?? {})
+        const ofServer = compiled.filter(([, field]) => field.write !== undefined)
+        expect(Object.keys(fields).sort()).toEqual(ofServer.map(([key]) => key).sort())
+        const rowOf = {
+            accounts: clientAccount,
+            journal_entries: clientEntry,
+            journal_lines: clientLine,
+        }[name]
+        for (const [field, value] of Object.entries(fields)) {
+            const row = { ...rowOf(), [field]: value }
+            await expect(send(admin, [insertOf(address, row)]), field).rejects.toMatchObject(denied)
+            const write = updateOf(address, there.id, { [field]: value })
+            await expect(send(admin, [write]), field).rejects.toMatchObject(denied)
+            expect(await server.records.get(address, row.id), field).toBeNull()
+        }
+        expect(await stored(address, there.id)).toEqual(before)
+    })
+
+    test('one write with a stamp on a line changes nothing', async () => {
+        const admin = await owner()
+        const { id } = ledger.journal_lines
+        await expect(
+            send(admin, [
+                updateOf(LINES, id, { debit: 900 }),
+                updateOf(LINES, id, { posted: true }),
+            ])
+        ).rejects.toMatchObject(denied)
+        expect(await stored(LINES, id)).toMatchObject({ debit: 100, posted: false })
+    })
+
+    test('a posted entry keeps who made and posted it, and its reversal takes no line', async () => {
+        const admin = await owner()
+        const keeper = (await person('keeper')).id
+        const posted = await server.records.create(
+            ENTRIES,
+            entryRow(book, { status: 'posted', created_by: keeper, posted_by: keeper })
+        )
+        const writes: Values[] = [
+            { posted_by: null },
+            { created_by: null },
+            { posted_by: admin.id },
+            { posted_by: null, memo: 'rewritten' },
+        ]
+        for (const set of writes) {
+            const write = updateOf(ENTRIES, posted.id, set)
+            await expect(send(admin, [write])).rejects.toMatchObject(denied)
+        }
+        expect(await stored(ENTRIES, posted.id)).toMatchObject({
+            posted_by: keeper,
+            created_by: keeper,
+        })
+        const reversal = await server.records.create(
+            ENTRIES,
+            entryRow(book, {
+                status: 'posted',
+                origin: 'reversal',
+                reverses: posted.id,
+                reversal_key: posted.id,
+            })
+        )
+        const line = lineRow(book, reversal.id, ledger.accounts.id)
+        await expect(send(admin, [insertOf(LINES, line)])).rejects.toMatchObject(denied)
+        expect(await server.records.get(LINES, line.id)).toBeNull()
+    })
+})
+
+describe('the keys of the ledger', () => {
+    // The refusal names the fields of the unique index
+    const clash = (fields: string) => `another row holds this value of the unique fields ${fields}`
+    const create = (collection: string, row: Values) => server.records.create(collection, row)
+    const otherBook = async () =>
+        String((await rows(await owner(), 'books/books')).find(row => row.slug === 'second')?.id)
+
+    test('two drafts have no number and do not clash', async () => {
+        const drafts = [
+            await create(ENTRIES, entryRow(book)),
+            await create(ENTRIES, entryRow(book)),
+        ]
+        for (const draft of drafts) {
+            expect(draft).toMatchObject({
+                status: 'draft',
+                number_key: null,
+                reversal_key: null,
+                opening_key: null,
+                total: 0,
+                revision: 0,
+            })
+        }
+    })
+
+    test.each([
+        { field: 'number_key', value: 7, index: 'book, doc_type, number_key' },
+        { field: 'reversal_key', value: newId(), index: 'reversal_key' },
+        { field: 'opening_key', value: newId(), index: 'opening_key' },
+    ])('one posted entry holds a $field', async ({ field, value, index }) => {
+        const set = { status: 'posted', [field]: value }
+        await create(ENTRIES, entryRow(book, set))
+        await expect(create(ENTRIES, entryRow(book, set))).rejects.toThrow(clash(index))
+    })
+
+    test('an account number and a name are once in one book', async () => {
+        const row = { name: 'Rent', name_key: ':rent', full_name: 'Rent', number: '6000' }
+        await create(ACCOUNTS, accountRow(book, row))
+        await expect(
+            create(ACCOUNTS, accountRow(book, { ...row, number: '6001' }))
+        ).rejects.toThrow(clash('book, name_key'))
+        await expect(
+            create(ACCOUNTS, accountRow(book, { ...row, name_key: ':rent2' }))
+        ).rejects.toThrow(clash('book, number'))
+        await create(ACCOUNTS, accountRow(await otherBook(), row))
+    })
+
+    test('an account has one row for a month and one total', async () => {
+        const { id } = ledger.accounts
+        await expect(create('books/account_balances', balanceRow(book, id))).rejects.toThrow(
+            clash('account, period')
+        )
+        await expect(create('books/account_totals', totalRow(book, id))).rejects.toThrow(
+            clash('account')
+        )
+    })
+
+    test('an account with a line stays, and the lines of a draft go with it', async () => {
+        // Its own account, with no balance and no total: only the line can hold it
+        const name = `Held ${newId()}`
+        const row = accountRow(book, { name, name_key: `:${name}`, full_name: name })
+        const account = await create(ACCOUNTS, row)
+        const entry = await create(ENTRIES, entryRow(book))
+        const line = await create(LINES, lineRow(book, entry.id, account.id))
+        await expect(server.records.delete(ACCOUNTS, account.id)).rejects.toThrow()
+        await server.records.delete(ENTRIES, entry.id)
+        expect(await server.records.get(LINES, String(line.id))).toBeNull()
+        await server.records.delete(ACCOUNTS, account.id)
+    })
+
+    // The delete of a book deletes its overrides, and each one asks for the entries that name it
+    test('the entries of an override are found by an index', () => {
+        const { indexes } = schema.compiled.collections.journal_entries ?? {}
+        expect(indexes?.map(index => index.fields)).toContainEqual(['close_override'])
+    })
+})

@@ -9,10 +9,20 @@ guardPackageWrites({ hooks, reject }, 'books', [
     'books/settings',
     'books/doc_sequences',
     'books/close_overrides',
+    'books/accounts',
+    'books/journal_entries',
 ])
 
+const serverOnly = 'The rules refuse each user. Only server code writes it.'
+
 export const unguardedCollections = {
-    'books/book_access': 'The rules refuse each user. Only server code writes it.',
+    'books/book_access': serverOnly,
+    // The live check of a line asks the package access one time for each book of a write, and not for each line
+    'books/journal_lines':
+        'The rules refuse each user until the write of lines has its live check.',
+    'books/account_balances': serverOnly,
+    'books/account_totals': serverOnly,
+    'books/repair_runs': serverOnly,
 }
 
 const fixed = (field: string) => reject('field_fixed', 'This field cannot change.', { field })

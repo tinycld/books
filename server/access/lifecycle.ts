@@ -154,7 +154,9 @@ export async function removeBook(
         if (await hasRecords(db, id)) throw reject('book_not_empty', BOOK_NOT_EMPTY)
     }
     // The log entry names how many of these rows went
-    const countOf = async (collection: 'books/book_members' | 'books/close_overrides') => {
+    const countOf = async (
+        collection: 'books/book_members' | 'books/close_overrides' | 'books/accounts'
+    ) => {
         const [found] = await db.aggregate(collection, {
             where: { book: { _eq: id } },
             measures: [{ fn: 'count', as: 'count' }],
@@ -163,6 +165,7 @@ export async function removeBook(
     }
     const members = await countOf('books/book_members')
     const overrides = await countOf('books/close_overrides')
+    const accounts = await countOf('books/accounts')
     for (const deleteRows of Object.values(ROWS_OF_A_BOOK)) await deleteRows(db, id)
     await db.delete('books/books', id)
     // The one entry for the rows that went with no entry of their own
@@ -174,6 +177,6 @@ export async function removeBook(
         label: book.name,
         actor: user.id,
         via: viaOf(session),
-        metadata: { book: id, members, overrides },
+        metadata: { book: id, members, overrides, accounts },
     })
 }
