@@ -156,6 +156,19 @@ describe('a post', () => {
         expect(await stored(draft.id)).toMatchObject({ posted_by: keeper.id })
     })
 
+    // A3 writes lines with SQL and then posts, so the total of the entry is not always the sum of its lines
+    test('stores the sum of the lines that it checks as the total', async () => {
+        const draft = await ledger.draft(pair())
+        ledger.raw(
+            `UPDATE books_journal_lines SET debit = debit * 5, credit = credit * 5 WHERE entry = ?`,
+            draft.id
+        )
+        await expect(ledger.post(draft)).resolves.toMatchObject({ total: 500 })
+        expect(await stored(draft.id)).toMatchObject({ total: 500 })
+        const log = await logOf(draft.id)
+        expect(log.find(row => row.verb === 'posted')?.metadata).toMatchObject({ total: 500 })
+    })
+
     test('of a transfer takes a number of the transfers', async () => {
         const draft = await ledger.draft(
             [
@@ -225,6 +238,18 @@ describe('a second call and a stale call', () => {
         )
     })
 
+    test('an old revision of a posted entry gives the conflict text', async () => {
+        const draft = await ledger.draft(pair())
+        await ledger.post(draft)
+        await expectRefusal(
+            { id: draft.id, revision: draft.revision - 1 },
+            refused(
+                'conflict_revision',
+                'This entry changed after you opened it. Load it again, then review it before you save or post.'
+            )
+        )
+    })
+
     test('a post of a void entry is refused', async () => {
         const draft = await ledger.draft(pair())
         await ledger.server.records.update(ENTRIES, draft.id, { status: 'void', number: '900' })
@@ -238,6 +263,16 @@ describe('a second call and a stale call', () => {
 describe('the lines', () => {
     const change = (set: string, id: string) =>
         ledger.raw(`UPDATE books_journal_lines SET ${set} WHERE id = ?`, id)
+
+    // Only the hook of the lines holds this link at a write
+    test('a line of another book is refused', async () => {
+        const draft = await ledger.draft(pair())
+        change(`book = '${ledger.books.second}'`, String(draft.lines[0]))
+        await expectRefusal(
+            draft,
+            refused('post_line', 'This belongs to a different book.', 'lines.0')
+        )
+    })
 
     test.each<[string, () => LineOf[]]>([
         ['one line', () => [[cash, 100, 0]]],
@@ -476,12 +511,42 @@ describe('an entry on an income or expense account', () => {
         ])
     })
 
+    // The overflow is found after the account is made. A book of its own, which no other test gave the account
     test('a refused post makes no account', async () => {
-        const draft = await ledger.draft([
-            [cash, 100, 0],
-            [income, 0, 99],
-        ])
-        await expectRefusal(draft, refused('post_balance'))
+        const book = newId()
+        await ledger.owner.connection.call('books.createBook', {
+            id: book,
+            name: 'Full',
+            slug: `a-${book.slice(-12).toLowerCase()}`,
+            defaultLevel: 'none',
+        })
+        const till = await ledger.account('bank', {}, book)
+        const fees = await ledger.account('income', {}, book)
+        const full = await ledger.server.records.create(BALANCES, {
+            id: newId(),
+            book,
+            account: till,
+            period: '2030-05',
+            month_start: '2030-05-01',
+            debit_total: LARGEST - 50,
+            credit_total: 0,
+            currency: 'USD',
+        })
+        const draft = await ledger.draft(
+            [
+                [till, 100, 0],
+                [fees, 0, 100],
+            ],
+            {},
+            book
+        )
+        await expect(ledger.post(draft)).rejects.toMatchObject(refused('post_overflow'))
+        expect(retained(book)).toEqual([])
+
+        // The control: the same post makes the account when it passes
+        await ledger.server.records.delete(BALANCES, full.id)
+        await ledger.post(draft)
+        expect(retained(book)).toHaveLength(1)
     })
 })
 

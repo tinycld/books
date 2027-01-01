@@ -131,10 +131,19 @@ test('a close date that is set while posts run: each post that comes second is r
     const results = await Promise.allSettled(posts)
     await close
 
+    const seqOf = (table: string, id: string) =>
+        Number(
+            ledger.raw<{ seq: number }>(`SELECT _seq AS seq FROM ${table} WHERE id = ?`, id)[0]?.seq
+        )
+    const closedAt = seqOf('books_settings', mainSettings)
     for (const [at, result] of results.entries()) {
-        const { status } = await entry(drafts[at]?.id ?? '')
-        if (result.status === 'fulfilled') expect(status).toBe('posted')
-        else {
+        const id = drafts[at]?.id ?? ''
+        const { status } = await entry(id)
+        if (result.status === 'fulfilled') {
+            expect(status).toBe('posted')
+            // A post that passed committed before the close date did
+            expect(seqOf('books_journal_entries', id)).toBeLessThan(closedAt)
+        } else {
             expect(result.reason).toMatchObject(closed('2030-07-15', '2030-07-31'))
             expect(status).toBe('draft')
         }

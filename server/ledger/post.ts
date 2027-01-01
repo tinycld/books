@@ -64,14 +64,15 @@ export async function postEntry(tx: Tx, input: PostInput): Promise<PostResult> {
     }
     const first = answered(entry, revision)
     if (first !== null) return first
-    if (entry.status !== 'draft') {
+    const stored = entry.revision ?? 0
+    const isStale = revision !== undefined && revision !== stored
+    // A person who saw an older revision of an entry that is posted now gets the text of a stale save
+    const isTaken = entry.status === 'posted' && isStale
+    if (entry.status !== 'draft' && !isTaken) {
         const message = messages.entryCannotMessage(entryName(entry), entry.status, 'posted')
         throw reject('entry_not_draft', message)
     }
-    const stored = entry.revision ?? 0
-    if (revision !== undefined && revision !== stored) {
-        throw reject('conflict_revision', messages.ENTRY_CONFLICT)
-    }
+    if (isStale) throw reject('conflict_revision', messages.ENTRY_CONFLICT)
 
     const { book, doc_type: docType, date: day } = entry
     const currency = entry.currency ?? ''
@@ -79,7 +80,7 @@ export async function postEntry(tx: Tx, input: PostInput): Promise<PostResult> {
     checkDate(day)
     const override = await requireOpenPeriod(tx, { book, day, actor, now })
     await checkAutoReverse(tx, entry)
-    const { lines, touchesProfitAndLoss } = await checkLines(tx, entry, currency)
+    const { lines, total, touchesProfitAndLoss } = await checkLines(tx, entry, currency)
     await checkOpeningLines(tx, entry)
     await checkTransfer(tx, entry)
     await checkReplaced(tx, entry)
@@ -93,7 +94,6 @@ export async function postEntry(tx: Tx, input: PostInput): Promise<PostResult> {
     await applyToBalances(tx, { entry: entry.id, book, day, currency })
     for (const step of postSteps) await step(tx, { entry: entry.id, actor })
 
-    const total = entry.total ?? 0
     const next = stored + 1
     await tx.update(
         ENTRIES,

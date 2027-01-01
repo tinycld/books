@@ -86,6 +86,7 @@ export async function lineSums(db: Tx, { entry, book, currency, allowInactive }:
                    OR (l."debit" > 0 AND l."credit" > 0)
                    OR (l."debit" = 0 AND l."credit" = 0)
                    OR l."debit" > ${MAX_LINE_AMOUNT} OR l."credit" > ${MAX_LINE_AMOUNT}
+                   OR l."book" <> ${book}
                    OR a."id" IS NULL OR a."book" <> ${book}
                    OR (a."inactive" = 1 AND ${allowInactive ? 1 : 0} = 0)
                    OR coalesce(a."currency", '') <> ${currency}), 0) AS "bad",
@@ -103,6 +104,7 @@ export type LineKind =
     | 'both'
     | 'empty'
     | 'large'
+    | 'other_book'
     | 'no_account'
     | 'inactive'
     | 'currency'
@@ -118,6 +120,7 @@ export async function firstBadLine(db: Tx, { entry, book, currency, allowInactiv
                        WHEN l."debit" > 0 AND l."credit" > 0 THEN 'both'
                        WHEN l."debit" = 0 AND l."credit" = 0 THEN 'empty'
                        WHEN l."debit" > ${MAX_LINE_AMOUNT} OR l."credit" > ${MAX_LINE_AMOUNT} THEN 'large'
+                       WHEN l."book" <> ${book} THEN 'other_book'
                        WHEN a."id" IS NULL OR a."book" <> ${book} THEN 'no_account'
                        WHEN a."inactive" = 1 AND ${allowInactive ? 1 : 0} = 0 THEN 'inactive'
                        WHEN coalesce(a."currency", '') <> ${currency} THEN 'currency'

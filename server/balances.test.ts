@@ -146,7 +146,14 @@ test('after 100 random posts the month rows are the sums of the lines', async ()
         const total = amounts.reduce((sum, amount) => sum + amount, 0)
         const lines = amounts.map((amount): LineOf => [pick(), amount, 0])
         const date = `203${random(2)}-${month}-15`
-        await ledger.post(await ledger.draft([...lines, [pick(), 0, total]], { date }))
+        // Each tenth draft does not balance, and its post adds nothing
+        const isRefused = n % 10 === 9
+        const draft = await ledger.draft([...lines, [pick(), 0, total + Number(isRefused)]], {
+            date,
+        })
+        const posted = ledger.post(draft)
+        if (isRefused) await expect(posted).rejects.toMatchObject({ reason: 'post_balance' })
+        else await posted
     }
 
     expectBalanced(ledger)

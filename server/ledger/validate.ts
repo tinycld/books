@@ -60,6 +60,7 @@ const LINE_MESSAGES: Record<LineKind, (n: number, name: string, currency: string
     both: messages.lineBothMessage,
     empty: messages.lineEmptyMessage,
     large: messages.lineLargeMessage,
+    other_book: () => messages.OTHER_BOOK,
     no_account: messages.lineNoAccountMessage,
     inactive: messages.lineInactiveMessage,
     currency: (n, _name, currency) => messages.lineCurrencyMessage(n, currency),
@@ -99,7 +100,12 @@ export async function checkLines(tx: Tx, entry: Entry, currency: string) {
         const most = formatMinor(MAX_TOTAL)
         throw reject('post_total', messages.totalTooLargeMessage(total, most))
     }
-    return { lines: sums.lines, touchesProfitAndLoss: Boolean(sums.touchesProfitAndLoss) }
+    // The sum of the lines that were checked, at most MAX_TOTAL here, so the number is exact
+    return {
+        lines: sums.lines,
+        total: Number(sums.debits),
+        touchesProfitAndLoss: Boolean(sums.touchesProfitAndLoss),
+    }
 }
 
 export async function checkOpeningLines(tx: Tx, entry: Entry) {
