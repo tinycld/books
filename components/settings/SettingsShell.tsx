@@ -11,6 +11,7 @@ import { useBookHref } from '../../hooks/use-book'
 import { useBookAccess } from '../../hooks/use-book-access'
 import { canOpenSection, SECTIONS, type SectionId } from '../../lib/settings-sections'
 import { AccessSection } from '../access/AccessSection'
+import { OwnAccessError } from '../book/BookFrames'
 import { BookPage } from '../book/BookPage'
 import { BooksSection } from '../book/BooksSection'
 import { OpenSidebarButton } from '../book/OpenSidebarButton'
@@ -78,6 +79,24 @@ function BackButton({ onPress }: { onPress: () => void }) {
     )
 }
 
+/** The back arrow of a section on a phone, or else the button of the sidebar. */
+function Leading({ hasBack, onBack }: { hasBack: boolean; onBack: () => void }) {
+    if (!hasBack) return <OpenSidebarButton />
+    return <BackButton onPress={onBack} />
+}
+
+function NoSection({ isVisible }: { isVisible: boolean }) {
+    if (!isVisible) return null
+    return (
+        <Text
+            className="p-6 text-sm text-muted-foreground"
+            testID="books-settings-panel-admin-only"
+        >
+            Only an admin of this book or a Books admin can open these settings.
+        </Text>
+    )
+}
+
 function useSettingsShell(section: SectionId | undefined) {
     const access = useBookAccess()
     const isWide = useBreakpoint() !== 'mobile'
@@ -88,6 +107,8 @@ function useSettingsShell(section: SectionId | undefined) {
     const openId = section ?? (isWide ? sections[0]?.id : undefined)
     return {
         isLoading: access.isLoading,
+        isError: access.isError,
+        retry: access.retry,
         isWide,
         sections,
         openId,
@@ -103,17 +124,17 @@ function useSettingsShell(section: SectionId | undefined) {
 
 /** The settings of a book: the list and one section side by side, or on a phone the list and then the section. */
 export function SettingsShell({ section }: { section?: SectionId }) {
-    const { isLoading, isWide, sections, openId, title, back, open } = useSettingsShell(section)
+    const { isLoading, isError, retry, isWide, sections, openId, title, back, open } =
+        useSettingsShell(section)
+    if (isError) return <OwnAccessError onRetry={retry} />
     if (isLoading) return <LoadingState />
     const hasBack = !isWide && openId !== undefined
     return (
         <View className="flex-1 flex-row bg-background" testID="books-settings">
             <SectionRail isVisible={isWide} sections={sections} openId={openId} onOpen={open} />
             <View className="flex-1">
-                <BookPage
-                    title={title}
-                    leading={hasBack ? <BackButton onPress={back} /> : <OpenSidebarButton />}
-                >
+                <BookPage title={title} leading={<Leading hasBack={hasBack} onBack={back} />}>
+                    <NoSection isVisible={openId === undefined && sections.length === 0} />
                     <SectionRows
                         isVisible={openId === undefined}
                         sections={sections}

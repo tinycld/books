@@ -8,7 +8,7 @@ import { useOwnAccess } from '../../hooks/use-book-access'
 import { type Book, useBooks } from '../../hooks/use-books'
 import { bookActions } from '../../lib/book-forms'
 import { ArchiveBookDialog } from './ArchiveBookDialog'
-import { BooksLoadError } from './BookFrames'
+import { BooksLoadError, OwnAccessError } from './BookFrames'
 import { type BookAction, BookRow } from './BookRow'
 import { DeleteBookDialog } from './DeleteBookDialog'
 import { NewBookDialog } from './NewBookDialog'
@@ -35,8 +35,7 @@ function NewBookButton({ isVisible, onPress }: { isVisible: boolean; onPress: ()
     )
 }
 
-function AdminOnly({ isVisible }: { isVisible: boolean }) {
-    if (!isVisible) return null
+function AdminOnly() {
     return (
         <Text
             className="p-6 text-sm text-muted-foreground"
@@ -54,6 +53,7 @@ export function BooksSection() {
     const [dialog, setDialog] = useState<OpenDialog>(null)
     const close = () => setDialog(null)
     if (isError) return <BooksLoadError onRetry={retry} />
+    if (access.isError) return <OwnAccessError onRetry={access.retry} />
     if (!isReady || access.isLoading) return <LoadingState />
 
     const listed = books.map(book => ({
@@ -64,7 +64,8 @@ export function BooksSection() {
             bookCount: books.length,
         }),
     }))
-    const canManage = listed.some(row => row.actions.canManageMembers)
+    const canManage = access.isBooksAdmin || listed.some(row => row.actions.canManageMembers)
+    if (!canManage) return <AdminOnly />
     const rows = listed.map(({ book, actions }) => (
         <BookRow
             key={book.id}
@@ -75,7 +76,6 @@ export function BooksSection() {
     ))
     return (
         <>
-            <AdminOnly isVisible={!canManage} />
             <View className="gap-2" testID="books-books">
                 <View className="flex-row items-center justify-between">
                     <HelpIcon topic="books:books-and-companies" />

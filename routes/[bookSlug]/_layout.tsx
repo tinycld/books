@@ -6,7 +6,12 @@ import { useUrl } from '@tinycld/core/client/lib/use-url'
 import { type Href, useParams } from 'one'
 import { useEffect, useRef } from 'react'
 import { View } from 'react-native'
-import { BookMissing, BooksLoadError, NoBooks } from '../../components/book/BookFrames'
+import {
+    BookMissing,
+    BooksLoadError,
+    BooksReloadError,
+    NoBooks,
+} from '../../components/book/BookFrames'
 import { BookScope } from '../../components/book/BookScope'
 import { BookSidebar } from '../../components/book/BookSidebar'
 import { type Book, useBooks } from '../../hooks/use-books'
@@ -18,8 +23,9 @@ import { useBookStore } from '../../stores/book-store'
 export { AppErrorBoundary as ErrorBoundary } from '@tinycld/core/client/components/AppErrorBoundary'
 
 /**
- * A link with no slug, such as `/books/settings`: it opens the same screen in the current book. The navigator below must
- * be there at once: without it, `useUrl` gives `/books/<name>?rest=…` and no query, and the screen is lost.
+ * A link with no slug, such as `settings` right below the start of Books: it opens the same screen in the current book.
+ * The navigator below must be there at once: without it, `useUrl` gives `<name>?rest=…` and no query, and the screen is
+ * lost.
  */
 function SlugLessLink({ books }: { books: Book[] }) {
     const { pathname, href } = useUrl()
@@ -77,6 +83,7 @@ export default function BookLayout() {
         return (
             <BookScope book={book}>
                 <View className="flex-1" testID={`books-book-stack-${book.slug}`}>
+                    <BooksReloadError isVisible={isError} onRetry={retry} />
                     <PackageSidebar sidebar={<BookSidebar />}>
                         <PageStack key={book.id} />
                     </PackageSidebar>

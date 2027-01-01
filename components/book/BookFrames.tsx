@@ -21,6 +21,49 @@ export function BooksLoadError({ onRetry }: { onRetry: () => void }) {
     )
 }
 
+/** The own rows of `book_access` could not be read, so the app does not know what the user may do. */
+export function OwnAccessError({ onRetry }: { onRetry: () => void }) {
+    return (
+        <View
+            accessibilityRole="alert"
+            testID="books-own-access-error"
+            className="items-center gap-4 p-8"
+        >
+            <Text className="text-center text-base text-foreground">
+                Your access could not be loaded.
+            </Text>
+            <Button testID="books-own-access-retry" size="sm" variant="outline" onPress={onRetry}>
+                <ButtonText>Retry</ButtonText>
+            </Button>
+        </View>
+    )
+}
+
+/** A book is open, and a later read of the list failed: the shown rows can be old. */
+export function BooksReloadError({
+    isVisible,
+    onRetry,
+}: {
+    isVisible: boolean
+    onRetry: () => void
+}) {
+    if (!isVisible) return null
+    return (
+        <View
+            accessibilityRole="alert"
+            testID="books-books-reload-error"
+            className="flex-row flex-wrap items-center justify-center gap-3 border-b border-border bg-surface-secondary p-2"
+        >
+            <Text className="text-sm text-foreground">
+                The list of books could not be refreshed.
+            </Text>
+            <Button testID="books-books-reload-retry" size="sm" variant="outline" onPress={onRetry}>
+                <ButtonText>Retry</ButtonText>
+            </Button>
+        </View>
+    )
+}
+
 // A book that the user cannot read and a book that is not there look the same
 export function BookMissing() {
     const openBooks = () => openPage(booksHome() as Href, { action: 'replace' })
