@@ -1,6 +1,7 @@
+import { HelpIcon } from '@tinycld/core/client/components/help/HelpIcon'
+import { KeyboardScrollView } from '@tinycld/core/client/components/KeyboardScrollView'
 import { LoadingState } from '@tinycld/core/client/components/LoadingState'
-import { Button, ButtonText } from '@tinycld/core/client/ui/button'
-import { Menu } from '@tinycld/core/client/ui/menu'
+import { SelectInput, useForm } from '@tinycld/core/client/ui/form'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { AccessSection } from '../components/access/AccessSection'
@@ -21,31 +22,29 @@ function BookPicker({
     current: Book
     onPick: (id: string) => void
 }) {
+    // The shown book feeds the form, so the field follows when that book goes away
+    const { control } = useForm({ values: { book: current.id } })
     if (books.length < 2) return null
-    const items = books.map(book => (
-        <Menu.Item
-            key={book.id}
-            label={labelOf(book)}
-            isSelected={book.id === current.id}
-            onSelect={() => onPick(book.id)}
-        />
-    ))
-    const trigger = (
-        <Button variant="outline" size="sm" testID="books-settings-book-picker">
-            <ButtonText>Book: {labelOf(current)}</ButtonText>
-        </Button>
-    )
+    const options = books.map(book => ({ value: book.id, label: labelOf(book) }))
     return (
-        <View className="flex-row">
-            <Menu trigger={trigger} title="Book" sheetSide="bottom" placement="bottom-start">
-                {items}
-            </Menu>
+        <View className="flex-row items-center gap-2">
+            <View className="flex-1">
+                <SelectInput
+                    control={control}
+                    name="book"
+                    label="Book"
+                    options={options}
+                    onValueChange={onPick}
+                    testID="books-settings-book-picker"
+                />
+            </View>
+            <HelpIcon topic="books:books-and-companies" />
         </View>
     )
 }
 
 /** The settings of the app have no book in the address, so this screen has a choice of the book. */
-export default function AccessSettings() {
+function PickedBookAccess() {
     const { books, isReady, isError, retry } = useBooks()
     const last = useBookStore(s => s.lastSlug)
     const [pickedId, setPickedId] = useState<string | null>(null)
@@ -61,5 +60,14 @@ export default function AccessSettings() {
                 <AccessSection />
             </BookScope>
         </View>
+    )
+}
+
+export default function AccessSettings() {
+    // Core gives a panel of a package no scroll view of its own
+    return (
+        <KeyboardScrollView contentContainerClassName="p-4">
+            <PickedBookAccess />
+        </KeyboardScrollView>
     )
 }
