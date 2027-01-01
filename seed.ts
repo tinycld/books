@@ -53,7 +53,8 @@ async function requireOwnDatabase(ctx: SeedContext) {
 }
 
 async function testBooks(ctx: SeedContext) {
-    // Before the first write, so a refused run changes nothing
+    // The check below refuses the first book of the server, so its delete is first. A refused run can thus have deleted
+    // that book, and nothing else
     await dropFirstBook(ctx)
     await requireOwnDatabase(ctx)
     const people = Object.entries(PEOPLE) as [PersonName, (typeof PEOPLE)[PersonName]][]

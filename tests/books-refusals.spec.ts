@@ -10,9 +10,9 @@ import {
     test,
 } from '@tinycld/core/e2e-helpers'
 import {
-    bookPath,
     bookToMake,
     createBook,
+    dashboardHeading,
     deleteBook,
     MAIN_BOOK,
     openBooks,
@@ -155,7 +155,8 @@ test('a second Create after a lost answer gives the book of the first', async ({
     await expect(page.getByTestId(`books-book-row-${book.slug}`)).toBeAttached()
     held.stop()
     await dialog.getByTestId('books-book-new-submit').click()
-    await expect(page).toHaveURL(bookPath('dashboard', book.slug))
+    await expect(dashboardHeading(page)).toBeVisible()
+    await expect(shown(page, 'books-book-switcher')).toContainText(book.name)
 
     await openSettingsSection(page, 'books')
     await deleteBook(page, book)

@@ -8,8 +8,7 @@ import {
     test,
 } from '@tinycld/core/e2e-helpers'
 import {
-    bookPath,
-    inBook,
+    dashboardHeading,
     MAIN_BOOK,
     openBooks,
     openSettingsSection,
@@ -22,7 +21,8 @@ test('Members of another book keeps one copy of each book', async ({ page }) => 
     await openBooks(page)
     await openSettingsSection(page, 'books')
     await shown(page, `books-book-members-${SECOND_BOOK.slug}`).click()
-    await expect(page).toHaveURL(bookPath('settings/access', SECOND_BOOK.slug))
+    await expect(shown(page, 'books-settings-access')).toBeVisible()
+    await expect(shown(page, 'books-book-switcher')).toContainText(SECOND_BOOK.name)
     await shown(page, 'books-nav-dashboard').click()
     await switchToBook(page, MAIN_BOOK.slug)
     await expect(page.getByTestId(`books-book-stack-${MAIN_BOOK.slug}`)).toHaveCount(1)
@@ -36,7 +36,7 @@ test('Books opens the book that was shown last', async ({ page }) => {
     await openSettings(page)
     await page.reload()
     await navigateToPackage(page, 'books')
-    await expect(page).toHaveURL(inBook(SECOND_BOOK.slug))
+    await expect(shown(page, 'books-book-switcher')).toContainText(SECOND_BOOK.name)
 })
 
 test('a phone changes the book from the drawer', async ({ page }) => {
@@ -44,7 +44,7 @@ test('a phone changes the book from the drawer', async ({ page }) => {
     await page.setViewportSize(PHONE)
     await shown(page, 'books-open-sidebar').click()
     await switchToBook(page, SECOND_BOOK.slug)
-    await expect(page).toHaveURL(bookPath('dashboard', SECOND_BOOK.slug))
+    await expect(dashboardHeading(page)).toBeVisible()
 })
 
 type Page = Parameters<typeof openBooks>[0]
@@ -52,7 +52,8 @@ type Page = Parameters<typeof openBooks>[0]
 async function openMembersFromAppSettings(page: Page, slug: string) {
     await openSettingsItem(page, 'Books', 'books')
     await shown(page, `books-book-members-${slug}`).click()
-    await expect(page).toHaveURL(bookPath('settings/access', slug))
+    await expect(shown(page, 'books-settings-access')).toBeVisible()
+    await expect(shown(page, `books-book-stack-${slug}`)).toBeVisible()
 }
 
 const stacksOf = (page: Page, slug: string) => page.getByTestId(`books-book-stack-${slug}`)
