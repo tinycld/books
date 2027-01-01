@@ -1,6 +1,7 @@
 import { defineSeed, type SeedContext } from '@ferrobase/client/seed'
+import { rebuildAccess } from './server/access/rebuild'
 import { allocateNumber, FRESH_SEQUENCES } from './server/access/sequences'
-// The server writes the rows of `book_access` from these sources
+// For the server tests of the access rules
 import {
     BOOKS_OF_TEST,
     emailOf,
@@ -9,6 +10,7 @@ import {
     TEST_ENV,
     TEST_PASSWORD,
 } from './server/test-books'
+import { MAIN_BOOK, SEED_BOOKS } from './shared/seed-data/books'
 
 /**
  * Nothing posts yet, so `allocateNumber` has no caller that a test can reach. The seed runs it in the server, and
@@ -35,7 +37,26 @@ async function takeNumbers(ctx: SeedContext, book: string) {
     })
 }
 
+/**
+ * The server tests read exact books, members and levels. The rows of the seed name each other by ids of this
+ * environment, so they cannot share a database with the books of another one.
+ */
+async function requireOwnDatabase(ctx: SeedContext) {
+    for (const { slug } of BOOKS_OF_TEST) {
+        const there = await bookWithSlug(ctx, slug)
+        if (there !== null && there !== ctx.id(slug)) {
+            throw new Error(
+                `${TEST_ENV} needs a database of its own: a book with the slug "${slug}" is there`
+            )
+        }
+    }
+}
+
 async function testBooks(ctx: SeedContext) {
+    // The check below refuses the first book of the server, so its delete is first. A refused run can thus have deleted
+    // that book, and nothing else
+    await dropFirstBook(ctx)
+    await requireOwnDatabase(ctx)
     const people = Object.entries(PEOPLE) as [PersonName, (typeof PEOPLE)[PersonName]][]
     const ids = new Map<PersonName, string>()
     for (const [name, { role }] of people) {
@@ -44,25 +65,7 @@ async function testBooks(ctx: SeedContext) {
         ids.set(name, id)
     }
 
-    // The server made the first book of the installation before this seed, with the slug of `main`
-    const first = await ctx.db.find('books/books', {
-        where: { slug: { _eq: 'main' } },
-        fields: ['slug'],
-        limit: 1,
-    })
-    for (const { id } of first) {
-        if (id !== ctx.id('main')) await ctx.db.delete('books/books', id)
-    }
-
-    for (const [sort, book] of BOOKS_OF_TEST.entries()) {
-        const id = ctx.id(book.slug)
-        await ctx.put('books/books', { id, ...book, sort, archived: false })
-        await ctx.put('books/settings', { id: ctx.id(`settings-${book.slug}`), book: id })
-        for (const [doc_type, fresh] of Object.entries(FRESH_SEQUENCES)) {
-            const sequence = ctx.id(`${doc_type}-${book.slug}`)
-            await ctx.put('books/doc_sequences', { id: sequence, book: id, doc_type, ...fresh })
-        }
-    }
+    for (const [sort, book] of BOOKS_OF_TEST.entries()) await putBook(ctx, book, sort)
     await takeNumbers(ctx, ctx.id('third'))
 
     for (const [name, { booksAdmin, member }] of people) {
@@ -75,6 +78,90 @@ async function testBooks(ctx: SeedContext) {
     }
 }
 
+/**
+ * The server makes this book in a new installation, before the seed. Nobody made it and it has no name of a business.
+ * Its id is not one of the seed, so the seed deletes it and puts a book of its own.
+ */
+async function dropFirstBook(ctx: SeedContext) {
+    const [first] = await ctx.db.find('books/books', {
+        where: { slug: { _eq: MAIN_BOOK.slug } },
+        fields: ['name', 'created_by'],
+        limit: 1,
+    })
+    if (!first || first.id === ctx.id(MAIN_BOOK.slug)) return
+    if (first.created_by || first.name !== MAIN_BOOK.name) return
+    const [settings] = await ctx.db.find('books/settings', {
+        where: { book: { _eq: first.id } },
+        fields: ['business_name'],
+        limit: 1,
+    })
+    if (!settings?.business_name) await ctx.db.delete('books/books', first.id)
+}
+
+/** The id of the book that has the slug, or null. */
+async function bookWithSlug(ctx: SeedContext, slug: string) {
+    const [found] = await ctx.db.find('books/books', {
+        where: { slug: { _eq: slug } },
+        fields: ['slug'],
+        limit: 1,
+    })
+    return found?.id ?? null
+}
+
+async function putBook(
+    ctx: SeedContext,
+    book: { slug: string; name: string; default_level: 'none' | 'read_only' | 'bookkeeper' },
+    sort: number,
+    settings: Record<string, unknown> = {}
+) {
+    const id = ctx.id(book.slug)
+    const { slug, name, default_level } = book
+    await ctx.put('books/books', { id, slug, name, default_level, sort, archived: false })
+    await ctx.put('books/settings', { id: ctx.id(`settings-${slug}`), book: id, ...settings })
+    for (const [doc_type, fresh] of Object.entries(FRESH_SEQUENCES)) {
+        const sequence = ctx.id(`${doc_type}-${slug}`)
+        const there = await ctx.db.get('books/doc_sequences', sequence, { fields: ['doc_type'] })
+        // A field that a put does not give keeps its value: a number that a document has must not be given again. The
+        // row is still put, because a run deletes a seeded row that it does not put
+        const values = there ? {} : fresh
+        await ctx.put('books/doc_sequences', { id: sequence, book: id, doc_type, ...values })
+    }
+}
+
+const ACCOUNTS_AT_ONCE = 100
+
+/**
+ * The hooks and the job of `server/access/bind.ts` write the rows of `book_access` too, but for a new user only after
+ * the seed. The seed writes them itself, with the same code, so each row is there when the server takes a request.
+ */
+async function writeAccess(ctx: SeedContext, books: string[]) {
+    for (let after: string | undefined; ; ) {
+        const page = await ctx.users.list({ after, limit: ACCOUNTS_AT_ONCE })
+        const users = page.map(user => user.id)
+        if (users.length > 0) {
+            await ctx.db.transaction(tx => rebuildAccess(tx, { users, books }))
+        }
+        if (page.length < ACCOUNTS_AT_ONCE) return
+        after = users.at(-1)
+    }
+}
+
+async function seededBooks(ctx: SeedContext) {
+    await dropFirstBook(ctx)
+    const books: string[] = []
+    for (const book of SEED_BOOKS) {
+        // A slug is unique. A book of a run with another environment has another id, and stays as it is
+        const there = await bookWithSlug(ctx, book.slug)
+        const own = ctx.id(book.slug)
+        if (there === null || there === own) await putBook(ctx, book, book.sort, book.settings)
+        books.push(there ?? own)
+    }
+    await writeAccess(ctx, books)
+}
+
 export default defineSeed(async ctx => {
+    // A server that nobody has set up
+    if (ctx.env === 'firstrun') return
     if (ctx.env === TEST_ENV) await testBooks(ctx)
+    else await seededBooks(ctx)
 })
