@@ -6,6 +6,8 @@ describe('slugFromName', () => {
         ['Acme Widgets, Inc.', 'acme-widgets-inc'],
         ['  --  ', ''],
         ['Sales', 'sales-books'],
+        ['Settings!', 'settings-books'],
+        ['', ''],
         ['x'.repeat(40), 'x'.repeat(31)],
     ])('%s → %s', (name, slug) => expect(slugFromName(name)).toBe(slug))
 })

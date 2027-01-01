@@ -6,26 +6,65 @@ export const MAX_TOTAL = Number.MAX_SAFE_INTEGER
 /** The largest amount of one line. It is below MAX_TOTAL, so one line always fits. */
 export const MAX_LINE_AMOUNT = 1_000_000_000_000_000
 
-// A currency symbol or code is optional. Commas are only thousands groups, and the first group cannot start with zero.
-const anySpace = '[ \\u00a0\\u202f]'
-const prefix = `(?:(?:[A-Z]{1,3}\\$|[$€£¥₹₩₽₺฿₫₪₱])|[A-Z]{3}${anySpace}+)?`
-const number = '([1-9]\\d{0,2}(?:,\\d{3})+|\\d+)(?:\\.(\\d{1,2}))?'
-const typedMoney = new RegExp(`^(-?)${prefix}${number}(?:${anySpace}+[A-Z]{3})?$`)
+// Commas are only thousands groups, and the first group cannot start with zero
+const plainNumber = /^([1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/
+const space = /^[ \u00a0\u202f]$/
 
-/** Tells malformed text from a correct amount above MAX_TOTAL. */
-export function isWellFormedMoney(typed: string): boolean {
-    return typedMoney.test(typed.trim())
+// A mark that ends with a letter needs a space before the number: "CHF 5", but "$5"
+function afterMarkBefore(text: string, mark: string) {
+    if (!text.startsWith(mark)) return ''
+    const rest = text.slice(mark.length)
+    if (!/[A-Za-z]$/.test(mark)) return rest
+    return space.test(rest.charAt(0)) ? rest.slice(1) : ''
 }
 
-/** The minor units of a typed amount, or null when the text is not an amount or is above MAX_TOTAL. */
-export function parseMoney(typed: string): number | null {
-    const match = typedMoney.exec(typed.trim())
-    if (!match) return null
-    const [, sign, whole = '', fraction = ''] = match
+function beforeMarkAfter(text: string, mark: string) {
+    if (!text.endsWith(mark)) return ''
+    const rest = text.slice(0, -mark.length)
+    return space.test(rest.slice(-1)) ? rest.slice(0, -1) : ''
+}
+
+/** The sign and the digits of a typed amount, with at most one of the `marks` of the currency. */
+function readMoney(typed: string, marks: readonly string[]) {
+    const text = typed.trim()
+    const inParentheses = text.startsWith('(') && text.endsWith(')')
+    const hasMinus = text.startsWith('-')
+    const unsigned = inParentheses ? text.slice(1, -1) : text.slice(hasMinus ? 1 : 0)
+    const candidates = [
+        unsigned,
+        ...marks.flatMap(mark => [
+            afterMarkBefore(unsigned, mark),
+            beforeMarkAfter(unsigned, mark),
+        ]),
+    ]
+    for (const candidate of candidates) {
+        const match = plainNumber.exec(candidate)
+        if (!match) continue
+        const [, whole = '', fraction = ''] = match
+        return {
+            isNegative: inParentheses || hasMinus,
+            digits: whole.replace(/,/g, '') + fraction.padEnd(2, '0'),
+        }
+    }
+    return null
+}
+
+/** Tells malformed text from a correct amount above MAX_TOTAL. */
+export function isWellFormedMoney(typed: string, marks: readonly string[]): boolean {
+    return readMoney(typed, marks) !== null
+}
+
+/**
+ * The minor units of a typed amount, or null when the text is not an amount or is above MAX_TOTAL.
+ * `marks` is each text that is permitted for the currency of the book: its code and its symbols.
+ */
+export function parseMoney(typed: string, marks: readonly string[]): number | null {
+    const read = readMoney(typed, marks)
+    if (!read) return null
     // Integer math on the digits keeps the limit check exact: a float loses cents near 2^53
-    const amount = BigInt(whole.replace(/,/g, '') + fraction.padEnd(2, '0'))
+    const amount = BigInt(read.digits)
     if (amount > BigInt(MAX_TOTAL)) return null
-    return sign === '-' && amount !== 0n ? -Number(amount) : Number(amount)
+    return read.isNegative && amount !== 0n ? -Number(amount) : Number(amount)
 }
 
 /** The amount with thousands groups and two decimals, and no currency. `parseMoney` reads it back. */
@@ -35,7 +74,16 @@ export function centsToText(cents: number): string {
     return `${cents < 0 ? '-' : ''}${whole}.${digits.slice(-2)}`
 }
 
-// The epsilon rounds 1000.4999999999999 (10.005 * 100) as a person who reads the decimal expects
+// The noise of a float product that is permitted below one half. It has a limit: near 2^53 the
+// relative noise alone is more than one half.
+const MAX_ROUNDING_NOISE = 0.001
+
+// The noise rounds 1000.4999999999999 (10.005 * 100) as a person who reads the decimal expects.
+// The subtraction of the whole part is exact, so a whole number does not change.
 export function roundHalfAwayFromZero(value: number): number {
-    return Math.sign(value) * Math.round(Math.abs(value) * (1 + Number.EPSILON))
+    const size = Math.abs(value)
+    const whole = Math.floor(size)
+    const noise = Math.min(size * Number.EPSILON, MAX_ROUNDING_NOISE)
+    const up = size - whole >= 0.5 - noise ? 1 : 0
+    return Math.sign(value) * (whole + up)
 }
