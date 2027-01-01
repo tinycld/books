@@ -175,21 +175,8 @@ export function bindDraft(draft: Draft): void {
         checkLine(record)
     })
 
-    // A relation can refuse the delete of a posted line before the hook of the lines runs, with no text. Only a line of
-    // a document that is no draft is posted, so a draft pays no read
-    hooks.before(lines, 'delete', async ({ record, authority, user, db }) => {
-        if (authority !== 'user' || !record.posted) return
-        if (user === null) throw noAccess()
-        await requireBook({ user, admin: { db } }, record.book, 'write')
-        const row = await db.get(parent, record[link], { fields: ['status', 'doc_type', 'number'] })
-        if (row === null || row.status === 'draft') return
-        const name = entryName(row)
-        const message = row.status === 'void' ? says.linesOfVoid(name) : says.linesOfPosted(name)
-        throw reject('line_fixed', message)
-    })
-
     // One run for all lines of a write, so that its cost is one time for each book and each document
-    hooks.beforeCommit(lines,async ({ changes, user, authority, db }) => {
+    hooks.beforeCommit(lines, async ({ changes, user, authority, db }) => {
         const ofParent = new Map<string, LineChange[]>()
         for (const change of changes) {
             // A delete and a new insert of one id are one change, and no `before` hook of an update runs
@@ -358,6 +345,29 @@ bindDraft({
 })
 
 // The journal only
+
+// The `restrict` of `reverses_line` refuses the delete of a line that a reversal names before the hook of the lines
+// runs, with no text. Only a posted line has such a name, so a draft pays no read. A posted line that nothing names gets
+// its text from that hook, which also knows a line that the same write makes again
+hooks.before(LINES, 'delete', async ({ record, authority, user, db }) => {
+    if (authority !== 'user' || !record.posted) return
+    if (user === null) throw noAccess()
+    await requireBook({ user, admin: { db } }, record.book, 'write')
+    const [reversed] = await db.find(LINES, {
+        where: { reverses_line: { _eq: record.id } },
+        fields: ['book'],
+        limit: 1,
+    })
+    if (reversed === undefined) return
+    const row = await db.get(ENTRIES, record.entry, { fields: ['status', 'doc_type', 'number'] })
+    if (row === null) return
+    const name = entryName(row)
+    const message =
+        row.status === 'void'
+            ? messages.linesOfVoidMessage(name)
+            : messages.linesOfPostedMessage(name)
+    throw reject('line_fixed', message)
+})
 
 interface Days {
     date: string

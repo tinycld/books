@@ -1,7 +1,7 @@
 // Each function of books reads the live rows of the caller in its own transaction
 
 import { newId, type Row } from '@ferrobase/client'
-import { type Client, rows } from '@tinycld/core/server-test-helpers'
+import { type Client, rows, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { type Draft, ENTRIES, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
 import type * as functions from './rpc'
@@ -36,43 +36,56 @@ const call = (by: Client, name: string, args: unknown) => by.connection.call(nam
 
 interface Case {
     refusal: object
-    run(by: Client, draft: Draft): Promise<unknown>
+    /** A person for whom the call passes */
+    allowed: 'books' | 'manager'
+    /** The call takes a posted entry, so the control posts its draft first */
+    onPosted?: true
+    /** `book` is the book that `deleteBook` deletes */
+    run(by: Client, draft: Draft, book: string): Promise<unknown>
 }
 
-/** Each function of books, as a reader of the book `main` calls it. tsc fails for an export of `rpc.ts` with no case. */
+const newBook = (by: Client, id = newId()) =>
+    call(by, 'books.createBook', {
+        id,
+        name: `Book ${id}`,
+        slug: id.toLowerCase(),
+        defaultLevel: 'none',
+    })
+
+/** Each function of books. tsc fails for an export of `rpc.ts` with no case. */
 const FUNCTIONS: Record<keyof typeof functions, Case> = {
-    createBook: {
-        refusal: noAccess,
-        run: by =>
-            call(by, 'books.createBook', {
-                id: newId(),
-                name: 'Mine',
-                slug: 'mine',
-                defaultLevel: 'none',
-            }),
-    },
+    createBook: { refusal: noAccess, allowed: 'books', run: by => newBook(by) },
     deleteBook: {
         refusal: noAccess,
-        run: by => call(by, 'books.deleteBook', { id: ledger.books.main }),
+        allowed: 'books',
+        run: (by, _draft, book) => call(by, 'books.deleteBook', { id: book }),
     },
     importAccounts: {
         refusal: readOnly,
+        allowed: 'manager',
         run: by =>
             call(by, 'books.importAccounts', {
                 book: ledger.books.main,
-                rows: [{ id: newId(), name: 'Mine', type: 'bank', detail_type: 'checking' }],
+                rows: [
+                    { id: newId(), name: `N ${newId()}`, type: 'bank', detail_type: 'checking' },
+                ],
             }),
     },
     postJournalEntry: {
         refusal: readOnly,
+        allowed: 'manager',
         run: (by, { id, revision }) => call(by, 'books.postEntry', { id, revision }),
     },
     voidJournalEntry: {
         refusal: readOnly,
+        allowed: 'manager',
+        onPosted: true,
         run: (by, { id }) => call(by, 'books.voidEntry', { id }),
     },
     reverseJournalEntry: {
         refusal: readOnly,
+        allowed: 'manager',
+        onPosted: true,
         run: (by, { id }) =>
             call(by, 'books.reverseEntry', { id, newId: newId(), date: '2030-06-01' }),
     },
@@ -84,8 +97,39 @@ const FUNCTIONS: Record<keyof typeof functions, Case> = {
 
 test.each(Object.entries(FUNCTIONS))('%s refuses a reader', async (_name, { refusal, run }) => {
     const draft = await ledger.draft(lines)
-    await expect(run(await ledger.person('reader'), draft)).rejects.toMatchObject(refusal)
+    const reader = await ledger.person('reader')
+    await expect(run(reader, draft, ledger.books.main)).rejects.toMatchObject(refusal)
     expect(await ledger.server.records.get(ENTRIES, draft.id)).toMatchObject({ status: 'draft' })
+})
+
+// The row of the level with no hook, so the rows of `book_access` stay: the function reads the live rows
+test.each(
+    Object.entries(FUNCTIONS)
+)('%s refuses a person with the level none, before the rows of the access follow', async (_name, {
+    allowed,
+    onPosted,
+    run,
+}) => {
+    const by = await ledger.person(allowed)
+    const book = newId()
+    await newBook(await ledger.person('books'), book)
+    const draft = await ledger.draft(lines)
+    if (onPosted) await ledger.post(draft)
+    const row = newId()
+    ledger.raw(
+        'INSERT INTO core_org_pkg_access (id, user, pkg, access) VALUES (?, ?, ?, ?)',
+        row,
+        by.id,
+        'books',
+        'none'
+    )
+    try {
+        await expect(run(by, draft, book)).rejects.toMatchObject(noAccess)
+    } finally {
+        ledger.raw('DELETE FROM core_org_pkg_access WHERE id = ?', row)
+    }
+    // The control: the same call with no row
+    await run(by, draft, book)
 })
 
 describe('a post reads the live rows', () => {
@@ -98,8 +142,10 @@ describe('a post reads the live rows', () => {
 
     test('an archived book takes no post', async () => {
         const draft = await ledger.draft(lines)
+        // As the owner: the rows of the person who makes the change follow in the write. Those of a person who is no
+        // member follow a change of server code with a job, and the next test writes as the owner
         const archive = (archived: boolean) =>
-            ledger.server.records.update('books/books', ledger.books.main, { archived })
+            update(ledger.owner, 'books/books', ledger.books.main, { archived })
         await archive(true)
         try {
             await post(await ledger.person('manager'), draft, readOnly)
@@ -143,7 +189,7 @@ describe('a post reads the live rows', () => {
         ).toHaveLength(1)
         await post(admin, draft, noAccess)
         for (const name of ['voidJournalEntry', 'reverseJournalEntry'] as const) {
-            await expect(FUNCTIONS[name].run(admin, posted)).rejects.toMatchObject(noAccess)
+            await expect(FUNCTIONS[name].run(admin, posted, book)).rejects.toMatchObject(noAccess)
         }
         expect(await ledger.server.records.get(ENTRIES, posted.id)).toMatchObject({
             status: 'posted',
