@@ -1,6 +1,7 @@
 import { defineSeed, type SeedContext } from '@ferrobase/client/seed'
+import { rebuildAccess } from './server/access/rebuild'
 import { allocateNumber, FRESH_SEQUENCES } from './server/access/sequences'
-// The server writes the rows of `book_access` from these sources
+// For the server tests of the access rules
 import {
     BOOKS_OF_TEST,
     emailOf,
@@ -9,6 +10,7 @@ import {
     TEST_ENV,
     TEST_PASSWORD,
 } from './server/test-books'
+import { MAIN_BOOK, SEED_BOOKS } from './shared/seed-data/books'
 
 /**
  * Nothing posts yet, so `allocateNumber` has no caller that a test can reach. The seed runs it in the server, and
@@ -44,25 +46,8 @@ async function testBooks(ctx: SeedContext) {
         ids.set(name, id)
     }
 
-    // The server made the first book of the installation before this seed, with the slug of `main`
-    const first = await ctx.db.find('books/books', {
-        where: { slug: { _eq: 'main' } },
-        fields: ['slug'],
-        limit: 1,
-    })
-    for (const { id } of first) {
-        if (id !== ctx.id('main')) await ctx.db.delete('books/books', id)
-    }
-
-    for (const [sort, book] of BOOKS_OF_TEST.entries()) {
-        const id = ctx.id(book.slug)
-        await ctx.put('books/books', { id, ...book, sort, archived: false })
-        await ctx.put('books/settings', { id: ctx.id(`settings-${book.slug}`), book: id })
-        for (const [doc_type, fresh] of Object.entries(FRESH_SEQUENCES)) {
-            const sequence = ctx.id(`${doc_type}-${book.slug}`)
-            await ctx.put('books/doc_sequences', { id: sequence, book: id, doc_type, ...fresh })
-        }
-    }
+    await dropFirstBook(ctx)
+    for (const [sort, book] of BOOKS_OF_TEST.entries()) await putBook(ctx, book, sort)
     await takeNumbers(ctx, ctx.id('third'))
 
     for (const [name, { booksAdmin, member }] of people) {
@@ -75,6 +60,63 @@ async function testBooks(ctx: SeedContext) {
     }
 }
 
+// The server makes this book in a new installation, before the seed. It is empty, and its id is not one of the seed, so
+// `put` refuses it. The seed deletes it and puts a book of its own. A book that a person made has `created_by`, and stays
+async function dropFirstBook(ctx: SeedContext) {
+    const first = await ctx.db.find('books/books', {
+        where: { slug: { _eq: MAIN_BOOK.slug } },
+        fields: ['created_by'],
+        limit: 1,
+    })
+    for (const { id, created_by } of first) {
+        if (id !== ctx.id(MAIN_BOOK.slug) && !created_by) await ctx.db.delete('books/books', id)
+    }
+}
+
+async function putBook(
+    ctx: SeedContext,
+    book: { slug: string; name: string; default_level: 'none' | 'read_only' | 'bookkeeper' },
+    sort: number,
+    settings: Record<string, unknown> = {}
+) {
+    const id = ctx.id(book.slug)
+    const { slug, name, default_level } = book
+    await ctx.put('books/books', { id, slug, name, default_level, sort, archived: false })
+    await ctx.put('books/settings', { id: ctx.id(`settings-${slug}`), book: id, ...settings })
+    for (const [doc_type, fresh] of Object.entries(FRESH_SEQUENCES)) {
+        const sequence = ctx.id(`${doc_type}-${slug}`)
+        await ctx.put('books/doc_sequences', { id: sequence, book: id, doc_type, ...fresh })
+    }
+}
+
+const ACCOUNTS_AT_ONCE = 100
+
+/**
+ * The hooks and the job of `server/access/bind.ts` write the rows of `book_access` too, but for a new user only after
+ * the seed. The seed writes them itself, with the same code, so each row is there when the server takes a request.
+ */
+async function writeAccess(ctx: SeedContext) {
+    const books = SEED_BOOKS.map(book => ctx.id(book.slug))
+    for (let after: string | undefined; ; ) {
+        const page = await ctx.users.list({ after, limit: ACCOUNTS_AT_ONCE })
+        const users = page.map(user => user.id)
+        if (users.length > 0) {
+            await ctx.db.transaction(tx => rebuildAccess(tx, { users, books }))
+        }
+        if (page.length < ACCOUNTS_AT_ONCE) return
+        after = users.at(-1)
+    }
+}
+
+async function seededBooks(ctx: SeedContext) {
+    await dropFirstBook(ctx)
+    for (const book of SEED_BOOKS) await putBook(ctx, book, book.sort, book.settings)
+    await writeAccess(ctx)
+}
+
 export default defineSeed(async ctx => {
+    // A server that nobody has set up
+    if (ctx.env === 'firstrun') return
     if (ctx.env === TEST_ENV) await testBooks(ctx)
+    else await seededBooks(ctx)
 })
