@@ -31,6 +31,21 @@ An inactive account stays in your books but you cannot post to it. To make an ac
 
 An active account cannot be under an inactive account. Make the sub-accounts inactive before their parent, and make the parent active before its sub-accounts. Books refuses to add an active sub-account to an inactive account and to move an active account under one. When you add or edit an active account, the Parent account list shows only active accounts.
 
+## Keys
+
+With a keyboard, these keys work on the Chart of Accounts, in the panel of an account and in the import.
+
+| Key | Action |
+| --- | --- |
+| N | New account, on the chart |
+| I | Import, on the chart |
+| ⌘Enter | Save in the panel. In the import: Continue, Import, and back to the chart at the end |
+| ⌘⇧Enter | Save and new |
+| Escape | Close the panel. Cancel on the first step of the import |
+| O | Choose file |
+| C | Copy example |
+| B | Back in the import |
+
 ## The Retained earnings account
 
 A chart has at most one Retained earnings account. You cannot make this account inactive, delete it or change it to another type. To change it, rename it or change its number.

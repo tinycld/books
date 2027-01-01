@@ -1,6 +1,31 @@
 import { describe, expect, test } from 'vitest'
 import type { ImportRow } from '../shared/account-import'
-import { importChunks, rowIds } from './account-import-chunks'
+import { importChunks, importOutcome, rowIds } from './account-import-chunks'
+
+describe('importOutcome', () => {
+    const outcome = (sent: string[], answered: string[], present: string[], total = 3) =>
+        importOutcome({
+            total,
+            sent: new Set(sent),
+            answered: new Set(answered),
+            present: new Set(present),
+        })
+
+    test('counts a sent id that the list has, also with no answer', () => {
+        expect(outcome(['a', 'b', 'c'], ['a'], ['b', 'c'])).toEqual({
+            created: 3,
+            isComplete: true,
+        })
+    })
+
+    test('counts an answered id that the list does not have yet', () => {
+        expect(outcome(['a', 'b'], ['a', 'b'], [])).toEqual({ created: 2, isComplete: false })
+    })
+
+    test('does not count a sent id with no answer that the list lacks', () => {
+        expect(outcome(['a', 'b', 'c'], ['a'], [])).toEqual({ created: 1, isComplete: false })
+    })
+})
 
 const row = (line: number, name: string, parentPath = ''): ImportRow => ({
     line,

@@ -38,6 +38,13 @@ describe('help/chart-of-accounts.md', () => {
         expect(body).toContain('no row of its group is saved')
     })
 
+    it('lists the keys of the chart, the panel and the import', () => {
+        const text = section('Keys')
+        for (const key of ['N', 'I', '⌘Enter', '⌘⇧Enter', 'Escape', 'O', 'C', 'B']) {
+            expect(text).toContain(`| ${key} |`)
+        }
+    })
+
     it('names the two reasons that block a delete', () => {
         const text = section('Delete an account')
         expect(text).toMatch(/journal lines/)

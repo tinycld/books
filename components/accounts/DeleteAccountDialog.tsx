@@ -1,10 +1,12 @@
 import { usePackage } from '@ferrobase/client/react'
 import { errorToString } from '@tinycld/core/client/lib/errors'
+import { log } from '@tinycld/core/client/lib/logger'
 import { useMutation } from '@tinycld/core/client/lib/mutations'
 import { Button, ButtonText } from '@tinycld/core/client/ui/button'
 import { Dialog } from '@tinycld/core/client/ui/dialog'
+import { useRef, useState } from 'react'
 import { Text, View } from 'react-native'
-import type { AccountActions } from '../../hooks/use-account-actions'
+import { useAccountActions } from '../../hooks/use-account-actions'
 import { useAccountLines } from '../../hooks/use-account-usage'
 import type { Account } from '../../hooks/use-accounts'
 import schema from '../../schema'
@@ -13,19 +15,32 @@ import { useAccountsUiStore } from '../../stores/accounts-ui-store'
 
 const HINT = 'It cannot be deleted. Make it inactive to hide it from lists.'
 
-interface DialogProps {
-    accounts: Account[]
-    actions: AccountActions
-}
-
 function useDeleteAccount(close: () => void) {
     const accounts = usePackage('books').collection(schema.accounts)
-    return useMutation({
+    // Two presses in one tick see the same state, so a ref
+    const inFlight = useRef(false)
+    const remove = useMutation({
         mutationFn: function* (id: string) {
             yield accounts.delete(id)
         },
         onSuccess: close,
+        // The dialog shows the failure, so no notice of core
+        onError: error =>
+            log.info('books.accounts', 'delete failed', { reason: errorToString(error) }),
+        onSettled: () => {
+            inFlight.current = false
+        },
     })
+    const run = (id: string) => {
+        if (inFlight.current) return
+        inFlight.current = true
+        remove.mutate(id)
+    }
+    return {
+        run,
+        isPending: remove.isPending,
+        failure: remove.error ? errorToString(remove.error) : '',
+    }
 }
 
 function UsageError({ isVisible, onRetry }: { isVisible: boolean; onRetry: () => void }) {
@@ -47,16 +62,24 @@ function Note({ text, tone = 'text-foreground' }: { text: string; tone?: string 
     return <Text className={`text-sm ${tone}`}>{text}</Text>
 }
 
-function DeleteContent({ account, accounts, actions }: DialogProps & { account: Account }) {
+interface ContentProps {
+    account: Account
+    accounts: Account[]
+    remove: ReturnType<typeof useDeleteAccount>
+    onDelete: () => void
+}
+
+function DeleteContent({ account, accounts, remove, onDelete }: ContentProps) {
     const askDelete = useAccountsUiStore(s => s.askDelete)
     const close = () => askDelete(null)
     const usage = useAccountLines(account.id)
+    // Of this dialog only: an error of a change on the screen is not about this delete
+    const actions = useAccountActions()
     const children = accounts.filter(each => each.parent === account.id).length
-    const remove = useDeleteAccount(close)
     const reason = usage.isReady ? deleteBlockedMessage({ lines: usage.lines, children }) : null
     const isBlocked = reason !== null
     const isWorking = remove.isPending || actions.isWorking
-    const failure = remove.error ? errorToString(remove.error) : (actions.error ?? '')
+    const failure = remove.failure || (actions.error ?? '')
 
     const deactivate = () => actions.setInactive([account.id], true, close)
     let action = (
@@ -64,7 +87,7 @@ function DeleteContent({ account, accounts, actions }: DialogProps & { account: 
             label="Delete"
             isDestructive
             isDisabled={isWorking}
-            onPress={() => remove.mutate(account.id)}
+            onPress={onDelete}
         />
     )
     if (!usage.isReady) {
@@ -79,7 +102,7 @@ function DeleteContent({ account, accounts, actions }: DialogProps & { account: 
             />
         )
     }
-    const showsAction = !(isBlocked && account.inactive)
+    const shownAction = isBlocked && account.inactive ? null : action
     return (
         <Dialog
             isOpen
@@ -99,17 +122,34 @@ function DeleteContent({ account, accounts, actions }: DialogProps & { account: 
             </Dialog.Body>
             <Dialog.Footer>
                 <Dialog.CancelButton onPress={close} />
-                {showsAction ? action : null}
+                {shownAction}
             </Dialog.Footer>
         </Dialog>
     )
 }
 
-export function DeleteAccountDialog({ accounts, actions }: DialogProps) {
-    const deleteId = useAccountsUiStore(s => s.deleteId)
-    const account = accounts.find(each => each.id === deleteId)
+/**
+ * One ask to delete. The delete is here, above the content: its row leaves the list at once and comes back after a
+ * refusal, and the failure must stay through that.
+ */
+function DeleteSession({ id, accounts }: { id: string; accounts: Account[] }) {
+    const askDelete = useAccountsUiStore(s => s.askDelete)
+    const remove = useDeleteAccount(() => askDelete(null))
+    const [sent, setSent] = useState<Account | null>(null)
+    const listed = accounts.find(each => each.id === id)
+    const account = listed ?? (remove.isPending || remove.failure ? sent : null)
     if (!account) return null
+    const onDelete = () => {
+        setSent(account)
+        remove.run(id)
+    }
     return (
-        <DeleteContent key={account.id} account={account} accounts={accounts} actions={actions} />
+        <DeleteContent account={account} accounts={accounts} remove={remove} onDelete={onDelete} />
     )
+}
+
+export function DeleteAccountDialog({ accounts }: { accounts: Account[] }) {
+    const deleteId = useAccountsUiStore(s => s.deleteId)
+    if (deleteId === null) return null
+    return <DeleteSession key={deleteId} id={deleteId} accounts={accounts} />
 }

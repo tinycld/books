@@ -1,5 +1,5 @@
 // The import of accounts from a CSV file. A test that adds many accounts makes a book of its own
-import { expect, type login, test } from '@tinycld/core/e2e-helpers'
+import { expect, test } from '@tinycld/core/e2e-helpers'
 import {
     bookToMake,
     createBook,
@@ -8,30 +8,16 @@ import {
     openSettingsSection,
     shown,
 } from './helpers/book'
-import { accountRow, openSeededChart, showChart, uniqueName } from './helpers/chart'
-
-type Page = Parameters<typeof login>[0]
-
-const HEADER = 'Number,Name,Type,Detail type,Parent,Description,Inactive'
-const utilities = (name: string, parent = '') => `,${name},Expense,Utilities,${parent},,`
-
-async function chooseFile(page: Page, text: string) {
-    const chooser = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Choose file' }).click()
-    await (await chooser).setFiles({
-        name: 'accounts.csv',
-        mimeType: 'text/csv',
-        buffer: Buffer.from(text),
-    })
-}
-
-async function openImport(page: Page) {
-    await page
-        .getByTestId('account-import-link')
-        .or(page.getByTestId('account-empty-import'))
-        .click()
-    await expect(page.getByRole('button', { name: 'Choose file' })).toBeVisible()
-}
+import {
+    accountRow,
+    chooseFile,
+    HEADER,
+    openImport,
+    openSeededChart,
+    showChart,
+    uniqueName,
+    utilities,
+} from './helpers/chart'
 
 test('a file with a wrong shape or no name column is refused', async ({ page }) => {
     await openSeededChart(page)

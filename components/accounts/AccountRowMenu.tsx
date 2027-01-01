@@ -15,6 +15,8 @@ interface AccountRowMenuProps {
     isVisible: boolean
     isWorking: boolean
     onSetInactive: (ids: string[], inactive: boolean) => void
+    /** Before the dialog opens: the screen drops the error of an earlier change */
+    onDelete: () => void
 }
 
 export function AccountRowMenu({
@@ -22,6 +24,7 @@ export function AccountRowMenu({
     isVisible,
     isWorking,
     onSetInactive,
+    onDelete,
 }: AccountRowMenuProps) {
     const color = useThemeColor('muted-foreground')
     const href = useBookHref()
@@ -63,7 +66,10 @@ export function AccountRowMenu({
                     label="Delete"
                     isDestructive
                     isDisabled={isWorking}
-                    onSelect={() => askDelete(account.id)}
+                    onSelect={() => {
+                        onDelete()
+                        askDelete(account.id)
+                    }}
                 />
             </Menu>
         </Pressable>

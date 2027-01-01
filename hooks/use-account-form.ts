@@ -30,9 +30,11 @@ function useClearRootOnEdit<T extends FieldValues>({ watch, clearErrors }: UseFo
 interface NewAccountInput {
     defaults: AccountFormValues
     close: () => void
+    /** After "Save and new", when the form is blank again */
+    onNext: () => void
 }
 
-export function useNewAccount({ defaults, close }: NewAccountInput) {
+export function useNewAccount({ defaults, close, onNext }: NewAccountInput) {
     const book = useBook()
     const rows = useAccountRows()
     const record = useNewRecordId()
@@ -91,7 +93,11 @@ export function useNewAccount({ defaults, close }: NewAccountInput) {
     return {
         form,
         save: () => void submit(close),
-        saveAndNew: () => void submit(() => form.reset(defaults)),
+        saveAndNew: () =>
+            void submit(() => {
+                form.reset(defaults)
+                onNext()
+            }),
         isSaving: create.isPending,
     }
 }
@@ -124,11 +130,20 @@ export function useEditAccount({ id, account, close }: EditAccountInput) {
         },
         onError: live.onError,
     })
+    // Two presses in one tick see the same state, and the second would find no change and close before the answer
+    const inFlight = useRef(false)
     const onSave = async () => {
-        const changes = await live.changes()
-        if (!changes) return
-        if (Object.keys(changes).length === 0) close()
-        else save.mutate(changes)
+        if (inFlight.current) return
+        inFlight.current = true
+        try {
+            const changes = await live.changes()
+            if (!changes) return
+            if (Object.keys(changes).length === 0) close()
+            // `onError` put the refusal on the form
+            else await save.mutateAsync(changes).catch(() => {})
+        } finally {
+            inFlight.current = false
+        }
     }
 
     return {

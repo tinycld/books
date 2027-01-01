@@ -1,12 +1,12 @@
 import { useBreakpoint } from '@tinycld/core/client/components/workspace/use-breakpoint'
-import { Button, ButtonText, ServerActionButton } from '@tinycld/core/client/ui/button'
+import type { ScopeOwner } from '@tinycld/core/client/lib/shortcuts'
 import { FlatList, type ListRenderItemInfo, Text, View } from 'react-native'
 import type { AccountImport } from '../../../hooks/use-account-import'
 import type { ImportRow } from '../../../shared/account-import'
 import { accountTypeDef } from '../../../shared/account-types'
+import { KEYS, KeyButton } from './ImportKeys'
 
 // The file can have 2,000 rows, so the list draws the rows near the view only
-const LIST_HEIGHT = 480
 const ROW_HEIGHT = 64
 
 const STATUS = {
@@ -21,10 +21,18 @@ function WideCells({ row, isVisible }: { row: ImportRow; isVisible: boolean }) {
     if (!isVisible) return null
     return (
         <>
-            <Text numberOfLines={1} className="w-28 text-sm text-foreground">
+            <Text
+                testID="account-import-type"
+                numberOfLines={1}
+                className="w-28 text-sm text-foreground"
+            >
                 {typeLabel(row.type)}
             </Text>
-            <Text numberOfLines={1} className="w-48 text-sm text-muted-foreground">
+            <Text
+                testID="account-import-parent"
+                numberOfLines={1}
+                className="w-32 text-sm text-muted-foreground"
+            >
                 {row.parentPath || '—'}
             </Text>
         </>
@@ -44,6 +52,9 @@ function PreviewRow({ row, total, isWide }: { row: ImportRow; total: number; isW
             style={{ height: ROW_HEIGHT }}
             className="flex-row items-center gap-2 border-b border-border px-2"
         >
+            <Text numberOfLines={2} className={`w-28 text-xs ${status.tone}`}>
+                {status.text(row.reason ?? '')}
+            </Text>
             <View className="min-w-0 flex-1">
                 <Text numberOfLines={1} className="text-sm text-foreground">
                     {row.name}
@@ -53,9 +64,6 @@ function PreviewRow({ row, total, isWide }: { row: ImportRow; total: number; isW
                 </Text>
             </View>
             <WideCells row={row} isVisible={isWide} />
-            <Text numberOfLines={2} className={`w-32 text-xs ${status.tone}`}>
-                {status.text(row.reason ?? '')}
-            </Text>
         </View>
     )
 }
@@ -93,16 +101,17 @@ const layoutOf = (_: ArrayLike<ImportRow> | null | undefined, index: number) => 
     index,
 })
 
-export function PreviewStep({ state }: { state: AccountImport }) {
-    const isWide = useBreakpoint() === 'desktop'
+export function PreviewStep({ state, scope }: { state: AccountImport; scope: ScopeOwner }) {
+    const isWide = useBreakpoint() !== 'mobile'
     const { preview, readyCount, isRunning } = state
     const skipped = preview.filter(row => row.status === 'skipped').length
     const errors = preview.filter(row => row.status === 'error').length
     const renderRow = ({ item }: ListRenderItemInfo<ImportRow>) => (
         <PreviewRow row={item} total={preview.length} isWide={isWide} />
     )
+    // The list is the one scroller of the page: a list in a scroller draws each row, and native warns
     return (
-        <View className="gap-3">
+        <View className="min-h-0 flex-1 gap-3">
             <Text className="text-sm text-foreground">
                 {`${readyCount} to import, ${skipped} skipped, ${errors} with errors. Rows with errors are not imported.`}
             </Text>
@@ -114,22 +123,26 @@ export function PreviewStep({ state }: { state: AccountImport }) {
                 renderItem={renderRow}
                 keyExtractor={row => String(row.line)}
                 getItemLayout={layoutOf}
-                style={{ maxHeight: LIST_HEIGHT }}
-                className="rounded-md border border-border"
-                nestedScrollEnabled
+                className="min-h-0 shrink grow-0 rounded-md border border-border"
             />
             <View className="flex-row justify-end gap-2">
-                <Button variant="outline" size="sm" isDisabled={isRunning} onPress={state.goToMap}>
-                    <ButtonText>Back</ButtonText>
-                </Button>
-                <ServerActionButton
-                    size="sm"
+                <KeyButton
+                    label="Back"
+                    variant="outline"
+                    shortcut={KEYS.back}
+                    scope={scope}
+                    isDisabled={isRunning}
+                    onPress={state.goToMap}
+                />
+                <KeyButton
+                    label={runLabel(readyCount)}
                     testID="account-import-run"
+                    shortcut={KEYS.next}
+                    scope={scope}
+                    serverAction
                     isDisabled={isRunning || readyCount === 0}
                     onPress={state.runImport}
-                >
-                    <ButtonText>{runLabel(readyCount)}</ButtonText>
-                </ServerActionButton>
+                />
             </View>
         </View>
     )

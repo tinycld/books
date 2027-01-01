@@ -12,16 +12,18 @@ import type { SortKey } from '../../shared/account-tree'
 import { useAccountsUiStore } from '../../stores/accounts-ui-store'
 import { AccountRowMenu } from './AccountRowMenu'
 
-/** Below this width of the list, the columns do not fit */
-export const TABLE_MIN_WIDTH = 600
+/** Below this width of the list, the minimum widths of the columns do not fit */
+export const TABLE_MIN_WIDTH = 512
 
 const INDENT = 20
+const CARD_INDENT = 12
 
 interface RowProps {
     row: TreeRowView
     tree: AccountTree
     actions: AccountActions
     canWrite: boolean
+    isTable: boolean
 }
 
 function useRow(account: Account) {
@@ -38,7 +40,11 @@ function useRow(account: Account) {
     return { open, onKeyDown, dim, a11y: selectedA11y(isOpen) }
 }
 
-function SelectBox({ account, tree, canWrite }: Omit<RowProps, 'row' | 'actions'> & AccountOf) {
+interface AccountOf {
+    account: Account
+}
+
+function SelectBox({ account, tree, canWrite }: AccountOf & Pick<RowProps, 'tree' | 'canWrite'>) {
     const color = useThemeColor('primary-foreground')
     if (!canWrite) return null
     const isChecked = tree.ticked.has(account.id)
@@ -58,10 +64,6 @@ function SelectBox({ account, tree, canWrite }: Omit<RowProps, 'row' | 'actions'
             </View>
         </PressableChoice>
     )
-}
-
-interface AccountOf {
-    account: Account
 }
 
 function Caret({ row, tree }: Pick<RowProps, 'row' | 'tree'>) {
@@ -137,78 +139,73 @@ function GroupChip({ label }: { label: string }) {
     return <Text className="rounded bg-muted px-1.5 text-xs text-muted-foreground">{label}</Text>
 }
 
-function TableRow({ row, tree, actions, canWrite }: RowProps) {
+// One tree of elements for the row and the card, with other classes: a change of the width must not mount a row again,
+// which loses the focus that it has
+const LAYOUTS = {
+    table: {
+        row: 'flex-row items-center gap-2 border-b border-border py-1 hover:bg-accent',
+        select: 'w-11',
+        body: 'flex-1 flex-row items-center gap-2',
+        name: 'min-w-[120px] flex-[3] flex-row items-center gap-1',
+        type: 'w-[210px] min-w-[80px] shrink',
+        detail: 'min-w-[72px] flex-[2] text-sm text-muted-foreground',
+        balance: 'w-28 min-w-[104px]',
+        menu: 'w-11',
+    },
+    card: {
+        row: 'flex-row items-start gap-1 rounded-lg border border-border p-2',
+        select: '',
+        body: 'min-w-0 flex-1 gap-1',
+        name: 'flex-row items-start gap-1',
+        type: 'pl-8',
+        detail: 'pl-8 text-xs text-muted-foreground',
+        balance: '',
+        menu: '',
+    },
+}
+
+function Row({ row, tree, actions, canWrite, isTable }: RowProps) {
     const { account, depth } = row.node
     const { open, onKeyDown, dim, a11y } = useRow(account)
     const { detailLabel } = accountDisplay(account.type, account.detail_type)
+    const layout = LAYOUTS[isTable ? 'table' : 'card']
+    const rowIndent = isTable ? 0 : (depth - 1) * CARD_INDENT
+    const nameIndent = isTable ? (depth - 1) * INDENT : 0
     return (
         <Pressable
-            testID={`account-row-${account.id}`}
+            testID={`account-${isTable ? 'row' : 'card'}-${account.id}`}
             role="row"
             {...a11y}
             onPress={open}
             onKeyDown={onKeyDown}
-            className={`flex-row items-center gap-2 border-b border-border py-1 hover:bg-accent ${dim}`}
+            className={`${layout.row} ${dim}`}
+            style={{ marginLeft: rowIndent }}
         >
-            <View className="w-11">
+            <View className={layout.select}>
                 <SelectBox account={account} tree={tree} canWrite={canWrite} />
             </View>
-            <View
-                className="min-w-[120px] flex-[3] flex-row items-center gap-1"
-                style={{ paddingLeft: (depth - 1) * INDENT }}
-            >
-                <Caret row={row} tree={tree} />
-                <Name account={account} />
+            <View className={layout.body}>
+                <View className={layout.name} style={{ paddingLeft: nameIndent }}>
+                    <Caret row={row} tree={tree} />
+                    <Name account={account} />
+                </View>
+                <View className={layout.type}>
+                    <Type account={account} />
+                </View>
+                <Text className={layout.detail}>{detailLabel}</Text>
             </View>
-            <View className="w-[210px] min-w-[80px] shrink">
-                <Type account={account} />
-            </View>
-            <Text className="min-w-[72px] flex-[2] text-sm text-muted-foreground">
-                {detailLabel}
-            </Text>
-            <View className="w-28 min-w-[104px]">
+            <View className={layout.balance}>
                 <Balance row={row} />
             </View>
-            <View className="w-11">
+            <View className={layout.menu}>
                 <AccountRowMenu
                     account={account}
                     isVisible={canWrite}
                     isWorking={actions.isWorking}
                     onSetInactive={actions.setInactive}
+                    onDelete={actions.dismissError}
                 />
             </View>
-        </Pressable>
-    )
-}
-
-function CardRow({ row, tree, actions, canWrite }: RowProps) {
-    const { account, depth } = row.node
-    const { open, onKeyDown, dim, a11y } = useRow(account)
-    const { detailLabel } = accountDisplay(account.type, account.detail_type)
-    return (
-        <Pressable
-            testID={`account-card-${account.id}`}
-            role="row"
-            {...a11y}
-            onPress={open}
-            onKeyDown={onKeyDown}
-            className={`flex-row items-start gap-1 rounded-lg border border-border p-2 ${dim}`}
-            style={{ marginLeft: (depth - 1) * 12 }}
-        >
-            <SelectBox account={account} tree={tree} canWrite={canWrite} />
-            <Caret row={row} tree={tree} />
-            <View className="min-w-0 flex-1 gap-1">
-                <Name account={account} />
-                <Type account={account} />
-                <Text className="text-xs text-muted-foreground">{detailLabel}</Text>
-            </View>
-            <Balance row={row} />
-            <AccountRowMenu
-                account={account}
-                isVisible={canWrite}
-                isWorking={actions.isWorking}
-                onSetInactive={actions.setInactive}
-            />
         </Pressable>
     )
 }
@@ -239,19 +236,22 @@ function SortButton({
     )
 }
 
-function TableHeader({ tree }: { tree: AccountTree }) {
+function TableHeader({ tree, isVisible }: { tree: AccountTree; isVisible: boolean }) {
+    if (!isVisible) return null
     return (
         <View className="flex-row items-center gap-2 border-b border-border">
             <View className="w-11" />
-            <View className="min-w-[120px] flex-[3]">
-                <SortButton label="Name" column="name" tree={tree} />
+            <View className="flex-1 flex-row items-center gap-2">
+                <View className="min-w-[120px] flex-[3]">
+                    <SortButton label="Name" column="name" tree={tree} />
+                </View>
+                <View className="w-[210px] min-w-[80px] shrink">
+                    <SortButton label="Type" column="type" tree={tree} />
+                </View>
+                <Text className="min-w-[72px] flex-[2] text-xs font-semibold text-muted-foreground">
+                    Detail type
+                </Text>
             </View>
-            <View className="w-[210px] min-w-[80px] shrink">
-                <SortButton label="Type" column="type" tree={tree} />
-            </View>
-            <Text className="min-w-[72px] flex-[2] text-xs font-semibold text-muted-foreground">
-                Detail type
-            </Text>
             <View className="w-28 min-w-[104px] items-end">
                 <SortButton label="Balance" column="balance" tree={tree} />
             </View>
@@ -268,7 +268,6 @@ interface AccountRowsProps {
 }
 
 export function AccountRows({ tree, actions, canWrite, isTable }: AccountRowsProps) {
-    const Row = isTable ? TableRow : CardRow
     const rows = tree.rows.map(row => (
         <Row
             key={row.node.account.id}
@@ -276,12 +275,13 @@ export function AccountRows({ tree, actions, canWrite, isTable }: AccountRowsPro
             tree={tree}
             actions={actions}
             canWrite={canWrite}
+            isTable={isTable}
         />
     ))
-    if (!isTable) return <View className="gap-2">{rows}</View>
+    // The header is null in the place of the first child, so the rows keep theirs
     return (
-        <View testID="account-table">
-            <TableHeader tree={tree} />
+        <View testID={isTable ? 'account-table' : undefined} className={isTable ? '' : 'gap-2'}>
+            <TableHeader tree={tree} isVisible={isTable} />
             {rows}
         </View>
     )

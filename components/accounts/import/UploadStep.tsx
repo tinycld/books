@@ -1,10 +1,11 @@
 import { DropZone } from '@tinycld/core/client/components/DropZone'
 import { useMutation } from '@tinycld/core/client/lib/mutations'
-import { Button, ButtonText } from '@tinycld/core/client/ui/button'
+import type { ScopeOwner } from '@tinycld/core/client/lib/shortcuts'
 import { One } from 'one'
 import { Text, View } from 'react-native'
 import type { AccountImport } from '../../../hooks/use-account-import'
 import { importExampleCsv } from '../../../shared/account-import'
+import { KEYS, KeyButton } from './ImportKeys'
 
 function copyLabel(isSuccess: boolean, isError: boolean) {
     if (isSuccess) return 'Copied'
@@ -35,7 +36,13 @@ function FileError({ message }: { message: string | null }) {
     )
 }
 
-export function UploadStep({ state, onCancel }: { state: AccountImport; onCancel: () => void }) {
+interface UploadStepProps {
+    state: AccountImport
+    scope: ScopeOwner
+    onCancel: () => void
+}
+
+export function UploadStep({ state, scope, onCancel }: UploadStepProps) {
     const example = useCopyExample()
     const lines = importExampleCsv.split('\n').map(line => (
         <Text key={line} className="font-mono text-xs text-foreground">
@@ -54,9 +61,12 @@ export function UploadStep({ state, onCancel }: { state: AccountImport; onCancel
                     <Text className="text-sm text-foreground">
                         Drag a CSV file here, or choose one
                     </Text>
-                    <Button size="sm" onPress={state.pick}>
-                        <ButtonText>Choose file</ButtonText>
-                    </Button>
+                    <KeyButton
+                        label="Choose file"
+                        shortcut={KEYS.choose}
+                        scope={scope}
+                        onPress={state.pick}
+                    />
                 </View>
             </DropZone>
             <FileError message={state.fileError} />
@@ -68,20 +78,24 @@ export function UploadStep({ state, onCancel }: { state: AccountImport; onCancel
             </Text>
             <View className="flex-row items-center justify-between">
                 <Text className="text-sm font-semibold text-foreground">Example</Text>
-                <Button
+                <KeyButton
+                    label={example.label}
                     variant="outline"
-                    size="sm"
                     testID="account-import-copy-example"
+                    shortcut={KEYS.copy}
+                    scope={scope}
                     onPress={example.copy}
-                >
-                    <ButtonText>{example.label}</ButtonText>
-                </Button>
+                />
             </View>
             <View className="rounded-md bg-muted p-3">{lines}</View>
             <View className="flex-row justify-end">
-                <Button variant="outline" size="sm" onPress={onCancel}>
-                    <ButtonText>Cancel</ButtonText>
-                </Button>
+                <KeyButton
+                    label="Cancel"
+                    variant="outline"
+                    shortcut={KEYS.cancel}
+                    scope={scope}
+                    onPress={onCancel}
+                />
             </View>
         </View>
     )

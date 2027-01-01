@@ -1,10 +1,11 @@
-import { Button, ButtonText } from '@tinycld/core/client/ui/button'
+import type { ScopeOwner } from '@tinycld/core/client/lib/shortcuts'
 import { FormErrorSummary, useFormErrors } from '@tinycld/core/client/ui/form'
 import { PickMenu } from '@tinycld/core/client/ui/pick-menu'
 import { useFormState } from 'react-hook-form'
 import { Text, View } from 'react-native'
 import type { AccountImport } from '../../../hooks/use-account-import'
 import { IMPORT_FIELDS } from '../../../shared/account-import'
+import { KEYS, KeyButton } from './ImportKeys'
 
 const NOT_MAPPED = 'Not mapped'
 
@@ -52,7 +53,7 @@ function FieldRow({ state, field: { field, label, required } }: FieldRowProps) {
     )
 }
 
-export function MapStep({ state }: { state: AccountImport }) {
+export function MapStep({ state, scope }: { state: AccountImport; scope: ScopeOwner }) {
     const errors = useFormErrors({ control: state.mapForm.control })
     const { isSubmitted } = useFormState({ control: state.mapForm.control })
     const rows = IMPORT_FIELDS.map(field => (
@@ -72,12 +73,20 @@ export function MapStep({ state }: { state: AccountImport }) {
             />
             {rows}
             <View className="flex-row justify-end gap-2">
-                <Button variant="outline" size="sm" onPress={state.reset}>
-                    <ButtonText>Back</ButtonText>
-                </Button>
-                <Button size="sm" testID="account-import-next" onPress={state.goToPreview}>
-                    <ButtonText>Continue</ButtonText>
-                </Button>
+                <KeyButton
+                    label="Back"
+                    variant="outline"
+                    shortcut={KEYS.back}
+                    scope={scope}
+                    onPress={state.reset}
+                />
+                <KeyButton
+                    label="Continue"
+                    testID="account-import-next"
+                    shortcut={KEYS.next}
+                    scope={scope}
+                    onPress={state.goToPreview}
+                />
             </View>
         </View>
     )

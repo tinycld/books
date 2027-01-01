@@ -13,6 +13,10 @@ export function accountDisplay(type: string, detailType: string) {
     }
 }
 
+/** A list that loads, or that did not load, says nothing about an account that it lacks. */
+export const isAccountGone = ({ isLoaded, account }: { isLoaded: boolean; account: unknown }) =>
+    isLoaded && account === undefined
+
 export const GROUP_LABELS: Record<AccountGroup, { one: string; many: string }> = {
     asset: { one: 'Asset', many: 'Assets' },
     liability: { one: 'Liability', many: 'Liabilities' },

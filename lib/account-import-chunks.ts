@@ -46,6 +46,22 @@ export function rowIds(makeId: () => string) {
     }
 }
 
+interface SentRows {
+    /** The rows of the first run of the file */
+    total: number
+    /** The ids that a call had */
+    sent: ReadonlySet<string>
+    /** The ids of the calls with an answer, which the list of accounts can lack for a moment */
+    answered: ReadonlySet<string>
+    /** The ids of the list of accounts: a call with a lost answer can have saved its rows */
+    present: ReadonlySet<string>
+}
+
+export function importOutcome({ total, sent, answered, present }: SentRows) {
+    const created = [...sent].filter(id => answered.has(id) || present.has(id)).length
+    return { created, isComplete: total > 0 && created === total }
+}
+
 export function importChunks(
     rows: readonly ImportRow[],
     existing: readonly ExistingAccount[],

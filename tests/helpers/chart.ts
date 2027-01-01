@@ -10,18 +10,60 @@ export async function showChart(page: Page) {
 }
 
 /** The chart of the second seeded book, which has accounts and posted entries. */
-export async function openSeededChart(page: Page) {
+export async function openSeededChart(page: Page, { expectRows = true } = {}) {
     await openBooks(page)
     await switchToBook(page, SECOND_BOOK.slug)
     await showChart(page)
-    await expect(accountRow(page, 'Business Checking')).toBeVisible()
+    if (expectRows) await expect(accountRow(page, 'Business Checking')).toBeVisible()
 }
 
-/** A row of the table, or a card: beside an open panel the list can be too narrow for the table. */
+/**
+ * Refuses each load of the accounts until `allow`, in place of the server, which has no rule that refuses the owner.
+ * Call it before the page loads the app.
+ */
+export async function refuseAccountLoads(page: Page) {
+    let isRefused = true
+    await page.routeWebSocket('**/ws', socket => {
+        const server = socket.connectToServer()
+        socket.onMessage(message => {
+            const { t, id, collection } = JSON.parse(String(message))
+            if (!isRefused || t !== 'sub' || collection !== 'books/accounts') {
+                server.send(message)
+                return
+            }
+            socket.send(JSON.stringify({ t: 'error', id, code: 'forbidden', message: 'no' }))
+        })
+    })
+    return {
+        allow: () => {
+            isRefused = false
+        },
+    }
+}
+
+/** A row of the table, or a card: a phone has cards. */
 export const accountRow = (page: Page, name: string) =>
     page.getByTestId(/^account-(row|card)-/).filter({ hasText: name, visible: true })
 
 export const panel = (page: Page) => page.getByTestId('account-panel')
+
+export const HEADER = 'Number,Name,Type,Detail type,Parent,Description,Inactive'
+export const utilities = (name: string, parent = '') => `,${name},Expense,Utilities,${parent},,`
+
+export async function chooseFile(page: Page, text: string, name = 'accounts.csv') {
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Choose file' }).click()
+    await (await chooser).setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })
+}
+
+/** From the chart, with accounts or with none. */
+export async function openImport(page: Page) {
+    await page
+        .getByTestId('account-import-link')
+        .or(page.getByTestId('account-empty-import'))
+        .click()
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeVisible()
+}
 
 /** A name that no other test has: the tests of a worker share its database. */
 export const uniqueName = (kind: string) => bookToMake(kind).name

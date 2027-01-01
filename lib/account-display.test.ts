@@ -1,5 +1,16 @@
 import { describe, expect, test } from 'vitest'
-import { accountDisplay, balanceText, balanceTone } from './account-display'
+import { accountDisplay, balanceText, balanceTone, isAccountGone } from './account-display'
+
+describe('isAccountGone', () => {
+    test('is true only for an account that a loaded list lacks', () => {
+        expect(isAccountGone({ isLoaded: true, account: undefined })).toBe(true)
+        expect(isAccountGone({ isLoaded: true, account: {} })).toBe(false)
+    })
+
+    test('is false while the list loads or did not load', () => {
+        expect(isAccountGone({ isLoaded: false, account: undefined })).toBe(false)
+    })
+})
 
 describe('accountDisplay', () => {
     test('gives the labels and the group', () => {

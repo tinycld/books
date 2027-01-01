@@ -1,7 +1,7 @@
 import { useBreakpoint } from '@tinycld/core/client/components/workspace/use-breakpoint'
-import { openPage } from '@tinycld/core/client/lib/open-page'
+import type { ScopeOwner } from '@tinycld/core/client/lib/shortcuts'
 import { useThemeColor } from '@tinycld/core/client/lib/use-app-theme'
-import { Button, ButtonText, ServerActionButton } from '@tinycld/core/client/ui/button'
+import { Button, ButtonText } from '@tinycld/core/client/ui/button'
 import { PressableChoice } from '@tinycld/core/client/ui/choice'
 import { Menu } from '@tinycld/core/client/ui/menu'
 import { PlainInput } from '@tinycld/core/client/ui/PlainInput'
@@ -10,10 +10,9 @@ import { CheckSquare } from 'lucide-react-native'
 import { Text, View } from 'react-native'
 import type { AccountActions } from '../../hooks/use-account-actions'
 import type { AccountTree } from '../../hooks/use-account-tree'
-import { useBookHref } from '../../hooks/use-book'
 import { GROUP_LABELS } from '../../lib/account-display'
 import type { AccountGroup } from '../../shared/account-types'
-import { useAccountsUiStore } from '../../stores/accounts-ui-store'
+import { ImportButton, NewAccountButton } from './ScreenButtons'
 
 const GROUPS = Object.keys(GROUP_LABELS) as AccountGroup[]
 
@@ -120,34 +119,22 @@ function BatchActions({ tree, actions }: BatchProps) {
     )
 }
 
-function WriteActions({ tree, actions, canWrite }: BatchProps & { canWrite: boolean }) {
+type ToolbarProps = BatchProps & { canWrite: boolean; scope: ScopeOwner }
+
+function WriteActions({ tree, actions, canWrite, scope }: ToolbarProps) {
     const isPhone = useBreakpoint() === 'mobile'
-    const href = useBookHref()
-    const openNew = useAccountsUiStore(s => s.openNew)
     if (!canWrite) return null
-    // A phone has its New account beside the title
-    const create = isPhone ? null : (
-        <ServerActionButton size="sm" testID="account-new-toolbar" onPress={() => openNew()}>
-            <ButtonText>New account</ButtonText>
-        </ServerActionButton>
-    )
     return (
         <>
-            <Button
-                variant="outline"
-                size="sm"
-                testID="account-import-link"
-                onPress={() => openPage(href('accounts/import'))}
-            >
-                <ButtonText>Import</ButtonText>
-            </Button>
+            <ImportButton label="Import" testID="account-import-link" scope={scope} />
             <BatchActions tree={tree} actions={actions} />
-            {create}
+            {/* A phone has its New account beside the title */}
+            <NewAccountButton isVisible={!isPhone} testID="account-new-toolbar" scope={scope} />
         </>
     )
 }
 
-export function AccountToolbar({ tree, actions, canWrite }: BatchProps & { canWrite: boolean }) {
+export function AccountToolbar({ tree, actions, canWrite, scope }: ToolbarProps) {
     const toggleLabel = tree.areAllCollapsed ? 'Expand all' : 'Collapse all'
     return (
         <View className="gap-2">
@@ -169,7 +156,7 @@ export function AccountToolbar({ tree, actions, canWrite }: BatchProps & { canWr
                 >
                     <ButtonText>{toggleLabel}</ButtonText>
                 </Button>
-                <WriteActions tree={tree} actions={actions} canWrite={canWrite} />
+                <WriteActions tree={tree} actions={actions} canWrite={canWrite} scope={scope} />
             </View>
             <FilterArea tree={tree} />
         </View>
