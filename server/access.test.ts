@@ -14,6 +14,7 @@ import {
     update,
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import schema from '../schema'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
 
 const BOOKS = 'books/books'
@@ -22,6 +23,8 @@ const ADMINS = 'books/admins'
 const ACCESS = 'books/book_access'
 const SETTINGS = 'books/settings'
 const LEVELS = 'core/org_pkg_access'
+const SEQUENCES = 'books/doc_sequences'
+const OVERRIDES = 'books/close_overrides'
 
 const noAccess = { code: 'rejected', reason: 'book_no_access' }
 const readOnlyBook = { code: 'rejected', reason: 'book_read_only' }
@@ -248,6 +251,9 @@ describe('the rows follow their sources', () => {
     test('a disabled user and a removed user have no row', async () => {
         const disabled = await newMember()
         const removed = await newMember()
+        // The server ends the sessions of these users, and an open connection prints that as an error
+        disabled.connection.close()
+        removed.connection.close()
         await setUser(disabled, { disabled: true })
         const admin = await server.signInAs(OWNER)
         const answer = await admin.fetch(`/api/auth/admin/users/${removed.id}`, {
@@ -277,30 +283,156 @@ describe('the rows follow their sources', () => {
     })
 })
 
+const otherMemberRow = async () => join(await newMember(), 'main', 'read_only')
+const otherAdminRow = async () => makeBooksAdmin(await newMember())
+const overrideRow = async () => ({
+    id: newId(),
+    book: bookId('main'),
+    user: (await newMember()).id,
+    reason: 'A late bill',
+    expires_at: Date.now() + 3_600_000,
+})
+
+type Write = Parameters<Client['connection']['write']>[0][number]
+interface LiveCase {
+    /** The right that the write needs: a row of `book_members` or of `admins` gives it */
+    needs: 'admin of the book' | 'admin of books'
+    write: () => Promise<Write>
+}
+
+/** One write for each collection and operation that a rule of the schema permits to a user. */
+const WRITES: Record<string, LiveCase> = {
+    'books/books update': {
+        needs: 'admin of books',
+        write: async () => ({
+            op: 'update',
+            collection: BOOKS,
+            id: bookId('main'),
+            set: { name: 'Mine' },
+        }),
+    },
+    'books/admins create': {
+        needs: 'admin of books',
+        write: async () => ({
+            op: 'insert',
+            collection: ADMINS,
+            row: { id: newId(), user: (await newMember()).id },
+        }),
+    },
+    'books/admins update': {
+        needs: 'admin of books',
+        write: async () => {
+            const { id } = await otherAdminRow()
+            const user = (await newMember()).id
+            return { op: 'update', collection: ADMINS, id, set: { user } }
+        },
+    },
+    'books/admins delete': {
+        needs: 'admin of books',
+        write: async () => ({
+            op: 'delete',
+            collection: ADMINS,
+            id: (await otherAdminRow()).id,
+        }),
+    },
+    'books/book_members create': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'insert',
+            collection: MEMBERS,
+            row: {
+                id: newId(),
+                book: bookId('main'),
+                user: (await newMember()).id,
+                role: 'read_only',
+            },
+        }),
+    },
+    'books/book_members update': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'update',
+            collection: MEMBERS,
+            id: (await otherMemberRow()).id,
+            set: { role: 'admin' },
+        }),
+    },
+    'books/book_members delete': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'delete',
+            collection: MEMBERS,
+            id: (await otherMemberRow()).id,
+        }),
+    },
+    'books/settings update': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'update',
+            collection: SETTINGS,
+            id: await settingsOf('main'),
+            set: { phone: '1' },
+        }),
+    },
+    'books/doc_sequences update': {
+        needs: 'admin of the book',
+        write: async () => {
+            const sequences = await rows(owner, SEQUENCES)
+            const id = String(sequences.find(row => row.book === bookId('main'))?.id)
+            return { op: 'update', collection: SEQUENCES, id, set: { prefix: 'X-' } }
+        },
+    },
+    'books/close_overrides create': {
+        needs: 'admin of the book',
+        write: async () => ({
+            op: 'insert',
+            collection: OVERRIDES,
+            row: await overrideRow(),
+        }),
+    },
+    'books/close_overrides update': {
+        needs: 'admin of the book',
+        write: async () => {
+            const { id } = await insert(owner, OVERRIDES, await overrideRow())
+            return { op: 'update', collection: OVERRIDES, id, set: { expires_at: 1 } }
+        },
+    },
+}
+
+/** A new member with the right, and the write that takes the right away again. */
+async function withRight(needs: LiveCase['needs']) {
+    const user = await newMember()
+    const [collection, row] =
+        needs === 'admin of books'
+            ? [ADMINS, await makeBooksAdmin(user)]
+            : [MEMBERS, await join(user, 'main', 'admin')]
+    const lose: Write = { op: 'delete', collection, id: row.id }
+    return { user, lose }
+}
+
+// The writes have values that are no text, and the client must not refuse them
+const sendWrites = (user: Client, writes: Write[]) =>
+    user.connection.write(writes, { jsonFields: new Set(['expires_at']) })
+
 // The rules read `book_access`, which changes at the end of a write. So a write that takes the right away and uses it
 // in one batch passes the rules with the old row, as a write after a change of a role does before the rows follow
 describe('a write reads the live rows', () => {
-    test('a member row that the same write removes gives no admin', async () => {
-        const user = await newMember()
-        const member = await join(user, 'main', 'admin')
-        const settings = await settingsOf('main')
-        await expect(
-            user.connection.write([
-                { op: 'delete', collection: MEMBERS, id: member.id },
-                { op: 'update', collection: SETTINGS, id: settings, set: { phone: '1' } },
-            ])
-        ).rejects.toMatchObject(noAccess)
+    // A new collection or a new rule for a write needs a case here, and the case passes only with a live check
+    test('each write that a rule permits has a case', () => {
+        const permitted = Object.entries(schema.compiled.collections).flatMap(([name, { rules }]) =>
+            (['create', 'update', 'delete'] as const)
+                .filter(operation => rules[operation] !== null)
+                .map(operation => `books/${name} ${operation}`)
+        )
+        expect(Object.keys(WRITES).sort()).toEqual(permitted.sort())
     })
 
-    test('a books admin row that the same write removes changes no book', async () => {
-        const user = await newMember()
-        const row = await makeBooksAdmin(user)
-        await expect(
-            user.connection.write([
-                { op: 'delete', collection: ADMINS, id: row.id },
-                { op: 'update', collection: BOOKS, id: bookId('main'), set: { name: 'Mine' } },
-            ])
-        ).rejects.toMatchObject(noAccess)
+    test.each(
+        Object.entries(WRITES)
+    )('%s is refused after the same write takes the right away', async (_, { needs, write }) => {
+        const { user, lose } = await withRight(needs)
+        const used = await write()
+        await expect(sendWrites(user, [lose, used])).rejects.toMatchObject(noAccess)
     })
 
     test('a book that the same write archives takes no write of its settings', async () => {
@@ -314,6 +446,48 @@ describe('a write reads the live rows', () => {
             ])
         ).rejects.toMatchObject(readOnlyBook)
     })
+})
+
+// A lower default level reaches the people who are no members with the job, and not with the write (the same kind of
+// late read as G135: one write cannot change the rows of each user in its limit). The job runs at once and the harness
+// cannot hold it. So the test puts the old row back with full authority, which is the state before the job
+test('before the job, a person who lost the default level reads the book and writes nothing', async () => {
+    const person = await newMember()
+    const { user, book, level, can_write, is_admin, is_books_admin } = (await accessOf(person))
+        .main as Row
+    const booksAdmin = await newMember()
+    await makeBooksAdmin(booksAdmin)
+    // Made now: some of them need a new member, who gets the default level
+    const attempts: [string, Write][] = []
+    for (const [name, { write }] of Object.entries(WRITES)) attempts.push([name, await write()])
+    await update(booksAdmin, BOOKS, bookId('main'), { default_level: 'none' })
+    await settleJobs(server)
+    await server.records.create(ACCESS, {
+        id: newId(),
+        user,
+        book,
+        level,
+        can_write,
+        is_admin,
+        is_books_admin,
+    })
+    const readsMain = async () =>
+        (await rows(person, SETTINGS)).some(row => row.book === bookId('main'))
+    expect(await readsMain()).toBe(true)
+
+    // By the default level the person was a bookkeeper, and no rule gives a bookkeeper a write. So the old row passes no
+    // rule of a write, and the rules answer before the live check
+    const byRule = (error: { code?: string }) =>
+        ['rule_denied', 'not_found'].includes(error.code ?? '')
+    for (const [name, attempt] of attempts) {
+        await expect(sendWrites(person, [attempt]), name).rejects.toSatisfy(byRule)
+    }
+
+    await server.cron.run('books', 'books.access')
+    await settleJobs(server)
+    expect(await readsMain()).toBe(false)
+    await update(booksAdmin, BOOKS, bookId('main'), { default_level: 'bookkeeper' })
+    await settleJobs(server)
 })
 
 test('a second run of the rebuild changes no row', async () => {
