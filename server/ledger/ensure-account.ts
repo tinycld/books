@@ -2,7 +2,7 @@
 // it registers no hook
 
 import type { Tx } from 'ferrobase:server'
-import { fold } from '@ferrobase/client/text'
+import { nameKey } from '@tinycld/books/shared/name-keys'
 
 interface Kind {
     name: string
@@ -102,7 +102,7 @@ async function isTaken(tx: Tx, book: string, field: 'number' | 'name_key', value
 async function freeName(tx: Tx, book: string, name: string) {
     for (let n = 1; ; n += 1) {
         const next = n === 1 ? name : `${name} ${n}`
-        if (!(await isTaken(tx, book, 'name_key', `:${fold(next)}`))) return next
+        if (!(await isTaken(tx, book, 'name_key', `:${nameKey(next)}`))) return next
     }
 }
 

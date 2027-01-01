@@ -476,12 +476,50 @@ const WRITES: Record<string, LiveCase> = {
             id: (await serverEntry()).line,
         }),
     },
+    'books/customers create': partyCreate('customers'),
+    'books/vendors create': partyCreate('vendors'),
+    'books/party_contacts create': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { id: customer } = (await writeMasters(server, bookId('second'))).customers
+            const row = { id: newId(), book: bookId('second'), name: 'Ada', customer }
+            return { op: 'insert', collection: 'books/party_contacts', row }
+        },
+    },
+    'books/customers update': masterUpdate('customers', { notes: 'Changed' }),
+    'books/vendors update': masterUpdate('vendors', { notes: 'Changed' }),
+    'books/party_contacts update': masterUpdate('party_contacts', { role: 'Buyer' }),
     'books/customers delete': masterDelete('customers'),
     'books/vendors delete': masterDelete('vendors'),
     'books/party_contacts delete': masterDelete('party_contacts'),
     'books/products delete': masterDelete('products'),
     'books/bundle_items delete': masterDelete('bundle_items'),
     'books/tax_agencies delete': masterDelete('tax_agencies'),
+}
+
+/** A new customer or vendor in the second book, as a client writes it. */
+function partyCreate(name: 'customers' | 'vendors'): LiveCase {
+    return {
+        needs: 'admin of the second book',
+        write: async () => {
+            const row = { id: newId(), book: bookId('second'), display_name: `N ${newId()}` }
+            return { op: 'insert', collection: `books/${name}`, row }
+        },
+    }
+}
+
+/** A change of a row of the masters in the second book. */
+function masterUpdate(
+    name: keyof Awaited<ReturnType<typeof writeMasters>>,
+    set: Record<string, string>
+): LiveCase {
+    return {
+        needs: 'admin of the second book',
+        write: async () => {
+            const { id } = (await writeMasters(server, bookId('second')))[name]
+            return { op: 'update', collection: `books/${name}`, id, set }
+        },
+    }
 }
 
 /** The delete of a row of the masters in the second book. A function, so that `WRITES` can call it above. */
