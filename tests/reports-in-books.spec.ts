@@ -1,6 +1,7 @@
 // The reports of a book, inside Books: the list, core's report view on the routes of Books, and who reads which rows.
 // Each test makes a book of its own, so that its figures are those of its own entries. The app has no screen that makes
 // an entry, so the entries are posted by a client in Node (`helpers/elsewhere.ts`)
+import type { Route } from '@playwright/test'
 import { expect, loginAs, navigateToPackage, PHONE, test } from '@tinycld/core/e2e-helpers'
 import { accessRow, bookPath, openSettingsSection, shown, switchToBook } from './helpers/book'
 import { uniqueName } from './helpers/chart'
@@ -8,6 +9,7 @@ import {
     makeBook,
     openReport,
     openReportList,
+    seedReport,
     sidewaysScrollers,
     startBook,
 } from './helpers/report'
@@ -74,6 +76,15 @@ test('the list of a book has the General Ledger and the Balance Sheet, which run
     await openReportList(page)
     await expect(shown(page, 'books-reports-group-overview')).toContainText('Balance Sheet')
     await expect(shown(page, 'books-reports-group-accounting')).toContainText('General Ledger')
+    // The one of books shows that the list is up to date
+    const ours = uniqueName('Of books')
+    const theirs = uniqueName('Of another package')
+    await seedReport(server, theirs, 'elsewhere.rows')
+    await seedReport(server, ours, 'books.accounts')
+    await expect(shown(page, 'books-reports-group-saved')).toContainText(ours)
+    await expect(shown(page, 'books-reports')).not.toContainText(theirs)
+    // A group title is below the title of the page
+    await expect(page.getByRole('heading', { name: 'Overview', level: 2 })).toBeVisible()
 
     await openReport(page, 'General Ledger')
     // the address is the subject: the report is on a route of the book
@@ -94,6 +105,50 @@ test('the list of a book has the General Ledger and the Balance Sheet, which run
     await openReport(page, 'Balance Sheet')
     await expect(table(page)).toContainText(book.bank)
     await expect(table(page)).toContainText('$13.34')
+    await book.post(100)
+    await expect(shown(page, 'report-manual-band')).toBeVisible()
+    await page.keyboard.press('r')
+    await expect(table(page)).toContainText('$14.34')
+
+    // What the help says of an opened account and of the days
+    await table(page).getByRole('button', { name: book.bank }).click()
+    await expect(table(page)).toContainText('Balance before')
+    await expect(table(page)).toContainText(book.memo)
+    await shown(page, 'report-screen')
+        .getByRole('button', { name: /^As of:/ })
+        .click()
+    const presets = page.getByRole('radiogroup', { name: 'As of' })
+    for (const name of ['Today', 'End of last month', 'End of last fiscal year', 'Custom']) {
+        await expect(presets.getByRole('radio', { name, exact: true })).toBeVisible()
+    }
+})
+
+test('the list shows that it loads, and offers Retry when the sources do not come', async ({
+    page,
+    server,
+}) => {
+    await startBook(page, server, 1_234)
+    const held: Route[] = []
+    await page.route('**/api/core/reports/sources', route => {
+        held.push(route)
+    })
+    await shown(page, 'books-nav-reports').click()
+    await expect(shown(page, 'books-reports-loading')).toBeVisible()
+    await expect(page.getByTestId('books-reports-new')).toHaveCount(0)
+    await expect(page.getByTestId('books-reports-empty')).toHaveCount(0)
+
+    await expect.poll(() => held.length).toBe(1)
+    await held[0]?.fulfill({ status: 403, json: { message: 'Refused' } })
+    await expect(shown(page, 'books-reports-error')).toContainText('Could not load the reports')
+    await expect(page.getByTestId('books-reports-loading')).toHaveCount(0)
+    await expect(page.getByTestId('books-reports-new')).toHaveCount(0)
+    await expect(page.getByTestId('books-reports-empty')).toHaveCount(0)
+
+    await page.unroute('**/api/core/reports/sources')
+    await shown(page, 'books-reports-error').getByRole('button', { name: 'Retry' }).click()
+    await expect(shown(page, 'books-reports-new')).toBeVisible()
+    await expect(page.getByTestId('books-reports-error')).toHaveCount(0)
+    await expect(shown(page, 'books-reports-group-accounting')).toContainText('General Ledger')
 })
 
 test('on a phone the list opens from the menu, and each report fits', async ({ page, server }) => {
@@ -102,6 +157,13 @@ test('on a phone the list opens from the menu, and each report fits', async ({ p
     await shown(page, 'books-open-sidebar').click()
     await openReportList(page)
     expect(await sidewaysScrollers(page)).toEqual([])
+
+    // A choice of a new report is high enough for a finger
+    await shown(page, 'books-reports-new').click()
+    const choice = page.getByTestId('books-reports-new-source-books.accounts')
+    await expect(choice).toBeVisible()
+    expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await page.keyboard.press('Escape')
 
     await openReport(page, 'General Ledger')
     await expect(table(page)).toContainText(book.memo)
@@ -176,6 +238,7 @@ test('New report opens the builder in the book, and Save as keeps a copy in it',
     const book = await startBook(page, server, 1_234)
     await openReportList(page)
     // The button has a key
+    await expect(shown(page, 'books-reports-new')).toBeVisible()
     await page.keyboard.press('n')
     const dialog = page.getByTestId('books-reports-new-dialog')
     const sources = dialog.locator('[data-testid^="books-reports-new-source-"]')
@@ -224,7 +287,6 @@ test('a shared report runs on the book of each reader, and a guest of one book h
     const title = uniqueName('Shared debit')
     await saveDebitReport(page, title)
     await share(page, reader)
-    await share(page, guest)
     const id = new URL(page.url()).pathname.split('/').pop()
 
     const readerContext = await browser.newContext()
@@ -245,7 +307,11 @@ test('a shared report runs on the book of each reader, and a guest of one book h
     await expect(shown(guestPage, `books-book-stack-${other.slug}`)).toBeVisible()
     await openReportList(guestPage)
     // The guest has no access to the package, so no source to make a report from
+    await expect(shown(guestPage, 'books-reports-empty')).toHaveText(
+        'No reports for you yet. A report shows here when a person shares one with you.'
+    )
     await expect(guestPage.getByTestId('books-reports-new')).toHaveCount(0)
+    await share(page, guest)
     // The report runs on the one book of the guest, with the rows of that book and no other
     await openReport(guestPage, title)
     await expect(table(guestPage)).toContainText(other.bank)

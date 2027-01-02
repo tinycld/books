@@ -5,7 +5,7 @@ import { log } from '@tinycld/core/client/lib/logger'
 import { useReportCatalog } from '@tinycld/core/client/reports/hooks/use-report-catalog'
 import coreSchema from '@tinycld/core/schema'
 import { reloadCrashed } from '../lib/reload-crashed'
-import { groupReports } from '../shared/report-groups'
+import { groupReports, isOfBooks } from '../shared/report-groups'
 
 /** The reports of the sources of books that the user can open, in the groups of the list. */
 export function useBookReports() {
@@ -13,10 +13,6 @@ export function useBookReports() {
     // After a first start, the server makes the shipped reports at the first read of the reports on its routes, and a
     // live query is none. The catalog is such a read
     const catalog = useReportCatalog()
-    // A guest with no access to the package gets no source, so there is nothing to make a report from. Until the
-    // catalog is here, and when it fails, the choice stays: the dialog shows the load and its error
-    const canCreate =
-        !catalog.isReady || catalog.sources.some(source => source.key.startsWith('books.'))
     const { data, isReady, isLoadingError, isCrashed, collection } = useLiveQuery({
         queryKey: ['books-reports'],
         query: q =>
@@ -27,13 +23,20 @@ export function useBookReports() {
                     and(gte(report.source, 'books.'), lt(report.source, 'books/'))
                 ),
     })
+    const isListError = isLoadingError || isCrashed
+    const isError = isListError || catalog.isError
     return {
         groups: groupReports(data ?? []),
-        canCreate,
-        isReady,
-        isError: isLoadingError || isCrashed,
+        // A guest with no access to the package gets no source, so there is nothing to make a report from
+        canCreate: catalog.sources.some(source => isOfBooks(source.key)),
+        // The two are apart: the reports show when the list is here, also when the sources fail
+        isListReady: isReady && !isListError,
+        isReady: isReady && catalog.isReady && !isError,
+        isError,
         retry: () => {
-            reloadCrashed(reports, collection).catch(error => log.error('books.reports', error))
+            if (catalog.isError) catalog.retry()
+            if (isListError)
+                reloadCrashed(reports, collection).catch(error => log.error('books.reports', error))
         },
     }
 }

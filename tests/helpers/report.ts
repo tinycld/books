@@ -1,5 +1,6 @@
 // A book of one test with its own entries, and the steps to its reports
-import { expect, type login, type TestServer } from '@tinycld/core/e2e-helpers'
+import { randomUUID } from 'node:crypto'
+import { expect, type login, newUserId, ownerOf, type TestServer } from '@tinycld/core/e2e-helpers'
 import { bookToMake, createBook, openBooks, openSettingsSection, shown } from './book'
 import { createAccount, fillAccount, panel, showChart, uniqueName } from './chart'
 import { postElsewhere } from './elsewhere'
@@ -41,6 +42,20 @@ export async function makeBook(page: Page, server: TestServer, amount: number) {
 export async function startBook(page: Page, server: TestServer, amount: number) {
     await openBooks(page)
     return makeBook(page, server, amount)
+}
+
+/** A saved report of the owner over `source`. */
+export async function seedReport(server: TestServer, title: string, source: string) {
+    const auth = await ownerOf(server)
+    const owner = auth.user?.id
+    const row = { id: newUserId(), owner, title, spec: { version: 4, source, columns: [] } }
+    // raw write: no screen makes a report of a source of another package when the workspace has none
+    const response = await auth.fetch('/api/ferrobase/v1/records/write', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+        body: JSON.stringify({ ops: [{ op: 'insert', collection: 'core/reports', row }] }),
+    })
+    expect(response.status, await response.text()).toBe(200)
 }
 
 /** The list of the reports of the shown book, from the sidebar of a wide window. */

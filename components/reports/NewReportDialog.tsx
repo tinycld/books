@@ -1,56 +1,34 @@
 // What a new report is about: one of the sources of books
-import { LoadingState } from '@tinycld/core/client/components/LoadingState'
 import { openPage } from '@tinycld/core/client/lib/open-page'
 import { useReportCatalog } from '@tinycld/core/client/reports/hooks/use-report-catalog'
 import { Button, ButtonText } from '@tinycld/core/client/ui/button'
 import { Dialog } from '@tinycld/core/client/ui/dialog'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
 import { useBookHref } from '../../hooks/use-book'
+import { isOfBooks } from '../../shared/report-groups'
 
-function CatalogError({ isVisible, onRetry }: { isVisible: boolean; onRetry: () => void }) {
-    if (!isVisible) return null
-    return (
-        <View testID="books-reports-new-error" className="items-start gap-2">
-            <Text role="alert" className="text-sm text-danger">
-                Could not load the choices
-            </Text>
-            <Button variant="outline" size="sm" onPress={onRetry}>
-                <ButtonText>Retry</ButtonText>
-            </Button>
-        </View>
-    )
-}
-
-function Loading({ isVisible }: { isVisible: boolean }) {
-    return isVisible ? <LoadingState /> : null
-}
-
+// The list offers this dialog only when the sources are here, so it has no load and no error of its own
 function Sources({ onClose }: { onClose: () => void }) {
-    const { sources, isReady, isError, retry } = useReportCatalog()
+    const { sources } = useReportCatalog()
     const href = useBookHref()
     const pick = (key: string) => {
         onClose()
         openPage(href(`reports/new?source=${key}`))
     }
     const rows = sources
-        .filter(source => source.key.startsWith('books.'))
+        .filter(source => isOfBooks(source.key))
         .map(source => (
             <Button
                 key={source.key}
                 variant="outline"
+                className="min-h-11"
                 testID={`books-reports-new-source-${source.key}`}
                 onPress={() => pick(source.key)}
             >
                 <ButtonText>{source.label}</ButtonText>
             </Button>
         ))
-    return (
-        <View className="gap-2">
-            <Loading isVisible={!isReady && !isError} />
-            <CatalogError isVisible={isError} onRetry={retry} />
-            {rows}
-        </View>
-    )
+    return <View className="gap-2">{rows}</View>
 }
 
 export function NewReportDialog({

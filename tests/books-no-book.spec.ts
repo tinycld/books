@@ -19,7 +19,5 @@ test('a user with no book sees how to get access', async ({ page, browser, start
     await expect(shown(theirs, 'books-no-books')).toContainText(
         'You cannot open any book. Ask a Books admin for access.'
     )
-    // No book, so no sidebar of a book and no way to its reports
-    await expect(theirs.getByTestId('books-nav-reports')).toHaveCount(0)
     await context.close()
 })

@@ -37,6 +37,7 @@ function Group({ group }: { group: ReportGroup }) {
         <View testID={`books-reports-group-${group.key}`} className="gap-1">
             <Text
                 accessibilityRole="header"
+                aria-level={2}
                 className="px-3 text-sm font-semibold text-muted-foreground"
             >
                 {group.title}
@@ -61,7 +62,12 @@ function LoadError({ isVisible, onRetry }: { isVisible: boolean; onRetry: () => 
 }
 
 function Loading({ isVisible }: { isVisible: boolean }) {
-    return isVisible ? <LoadingState /> : null
+    if (!isVisible) return null
+    return (
+        <View testID="books-reports-loading">
+            <LoadingState />
+        </View>
+    )
 }
 
 const EMPTY_OF_MAKER =
@@ -96,11 +102,10 @@ function NewReportButton({ isVisible, onPress }: { isVisible: boolean; onPress: 
 }
 
 export function ReportList() {
-    const { groups, canCreate, isReady, isError, retry } = useBookReports()
+    const { groups, canCreate, isListReady, isReady, isError, retry } = useBookReports()
     // A dialog of this screen only
     const [isChoosing, setChoosing] = useState(false)
-    const isShown = isReady && !isError
-    const shown = isShown ? groups.map(group => <Group key={group.key} group={group} />) : null
+    const shown = isListReady ? groups.map(group => <Group key={group.key} group={group} />) : null
     return (
         <BookPage title="Reports">
             <View className="flex-row items-center justify-end gap-2">
@@ -111,7 +116,7 @@ export function ReportList() {
             <Loading isVisible={!isReady && !isError} />
             <View testID="books-reports" className="gap-4">
                 {shown}
-                <Empty isVisible={isShown && groups.length === 0} canCreate={canCreate} />
+                <Empty isVisible={isReady && groups.length === 0} canCreate={canCreate} />
             </View>
             <NewReportDialog isVisible={isChoosing} onClose={() => setChoosing(false)} />
         </BookPage>

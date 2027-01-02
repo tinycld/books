@@ -14,6 +14,8 @@ const OVERVIEW: ReadonlySet<string> = new Set([
     'books.profit_and_loss_by_month',
 ])
 
+export const isOfBooks = (source: string) => source.startsWith('books.')
+
 /** `shippedKey` is empty for a report that a person saved. */
 export function reportGroup(shippedKey: string | null): ReportGroupKey {
     if (!shippedKey) return 'saved'

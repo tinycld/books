@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { groupReports, reportGroup } from './report-groups'
+import { groupReports, isOfBooks, reportGroup } from './report-groups'
 
 const report = (title: string, shipped_key: string | null) => ({ id: title, title, shipped_key })
+
+describe('isOfBooks', () => {
+    it('takes a source of books only', () => {
+        expect(isOfBooks('books.accounts')).toBe(true)
+        expect(isOfBooks('bookshop.sales')).toBe(false)
+    })
+})
 
 describe('reportGroup', () => {
     it('puts the statements in Overview', () => {

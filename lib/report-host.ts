@@ -12,15 +12,11 @@ export interface HostBooks {
  * `read` gives the books of that moment.
  */
 export function reportHostOf(read: () => HostBooks): ReportHostContribution {
-    // With no book, the slug is left out: Books then opens one
-    const base = () => {
-        const { lastSlug } = read()
-        return lastSlug ? `books/${lastSlug}/reports` : 'books/reports'
-    }
     return {
+        // With no book: Books opens one that the person can read. The book that was shown last may be gone for them
         routes: {
-            report: id => `${base()}/${id}`,
-            newReport: source => `${base()}/new?source=${source}`,
+            report: id => `books/reports/${id}`,
+            newReport: source => `books/reports/new?source=${source}`,
         },
         // A source gives no row with no book
         query: (): Record<string, string> => {

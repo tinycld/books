@@ -16,19 +16,13 @@ describe('reportHostOf', () => {
         expect(host.query?.('books.journal_lines')).toEqual({})
     })
 
-    it('draws the reports in the book that was shown last', () => {
+    it('names no book in a route: Books then opens one that the person can read', () => {
         const host = reportHostOf(() => ({ lastSlug: 'second', reportBook: book }))
 
-        expect(host.routes?.report('r1')).toBe('books/second/reports/r1')
-        expect(host.routes?.newReport('books.journal_lines')).toBe(
-            'books/second/reports/new?source=books.journal_lines'
-        )
-    })
-
-    it('names no book when none was shown: Books then opens one', () => {
-        const host = reportHostOf(() => ({ lastSlug: null, reportBook: null }))
-
         expect(host.routes?.report('r1')).toBe('books/reports/r1')
+        expect(host.routes?.newReport('books.journal_lines')).toBe(
+            'books/reports/new?source=books.journal_lines'
+        )
     })
 
     it('puts the book of the report screen in the target of a row', () => {
