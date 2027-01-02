@@ -415,9 +415,9 @@ export async function voidReversalOf(db: Tx, { entry, book }: { entry: string; b
 }
 
 /**
- * Whether the lines of a reversal are not the mirror of the lines of its source: for each account the same number of
- * lines, and the debits of the one are the credits of the other. It reads only. A draft and a posted entry have at most
- * 1,000 lines of at most 10^15, so no sum passes 64 bits.
+ * Whether the lines of a reversal are not the mirror of the lines of its source: for each account and party the same
+ * number of lines, and the debits of the one are the credits of the other. It reads only. A draft and a posted entry
+ * have at most 1,000 lines of at most 10^15, so no sum passes 64 bits.
  */
 export async function unmirrored(
     db: Tx,
@@ -426,14 +426,15 @@ export async function unmirrored(
     const found = await db.sql`
         SELECT 1 AS "off"
         FROM (
-            SELECT l."account" AS account, 1 AS n, l."debit" AS debit, l."credit" AS credit
+            SELECT l."account" AS account, l."customer" AS customer, l."vendor" AS vendor,
+                   1 AS n, l."debit" AS debit, l."credit" AS credit
             FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
             WHERE l."entry" = ${source}
             UNION ALL
-            SELECT l."account", -1, -l."credit", -l."debit"
+            SELECT l."account", l."customer", l."vendor", -1, -l."credit", -l."debit"
             FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
             WHERE l."entry" = ${reversal})
-        GROUP BY account
+        GROUP BY account, customer, vendor
         HAVING sum(n) <> 0 OR sum(debit) <> 0 OR sum(credit) <> 0
         LIMIT 1`
     return found.length > 0

@@ -646,6 +646,8 @@ describe('a record write of the status', () => {
         await server.records.create(ENTRIES, entry)
         const mirror = (await linesOf(id)).map(line => ({
             account: line.account,
+            customer: line.customer,
+            vendor: line.vendor,
             debit: line.credit,
             credit: line.debit,
             position: line.position,
@@ -683,6 +685,34 @@ describe('a record write of the status', () => {
         await expect(
             server.records.update(ENTRIES, id, { status: 'posted' })
         ).rejects.toMatchObject(refused('Journal entry 42 is void and cannot change.'))
+    })
+
+    // The balance of a party holds only if the two entries of a void cancel for each party
+    test.each([
+        ['customer', 'no', '91', customerRow],
+        ['customer', 'another', '92', customerRow],
+        ['vendor', 'no', '93', vendorRow],
+        ['vendor', 'another', '94', vendorRow],
+    ] as const)('takes no reversal of a line of a %s with %s one', async (field, as, number, rowOf) => {
+        const party = async () => {
+            const row = rowOf(books.main)
+            await server.records.create(`books/${field}s`, row)
+            return row.id
+        }
+        const named = await party()
+        const other = as === 'another' ? await party() : null
+        const { id, lines } = await draft(await signedInAs('keeper'))
+        await server.records.update(LINES, lines[0] as string, { [field]: named })
+        await stamp(id, 'posted', number)
+        await reversalFor(id, {
+            lines: mirror =>
+                mirror.map(line => (line[field] === named ? { ...line, [field]: other } : line)),
+        })
+
+        await expect(voidWrite(id)).rejects.toMatchObject(
+            refused(`Journal entry ${number} is posted and cannot change (status).`)
+        )
+        expect(await stored(id)).toMatchObject({ status: 'posted' })
     })
 
     const noProof: [name: string, forged: () => Forged][] = [

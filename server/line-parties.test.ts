@@ -301,6 +301,23 @@ describe('an inactive party', () => {
         expect((await line(made.id)).vendor).toBe(seller.id)
     })
 
+    // The control of the test above: the full authority of server code is not the exemption
+    test('server code does not write it on a journal entry', async () => {
+        const seller = await vendor()
+        await retire(VENDORS, seller.id)
+        const row = entryRow(ledger.books.main)
+        const entry = await ledger.server.records.create(ENTRIES, row)
+
+        await expect(
+            ledger.server.records.create(
+                LINES,
+                lineRow(ledger.books.main, entry.id, cash, { vendor: seller.id })
+            )
+        ).rejects.toMatchObject({
+            message: expect.stringContaining(inactiveParty(seller.name, 'vendor').message),
+        })
+    })
+
     test('a replacement keeps it, refuses another one, and posts', async () => {
         const kept = await customer()
         const seller = await vendor()
@@ -356,7 +373,11 @@ describe('each write of lines keeps the party', () => {
 
         await expect(
             send([change(LINES, made.lines[0], { customer: other.id })])
-        ).rejects.toMatchObject({ code: 'rejected' })
+        ).rejects.toMatchObject({
+            code: 'rejected',
+            reason: 'line_fixed',
+            message: expect.stringContaining('is posted, so its lines cannot change.'),
+        })
         expect(partiesOf(made.id)).toEqual(made.parties)
     })
 

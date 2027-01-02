@@ -3,6 +3,7 @@
 import { newId, type Row } from '@ferrobase/client'
 import { type Client, testClients, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { amountOfText } from '../shared/register'
 import { type Ledger, LINES, type Posted, startLedger } from '../tests/ledger-world'
 import { customerRow, vendorRow } from './test-masters'
 
@@ -37,14 +38,21 @@ async function party(kind: Kind, book = ledger.books.main) {
     return row.id
 }
 
-const balance = async (kind: Kind, id: string, by: Client = ledger.owner, book?: string) => {
+/** The answer of the server: debits less credits, as text. */
+const netOf = async (kind: Kind, id: string, by: Client = ledger.owner, book?: string) => {
     const found = await by.connection.call('books.partyBalance', {
         book: book ?? ledger.books.main,
         party: kind,
         id,
     })
-    return (found as { balance: number }).balance
+    return (found as { net: string }).net
 }
+
+const TYPE_OF = { customer: 'accounts_receivable', vendor: 'accounts_payable' } as const
+
+/** What a screen shows of it. */
+const balance = async (kind: Kind, id: string, by?: Client, book?: string) =>
+    amountOfText(TYPE_OF[kind], await netOf(kind, id, by, book))
 
 /** A draft that moves `amount` between two accounts. Only the line of `on` names the party. */
 async function entry(on: string, off: string, amount: number, named: Row) {
@@ -119,6 +127,38 @@ describe('the balance', () => {
         expect(await balance('customer', buyer)).toBe(900)
         await voidEntry(made.id)
         expect(await balance('customer', buyer)).toBe(0)
+    })
+
+    test('of a vendor has no draft', async () => {
+        const seller = await party('vendor')
+        await entry(accounts.payable, accounts.bank, -700, { vendor: seller })
+
+        expect(await balance('vendor', seller)).toBe(0)
+    })
+
+    // Each account holds its totals below 2^53, and a party can be on two accounts
+    test('above 2^53 is the exact text, which no number of a screen holds', async () => {
+        const buyer = await party('customer')
+        const receivable = async () =>
+            ledger.account('bank', {
+                type: 'accounts_receivable',
+                detail_type: 'accounts_receivable',
+            })
+        const on = [await receivable(), await receivable()]
+        const off = [await ledger.account('bank'), await ledger.account('bank')]
+        const line = 1_000_000_000_000_000
+        for (let at = 0; at < 10; at++) {
+            const made = await entry(
+                on[at % 2] as string,
+                off[at % 2] as string,
+                at === 9 ? line - 1 : line,
+                { customer: buyer }
+            )
+            await ledger.post(made)
+        }
+
+        expect(await netOf('customer', buyer)).toBe('9999999999999999')
+        expect(await balance('customer', buyer)).toBeNull()
     })
 
     test('has no line of another type of account', async () => {

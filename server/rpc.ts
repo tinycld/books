@@ -120,7 +120,8 @@ export const partyBalance = rpc.define(
         const { book, party, id } = parsed(balanceArgs, args, REQUEST_NOT_VALID)
         return ctx.admin.db.transaction(async tx => {
             await requireBook({ user: ctx.user, admin: { db: tx } }, book, 'read')
-            return { balance: await balanceOfParty(tx, party, { book, id }) }
+            // Debits less credits: a screen reads it with `amountOfText` and the type of the accounts of the party
+            return { net: await balanceOfParty(tx, party, { book, id }) }
         })
     }
 )

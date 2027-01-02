@@ -8,14 +8,16 @@ import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, openSync, renameSync, rmSync, statSync } from 'node:fs'
 import { mkdtemp, open, rm } from 'node:fs/promises'
 import { loadavg, tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { newId, type Row } from '@ferrobase/client'
+import { startServer } from '@ferrobase/client/testing'
 import { expect, test, vi } from 'vitest'
 import {
     type Draft,
     ENTRIES,
     type Ledger,
     type LineOf,
+    type StartServer,
     startLedger,
 } from '../../tests/ledger-world'
 
@@ -246,6 +248,122 @@ test.runIf(runs('M4p'))('M4p: the post with parties', { timeout: 3_600_000 }, as
     await measure('M4p 1000 lines, 1000 customers', ownCustomers(1000))
 })
 
+// Two sides, one server for each, post in turn: a change of the load of the machine goes to both. `PAIRS` is the code
+// before a change against the code of now, with `BOOKS_MEASURE_OLD`: a directory with a copy of the app of the old code
+// in `app` and its build in `build`. `PAIRSP` is a post with parties against one with none
+
+interface Side {
+    name: string
+    fixture: Fixture
+    from?: StartServer
+}
+
+const PAIRS = 40
+const MARGIN_PAIRS = 5
+
+function oldBuild(): StartServer {
+    const directory = process.env.BOOKS_MEASURE_OLD
+    if (directory === undefined) throw new Error('PAIRS needs BOOKS_MEASURE_OLD')
+    const app = join(directory, 'app')
+    const prebuilt = join(directory, 'build')
+    const binary = resolve(import.meta.dirname, '../../../../../ferrobase/ferrobase')
+    return (env, settings) => startServer({ app, env, binary, prebuilt, settings })
+}
+
+const uptime = () => execFileSync('uptime').toString().trim()
+
+/** The value at a part of the way through the sorted values: 0.5 is the median. */
+function quantile(found: readonly number[], part: number) {
+    const sorted = [...found].sort((a, b) => a - b)
+    const at = (sorted.length - 1) * part
+    const below = sorted[Math.floor(at)] as number
+    const above = sorted[Math.ceil(at)] as number
+    return below + (above - below) * (at - Math.floor(at))
+}
+
+/** The medians of the sides, and the ratio of the second one to the first one in each pair. */
+function pairsOf(name: string, sides: [Side, Side], found: [number[], number[]]) {
+    const ratios = found[1].map((value, at) => value / (found[0][at] as number))
+    const [first, second] = sides.map(
+        (side, at) => `${side.name} ${quantile(found[at] as number[], 0.5).toFixed(1)} ms`
+    )
+    const [low, middle, high] = [0.25, 0.5, 0.75].map(part => quantile(ratios, part).toFixed(2))
+    process.stdout.write(
+        `${name}, ${ratios.length} pairs: ${first}, ${second}, ratio ${middle} (quartiles ${low} to ${high})\n`
+    )
+}
+
+/** The sides of a pair, the first one changes in each pair. */
+const inTurn = (at: number) => (at % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const))
+
+async function wallPairs(name: string, sides: [Side, Side]) {
+    const ledgers: Ledger[] = []
+    try {
+        const drafts: Draft[][] = []
+        for (const side of sides) {
+            const ledger = await startUnder(undefined, side.from)
+            ledgers.push(ledger)
+            const make = await side.fixture(ledger)
+            const made: Draft[] = []
+            for (let at = 0; at < WARM + PAIRS; at++) made.push(await make(at))
+            drafts.push(made)
+        }
+        const found: [number[], number[]] = [[], []]
+        for (let at = 0; at < WARM + PAIRS; at++) {
+            for (const side of inTurn(at)) {
+                const ledger = ledgers[side] as Ledger
+                const ms = await timed(() => post(ledger, drafts[side]?.[at] as Draft))
+                if (at >= WARM) found[side].push(ms)
+            }
+        }
+        pairsOf(`${name}, wall`, sides, found)
+    } finally {
+        for (const ledger of ledgers) await ledger.stop()
+    }
+}
+
+async function marginPairs(name: string, sides: [Side, Side]) {
+    const found: [number[], number[]] = [[], []]
+    const limits = { limits: limitOf, most: 1000 }
+    for (let at = 0; at < MARGIN_PAIRS; at++) {
+        for (const side of inTurn(at)) {
+            const { fixture, from } = sides[side] as Side
+            const ms = Number(await margin(fixture, false, post, limits, from))
+            // `at most`: a server does not start under a lower limit
+            expect(ms).toBeGreaterThan(0)
+            found[side].push(ms)
+        }
+        say(`${name}, margin pair ${at + 1}: ${found[0][at]} / ${found[1][at]} ms`)
+    }
+    pairsOf(`${name}, margin`, sides, found)
+}
+
+async function measurePairs(name: string, sides: [Side, Side]) {
+    process.stdout.write(`${name}: start, ${uptime()}\n`)
+    await wallPairs(name, sides)
+    await marginPairs(name, sides)
+    process.stdout.write(`${name}: end, ${uptime()}\n`)
+}
+
+test.runIf(runs('PAIRS'))('PAIRS: old and new code', { timeout: 3_600_000 }, async () => {
+    for (const lines of [100, 1000]) {
+        const fixture = plain(lines, 50)
+        await measurePairs(`PAIRS ${lines} lines`, [
+            { name: 'old', fixture, from: oldBuild() },
+            { name: 'new', fixture },
+        ])
+    }
+})
+
+test.runIf(runs('PAIRSP'))('PAIRSP: parties and none', { timeout: 3_600_000 }, async () => {
+    for (const lines of [100, 1000]) {
+        await measurePairs(`PAIRSP ${lines} lines`, [
+            { name: 'no party', fixture: plain(lines, 50) },
+            { name: `${lines} customers`, fixture: ownCustomers(lines) },
+        ])
+    }
+})
+
 // A month that has the rows of 5,000 other accounts. The accounts themselves are not there: a post reads only the rows
 // of its own accounts
 const wideMonth: Fixture = async ledger => {
@@ -339,10 +457,10 @@ class SeedTooSlow extends Error {}
  * The limit of a measurement is a limit of the seed too, which the server runs at its start. A seed that passes a low
  * limit on some starts only is started again. A limit under which it does not start cannot be measured.
  */
-async function startUnder(settings: Record<string, string> | undefined) {
+async function startUnder(settings: Record<string, string> | undefined, from?: StartServer) {
     for (let start = 0; start < 10; start++) {
         try {
-            return await startLedger(settings)
+            return await startLedger(settings, from)
         } catch (error) {
             const text = String(error)
             const isLimit = /seed(_job)?_failed/.test(text) && /hook_timeout|in time/.test(text)
@@ -357,9 +475,10 @@ async function withLedger<T>(
     fixture: Fixture,
     again: boolean,
     count: number,
-    run: (drafts: Draft[], ledger: Ledger) => Promise<T>
+    run: (drafts: Draft[], ledger: Ledger) => Promise<T>,
+    from?: StartServer
 ) {
-    const ledger = await startUnder(settings)
+    const ledger = await startUnder(settings, from)
     let stopSecond: (() => Promise<void>) | undefined
     try {
         // A limit of one hook holds for the writes of the fixture too, and they are not what a case measures
@@ -396,21 +515,29 @@ const passes = (
     ms: number,
     again: boolean,
     act: Action,
-    limits: Limits = limitOf
+    limits: Limits = limitOf,
+    from?: StartServer
 ) =>
-    withLedger(limits(ms), fixture, again, RUNS, async (drafts, ledger) => {
-        for (const made of drafts) {
-            const failed = await act(ledger, made).then(
-                () => null,
-                (error: { code?: string }) => error
-            )
-            if (failed === null) continue
-            // Another error would be read as a high cost
-            expect(failed.code).toBe('hook_timeout')
-            return false
-        }
-        return true
-    })
+    withLedger(
+        limits(ms),
+        fixture,
+        again,
+        RUNS,
+        async (drafts, ledger) => {
+            for (const made of drafts) {
+                const failed = await act(ledger, made).then(
+                    () => null,
+                    (error: { code?: string }) => error
+                )
+                if (failed === null) continue
+                // Another error would be read as a high cost
+                expect(failed.code).toBe('hook_timeout')
+                return false
+            }
+            return true
+        },
+        from
+    )
 
 /**
  * The smallest limit at which each call passes, by halves, to 1 ms or to 5 %. `at most` is a margin that the search could
@@ -423,17 +550,19 @@ async function margin(
     { limits, most }: { limits: Limits; most: number } = {
         limits: limitOf,
         most: 1000,
-    }
+    },
+    from?: StartServer
 ) {
     let failed = 0
     let passed = most
-    expect(await passes(fixture, passed, again, act, limits), 'at the limit of the server').toBe(
-        true
-    )
+    expect(
+        await passes(fixture, passed, again, act, limits, from),
+        'at the limit of the server'
+    ).toBe(true)
     while (passed - failed > Math.max(1, passed / 20)) {
         const middle = Math.floor((passed + failed) / 2)
         try {
-            if (await passes(fixture, middle, again, act, limits)) passed = middle
+            if (await passes(fixture, middle, again, act, limits, from)) passed = middle
             else failed = middle
         } catch (error) {
             if (!(error instanceof SeedTooSlow)) throw error
