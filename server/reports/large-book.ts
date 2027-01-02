@@ -3,8 +3,9 @@
 //
 // The entries, the lines, the month rows and the totals are written with raw SQL. No validation and no hook runs, and the
 // log gets no entry. This is safe: this code makes each row, no person gives a value, each entry balances by its form
-// (50 debits and 50 credits in equal pairs), the seed refuses a database with a book that is not its own, and the speed
-// test runs the check of the balances (`verifyBook`) on the book. Each statement is a static text with bound values
+// (50 debits and 50 credits in equal pairs), each row has the id of the seeded book `main`, so no other book changes,
+// and `large-book.test.ts` checks the balances (`verifyBook`). The seed refuses a database only when it has a book with
+// the slug of a test book and another id. Each statement is a static text with bound values
 
 import { ACCOUNT_TYPES } from '@tinycld/books/shared/account-types'
 

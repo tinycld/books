@@ -422,6 +422,11 @@ async function seededBooks(ctx: SeedContext) {
     await writeAccess(ctx, books)
 }
 
+/** `test-books-large`, or that and `-<lines>`. */
+const isLargeEnv = (env: string) =>
+    env === LARGE_ENV ||
+    (env.startsWith(`${LARGE_ENV}-`) && /^\d+$/.test(env.slice(LARGE_ENV.length + 1)))
+
 /**
  * The large book of the measures of the reports, in the book `main` of the test books. `test-books-large-<lines>` has
  * less than 500,000 lines. The accounts are normal writes, the ledger is the raw SQL of `server/reports/large-book.ts`.
@@ -451,7 +456,7 @@ export default defineSeed(async ctx => {
     if (ctx.env === TEST_ENV) {
         await testBooks(ctx)
         await writePostedLine(ctx)
-    } else if (ctx.env.startsWith(LARGE_ENV)) {
+    } else if (isLargeEnv(ctx.env)) {
         await testBooks(ctx)
         await largeBook(ctx)
     } else if (ctx.env === ACCOUNTS_ENV) {

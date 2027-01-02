@@ -23,7 +23,11 @@ beforeAll(async () => {
     await post('2030-04-10', both(bank, sales, 500))
     await post('2030-05-05', both(rent, bank, 200), 'May rent')
     await post('2030-05-10', both(bank, capital, 300))
-    await ledger.draft(both(bank, sales, 9999), { date: '2030-05-10' })
+    for (const date of ['2030-05-02', '2030-05-10']) {
+        const draft = await ledger.draft(both(bank, sales, 9999), { date })
+        // No write path gives the line of a draft a date, and `posted` is the second guard
+        ledger.raw('UPDATE books_journal_lines SET date = ? WHERE entry = ?', date, draft.id)
+    }
 })
 
 afterAll(async () => {
@@ -87,6 +91,16 @@ describe('the General Ledger of the month to date', () => {
         expect(sections.Sales).toEqual({ opening: 500, lines: [], ending: 500 })
         const retained = Object.entries(sections).find(([name]) => name.includes('Retained'))
         expect(retained?.[1]).toEqual({ opening: 1000, lines: [], ending: 1000 })
+    })
+
+    test('from the middle of a month starts with the lines of that month before it', async () => {
+        const sections = await runOf({ period: { from: '2030-05-06', to: '2030-05-20' } })
+        expect(sections.Bank).toEqual({
+            opening: 1300,
+            lines: [[300, null, 1600, 'Capital']],
+            ending: 1600,
+        })
+        expect(sections.Rent).toEqual({ opening: 200, lines: [], ending: 200 })
     })
 
     test('of the chosen accounts has only these', async () => {

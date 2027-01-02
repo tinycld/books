@@ -27,7 +27,20 @@ beforeAll(async () => {
     await post('2030-04-10', both(bank, sales, 500))
     await post('2030-05-05', both(rent, bank, 200), 'May rent')
     await post('2030-05-10', both(bank, capital, 300))
-    await ledger.draft(both(bank, sales, 9999), { date: '2030-05-10' })
+    const [retained] = ledger.raw<{ id: string }>(
+        "SELECT id FROM books_accounts WHERE book = ? AND detail_type = 'retained_earnings'",
+        world.main
+    )
+    await post('2030-05-12', both(bank, retained?.id ?? '', 50))
+    // After the day a year before, and before the day 11 months before
+    await post('2029-06-01', both(bank, sales, 40))
+    // In the month of the day, after it
+    await post('2030-05-25', both(bank, sales, 7))
+    for (const date of ['2029-05-10', '2030-05-10']) {
+        const draft = await ledger.draft(both(bank, sales, 9999), { date })
+        // No write path gives the line of a draft a date, and `posted` is the second guard
+        ledger.raw('UPDATE books_journal_lines SET date = ? WHERE entry = ?', date, draft.id)
+    }
 })
 
 afterAll(async () => {
@@ -51,10 +64,11 @@ async function figures() {
 describe('the Balance Sheet of today', () => {
     test('balances, with retained earnings and net income, beside the year before', async () => {
         const found = await figures()
-        expect(found['Total Assets']).toEqual([1600, 1000])
-        expect(found['Retained earnings']).toEqual([1000, 0])
+        expect(found['Total Assets']).toEqual([1690, 1000])
+        // The profit of the years before, and the line on the account itself
+        expect(found['Retained earnings']).toEqual([1090, 0])
         expect(found['Net income']).toEqual([300, 1000])
-        expect(found['Total liabilities and equity']).toEqual([1600, 1000])
+        expect(found['Total liabilities and equity']).toEqual([1690, 1000])
     })
 })
 
@@ -70,7 +84,7 @@ describe('a total above 2^53', () => {
         await post('2030-05-10', both(banks[0] ?? '', capital, 1))
         const answer = await run()
         // Odd, so that a number of 64 bits cannot hold it
-        const exact = (10n * BigInt(MAX_LINE_AMOUNT) + 1601n).toString()
+        const exact = (10n * BigInt(MAX_LINE_AMOUNT) + 1691n).toString()
         process.stdout.write(
             `total above 2^53: status ${answer.status}, exact ${answer.text.includes(exact)}\n`
         )
