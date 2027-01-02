@@ -255,7 +255,38 @@ Old: the code before the two columns (a copy of the workspace). New: with them. 
 on the same shared machine, one after the other under the lock of the lane and one slot. Wall is min / middle / max in
 ms; a margin as above. The load is `uptime` (1 min).
 
-### Post (M4, M7)
+### Post, in pairs
+
+The limit: the post is at most 1.25 times the old one, as the median of the ratio of the wall time in each pair.
+
+`MEASURE_ONLY=PAIRS,PAIRSP`: one server for each side, and the posts alternate one by one, the first side changes in
+each pair, 40 pairs after 3 warm ones, 50 accounts. A change of the load goes to both sides. Old is the build of
+`origin/v1` before the two columns (6be898fd), in a copy of the workspace (`BOOKS_MEASURE_OLD`). Wall is the median of
+each side in ms. A margin as above, 5 pairs, each margin on new servers, with its median for each side. The quartiles
+are those of the ratio.
+
+| Sides | Lines | Wall | Ratio (quartiles) | Margin | Ratio (quartiles) |
+|---|---|---|---|---|---|
+| old / new | 100 | 10.3 / 10.4 | 1.01 (0.98 to 1.05) | 5 / 4 | 0.80 (0.71 to 1.00) |
+| old / new | 1,000 | 22.2 / 22.8 | 1.02 (0.99 to 1.05) | 14 / 15 | 1.07 (1.00 to 1.14) |
+| new: no party / 100 customers | 100 | 7.6 / 7.7 | 1.01 (0.97 to 1.05) | 4 / 5 | 1.25 (1.00 to 1.25) |
+| new: no party / 1,000 customers | 1,000 | 47.1 / 44.6 | 1.09 (0.76 to 1.42) | 15 / 20 | 1.00 (1.00 to 1.33) |
+
+`uptime` (2027-01-02, machine clock), load averages 1, 5 and 15 min:
+
+| Case | Start | End |
+|---|---|---|
+| old / new, 100 lines | 54 / 118 / 101 | 29 / 74 / 85 |
+| old / new, 1,000 lines | 29 / 74 / 85 | 11 / 41 / 68 |
+| parties, 100 lines | 11 / 41 / 68 | 46 / 37 / 61 |
+| parties, 1,000 lines | 46 / 37 / 61 | 100 / 52 / 59 |
+
+The last case ran while the load rose to 100: its single pairs spread widely. A margin is a whole number of ms, so a
+step of 1 ms at 4 ms is a ratio of 1.25.
+
+### Post (M4, M7), one side after the other
+
+The load was not the same for the two sides, so the walls of this table prove no ratio. The 500,000 cases are only here.
 
 | Case | Old: wall | Margin | New: wall | Margin | Load |
 |---|---|---|---|---|---|
@@ -269,25 +300,8 @@ ms; a margin as above. The load is `uptime` (1 min).
 | 500,000, 100 lines | 10 / 13 / 36 | 9 | 10 / 11 / 16 | 9 | 8 to 18 |
 | 500,000, 1,000 lines | 23 / 27 / 35 | 24 | 23 / 26 / 36 | 19 | 7 to 9 |
 
-In the table above, the post is at or below 1.25 times the old one in each margin.
-
-A post of 1,000 lines with 1,000 different customers (`MEASURE_ONLY=M4p`, new code), beside the same post with no
-party in one run. The parties are written to the database file after the save of each draft.
-
-| Run | No party: wall, middle | Margin | 1,000 customers: wall, middle | Margin | Load |
-|---|---|---|---|---|---|
-| 1 | 24 | 15 | 25 | 19 | 20 to 44 |
-| 2 | 22 | 15 | 32 | 23 | 15 to 33 |
-| 3 | 47 | 20 | 62 | 18 | 11 to 25 |
-| 4 | 24 | 15 | 44 | 15 | 19 to 23 |
-| 5 | 21 | 14 | 21 | 14 | 7 to 8 |
-| 6 | 21 | 14 | 21 | 14 | 4 to 5 |
-
-At the lowest load (runs 5 and 6) the two posts are equal. The margin with parties is 1.27 times the other one in run 1
-and 1.53 times in run 2: in both the load rose during the half with parties.
-
-Two earlier runs of the 500,000 cases had a load of 16 to
-392, and their margins were 3 to 42 ms with no order between old and new.
+Two earlier runs of the 500,000 cases had a load of 16 to 392, and their margins were 3 to 42 ms with no order between
+old and new.
 
 ### Save of a draft (M1)
 
