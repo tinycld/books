@@ -76,6 +76,8 @@ export function useRegisterLines(accountId: string, range: RegisterRange, order:
             void pages.fetchNextPage()
         },
         retry: () => {
+            // A list that is loaded again starts at one page, and a page of before it did not fail
+            setAsked({ list: pages.collection, pages: 0 })
             reloadCrashed(lines, pages.collection).catch(error =>
                 log.error('books.register', error)
             )

@@ -15,6 +15,7 @@ import {
     SELECTED,
     startRegister,
 } from './helpers/register'
+import { layoutFaults } from './helpers/layout'
 
 const TABLET = { width: 900, height: 1000 }
 const MONEY = /^-?\$[\d,]+\.\d{2}$/
@@ -131,6 +132,72 @@ test('tablet: the drawer is an overlay with a backdrop', async ({ page }) => {
     await cardByMemo(page, REGISTER_MEMOS.sale).click()
     await expect(page.getByRole('dialog', { name: /Entry/ })).toBeVisible()
     await expect(page.getByTestId('register-drawer-backdrop')).toBeVisible()
+})
+
+test('no cell overlaps the next one and the money is inside, at each width', async ({ page }) => {
+    await startRegister(page, 'Business Checking')
+    const sizes = [1440, 1024, 900, 390].map(width => ({ width, height: 900 }))
+    for (const size of sizes) {
+        await page.setViewportSize(size)
+        await expect.poll(() => layoutFaults(page), `at ${size.width}`).toEqual([])
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(page.getByTestId('register-table')).toBeVisible()
+    // The first frame after a change of the width, before the app has measured it
+    await expect.poll(() => layoutFaults(page)).toEqual([])
+    expect(await layoutFaults(page, 700), 'first frame at 700').toEqual([])
+
+    await rowByMemo(page, REGISTER_MEMOS.sale).click()
+    await expect.poll(() => layoutFaults(page), 'beside the drawer').toEqual([])
+    for (const size of sizes.slice(1)) {
+        await page.setViewportSize(size)
+        await expect.poll(() => layoutFaults(page), `open at ${size.width}`).toEqual([])
+    }
+})
+
+test('the drawer takes the focus and gives it back to its row, inline and over the list', async ({
+    page,
+}) => {
+    await startRegister(page, 'Business Checking')
+    const close = page.getByTestId('register-drawer-close')
+    const isInDrawer = () =>
+        page.evaluate(() =>
+            Boolean(
+                document.activeElement?.closest('[data-testid="register-entry-drawer"]') ??
+                    document.activeElement?.querySelector('[data-testid="register-entry-drawer"]')
+            )
+        )
+
+    await rowByMemo(page, REGISTER_MEMOS.sale).focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(isInDrawer, 'inline').toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(drawer(page)).toHaveCount(0)
+    await expect(rowByMemo(page, REGISTER_MEMOS.sale)).toBeFocused()
+
+    await page.setViewportSize(TABLET)
+    const card = cardByMemo(page, REGISTER_MEMOS.split)
+    await card.focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(isInDrawer, 'over the list').toBe(true)
+    await close.click()
+    await expect(drawer(page)).toHaveCount(0)
+    await expect(card).toBeFocused()
+})
+
+test('desktop: a change of the order closes the entry, and the focus goes to the order', async ({
+    page,
+}) => {
+    await startRegister(page, 'Business Checking')
+    await rowByMemo(page, REGISTER_MEMOS.sale).click()
+    await expect(drawer(page)).toHaveCount(1)
+    await page.getByTestId('register-sort-date').click()
+    await expect(drawer(page)).toHaveCount(0)
+    await expect(page.getByTestId('register-sort-date')).toBeFocused()
+    // The table again, and no entry that opens by itself
+    await expect(page.getByTestId('register-table')).toBeVisible()
+    await expect(drawer(page)).toHaveCount(0)
+    await expect(rowByMemo(page, REGISTER_MEMOS.sale)).not.toHaveClass(SELECTED)
 })
 
 test('desktop: an open entry does not follow you to another register or back', async ({ page }) => {

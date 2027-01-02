@@ -25,6 +25,45 @@ export const setFullNames = (db: Tx, book: string) => db.sql`
     WHERE "books_accounts"."book" = ${book} AND "books_accounts"."id" = tree.id
         AND "books_accounts"."full_name" IS NOT tree.full_name`
 
+/** A day, with its month and the first day of that month. */
+interface Bound {
+    month: string
+    first: string
+    date: string
+}
+
+/**
+ * Debits less credits of the posted lines of an account before the day `from`, and up to the day `to` with its lines:
+ * the month rows before the month, and the lines of the month. One statement, so both are of one view of the data.
+ *
+ * Raw SQL reads past the rules: the caller checks the access to the book first. No sum passes 2^53: a CHECK holds the
+ * totals of each account below it, and the month sums are parts of those totals. The answer is text, as a number of
+ * JavaScript is wrong above that.
+ */
+export async function registerSums(db: Tx, account: string, from: Bound, to: Bound) {
+    const [found] = await db.sql<{ opening: string; ending: string }>`
+        SELECT
+            CAST((
+                SELECT coalesce(sum("debit_total" - "credit_total"), 0)
+                FROM "books_account_balances" INDEXED BY "ix_books_account_balances:account,period"
+                WHERE "account" = ${account} AND "period" < ${from.month}
+            ) + (
+                SELECT coalesce(sum("debit" - "credit"), 0)
+                FROM "books_journal_lines" INDEXED BY "ix_books_journal_lines:account,posted,date"
+                WHERE "account" = ${account} AND "posted" = 1 AND "date" >= ${from.first} AND "date" < ${from.date}
+            ) AS TEXT) AS "opening",
+            CAST((
+                SELECT coalesce(sum("debit_total" - "credit_total"), 0)
+                FROM "books_account_balances" INDEXED BY "ix_books_account_balances:account,period"
+                WHERE "account" = ${account} AND "period" < ${to.month}
+            ) + (
+                SELECT coalesce(sum("debit" - "credit"), 0)
+                FROM "books_journal_lines" INDEXED BY "ix_books_journal_lines:account,posted,date"
+                WHERE "account" = ${account} AND "posted" = 1 AND "date" >= ${to.first} AND "date" <= ${to.date}
+            ) AS TEXT) AS "ending"`
+    return found ?? { opening: '0', ending: '0' }
+}
+
 /** The levels of an account and of the accounts below it, at most `limit` + 1: 1 for an account with no sub-account. */
 export async function levelsFrom(db: Tx, account: string, limit: number) {
     const [found] = await db.sql<{ levels: number }>`

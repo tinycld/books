@@ -2,7 +2,7 @@
 
 Double-entry accounting for a company, in a TinyCld app on web, iOS and Android.
 
-This is a feature package. It lives in `packages/books/` of a TinyCld clone and needs core. The package is a new start: it has one empty page. The help topics in `help/` describe the full product, which comes in later changes.
+This is a feature package. It lives in `packages/books/` of a TinyCld clone and needs core. The package is a new start: it has the books and their access, the Chart of Accounts with its import, and the register of an account. The help topics in `help/` describe the full product; the other screens come in later changes.
 
 ## Limits
 

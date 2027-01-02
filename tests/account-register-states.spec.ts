@@ -13,6 +13,7 @@ import {
     startRegister,
     title,
 } from './helpers/register'
+import { refuseSubs } from './helpers/socket'
 
 test.use({ seedEnv: REGISTER_ENV })
 
@@ -103,6 +104,21 @@ test('shows an error and recovers on Retry', async ({ page }) => {
     await page.getByTestId('register-retry').click()
     await expect(rows(page)).toHaveCount(6)
     await expect(failure).toHaveCount(0)
+})
+
+test('shows an error and recovers on Retry when the entries of the lines fail to load', async ({
+    page,
+}) => {
+    const entries = await refuseSubs(
+        page,
+        frame => frame.collection === 'books/journal_entries'
+    )
+    await startRegister(page, 'Business Checking')
+    await expect(page.getByTestId('register-error')).toContainText('Could not load this register')
+    entries.pass()
+    await page.getByTestId('register-retry').click()
+    await expect(rows(page)).toHaveCount(6)
+    await expect(rows(page).filter({ hasText: 'Journal entry' }).first()).toBeVisible()
 })
 
 test('a number-less account shows just its name, then not found after it is deleted elsewhere', async ({

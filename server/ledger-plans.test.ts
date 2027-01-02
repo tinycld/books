@@ -73,6 +73,10 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
     dueReversals: db => statements.dueReversals(db, '2030-05-10', { id: '', on: '' }, 200),
     isDue: db => statements.isDue(db, '2030-05-10', 'e'),
     pendingBefore: db => statements.pendingBefore(db, 'b', '2030-05-31'),
+    registerSums: db => {
+        const may = { month: '2030-05', first: '2030-05-01', date: '2030-05-20' }
+        return statements.registerSums(db, 'a', may, may)
+    },
     // Not of `sql.ts`: a post takes its number with it
     allocateNumber: db => allocateNumber(db, 'b', 'journal').catch(() => undefined),
 }

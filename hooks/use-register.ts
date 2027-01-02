@@ -121,10 +121,11 @@ export function useRegister(accountId: string) {
     const { opening, ending } = figures(account, start.sums)
     // An account that is gone has no sums to read
     const isGone = accounts.isReady && !accounts.isError && account === undefined
+    const isHeaderReady = accounts.isReady && period.isReady && Boolean(start.sums)
     const state = isGone
         ? 'not-found'
         : registerViewState({
-              isReady: accounts.isReady && period.isReady && lines.isReady && Boolean(start.sums),
+              isReady: isHeaderReady && lines.isReady,
               isError:
                   accounts.isError ||
                   period.isError ||
@@ -143,11 +144,14 @@ export function useRegister(accountId: string) {
         currency: account?.currency || 'USD',
         hasSubAccounts: accounts.accounts.some(each => each.parent === accountId),
         state,
+        // Only the lines are not there yet, as after a change of the order
+        isListLoading: state === 'loading' && isHeaderReady,
         rows,
         openingBalance: opening,
         endingBalance: ending,
         showOpeningRow: hasStart && (opening !== 0 || rows.length > 0),
         isSumsStale: start.isError && Boolean(start.sums),
+        isSumsPending: start.isReadingAgain,
         range: period.range,
         preset,
         setPreset: (next: RangePreset) => {
@@ -155,7 +159,11 @@ export function useRegister(accountId: string) {
             setPreset(next)
         },
         order,
-        toggleOrder: () => setOrder(order === 'newest' ? 'oldest' : 'newest'),
+        // The new list starts at its top, away from the entry that is open
+        toggleOrder: () => {
+            useRegisterStore.getState().reset()
+            setOrder(order === 'newest' ? 'oldest' : 'newest')
+        },
         lines,
         retrySums: start.retry,
         retry: () => {

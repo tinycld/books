@@ -76,10 +76,18 @@ interface FigureProps {
     balance: number | null
     currency: string
     size: string
+    isPending: boolean
 }
 
-function Figure({ testID, label, balance, currency, size }: FigureProps) {
-    const tone = balance !== null && balance < 0 ? 'text-danger' : balanceTone(balance)
+// While the sums are read again, the figure is the one of before
+function figureTone(balance: number | null, isPending: boolean) {
+    if (isPending) return 'text-muted-foreground'
+    if (balance !== null && balance < 0) return 'text-danger'
+    return balanceTone(balance)
+}
+
+function Figure({ testID, label, balance, currency, size, isPending }: FigureProps) {
+    const tone = figureTone(balance, isPending)
     return (
         <View>
             <Text className="text-xs text-muted-foreground">{label}</Text>
@@ -104,6 +112,7 @@ function Balances({ model }: { model: RegisterModel }) {
                     balance={model.openingBalance}
                     currency={currency}
                     size="text-base font-medium"
+                    isPending={model.isSumsPending}
                 />
                 <View>
                     <Figure
@@ -112,6 +121,7 @@ function Balances({ model }: { model: RegisterModel }) {
                         balance={model.endingBalance}
                         currency={currency}
                         size="text-2xl font-semibold"
+                        isPending={model.isSumsPending}
                     />
                     <Text
                         testID="register-balance-through"
@@ -246,21 +256,24 @@ function Empty({ model }: { model: RegisterModel }) {
     )
 }
 
-function Body({ model, isTable }: { model: RegisterModel; isTable: boolean }) {
-    if (model.state === 'loading') {
+function Body({ model, isTable }: { model: RegisterModel; isTable: boolean | null }) {
+    if (model.state === 'loading' && !model.isListLoading) {
         return (
             <View testID="register-loading" className="flex-1">
                 <LoadingState />
             </View>
         )
     }
-    if (model.state !== 'ready') return null
+    const hasList = model.state === 'ready' || model.isListLoading
+    if (!hasList || isTable === null) return null
     return <RegisterRows model={model} isTable={isTable} />
 }
 
 export function RegisterScreen({ accountId }: { accountId: string }) {
     const model = useRegister(accountId)
-    const [width, setWidth] = useState(0)
+    // Null before the first layout: a wide window must not draw cards first
+    const [width, setWidth] = useState<number | null>(null)
+    const isTable = width === null ? null : width >= REGISTER_TABLE_MIN_WIDTH
     const measure = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)
     return (
         <View className="flex-1 flex-row bg-background">
@@ -269,7 +282,7 @@ export function RegisterScreen({ accountId }: { accountId: string }) {
                 <StaleSums isVisible={model.isSumsStale} onRetry={model.retrySums} />
                 <Problem model={model} />
                 <Empty model={model} />
-                <Body model={model} isTable={width >= REGISTER_TABLE_MIN_WIDTH} />
+                <Body model={model} isTable={isTable} />
             </View>
             <EntryDrawer model={model} />
         </View>

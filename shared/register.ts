@@ -1,5 +1,6 @@
 // What the register of an account computes: its date ranges, its balances, its states and the labels of its rows
 
+import type { Rpc } from '../ferrobase-rpc'
 import { ownBalance } from './account-tree'
 import { ENTRY_TYPE_LABELS } from './entry-type-labels'
 
@@ -80,10 +81,7 @@ interface BalanceRow {
 }
 
 /** The sums of debits less credits before the first day of the range and after its last one, as the server says them. */
-export interface RegisterSums {
-    opening: string
-    ending: string
-}
+export type RegisterSums = Rpc['books.registerStart']['result']
 
 /**
  * The balance after each line of `rows`, by its id. The rows are the part of the range that the list holds, with no

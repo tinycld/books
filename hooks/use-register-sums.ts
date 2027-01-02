@@ -11,7 +11,7 @@ import type { RegisterRange } from '../shared/register'
 export function useRegisterSums(accountId: string, range: RegisterRange) {
     // The app has one type of connection, which knows no function
     const connection = useFerrobase().connection as Connection<Rpc>
-    const { data, error, refetch } = useQuery({
+    const { data, error, refetch, isFetching } = useQuery({
         queryKey: ['books', 'register-sums', accountId, range.from, range.to],
         queryFn: () => connection.call('books.registerStart', { account: accountId, ...range }),
         // A later visit must not show the sums of before beside the lines of now
@@ -33,6 +33,7 @@ export function useRegisterSums(accountId: string, range: RegisterRange) {
     return {
         sums: data,
         isError: error !== null,
+        isReadingAgain: isFetching && data !== undefined,
         retry: () => void refetch(),
     }
 }
