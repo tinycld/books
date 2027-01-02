@@ -2,25 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_LIST_FILTERS, entryListState, isListFiltered, searchOf } from './entry-list'
 
 describe('searchOf', () => {
-    it('finds nothing for a text of spaces alone', () => {
+    it('is no search for a text of spaces alone', () => {
         expect(searchOf('   ')).toBeNull()
         expect(searchOf('')).toBeNull()
     })
 
-    it('trims the text and gives the server a text of 3 characters or more', () => {
-        expect(searchOf('  Rent  ')).toEqual({ kind: 'text', text: 'Rent' })
-        expect(searchOf('50%')).toEqual({ kind: 'text', text: '50%' })
-        expect(searchOf('a_b')).toEqual({ kind: 'text', text: 'a_b' })
+    it('gives the words of a text, also of a short one', () => {
+        expect(searchOf('  Rent  ')).toBe('Rent')
+        expect(searchOf(' 7 ')).toBe('7')
     })
 
-    it('reads a shorter text as a number, which the server search cannot find', () => {
-        expect(searchOf('12')).toEqual({ kind: 'number', text: '12' })
-        expect(searchOf(' 7 ')).toEqual({ kind: 'number', text: '7' })
-    })
-
-    it('cuts a long text at 256 bytes, between two characters', () => {
-        const found = searchOf('é'.repeat(200))
-        expect(found).toEqual({ kind: 'text', text: 'é'.repeat(128) })
+    it('is a search that finds nothing for signs alone', () => {
+        expect(searchOf(' %_ ')).toBe('')
     })
 })
 

@@ -34,9 +34,10 @@ export function useEntryList(filters: ListFilters, startMonth: number) {
     const entries = usePackage('books').collection(schema.journal_entries)
     const typed = searchOf(filters.search)
     const debounced = useDebouncedValue(filters.search, DEBOUNCE_MS)
-    const found = typed === null ? null : searchOf(debounced)
-    const text = found?.kind === 'text' ? found.text : ''
-    const number = found?.kind === 'number' ? found.text : ''
+    const searched = typed === null ? null : searchOf(debounced)
+    const text = searched ?? ''
+    // A text of signs alone has no word, so it finds nothing, and the server is not asked
+    const hasNoWord = searched === ''
     const range =
         filters.range === 'all-dates'
             ? null
@@ -53,6 +54,8 @@ export function useEntryList(filters: ListFilters, startMonth: number) {
                 package: 'books',
                 collection: schema.journal_entries,
                 text,
+                // The last word also finds the start of a word
+                prefix: true,
                 where: row => {
                     const all: FilterExpr[] = [eq(row.book, book.id)]
                     if (status !== 'all') all.push(eq(row.status, status))
@@ -83,7 +86,6 @@ export function useEntryList(filters: ListFilters, startMonth: number) {
                     .where(({ entry }) => from(entry.date, first))
                     .where(({ entry }) => to(entry.date, last))
             }
-            if (number !== '') query = query.where(({ entry }) => is(entry.number, number))
             return (
                 query
                     // Each entry has a day. With nulls first, a page could read the whole collection
@@ -106,7 +108,7 @@ export function useEntryList(filters: ListFilters, startMonth: number) {
             )
         },
         {
-            queryKey: ['books-entries', source.id, book.id, status, first, last, number],
+            queryKey: ['books-entries', source.id, book.id, status, first, last],
             // The server sends all results of a search at the start, so a search is one page
             pageSize: text === '' ? ENTRY_PAGE_SIZE : MOST_FOUND,
         }
@@ -128,12 +130,12 @@ export function useEntryList(filters: ListFilters, startMonth: number) {
     const shown = text !== '' && !pages.isReady && kept?.scope === scope ? kept.rows : pages.data
 
     return {
-        rows: shown,
+        rows: hasNoWord ? [] : shown,
         // Until the typed text reaches the server, the rows are not those of the text
         isReady: !pages.isLoading && filters.search === debounced,
         isError: pages.isLoadingError || pages.isCrashed,
         isCut: text !== '' && source.size > MOST_FOUND,
-        hasMore: text === '' && pages.hasNextPage,
+        hasMore: searched === null && pages.hasNextPage,
         isLoadingMore: pages.isFetchingNextPage,
         isNextFailed,
         loadMore: () => {

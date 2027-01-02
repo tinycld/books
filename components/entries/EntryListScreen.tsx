@@ -51,9 +51,10 @@ function ReadOnlyNote({ isVisible }: { isVisible: boolean }) {
     )
 }
 
-function Body({ model, isTable }: { model: Model; isTable: boolean }) {
+/** `isTable` is null until the width is known: else a wide window shows cards for a moment */
+function Body({ model, isTable }: { model: Model; isTable: boolean | null }) {
     const { state, list, access } = model
-    if (state === 'loading') {
+    if (state === 'loading' || isTable === null) {
         return (
             <View testID="entries-loading" className="flex-1">
                 <LoadingState />
@@ -117,6 +118,7 @@ export function EntryListScreen() {
     useFocusEffect(useCallback(() => () => closeDialog(), [closeDialog]))
     const [width, setWidth] = useState(0)
     const measure = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)
+    const isTable = width === 0 ? null : width >= ENTRY_LIST_TABLE_MIN_WIDTH
     return (
         <View testID="entries-screen" className="min-w-0 flex-1 bg-background" onLayout={measure}>
             <DocumentTitle pkg="Books" title="Journal entries" />
@@ -125,7 +127,7 @@ export function EntryListScreen() {
                 onChange={model.setFilters}
                 canWrite={model.access.canWrite}
             />
-            <Body model={model} isTable={width >= ENTRY_LIST_TABLE_MIN_WIDTH} />
+            <Body model={model} isTable={isTable} />
             <EntryDialogs
                 target={dialog}
                 onClose={closeDialog}

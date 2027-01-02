@@ -134,8 +134,8 @@ const journal_entries = collection({
         { fields: ['document', 'doc_type'] },
         { fields: ['close_override'] },
     ],
-    // The search of the list finds a part of a number or of a memo, as typed
-    search: { fields: ['number', 'memo'], analyzer: 'trigram' },
+    // The search of the list finds the starts of the words of a number and of a memo
+    search: { fields: ['number', 'memo'], analyzer: 'words' },
     fieldRules: {
         status: ofServer,
         document: ofServer,

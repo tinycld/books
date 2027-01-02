@@ -77,28 +77,29 @@ test('search narrows by memo regardless of case, no-match, and Clear filters res
     await expect(listItems(page, memo)).toHaveCount(1)
 })
 
-test('the search finds a part of a memo, with % and _ as they are, and a short number', async ({
+test('the search finds the starts of words and a number, and nothing for signs alone', async ({
     page,
 }) => {
-    const stamp = uniqueName('Literal')
+    const stamp = uniqueName('Starts')
+    const word = stamp.split(' ')[1] ?? ''
     await openJournal(page)
-    await makeDraft(page, `${stamp} 50% a_b`)
-    const number = await makePosted(page, `${stamp} 500 axb`)
+    await makeDraft(page, `${stamp} rent`)
+    const number = await makePosted(page, `${stamp} supplies`)
 
-    // A part of a word, from its middle
-    await search(page, stamp.slice(2))
+    await search(page, word.slice(0, -1))
     await expect(listItems(page, stamp)).toHaveCount(2)
-    await search(page, '50%')
-    await expect(listItems(page, `${stamp} 50% a_b`)).toHaveCount(1)
-    await expect(listItems(page, `${stamp} 500 axb`)).toHaveCount(0)
-    await search(page, 'a_b')
-    await expect(listItems(page, `${stamp} 50% a_b`)).toHaveCount(1)
-    await expect(listItems(page, `${stamp} 500 axb`)).toHaveCount(0)
+    await search(page, `${word} sup`)
+    await expect(listItems(page, stamp)).toHaveCount(1)
+    await expect(listItems(page, `${stamp} supplies`)).toHaveCount(1)
 
-    // One or two characters name an entry by its number
-    expect(number.length).toBeLessThan(3)
+    // The middle of a word
+    await search(page, word.slice(2))
+    await expect(shown(page, 'entries-no-match')).toBeVisible()
+
     await search(page, number)
-    await expect(listItems(page, `${stamp} 500 axb`)).toHaveCount(1)
+    await expect(listItems(page, `${stamp} supplies`)).toHaveCount(1)
+    await search(page, '%_')
+    await expect(shown(page, 'entries-no-match')).toBeVisible()
 })
 
 test('an error shows the alert and Retry reloads the rows', async ({ page }) => {

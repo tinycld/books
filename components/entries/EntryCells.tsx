@@ -53,9 +53,10 @@ export function EntryCell({ index, lineId, column, actions, money }: CellProps) 
             blurOnSubmit={false}
             onSubmitEditing={() => actions.next(index, column)}
             keyboardType={isAmount && Platform.OS !== 'web' ? 'decimal-pad' : undefined}
-            textAlign={isAmount ? 'right' : 'left'}
-            className={`min-h-11 w-full min-w-0 rounded-lg border bg-background px-3 text-base text-foreground ${edge}`}
-            style={{ color }}
+            className={`w-full min-w-0 rounded-lg border bg-background px-3 text-base text-foreground ${edge}`}
+            // In the style: PlainInput's own minimum height is in the style, which is over a class. React Native Web
+            // does not read the prop `textAlign`
+            style={{ color, minHeight: 44, textAlign: isAmount ? 'right' : 'left' }}
         />
     )
 }

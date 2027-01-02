@@ -187,7 +187,9 @@ test('a post offline says why, and writes nothing', async ({ page, context }) =>
     await fillEntry(page, memo)
     await context.setOffline(true)
     await shown(page, 'entry-post').click()
-    await expect(shown(page, 'entry-error-summary')).toContainText('You are offline')
+    await expect(shown(page, 'entry-error-summary')).toContainText(
+        'The draft is not saved: you are offline'
+    )
     await context.setOffline(false)
     await expect(shown(page, 'entry-memo')).toHaveValue(memo)
 })
@@ -311,3 +313,38 @@ test('after a refused post, a changed line clears the refusal and Cancel asks ag
     await shown(page, 'entry-cancel').click()
     await expect(page.getByTestId('discard-dialog')).toBeVisible()
 })
+
+test('a save offline says that the draft is not saved, keeps the text, and works after', async ({
+    page,
+    context,
+}) => {
+    const memo = uniqueName('Offline draft')
+    await openJournal(page)
+    await fillEntry(page, memo)
+    await context.setOffline(true)
+    await shown(page, 'entry-save-draft').click()
+    await expect(shown(page, 'entry-error-summary')).toContainText('The draft is not saved')
+    await expect(shown(page, 'entry-memo')).toHaveValue(memo)
+    await context.setOffline(false)
+    await saveDraft(page)
+    await backToList(page)
+    await findItem(page, memo)
+})
+
+for (const lost of ['loseAnswer', 'loseWrite'] as const) {
+    test(`a second save after ${lost} makes one entry`, async ({ page }) => {
+        const memo = uniqueName('Lost save')
+        const writes = await holdWrites(page)
+        await openJournal(page)
+        await fillEntry(page, memo)
+        writes.start()
+        await shown(page, 'entry-save-draft').click()
+        await writes[lost]()
+        writes.stop()
+        await expect(shown(page, 'entry-error-summary')).toContainText('did not answer')
+        await expect(shown(page, 'entry-memo')).toHaveValue(memo)
+        await saveDraft(page)
+        await backToList(page)
+        await findItem(page, memo)
+    })
+}

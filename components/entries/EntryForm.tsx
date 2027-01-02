@@ -158,7 +158,9 @@ export function EntryForm(props: EntryFormProps) {
         deleteDraft: unlessPending(remove),
         addLine: actions.add,
     })
-    const lines = fields.map((field, index) => (
+    // The lines wait for the width: else a wide window shows cards for a moment, and a press there is lost
+    const shown = width === 0 ? [] : fields
+    const lines = shown.map((field, index) => (
         <EntryLine
             key={field.key}
             index={index}

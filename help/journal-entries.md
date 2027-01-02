@@ -7,7 +7,7 @@ order: 26
 
 A journal entry moves money between accounts. Each entry has a date, a memo and two or more lines. Every line has an account and an amount on the debit or credit side. Debits must equal credits before you can post. To move money between bank, card, asset, liability or equity accounts, use a [transfer](help://books:transfers).
 
-To see all entries, choose Journal Entries in the sidebar. Use the filters above the list to narrow it by status, search or date range. The search finds a part of a number or of a memo. A text of one or two characters finds only an entry with exactly that number. A read-only user can open entries but cannot change them.
+To see all entries, choose Journal Entries in the sidebar. Use the filters above the list to narrow it by status, search or date range. The search looks for words in the number and in the memo. The last word that you type also finds the start of a word: "off" finds "office", but "fice" does not. Type each word before it in full. Type a number as the list shows it. The newest date is at the top. Entries of the same day are in the order in which they were made, not in the order in which they were posted. A read-only user can open entries but cannot change them.
 
 ## Create an entry
 
@@ -21,7 +21,7 @@ To keep your work and come back later, choose Save draft. A draft has no number 
 
 ## Without a connection
 
-Post, Void and Reverse need a connection. Without one, Books says so at once. Save draft sends the draft when the connection comes back soon. If it does not, Books says that you are offline and keeps what you typed, until you close or reload the app.
+Save draft, Post, Void and Reverse need a connection. Without one, Books does not save anything and says so. What you typed stays on this device until you close or reload the app. When the connection is back, choose Save draft or Post again. Books makes one entry, also when it saved your first try and could not tell you.
 
 ## Post an entry
 

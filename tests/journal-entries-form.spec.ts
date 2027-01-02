@@ -1,7 +1,16 @@
 // The form of a new journal entry: its lines, its amounts, its totals and its keys
 import { expect, layoutSizeOf, type login, PHONE, test } from '@tinycld/core/e2e-helpers'
 import { shown } from './helpers/book'
-import { ACCOUNTS, fillLine, openJournal, openNewEntry } from './helpers/journal'
+import {
+    ACCOUNTS,
+    fillLine,
+    findItem,
+    listItems,
+    makeDraft,
+    openJournal,
+    openNewEntry,
+    uniqueName,
+} from './helpers/journal'
 
 type Page = Parameters<typeof login>[0]
 
@@ -159,4 +168,29 @@ test('Enter in the last memo adds a line and focuses its account', async ({ page
             )
         )
         .toBe(true)
+})
+
+test('a wide window never shows a line as a card, and the inputs of a line are in one row', async ({
+    page,
+}) => {
+    const memo = uniqueName('Wide lines')
+    await openJournal(page)
+    await makeDraft(page, memo)
+    await findItem(page, memo)
+    // Each render counts: the card of one moment is the fault
+    await page.evaluate(() => {
+        new MutationObserver(() => {
+            for (const line of document.querySelectorAll<HTMLElement>(
+                '[data-testid="entry-line-0"]'
+            )) {
+                if (line.innerText.includes('Debit')) document.body.dataset.sawCard = 'yes'
+            }
+        }).observe(document.body, { subtree: true, childList: true })
+    })
+    await listItems(page, memo).click()
+    await expect(shown(page, 'entry-line-debit-0')).toHaveValue('$10.00')
+    await expect(page.locator('body')).not.toHaveAttribute('data-saw-card')
+    const debit = shown(page, 'entry-line-debit-0')
+    await expect(debit).toHaveCSS('text-align', 'right')
+    await expect(debit).toHaveCSS('height', '44px')
 })

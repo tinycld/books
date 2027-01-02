@@ -50,7 +50,7 @@ CREATE INDEX "ix_books_accounts:parent" ON "books_accounts" ("parent");
 CREATE INDEX "ix_books_accounts:book,detail_type" ON "books_accounts" ("book", "detail_type");
 CREATE INDEX "ix_books_accounts:_seq" ON "books_accounts" ("_seq");
 CREATE TABLE "books_journal_entries" (
-    "id" TEXT PRIMARY KEY NOT NULL,
+    "id" TEXT NOT NULL UNIQUE,
     "auto_reverse_on" TEXT,
     "book" TEXT NOT NULL REFERENCES "books_books"("id") ON DELETE RESTRICT,
     "card_payment" INTEGER NOT NULL DEFAULT 0 CONSTRAINT "ck_books_journal_entries_card_payment" CHECK ("card_payment" IN (0, 1)),
@@ -79,7 +79,8 @@ CREATE TABLE "books_journal_entries" (
     "voided_at" INTEGER CONSTRAINT "ck_books_journal_entries_voided_at" CHECK ("voided_at" BETWEEN -8640000000000000 AND 8640000000000000),
     "voided_by" TEXT REFERENCES "users"("id") ON DELETE SET NULL,
     "_version" INTEGER NOT NULL DEFAULT 1,
-    "_seq" INTEGER NOT NULL DEFAULT 0
+    "_seq" INTEGER NOT NULL DEFAULT 0,
+    "_doc" INTEGER PRIMARY KEY
 ) STRICT;
 CREATE UNIQUE INDEX "ix_books_journal_entries:book,doc_type,number_key" ON "books_journal_entries" ("book", "doc_type", "number_key");
 CREATE UNIQUE INDEX "ix_books_journal_entries:reversal_key" ON "books_journal_entries" ("reversal_key");
@@ -93,6 +94,22 @@ CREATE INDEX "ix_books_journal_entries:status,auto_reverse_on" ON "books_journal
 CREATE INDEX "ix_books_journal_entries:document,doc_type" ON "books_journal_entries" ("document", "doc_type");
 CREATE INDEX "ix_books_journal_entries:close_override" ON "books_journal_entries" ("close_override");
 CREATE INDEX "ix_books_journal_entries:_seq" ON "books_journal_entries" ("_seq");
+CREATE VIRTUAL TABLE "_books_journal_entries:fts" USING fts5(
+    "number", "memo",
+    content='books_journal_entries', content_rowid='_doc',
+    tokenize='unicode61 remove_diacritics 2', prefix='2 3'
+);
+CREATE TRIGGER "_books_journal_entries:fts_ai" AFTER INSERT ON "books_journal_entries" BEGIN
+    INSERT INTO "_books_journal_entries:fts"(rowid, "number", "memo") VALUES (new."_doc", new."number", new."memo");
+END;
+CREATE TRIGGER "_books_journal_entries:fts_ad" AFTER DELETE ON "books_journal_entries" BEGIN
+    INSERT INTO "_books_journal_entries:fts"("_books_journal_entries:fts", rowid, "number", "memo") VALUES ('delete', old."_doc", old."number", old."memo");
+END;
+CREATE TRIGGER "_books_journal_entries:fts_au" AFTER UPDATE OF "number", "memo", "_doc" ON "books_journal_entries"
+WHEN old."number" IS NOT new."number" OR old."memo" IS NOT new."memo" OR old."_doc" IS NOT new."_doc" BEGIN
+    INSERT INTO "_books_journal_entries:fts"("_books_journal_entries:fts", rowid, "number", "memo") VALUES ('delete', old."_doc", old."number", old."memo");
+    INSERT INTO "_books_journal_entries:fts"(rowid, "number", "memo") VALUES (new."_doc", new."number", new."memo");
+END;
 CREATE TABLE "books_journal_lines" (
     "id" TEXT PRIMARY KEY NOT NULL,
     "account" TEXT NOT NULL REFERENCES "books_accounts"("id") ON DELETE RESTRICT,
@@ -138,6 +155,10 @@ CREATE INDEX "ix_books_repair_runs:_seq" ON "books_repair_runs" ("_seq");
 DROP TABLE "books_account_balances";
 DROP TABLE "books_account_totals";
 DROP TABLE "books_accounts";
+DROP TRIGGER "_books_journal_entries:fts_ad";
+DROP TRIGGER "_books_journal_entries:fts_ai";
+DROP TRIGGER "_books_journal_entries:fts_au";
+DROP TABLE "_books_journal_entries:fts";
 DROP TABLE "books_journal_entries";
 DROP TABLE "books_journal_lines";
 DROP TABLE "books_repair_runs";

@@ -14,7 +14,7 @@ import { useWritesAvailable } from '@tinycld/core/client/lib/use-writes-availabl
 import { useForm, zodResolver } from '@tinycld/core/client/ui/form'
 import { useEffect, useRef, useState } from 'react'
 import type { Rpc } from '../ferrobase-rpc'
-import { failureOf, OFFLINE_TEXT } from '../lib/entry-failure'
+import { failureOf, NOT_SAVED_TEXT, OFFLINE_TEXT } from '../lib/entry-failure'
 import type { EntryMoney } from '../lib/entry-money'
 import { copyValues, sameValues } from '../lib/entry-values'
 import schema from '../schema'
@@ -275,11 +275,20 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         if (kept?.isDirty) keptEntries.keep(`entry:${id}`, kept)
     }
 
+    /** Offline: a saved draft with no newer text is on the server, each other text is only here */
+    const offlineText = () => {
+        const isStored =
+            base.current.entryId !== null &&
+            sameValues(copyValues(form.getValues()), base.current.values)
+        return isStored ? OFFLINE_TEXT : NOT_SAVED_TEXT
+    }
+
     const showFailure = (error: unknown) => {
-        const failure =
+        const found =
             error instanceof Refusal
                 ? { reason: error.reason, field: undefined, message: ENTRY_CONFLICT }
                 : failureOf(error, errorToString(error))
+        const failure = found.reason === 'offline' ? { ...found, message: offlineText() } : found
         if (failure.reason === 'conflict_revision') {
             form.setError('root.conflict', { type: 'server', message: failure.message })
             return
@@ -304,8 +313,9 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         if (inFlight.current) return
         form.clearErrors('root')
         refusedLine.current = null
-        if (outcome !== 'draft' && !writes.available) {
-            form.setError('root.server', { type: 'client', message: OFFLINE_TEXT })
+        // A write would wait in the connection with no word to the person, so none is sent
+        if (!writes.available) {
+            form.setError('root.server', { type: 'client', message: offlineText() })
             return
         }
         inFlight.current = true
