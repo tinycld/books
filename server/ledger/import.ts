@@ -138,8 +138,12 @@ async function logImport(tx: Tx, { user, session }: Writer, book: string, accoun
 }
 
 class Refused extends Error {
-    constructor(readonly problems: ImportProblem[]) {
+    readonly problems: ImportProblem[]
+
+    // No parameter property: Node reads this file as it is, in the check of the sources of the reports
+    constructor(problems: ImportProblem[]) {
         super('a row of the import is refused')
+        this.problems = problems
     }
 }
 

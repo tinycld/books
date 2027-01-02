@@ -371,3 +371,66 @@ one day; `sub` and `watch` frames that are open, limit 100): 19. Of these, 7 are
 - 1 by key of `books/journal_entries` and 1 by key of the sibling lines, shared by all the rows;
 - 1 `watch` of `books/journal_lines`, for the sums.
 - The time is that of the server and the socket, not of the screen. The app was not measured with this size.
+
+## The General Ledger and the Balance Sheet on 500,000 lines (A7a.2)
+
+Run: `BOOKS_REPORTS_SPEED=1 node_modules/.bin/vitest run packages/books/server/reports-speed.test.ts`. The book is that
+of `server/reports/large-book.ts`: 100 accounts, 500,000 posted lines in 10 years.
+
+- Date: 2027-01-02 (machine clock). Machine: that of the first section, shared. Load (1 min) is beside each number.
+- Times in ms at the client, least / median / most of 5 runs after 2. "Today" of each run is 2026-12-31.
+- "Large statistics": the server started on the large tables. "Small statistics": the rows came after the start (G215).
+
+With core that bounds the days by `startOfMonth` of a known day (all bars are met):
+
+| Report | Bar | Large statistics | Load | Small statistics | Load |
+| --- | --- | --- | --- | --- | --- |
+| General Ledger, one month | 1,000 | 228 / **229** / 231 | 7 | 501 / **510** / 521 | 7 |
+| General Ledger, one year | 2,000 | 516 / **519** / 525 | 7 | 776 / **783** / 797 | 7 |
+| Balance Sheet | 2,000 | 266 / **266** / 267 | 7 | 1,072 / **1,077** / 1,080 | 6 |
+
+With core as it was before:
+
+| Report | Large statistics | Load | Small statistics | Load |
+| --- | --- | --- | --- | --- |
+| General Ledger, one month | 1,933 / **2,397** / 2,578 | 14 | 2,323 / **2,347** / 2,387 | 13 |
+| General Ledger, one year | 2,006 / **2,603** / 4,775 | 13 | 2,245 / **2,375** / 2,437 | 11 |
+| Balance Sheet | more than 9 s, 408 `timeout` | 9 to 14 | 2,839 / **2,886** / 4,127 | 9 |
+
+- The numbers of `main` are 365, 1,336 and 849.
+- The sums agree on this book: assets with liabilities and equity, debits with credits, and the ending balance of each
+  bank and liability account with its total. `verifyBook` finds no drift.
+
+### The cause
+
+Core made a bound of a read only from a known day, and `startOfMonth` of a param was not one. So the lines that the
+definitions limit to one month were read from the first day of the book. Lines that the reads of `books/journal_lines`
+with no upper month took, counted in the file with the bounds of each read:
+
+| Read | Before | After |
+| --- | --- | --- |
+| General Ledger, one month: the first balance | 496,000 | 4,100 |
+| General Ledger, one year: the first balance | 450,200 | 50,000 (the rows of the year, which the report shows) |
+| Balance Sheet | 500,000 and 450,000 | 4,100 for each read |
+
+The plans before have `(ANY(account) AND date<?)` and `(account=? AND date<?)`; after, each has `date>? AND date<?`.
+
+### The covering index
+
+An index `(account, date, posted, book, debit, credit, currency, entry, memo, id)` was tried before the core change and
+did not help (load 17 to 61). No index is added.
+
+### Sizes and plans
+
+| Report | Definition | Statements (bytes of text, rows of `explain`) |
+| --- | --- | --- |
+| General Ledger | 27,777 bytes, 3,052 parts | 15,646 / 341 and 13,469 / 326 (one year: 15,648 / 341 and 13,454 / 386) |
+| Balance Sheet | 21,481 bytes, 2,363 parts | 98 / 3, 94 / 3, 38,510 / 717 and 26,671 / 425 |
+
+The limit of a definition is 128 KiB and 10,000 parts. These sizes are from before the core change. The plans were read
+with `read.explain` in a changed copy of core, which was then put back. Each plan has `SCAN` of materialized sets.
+
+### The CSV export
+
+The General Ledger of one year with 9,559, 24,649 and 49,799 CSV lines: 3,162, 4,577 and 6,416 ms (load 5). 100 accounts
+(50,000 line rows) give 422 `too_many_rows`.

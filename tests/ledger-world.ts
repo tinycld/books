@@ -52,14 +52,15 @@ export type StartServer = typeof startCoreServer
  */
 export async function startWithDatabase(
     settings?: Record<string, string>,
-    start: StartServer = startCoreServer
+    start: StartServer = startCoreServer,
+    env = TEST_ENV
 ) {
     const directory = mkdtempSync(join(tmpdir(), 'books-ledger-'))
     const clean = () => rmSync(directory, { recursive: true, force: true })
     const before = process.env.TMPDIR
     process.env.TMPDIR = directory
     try {
-        const server = await start(TEST_ENV, settings)
+        const server = await start(env, settings)
         const [path] = globSync(join(directory, '*/db/data.sqlite'))
         if (path === undefined) throw new Error('the server has no database file')
         const file = path

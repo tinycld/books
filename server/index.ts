@@ -18,6 +18,7 @@ import './access/sequence-guard'
 import './access/guests'
 import './access/offboard'
 import './rpc'
+import './reports'
 // After each other `beforeCommit` hook that writes a record
 import './audit'
 

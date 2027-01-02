@@ -2,6 +2,12 @@ import { defineSeed, type SeedContext } from '@ferrobase/client/seed'
 import { rebuildAccess } from './server/access/rebuild'
 import { allocateNumber, FRESH_SEQUENCES } from './server/access/sequences'
 import { ensureAccount } from './server/ledger/ensure-account'
+import {
+    LARGE_CHART,
+    LARGE_ENV,
+    RETAINED_EARNINGS,
+    writeLargeBook,
+} from './server/reports/large-book'
 import { putRegister } from './server/seed-register'
 // For the server tests of the access rules
 import {
@@ -416,12 +422,43 @@ async function seededBooks(ctx: SeedContext) {
     await writeAccess(ctx, books)
 }
 
+/** `test-books-large`, or that and `-<lines>`. */
+const isLargeEnv = (env: string) =>
+    env === LARGE_ENV ||
+    (env.startsWith(`${LARGE_ENV}-`) && /^\d+$/.test(env.slice(LARGE_ENV.length + 1)))
+
+/**
+ * The large book of the measures of the reports, in the book `main` of the test books. `test-books-large-<lines>` has
+ * less than 500,000 lines. The accounts are normal writes, the ledger is the raw SQL of `server/reports/large-book.ts`.
+ */
+async function largeBook(ctx: SeedContext) {
+    const book = ctx.id('main')
+    const lines = Number(ctx.env.slice(LARGE_ENV.length + 1) || 500_000)
+    const accounts: string[] = []
+    for (const [at, account] of LARGE_CHART.entries()) {
+        const id = ctx.id(`large-${at}`)
+        await ctx.put('books/accounts', { id, book, ...account })
+        accounts.push(id)
+    }
+    await ctx.put('books/accounts', { id: ctx.id('large-retained'), book, ...RETAINED_EARNINGS })
+    // A later run keeps the rows: the ids of the entries are fixed
+    const [there] = await ctx.db.find('books/journal_entries', {
+        where: { book: { _eq: book } },
+        fields: ['date'],
+        limit: 1,
+    })
+    if (!there) await writeLargeBook(ctx.db, { book, accounts, lines })
+}
+
 export default defineSeed(async ctx => {
     // A server that nobody has set up
     if (ctx.env === 'firstrun') return
     if (ctx.env === TEST_ENV) {
         await testBooks(ctx)
         await writePostedLine(ctx)
+    } else if (isLargeEnv(ctx.env)) {
+        await testBooks(ctx)
+        await largeBook(ctx)
     } else if (ctx.env === ACCOUNTS_ENV) {
         await testBooks(ctx)
         await ensureAccounts(ctx, ctx.id('third'))
