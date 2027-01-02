@@ -2,9 +2,9 @@
 // They are read as the caller, so a person with no access gets nothing, and in one view of the data
 
 import { type Read, reject, rpc, type UserReadDb } from 'ferrobase:server'
+import { isDay, monthOf } from '@tinycld/books/shared/days'
 import { REQUEST_NOT_VALID } from '@tinycld/books/shared/messages'
 import { z } from 'zod'
-import { isDay, monthOf } from '../../shared/days'
 import { noAccess } from '../access/level'
 
 const day = z.string().refine(isDay)
