@@ -2,9 +2,9 @@
 // They are read with full authority, past the rules, after the live access check of the book of the account
 
 import { type RpcContext, reject, rpc } from 'ferrobase:server'
+import { isDay, monthOf } from '@tinycld/books/shared/days'
 import { REQUEST_NOT_VALID } from '@tinycld/books/shared/messages'
 import { z } from 'zod'
-import { isDay, monthOf } from '../../shared/days'
 import { noAccess, requireBook } from '../access/level'
 import { registerSums } from './sql'
 

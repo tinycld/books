@@ -1,7 +1,9 @@
 // The entry of a row of the register, read only: beside the list on a wide screen, over it elsewhere
 import { useBreakpoint } from '@tinycld/core/client/components/workspace/use-breakpoint'
+import { openPage } from '@tinycld/core/client/lib/open-page'
 import { useRegisterShortcuts, useShortcutScope } from '@tinycld/core/client/lib/shortcuts'
 import { useThemeColor } from '@tinycld/core/client/lib/use-app-theme'
+import { Button, ButtonText } from '@tinycld/core/client/ui/button'
 import {
     Drawer,
     DrawerBackdrop,
@@ -14,6 +16,7 @@ import { formatMoney } from '@tinycld/core/shared/lib/money'
 import { X } from 'lucide-react-native'
 import { useMemo } from 'react'
 import { Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/use-book'
 import type { RegisterModel, RegisterRow } from '../../hooks/use-register'
 import { useReturnFocus } from '../../hooks/use-return-focus'
 import { entryNumberLabel, formatDay } from '../../shared/register'
@@ -93,13 +96,29 @@ function useCloseKey(isInline: boolean) {
     useRegisterShortcuts(shortcuts, scopeOwner)
 }
 
+function OpenEntry({ entryId, accountId }: { entryId: string; accountId: string }) {
+    const href = useBookHref()
+    return (
+        <Button
+            testID="register-open-entry"
+            variant="outline"
+            size="sm"
+            // `from` names the register that the back link of the entry leads to
+            onPress={() => openPage(href(`entries/${entryId}?from=${accountId}`))}
+        >
+            <ButtonText>Open entry</ButtonText>
+        </Button>
+    )
+}
+
 interface EntryProps {
     row: RegisterRow
+    accountId: string
     currency: string
     isInline: boolean
 }
 
-function Entry({ row, currency, isInline }: EntryProps) {
+function Entry({ row, accountId, currency, isInline }: EntryProps) {
     const color = useThemeColor('foreground')
     useCloseKey(isInline)
     const number = entryNumberLabel(row.number)
@@ -132,6 +151,7 @@ function Entry({ row, currency, isInline }: EntryProps) {
                         <LinesHeading />
                         {lines}
                     </View>
+                    <OpenEntry entryId={row.entryId} accountId={accountId} />
                 </View>
             </DrawerBody>
         </DrawerContent>
@@ -149,7 +169,14 @@ export function EntryDrawer({ model }: { model: RegisterModel }) {
             ? model.rows.find(each => each.entryId === selected.entryId)
             : undefined
     const panelRef = useReturnFocus(isInline && row !== undefined)
-    const content = row ? <Entry row={row} currency={model.currency} isInline={isInline} /> : null
+    const content = row ? (
+        <Entry
+            row={row}
+            accountId={model.accountId}
+            currency={model.currency}
+            isInline={isInline}
+        />
+    ) : null
     return (
         <View ref={panelRef} className="flex-row">
             <Drawer

@@ -10,9 +10,9 @@
 
 import { type Change, hooks, reject, type Tx } from 'ferrobase:server'
 import { dayProblem } from '@tinycld/books/shared/days'
+import { entryAmount } from '@tinycld/books/shared/entry-schema'
 import { brokenLimit, MAX_ENTRY_LINES } from '@tinycld/books/shared/field-limits'
 import * as messages from '@tinycld/books/shared/messages'
-import { MAX_LINE_AMOUNT } from '@tinycld/books/shared/money'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { noAccess, requireBook } from '../access/level'
 import { entryLabel, entryName, entryNouns } from './entry-name'
@@ -181,8 +181,7 @@ export function bindDraft(draft: Draft): void {
 
     const checkLine = (record: Parameters<NonNullable<Draft['checkLine']>>[0]) => {
         for (const field of ['debit', 'credit'] as const) {
-            const amount = record[field]
-            if (Number.isInteger(amount) && amount >= 0 && amount <= MAX_LINE_AMOUNT) continue
+            if (entryAmount.safeParse(record[field]).success) continue
             throw reject('line_amount', messages.LINE_AMOUNT, { field })
         }
         checkLimit('journal_lines', record)

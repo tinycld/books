@@ -37,11 +37,11 @@ The balances change by themselves when an entry is posted or voided.
 
 ## Sort the rows
 
-To sort, press the Date heading. Press it again to reverse the order. The newest entry shows first by default. On cards, use the button above the list.
+To sort, press the Date heading. Press it again to reverse the order. The newest entry shows first by default. On cards, use the button above the list. Entries of the same day are in the order in which they were made, not in the order in which they were posted.
 
 ## See an entry
 
-To see an entry, press its row. A drawer opens with the entry, its status, its memo and all its lines. The line for this account is highlighted. The drawer is read only. To close it, press the close button or Escape.
+To see an entry, press its row. A drawer opens with the entry, its status, its memo and all its lines. The line for this account is highlighted. The drawer is read only: to work with the entry, choose Open entry (see [Journal entries](help://books:journal-entries)). To close it, press the close button or Escape.
 
 ## Parent accounts
 

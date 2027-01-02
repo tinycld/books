@@ -372,6 +372,58 @@ one day; `sub` and `watch` frames that are open, limit 100): 19. Of these, 7 are
 - 1 `watch` of `books/journal_lines`, for the sums.
 - The time is that of the server and the socket, not of the screen. The app was not measured with this size.
 
+## The search index of the journal
+
+Run: `BOOKS_MEASURE=1 BOOKS_MEASURE_OLD=<dir> pnpm exec vitest run --silent=false packages/books/server/measure/search-cost.test.ts`.
+`<dir>` has `app`, a copy of the workspace with no `search` on journal entries (`schema/ledger.ts` and
+`migrations/0002_ledger.sql`), and `build`, the output of `ferrobase build` of that copy.
+
+- Date: 2027-01-02 (machine clock). The same machine, shared. The load (1 min) is beside each number.
+- Two servers side by side, two builds. The calls alternate. 30 pairs. The times are medians in ms. The ratio is
+  "with" divided by "without" in each pair: median, and the quartiles.
+
+| Call | Lines | Without | With | Ratio (quartiles) | Load |
+|---|---|---|---|---|---|
+| Save | 2 | 10.3 | 10.7 | 1.02 (0.88 to 1.15) | 34 |
+| Post | 2 | 9.0 | 8.8 | 0.98 (0.80 to 1.09) | 34 |
+| Save | 100 | 47.8 | 51.8 | 1.08 (0.82 to 1.19) | 34 to 45 |
+| Post | 100 | 17.5 | 16.8 | 1.00 (0.89 to 1.06) | 34 to 45 |
+| Save | 1,000 | 360.7 | 403.7 | 1.02 (0.85 to 1.28) | 45 to 98 |
+| Post | 1,000 | 47.6 | 43.5 | 0.94 (0.80 to 1.25) | 45 to 98 |
+
+The limit is 1.25 for the median ratio: each case is below it. The spread of the pairs is wide, so a cost below about
+10% is not visible here.
+
+## The entry form with many lines
+
+Web, headless Chromium, a saved draft of 10, 100 and 1,000 filled lines (account, amount, memo), opened from the list.
+A temporary Playwright spec took the numbers; one run before and one after, on the same machine. "Key" is the time from
+the key to the next frame, as the middle and the most of 10 keys. "Block" is the longest task of the page.
+
+- Before (f292105b): all lines mounted. `uptime` load at start 13 / 17 / 27, at end 9 / 14 / 25.
+- After: only the lines near the screen are mounted. `uptime` load at start 81 / 56 / 42, at end 29 / 46 / 40.
+
+| Step, ms | 10 before | 10 after | 100 before | 100 after | 1,000 before | 1,000 after | Target |
+|---|---|---|---|---|---|---|---|
+| Open the draft | 122 | 110 | 196 | 121 | 2,327 | 184 | 700 |
+| Key in the memo | 16 / 21 | 14 / 15 | 14 / 24 | 12 / 19 | 23 / 51 | 10 / 21 | 50 |
+| Key in a line memo | 15 / 22 | 13 / 16 | 14 / 26 | 14 / 21 | 51 / 69 | 13 / 22 | 50 |
+| Key in an amount | 13 / 22 | 14 / 20 | 12 / 19 | 17 / 18 | 35 / 52 | 13 / 17 | 50 |
+| Key in a line memo, after a refused Post | 13 / 23 | 15 / 18 | 18 / 24 | 13 / 20 | 131 / 143 | 13 / 21 | 50 |
+| Key in an amount, after a refused Post | 15 / 21 | 14 / 16 | 16 / 20 | 12 / 20 | 134 / 163 | 14 / 20 | 50 |
+| Add a line (with the time of the test driver) | 29 to 63 | 20 to 31 | 44 to 53 | 31 to 85 | 291 to 334 | 42 to 192 | 100 |
+| Refused Post, block | 0 | 0 | 0 | 0 | 140 | 0 | |
+| Save, block | 0 | 0 | 0 | 0 | 140 | 0 | 300 |
+| Post, block | 0 | 0 | 0 | 0 | 2,047 | 83 | 300 |
+| Post, whole | 77 | 102 | 171 | 169 | 3,465 | 652 | |
+
+A block of 0 is no task above 50 ms. The one add above the target at 1,000 lines is the first one: it is made at the top
+of the entry, so the list goes to the end (172 ms from the key to the frame in the page; the next ones 23 to 25 ms).
+
+The costs that went away: React Hook Form copies its state for each field and each reader of errors, so the cost grew
+with the square of the lines; and each key counted the sums, copied the kept text and, after a refused submit, checked
+all lines. The library still copies the values one time at each key.
+
 ## The General Ledger and the Balance Sheet on 500,000 lines (A7a.2)
 
 Run: `BOOKS_REPORTS_SPEED=1 node_modules/.bin/vitest run packages/books/server/reports-speed.test.ts`. The book is that

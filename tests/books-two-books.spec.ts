@@ -16,6 +16,7 @@ import {
     shown,
     switchToBook,
 } from './helpers/book'
+import { findItem, makeDraft, openJournal, showList, uniqueName } from './helpers/journal'
 
 test('Members of another book keeps one copy of each book', async ({ page }) => {
     await openBooks(page)
@@ -80,4 +81,20 @@ test('Members from the app settings of the top book or a new one keeps one copy'
     await expect(stacksOf(page, SECOND_BOOK.slug)).toHaveCount(1)
     // On web the browser has the history, and the book below leaves the screen tree
     await expect(stacksOf(page, MAIN_BOOK.slug)).toHaveCount(0)
+})
+
+test("another book's entry is not found in this book", async ({ page }) => {
+    const memo = uniqueName('Other book')
+    await openJournal(page)
+    await makeDraft(page, memo)
+    const id = await findItem(page, memo)
+    await switchToBook(page, MAIN_BOOK.slug)
+    await showList(page)
+    // The test is about the address: the id of the second book's entry in the path of the first book
+    await page.evaluate(entry => {
+        window.history.pushState({}, '', `${window.location.pathname}/${entry}`)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+    }, id)
+    await expect(shown(page, 'entry-not-found')).toBeVisible()
+    await expect(page.getByText(memo)).toHaveCount(0)
 })

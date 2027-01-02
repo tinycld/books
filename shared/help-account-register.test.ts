@@ -32,6 +32,7 @@ describe('help/account-register.md', () => {
         'Show this fiscal year',
         'when another range is selected',
         'No transactions yet',
+        'Entries of the same day are in the order in which they were made, not in the order in which they were posted.',
     ])('explains "%s"', phrase => {
         expect(body).toContain(phrase)
     })
