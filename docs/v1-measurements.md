@@ -276,3 +276,54 @@ one day; `sub` and `watch` frames that are open, limit 100): 19. Of these, 7 are
 - 1 by key of `books/journal_entries` and 1 by key of the sibling lines, shared by all the rows;
 - 1 `watch` of `books/journal_lines`, for the sums.
 - The time is that of the server and the socket, not of the screen. The app was not measured with this size.
+
+## The General Ledger and the Balance Sheet on 500,000 lines (A7a.2)
+
+Run: `BOOKS_REPORTS_SPEED=1 node_modules/.bin/vitest run packages/books/server/reports-speed.test.ts`. The book is that
+of `server/reports/large-book.ts`: 100 accounts, 500,000 posted lines in 10 years.
+
+- Date: 2027-01-02 (machine clock). Machine: that of the first section, shared. Load (1 min) is beside each number.
+- Times in ms at the client, least / median / most of 5 runs after 2. "Today" of each run is 2026-12-31.
+- "Large statistics": the server started on the large tables. "Small statistics": the rows came after the start (G215).
+
+| Report | Bar | Large statistics | Load | Small statistics | Load |
+| --- | --- | --- | --- | --- | --- |
+| General Ledger, one month | 1,000 | 1,951 / **2,004** / 2,027 | 15 | 2,748 / **3,385** / 5,426 | 53 |
+| General Ledger, one year | 2,000 | 2,092 / **2,170** / 3,508 | 20 | 2,341 / **2,399** / 3,960 | 60 |
+| Balance Sheet | 2,000 | 4,044 / **4,365** / 6,963 | 38 | 2,978 / **2,995** / 3,600 | 65 |
+
+- No bar is met. The numbers of `main` are 365, 1,336 and 849. The load was high, so a quiet machine must measure again.
+- One run of the Balance Sheet with large statistics passed the limit of 9 s (408 `timeout`).
+- The sums agree on this book: assets with liabilities and equity, debits with credits, and the ending balance of each
+  bank and liability account with its total. `verifyBook` finds no drift.
+
+### Why
+
+- The engine of core pushes a bound of a filter into the read only for a constant or a param. A bound such as
+  `date >= startOfMonth(param)` is not pushed. The statements have only `t.date < ?`. So the General Ledger reads each
+  line before the period for the first balance of the month, and the Balance Sheet reads each line up to the day. The
+  month rows do not limit the cost as the definitions intend. `main` reads the month of the day only.
+- With large statistics SQLite reads `ix_books_journal_lines:account,date` with a skip scan (`ANY(account)`). With small
+  statistics it scans the table, which is faster for the Balance Sheet.
+- The cause is not proved by a run with the bound in the statement.
+
+### The covering index
+
+An index `(account, date, posted, book, debit, credit, currency, entry, memo, id)` was added to the file of a running
+server. Medians before and after, load 17 to 61: month 2,056 and 1,994 / 2,288; year 2,345 and 2,410 / 2,706; Balance
+Sheet 4,365 and 4,528 / 5,352. It does not help, so no index is added. The post cost was not measured with it.
+
+### Sizes and plans
+
+| Report | Definition | Statements (bytes of text, rows of `explain`) |
+| --- | --- | --- |
+| General Ledger | 27,777 bytes, 3,052 parts | 15,646 / 341 and 13,469 / 326 (one year: 15,648 / 341 and 13,454 / 386) |
+| Balance Sheet | 21,481 bytes, 2,363 parts | 98 / 3, 94 / 3, 38,510 / 717 and 26,671 / 425 |
+
+The limit of a definition is 128 KiB and 10,000 parts. The plans were read with `read.explain` in a changed copy of core,
+which was then put back. Each plan has `SCAN` of materialized sets; with small statistics also `SCAN` of the lines.
+
+### The CSV export
+
+The General Ledger of one year with 9,559, 24,649 and 49,799 CSV lines: 4,962, 6,661 and 9,943 ms (load 25 to 42).
+100 accounts (50,000 line rows) give 422 `too_many_rows`.
