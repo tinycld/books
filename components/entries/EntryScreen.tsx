@@ -14,6 +14,7 @@ import { recordsOf, storedValues } from '../../lib/entry-values'
 import { DeleteDraftDialog } from './DeleteDraftDialog'
 import { EntryForm } from './EntryForm'
 import { EntryNotice } from './EntryNotice'
+import { EntryReadView } from './EntryReadView'
 
 const baseOf = (entry: Entry, lines: EntryLine[], money: EntryMoney): EntryBase => ({
     entryId: entry.id,
@@ -110,5 +111,5 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     }
     if (!isSettled) return <LoadingState />
     if (!entry) return <EntryNotice testID="entry-not-found" message="This entry does not exist" />
-    return <EntryNotice testID="entry-read-view" message="This entry is read only" />
+    return <EntryReadView entry={entry} lines={lines} canWrite={access.canWrite} money={money} />
 }

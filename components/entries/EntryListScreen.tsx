@@ -111,6 +111,7 @@ function Body({ model, isTable }: { model: Model; isTable: boolean }) {
 export function EntryListScreen() {
     const model = useListModel()
     const href = useBookHref()
+    const dialog = useEntriesUiStore(s => s.dialog)
     const closeDialog = useEntriesUiStore(s => s.closeDialog)
     // The store lives longer than the screen: a dialog does not wait there for the return
     useFocusEffect(useCallback(() => () => closeDialog(), [closeDialog]))
@@ -125,7 +126,11 @@ export function EntryListScreen() {
                 canWrite={model.access.canWrite}
             />
             <Body model={model} isTable={width >= ENTRY_LIST_TABLE_MIN_WIDTH} />
-            <EntryDialogs onReversed={reversal => openPage(href(`entries/${reversal}`))} />
+            <EntryDialogs
+                target={dialog}
+                onClose={closeDialog}
+                onReversed={reversal => openPage(href(`entries/${reversal}`))}
+            />
         </View>
     )
 }
