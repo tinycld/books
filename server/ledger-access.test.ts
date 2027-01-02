@@ -47,7 +47,9 @@ const call = (by: Client, name: string, args: unknown) => by.connection.call(nam
 interface Case {
     refusal: object
     /** A person for whom the call passes */
-    allowed: 'books' | 'manager'
+    allowed: 'books' | 'manager' | 'reader'
+    /** It writes nothing: each person who reads the book may call it */
+    reads?: true
     /** The call takes a posted entry, so the control posts its draft first */
     onPosted?: true
     /** `book` is the book that `deleteBook` deletes */
@@ -65,8 +67,20 @@ const newBook = (by: Client, id = newId()) =>
 /** These read only, as the caller: `register.test.ts` has their cases. */
 type Reads = 'registerStart'
 
-/** Each function of books that writes. tsc fails for an export of `rpc.ts` with no case. */
+/** Each other function of books. tsc fails for an export of `rpc.ts` with no case. */
 const FUNCTIONS: Record<Exclude<keyof typeof functions, Reads>, Case> = {
+    // It reads with full authority, so it is held to the same live checks as a write
+    partyBalance: {
+        refusal: noAccess,
+        allowed: 'reader',
+        reads: true,
+        run: by =>
+            call(by, 'books.partyBalance', {
+                book: ledger.books.main,
+                party: 'customer',
+                id: newId(),
+            }),
+    },
     createBook: { refusal: noAccess, allowed: 'books', run: by => newBook(by) },
     deleteBook: {
         refusal: noAccess,
@@ -115,7 +129,9 @@ const FUNCTIONS: Record<Exclude<keyof typeof functions, Reads>, Case> = {
     },
 }
 
-test.each(Object.entries(FUNCTIONS))('%s refuses a reader', async (_name, { refusal, run }) => {
+const writes = Object.entries(FUNCTIONS).filter(([, { reads }]) => !reads)
+
+test.each(writes)('%s refuses a reader', async (_name, { refusal, run }) => {
     const draft = await ledger.draft(lines)
     const reader = await ledger.person('reader')
     await expect(run(reader, draft, ledger.books.main)).rejects.toMatchObject(refusal)
@@ -139,8 +155,9 @@ async function guest(role: 'read_only' | 'bookkeeper' | null) {
 // A function writes with full authority, so no guard of core runs: it names the share of the book itself
 test.each(
     Object.entries(FUNCTIONS)
-)('%s for a guest with no level: only a bookkeeper of the book, and no admin call', async (_name, {
+)('%s for a guest with no level: only as a member of the book, and no admin call', async (_name, {
     allowed,
+    reads,
     onPosted,
     run,
 }) => {
@@ -150,11 +167,11 @@ test.each(
     await newBook(await ledger.person('books'), book)
     await expect(run(await guest(null), draft, book)).rejects.toMatchObject(noAccess)
     const isOfBookkeeper = allowed === 'manager'
-    await expect(run(await guest('read_only'), draft, book)).rejects.toMatchObject(
-        isOfBookkeeper ? readOnly : noAccess
-    )
+    const asReader = run(await guest('read_only'), draft, book)
+    if (reads) await asReader
+    else await expect(asReader).rejects.toMatchObject(isOfBookkeeper ? readOnly : noAccess)
     const answer = run(await guest('bookkeeper'), draft, book)
-    if (isOfBookkeeper) await answer
+    if (isOfBookkeeper || reads) await answer
     else await expect(answer).rejects.toMatchObject(noAccess)
 })
 
@@ -164,8 +181,10 @@ describe.each([
     { name: 'a membership that reads', slug: 'main', role: 'read_only' },
     { name: 'a membership of another book', slug: 'second', role: 'bookkeeper' },
 ] as const)('for a guest with a stale row and $name', ({ slug, role }) => {
-    test.each(Object.entries(FUNCTIONS))('%s is refused', async (_name, {
+    // A function that reads passes by the membership alone: the control that the stale row is not what refuses
+    test.each(Object.entries(FUNCTIONS))('%s is held to the membership', async (_name, {
         allowed,
+        reads,
         onPosted,
         run,
     }) => {
@@ -185,8 +204,13 @@ describe.each([
         for (const target of [ledger.books.main, book]) {
             await staleAccess(ledger.server, ledger.owner, client.id, target)
         }
-        const reads = role === 'read_only' && allowed === 'manager'
-        await expect(run(client, draft, book)).rejects.toMatchObject(reads ? readOnly : noAccess)
+        const isReader = role === 'read_only'
+        const answer = run(client, draft, book)
+        if (isReader && reads) await answer
+        else {
+            const refusal = isReader && allowed === 'manager' ? readOnly : noAccess
+            await expect(answer).rejects.toMatchObject(refusal)
+        }
     })
 })
 

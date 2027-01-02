@@ -9,7 +9,7 @@ const LINES = 1000
 let world: Awaited<ReturnType<typeof startWithDatabase>>
 
 beforeAll(async () => {
-    world = await startWithDatabase(undefined, `${LARGE_ENV}-${LINES}`)
+    world = await startWithDatabase(undefined, undefined, `${LARGE_ENV}-${LINES}`)
 })
 
 afterAll(async () => {

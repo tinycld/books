@@ -240,6 +240,7 @@ describe('a book with many rows', () => {
         await records.create('books/account_balances', balanceRow(book, top.id))
         await records.create('books/account_totals', totalRow(book, top.id))
         await records.create('books/repair_runs', repairRow(book))
+        // The rows that the test counts come with the writes above. A job that goes on adds no row of this book
         await server.jobs.idle()
     })
 
@@ -708,6 +709,7 @@ describe('the life of a book', () => {
             // The functions of the ledger have their cases in `ledger-access.test.ts`
             const ledger = [
                 'books.openingEquityAccount',
+                'books.partyBalance',
                 'books.postEntry',
                 'books.rebuildBalances',
                 'books.reverseEntry',

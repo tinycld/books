@@ -65,7 +65,7 @@ const partsOf = (value: unknown): number =>
 async function startLarge(from: 'seed' | 'file') {
     const started = performance.now()
     const env = ROWS === 500_000 ? LARGE_ENV : `${LARGE_ENV}-${ROWS}`
-    const world = await startWithDatabase(undefined, from === 'seed' ? env : TEST_ENV)
+    const world = await startWithDatabase(undefined, undefined, from === 'seed' ? env : TEST_ENV)
     say(`start (${from}): ${(performance.now() - started).toFixed(0)} ms`)
     const idOfBook = () =>
         world.open(database =>
