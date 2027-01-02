@@ -129,7 +129,23 @@ test('the total of an account is the sum of all its months, also of the next yea
     expect(totalsOf(unused)).toEqual([])
 })
 
-test('after 260 random writes the month rows are the sums of the lines', async () => {
+// Each edge of a month that the month rows can get wrong
+const EDGES = [
+    // The first day of a year and of a month
+    '2030-01-01',
+    // The last day of that month: it adds to the same row
+    '2030-01-31',
+    // The first day of the next month, and the last one of a February with 28 days
+    '2030-02-01',
+    '2030-02-28',
+    // A leap day
+    '2032-02-29',
+    // The end of a year and the start of the next one
+    '2030-12-31',
+    '2031-01-01',
+] as const
+
+test('after each kind of write, on the edges of months, the month rows are the sums of the lines', async () => {
     const accounts: string[] = []
     for (let n = 0; n < 5; n++) accounts.push(await ledger.account('bank'))
     // A linear congruential generator with a fixed seed: the same entries at each run
@@ -139,105 +155,91 @@ test('after 260 random writes the month rows are the sums of the lines', async (
         return state % below
     }
     const pick = () => accounts[random(accounts.length)] as string
+    const amounts = (count: number) => Array.from({ length: count }, () => 1 + random(1_000_000))
+    const sum = (found: number[]) => found.reduce((total, amount) => total + amount, 0)
 
-    const draft = (set: Row = {}, gap = 0) => {
-        const month = String(1 + random(12)).padStart(2, '0')
-        const amounts = Array.from({ length: 1 + random(4) }, () => 1 + random(1_000_000))
-        const total = amounts.reduce((sum, amount) => sum + amount, 0)
-        const lines = amounts.map((amount): LineOf => [pick(), amount, 0])
-        const date = `203${random(2)}-${month}-15`
-        return ledger.draft([...lines, [pick(), 0, total + gap]], { date, ...set })
+    const draft = (date: string, set: Row = {}, gap = 0) => {
+        const found = amounts(1 + random(4))
+        const lines = found.map((amount): LineOf => [pick(), amount, 0])
+        return ledger.draft([...lines, [pick(), 0, sum(found) + gap]], { date, ...set })
     }
     const { connection } = ledger.owner
     // The posted entries that nothing reverses: each can be voided, reversed or corrected one time
     const open: string[] = []
     const take = () => open.splice(random(open.length), 1)[0] as string
-    const counts = { post: 0, void: 0, reverse: 0, correct: 0, refused: 0, transfer: 0, opening: 0 }
-    // The opening entry that is posted now, and how many of them a correction or a void replaced
-    let opening = ''
-    const replaced = { correct: 0, void: 0 }
+    const voidEntry = (id: string) => connection.call('books.voidEntry', { id })
+    const reverse = (date: string) =>
+        connection.call('books.reverseEntry', { id: take(), newId: newId(), date })
 
+    const post = async (date: string) => {
+        const made = await draft(date)
+        await ledger.post(made)
+        open.push(made.id)
+    }
+    // Two lines of one account in one entry: one month row takes their sum
+    const postTwice = async (date: string) => {
+        const [first, second] = amounts(2) as [number, number]
+        const [on, off] = [accounts[0] as string, accounts[1] as string]
+        const made = await ledger.draft(
+            [
+                [on, first, 0],
+                [on, second, 0],
+                [off, 0, first + second],
+            ],
+            { date }
+        )
+        await ledger.post(made)
+        open.push(made.id)
+    }
+    const correct = async (date: string) => {
+        const made = await draft(date, { replaces: take() })
+        await ledger.post(made)
+        open.push(made.id)
+    }
+    const transfer = async (date: string) => {
+        const amount = 1 + random(1_000_000)
+        const made = await ledger.draft(
+            [
+                [accounts[2] as string, 0, amount],
+                [accounts[3] as string, amount, 0],
+            ],
+            { doc_type: 'transfer', date }
+        )
+        await ledger.post(made)
+        return made.id
+    }
     // One line for each account, as an opening entry has
-    const openingDraft = (set: Row = {}) => {
-        const amounts = accounts.slice(1).map(() => 1 + random(1_000_000))
-        const total = amounts.reduce((sum, amount) => sum + amount, 0)
-        const lines = amounts.map((amount, at): LineOf => [accounts[at + 1] as string, amount, 0])
-        return ledger.draft([...lines, [accounts[0] as string, 0, total]], {
+    const opening = async (set: Row = {}) => {
+        const found = amounts(accounts.length - 1)
+        const lines = found.map((amount, at): LineOf => [accounts[at + 1] as string, amount, 0])
+        const made = await ledger.draft([...lines, [accounts[0] as string, 0, sum(found)]], {
             date: '2029-12-31',
             origin: 'opening_balance',
             ...set,
         })
+        await ledger.post(made)
+        return made.id
     }
 
-    const writes: Record<keyof typeof counts, () => Promise<void>> = {
-        async transfer() {
-            const from = random(accounts.length)
-            const to = (from + 1 + random(accounts.length - 1)) % accounts.length
-            const amount = 1 + random(1_000_000)
-            const made = await ledger.draft(
-                [
-                    [accounts[from] as string, 0, amount],
-                    [accounts[to] as string, amount, 0],
-                ],
-                { doc_type: 'transfer', date: '2030-03-15' }
-            )
-            await ledger.post(made)
-            if (random(2) === 0) await connection.call('books.voidEntry', { id: made.id })
-        },
-        async opening() {
-            if (opening && random(2) === 0) {
-                await connection.call('books.voidEntry', { id: opening })
-                opening = ''
-                replaced.void++
-                return
-            }
-            if (opening) replaced.correct++
-            const made = await openingDraft(opening ? { replaces: opening } : {})
-            await ledger.post(made)
-            opening = made.id
-        },
-        async post() {
-            const made = await draft()
-            await ledger.post(made)
-            open.push(made.id)
-        },
-        async void() {
-            await connection.call('books.voidEntry', { id: take() })
-        },
-        async reverse() {
-            const args = { id: take(), newId: newId(), date: '2032-01-15' }
-            await connection.call('books.reverseEntry', args)
-        },
-        async correct() {
-            const made = await draft({ replaces: take() })
-            await ledger.post(made)
-            open.push(made.id)
-        },
-        async refused() {
-            const posted = ledger.post(await draft({}, 1))
-            await expect(posted).rejects.toMatchObject({ reason: 'post_balance' })
-        },
-    }
-    const kinds = [
-        'post',
-        'post',
-        'post',
-        'void',
-        'reverse',
-        'correct',
-        'refused',
-        'transfer',
-        'opening',
-    ] as const
-
-    for (let n = 0; n < 260; n++) {
-        const kind = open.length === 0 ? 'post' : (kinds[random(kinds.length)] ?? 'post')
-        counts[kind]++
-        await writes[kind]()
-    }
-    // Each kind of write came often enough to say something
-    for (const count of Object.values(counts)) expect(count).toBeGreaterThan(10)
-    for (const count of Object.values(replaced)) expect(count).toBeGreaterThan(0)
+    for (const date of EDGES) await post(date)
+    await postTwice('2030-01-31')
+    await voidEntry(take())
+    await voidEntry(take())
+    // Into a month that has a row, and into one that has none
+    await reverse('2032-02-29')
+    await reverse('2032-03-01')
+    // The correction takes the amounts out of one month and puts new ones in another one
+    await correct('2030-12-31')
+    await correct('2031-02-01')
+    const unbalanced = ledger.post(await draft('2030-01-31', {}, 1))
+    await expect(unbalanced).rejects.toMatchObject({ reason: 'post_balance' })
+    await transfer('2030-03-31')
+    await voidEntry(await transfer('2030-03-31'))
+    // Posted, corrected, voided, and then a new one
+    const first = await opening()
+    await voidEntry(await opening({ replaces: first }))
+    await opening()
+    await post('2030-01-01')
 
     await expectCleanBooks(ledger)
 })
