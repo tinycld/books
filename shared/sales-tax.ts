@@ -20,8 +20,10 @@ export function parseRate(text: string): number | null {
 
 /** The percent of a rate, such as "8.875%". */
 export function ratePercentText(ppm: number): string {
-    const rest = ppm % PPM_PER_PERCENT
-    const whole = (ppm - rest) / PPM_PER_PERCENT
+    if (!Number.isSafeInteger(ppm)) throw new RangeError('The rate is not a whole number of ppm.')
+    const size = Math.abs(ppm)
+    const rest = size % PPM_PER_PERCENT
+    const whole = `${ppm < 0 ? '-' : ''}${(size - rest) / PPM_PER_PERCENT}`
     const decimals = String(rest).padStart(PPM_DECIMALS, '0').replace(/0+$/, '')
     return decimals ? `${whole}.${decimals}%` : `${whole}%`
 }

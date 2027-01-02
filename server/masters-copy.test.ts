@@ -285,7 +285,31 @@ describe('a copy of one kind', () => {
     })
 })
 
-// Only a fault of the database can break a link of the source, so the test writes one past each check
+// Only a fault of the database can break a link of the source, so the tests write one past each check
+test('a product with an account of another book is copied with no account, and the log says how many', async () => {
+    const other = await ledger.account('income', {}, ledger.books.second)
+    const [row] = ledger.raw<{ account: string }>(
+        'SELECT income_account AS account FROM books_products WHERE id = ?',
+        ids.service
+    )
+    ledger.raw('UPDATE books_products SET income_account = ? WHERE id = ?', other, ids.service)
+    try {
+        const copy = await copyOf(source, ['products'])
+        const copied = named(await ofBook(PRODUCTS, copy), 'Gadgetry work') as Row
+        expect(copied.income_account).toBeNull()
+        const entry = (await rows(ledger.owner, 'core/audit_logs')).find(
+            found => found.resource_id === copy && found.verb === 'books.rows_copied'
+        )
+        expect(entry?.metadata).toMatchObject({ products_without_account: 1 })
+    } finally {
+        ledger.raw(
+            'UPDATE books_products SET income_account = ? WHERE id = ?',
+            String(row?.account),
+            ids.service
+        )
+    }
+})
+
 test('a copy that fails leaves nothing', async () => {
     const [agency] = await ofBook(AGENCIES, source)
     const other = await liabilityAccount(ledger.server.records, ledger.books.second)
@@ -295,7 +319,11 @@ test('a copy that fails leaves nothing', async () => {
     try {
         const before = (await rows(ledger.owner, 'books/books')).length
         const accounts = (await rows(ledger.owner, ACCOUNTS)).length
-        await expect(copyOf(source, ['tax_rates'])).rejects.toBeDefined()
+        await expect(copyOf(source, ['tax_rates'])).rejects.toMatchObject({
+            code: 'rejected',
+            reason: 'book_copy_failed',
+            message: 'The book was not copied: some data of the book to copy from is damaged.',
+        })
         expect(await rows(ledger.owner, 'books/books')).toHaveLength(before)
         expect(await rows(ledger.owner, ACCOUNTS)).toHaveLength(accounts)
     } finally {

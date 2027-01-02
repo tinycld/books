@@ -1,4 +1,4 @@
-// The cost of the delete of a rate that 10,000 customers have as their default, and of the copy of a book with 1,000
+// The cost of the delete of a rate that 2,000 customers have as their default, and of the copy of a book with 1,000
 // accounts and 2,000 products (plan A2, 3.11). It runs only with BOOKS_MEASURE=1. The server gives no CPU time for a
 // write that passes, so a cost is a margin: the smallest limit at which 5 of 5 pass, with a new server for each limit
 
@@ -10,7 +10,8 @@ import { type Ledger, startLedger } from '../../tests/ledger-world'
 import { ownRateRow, serviceRow } from '../test-masters'
 
 const RUNS = 5
-const CUSTOMERS = 10_000
+// The most customers whose default a delete clears: above that it is refused
+const CUSTOMERS = 2000
 const ACCOUNTS = 1000
 const PRODUCTS = 2000
 
@@ -99,7 +100,7 @@ async function copies(ledger: Ledger) {
 }
 
 const CASES = {
-    'delete of the default rate of 10,000 customers': {
+    'delete of the default rate of 2,000 customers': {
         fixture: deletes,
         most: 1000,
         limit: (ms: number) => ({ 'serverCode.hookLimitMs': String(ms) }),

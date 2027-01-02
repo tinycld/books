@@ -34,9 +34,9 @@ const refused = (reason: string, message: string, field?: string) => ({
     message,
     ...(field && { field }),
 })
-const invalid = (message: string, field?: string) => refused('tax_invalid', message, field)
+const invalid = (message: string, field: string) => refused('tax_invalid', message, field)
 const kept = (message: string) => refused('tax_in_use', message)
-const stays = (message: string) => refused('tax_inactive', message)
+const stays = (message: string) => refused('tax_inactive', message, 'inactive')
 const otherBook = (field: string) => ({ code: 'rejected', reason: 'book_link', field })
 const fixed = (field: string) => ({ code: 'rejected', reason: 'field_fixed', field })
 
@@ -262,7 +262,7 @@ describe('the shape of a rate and of a group', () => {
 
     test('a group has no rate or agency of its own', async () => {
         const two = [await addRate(), await addRate()]
-        const own = invalid('A group has no rate or agency of its own.')
+        const own = invalid('A group has no rate or agency of its own.', 'type')
         await expect(saveGroup(two, { rate_ppm: 10_000 })).rejects.toMatchObject(own)
         await expect(saveGroup(two, { agency })).rejects.toMatchObject(own)
     })
@@ -460,6 +460,16 @@ describe('the default of a book', () => {
         )
         expect(await defaultsOf(main)).toEqual([group.id])
         expect(await ratesOf(group.id)).toHaveLength(2)
+    })
+
+    // A write past the hooks: the unique index holds one default too
+    test('the database holds one default of a book', async () => {
+        const first = await addRate()
+        const other = await addRate()
+        await makeDefault(first)
+        expect(() =>
+            ledger.raw('UPDATE books_tax_rates SET default_key = ? WHERE id = ?', main, other)
+        ).toThrow(/UNIQUE constraint failed: books_tax_rates.default_key/)
     })
 
     test('the default is not inactive and not deleted', async () => {
