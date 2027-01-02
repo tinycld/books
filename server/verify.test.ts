@@ -639,7 +639,7 @@ describe('the start of a run', () => {
         )
         for (const name of ['manager', 'books'] as const) {
             await start(main, await ledger.person(name))
-            await ledger.server.jobs.idle()
+            await ledger.server.jobs.drain({ withinMs: 60_000 })
         }
     })
 
@@ -668,7 +668,7 @@ describe('the start of a run', () => {
         } finally {
             await archive(false)
         }
-        await ledger.server.jobs.idle()
+        await ledger.server.jobs.drain({ withinMs: 60_000 })
     })
 })
 
@@ -702,7 +702,7 @@ describe('a run with the run time of the app', () => {
         const { run } = (await real.owner.connection.call('books.rebuildBalances', {
             book: real.books.main,
         })) as { run: string }
-        await real.server.jobs.idle()
+        await real.server.jobs.drain({ withinMs: 60_000 })
 
         const row = await real.server.records.get(RUNS, run)
         expect(row).toMatchObject({ state: 'done', fixed: 6 })

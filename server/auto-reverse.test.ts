@@ -39,7 +39,8 @@ afterAll(async () => {
 
 async function run() {
     await ledger.server.cron.run('books', 'books.auto-reverse')
-    await ledger.server.jobs.idle()
+    // Not `idle`: a run that ends early makes the next job
+    await ledger.server.jobs.drain({ withinMs: 60_000 })
 }
 
 const lines = (): LineOf[] => [
