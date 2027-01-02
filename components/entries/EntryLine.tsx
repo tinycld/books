@@ -48,6 +48,8 @@ interface LineProps {
     isLocked: boolean
 }
 
+type ErrorProps = LineProps & { isVisible: boolean; className: string }
+
 // The trigger of the select is no target of a ref, so the wrapper finds the node that takes the focus on web. A phone
 // has no focus to show, so its keyboard goes to the debit
 function accountFocusNode(node: ViewInstance, lineId: string, actions: LineActions) {
@@ -123,16 +125,17 @@ function LineMenu({ index, total, actions, isLocked }: LineProps) {
     )
 }
 
-// The errors of the fields and a refusal of the server for this line stand under it
-function LineError({ index, errorText }: LineProps) {
-    if (errorText === '') return null
+// The errors of the fields and a refusal of the server for this line. A row of the table has them under it. A card has
+// them under its amounts: under the memo they are out of view on a phone when the focus goes to an amount
+function LineError({ index, errorText, isVisible, className }: ErrorProps) {
+    if (!isVisible || errorText === '') return null
     const texts = errorText.split('\n').map(message => (
         <Text key={message} className="text-xs text-danger">
             {message}
         </Text>
     ))
     return (
-        <View testID={`entry-line-error-${index}`} role="alert" className="gap-0.5 px-3 pb-1">
+        <View testID={`entry-line-error-${index}`} role="alert" className={`gap-0.5 ${className}`}>
             {texts}
         </View>
     )
@@ -169,12 +172,13 @@ export const EntryLine = memo(function EntryLine(props: LineProps) {
                         <Cell column="credit" {...props} />
                     </View>
                 </View>
+                <LineError {...props} isVisible={!isTable} className="order-last w-full" />
                 <View className={layout.memo}>
                     <Cell column="memo" {...props} />
                 </View>
                 <LineMenu {...props} />
             </View>
-            <LineError {...props} />
+            <LineError {...props} isVisible={isTable} className="px-3 pb-1" />
         </View>
     )
 })

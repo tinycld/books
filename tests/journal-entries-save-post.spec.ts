@@ -90,6 +90,20 @@ test('validation: fewer than two amount lines blocks Post', async ({ page }) => 
     )
 })
 
+test('validation: on a phone the message of the last line is in view after Post', async ({
+    page,
+}) => {
+    await openJournal(page)
+    await page.setViewportSize(PHONE)
+    await fillEntry(page, uniqueName('Below the fold'))
+    await shown(page, 'entry-add-line').click()
+    await fillLine(page, 2, { account: ACCOUNTS.rent, memo: 'May rent', debit: 'ten' })
+    // Post from a line above, so the form must scroll to the line with the error
+    await shown(page, 'entry-line-credit-1').fill('5.00')
+    await shown(page, 'entry-post').click()
+    await expect(shown(page, 'entry-line-error-2')).toBeInViewport({ ratio: 1 })
+})
+
 test('validation: the message of an amount goes when the other side empties it', async ({
     page,
 }) => {
