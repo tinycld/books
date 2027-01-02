@@ -43,18 +43,37 @@ const DETAIL_TYPES = {
     other_asset: 'security_deposits',
 } as const
 
-/** A server whose directory is in one of our own, so that a test can open its database file. */
-async function startInOwnDirectory(settings?: Record<string, string>) {
+/**
+ * A server whose directory is in one of our own, so that a test can open its database file. `settings` are settings of
+ * the server.
+ */
+export async function startWithDatabase(settings?: Record<string, string>) {
     const directory = mkdtempSync(join(tmpdir(), 'books-ledger-'))
+    const clean = () => rmSync(directory, { recursive: true, force: true })
     const before = process.env.TMPDIR
     process.env.TMPDIR = directory
     try {
         const server = await startCoreServer(TEST_ENV, settings)
         const [path] = globSync(join(directory, '*/db/data.sqlite'))
         if (path === undefined) throw new Error('the server has no database file')
-        return { server, path, directory }
+        const file = path
+
+        /** The database file of the server. A write there passes no rule, no hook and no limit of the server. */
+        function open<T>(run: (database: DatabaseSync) => T): T {
+            const database = new DatabaseSync(file)
+            try {
+                // A job of the server can hold the writer, and with no wait SQLite fails at once
+                database.exec('PRAGMA busy_timeout = 20000')
+                return run(database)
+            } finally {
+                database.close()
+            }
+        }
+
+        const stop = () => server.stop().finally(clean)
+        return { server, path, open, stop }
     } catch (error) {
-        rmSync(directory, { recursive: true, force: true })
+        clean()
         throw error
     } finally {
         if (before === undefined) delete process.env.TMPDIR
@@ -64,7 +83,7 @@ async function startInOwnDirectory(settings?: Record<string, string>) {
 
 /** `settings` are settings of the server, such as a limit of a measurement. */
 export async function startLedger(settings?: Record<string, string>) {
-    const { server, path, directory } = await startInOwnDirectory(settings)
+    const { server, path, open, stop: stopServer } = await startWithDatabase(settings)
     const clients = new Map<string, Client>()
     const books = { main: '', second: '', third: '' }
 
@@ -115,29 +134,13 @@ export async function startLedger(settings?: Record<string, string>) {
     const post = async ({ id, revision }: Pick<Draft, 'id' | 'revision'>, by = owner) =>
         (await by.connection.call('books.postEntry', { id, revision })) as Posted
 
-    /** The database file of the server. A write there passes no rule, no hook and no limit of the server. */
-    function open<T>(run: (database: DatabaseSync) => T): T {
-        const database = new DatabaseSync(path)
-        try {
-            // A job of the server can hold the writer, and with no wait SQLite fails at once
-            database.exec('PRAGMA busy_timeout = 20000')
-            return run(database)
-        } finally {
-            database.close()
-        }
-    }
-
     /** SQL on that file, for a row that no write of a record makes. */
     const raw = <T = Row>(text: string, ...values: (string | number | null)[]) =>
         open(database => database.prepare(text).all(...values) as T[])
 
     async function stop() {
         for (const { connection } of clients.values()) connection.close()
-        try {
-            await server.stop()
-        } finally {
-            rmSync(directory, { recursive: true, force: true })
-        }
+        await stopServer()
     }
 
     return { server, database: path, books, owner, person, account, draft, post, open, raw, stop }

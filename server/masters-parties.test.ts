@@ -2,21 +2,13 @@
 // the log
 
 import { connect, newId, type Row, type SubscriptionQuery } from '@ferrobase/client'
-import { startWithJobs, withDatabase } from '@tinycld/core/server/internal/test-server'
-import {
-    type Client,
-    insert,
-    remove,
-    rows,
-    startCoreServer,
-    type TestServer,
-    update,
-} from '@tinycld/core/server-test-helpers'
+import { type Client, insert, remove, rows, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
 import { customerHost, vendorHost } from '../shared/form-hosts'
 import { nameKey, sortName } from '../shared/name-keys'
-import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
+import { startWithDatabase } from '../tests/ledger-world'
+import { emailOf, OWNER, type PersonName } from './test-books'
 import { accountRow } from './test-ledger'
 import { rateRow, serviceRow } from './test-masters'
 
@@ -24,7 +16,8 @@ const CUSTOMERS = 'books/customers'
 const VENDORS = 'books/vendors'
 const CONTACTS = 'books/party_contacts'
 
-let server: TestServer
+let world: Awaited<ReturnType<typeof startWithDatabase>>
+let server: typeof world.server
 const clients = new Map<string, Client>()
 let main = ''
 let second = ''
@@ -107,7 +100,7 @@ const custCodes = (to: number) =>
  * runs and no entry of the log is written, so the keys are made here as the server makes them.
  */
 function seedCustomers(book: string, codes: string[]) {
-    withDatabase(server, database => {
+    world.open(database => {
         const statement = database.prepare(
             `INSERT INTO books_customers (id, book, display_name, code, name_key, sort_key)
              VALUES (?, ?, ?, ?, ?, ?)`
@@ -128,7 +121,8 @@ const codesOf = async (book: string) =>
         .map(row => String(row.code))
 
 beforeAll(async () => {
-    server = await startWithJobs(() => startCoreServer(TEST_ENV))
+    world = await startWithDatabase()
+    server = world.server
     for (const book of await rows(await owner(), 'books/books')) {
         if (book.slug === 'main') main = String(book.id)
         if (book.slug === 'second') second = String(book.id)
@@ -138,7 +132,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
     for (const { connection } of clients.values()) connection.close()
-    await server?.stop()
+    await world?.stop()
 })
 
 const KINDS = [
