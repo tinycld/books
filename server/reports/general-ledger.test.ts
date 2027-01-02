@@ -103,6 +103,16 @@ describe('the General Ledger of the month to date', () => {
         expect(sections.Rent).toEqual({ opening: 200, lines: [], ending: 200 })
     })
 
+    // With no first day there is nothing before the period: the lines of each year are in the sections
+    test('of all dates starts each account at 0', async () => {
+        const sections = await runOf({ period: { preset: 'allDates' } })
+        expect(Object.values(sections).map(section => section.opening)).toEqual(
+            Object.values(sections).map(() => 0)
+        )
+        expect(sections.Bank?.ending).toBe(1600)
+        expect(sections.Sales?.ending).toBe(1500)
+    })
+
     test('of the chosen accounts has only these', async () => {
         const bank = (await world.ledger.raw<{ id: string }>(
             "SELECT id FROM books_accounts WHERE name = 'Bank'"

@@ -4,7 +4,7 @@
 
 import type { ShippedReport } from '@tinycld/core/server/reports/registry'
 import { bound, col, fld, link, lit, type Node, op, prm, rec, sumOf } from './build'
-import { accountLabel, entryOpen, lineDescription, lineSplit, lineType } from './lines'
+import { accountLabel, lineDescription, lineSplit, lineType } from './lines'
 import { creditNormalTypes, profitAndLossTypes, typeRank } from './types'
 
 const net = op('sub', fld('debit'), fld('credit'))
@@ -203,7 +203,8 @@ const spec = {
         { formula: fld('entry', 'posted_at') },
         { formula: fld('position') },
     ],
-    detail: { label: fld('date'), open: entryOpen },
+    // No `open`: the app has no page of an entry yet
+    detail: { label: fld('date') },
     display: {
         oneLine: { minWidth: '1040px' },
         columns: {

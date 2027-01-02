@@ -61,9 +61,6 @@ export function lineSplit(): Node {
     )
 }
 
-/** The screen of the transaction of a line. Each entry opens on the screen of the entry, until the others are there. */
-export const entryOpen = op('concat', lit('books/entries/'), fld('entry', 'id'))
-
 /** "<number> <full name>" of the account of a group, or the full name alone. */
 export const accountLabel = (group: string) =>
     op(
