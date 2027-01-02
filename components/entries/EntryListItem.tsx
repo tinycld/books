@@ -158,7 +158,11 @@ export function EntryCard(props: ItemProps) {
                     </Text>
                     <OverdueMark entryId={entry.id} isVisible={item.isOverdue} />
                 </View>
-                <Text numberOfLines={2} className="text-sm font-medium text-foreground">
+                <Text
+                    testID={`entries-cell-memo-${entry.id}`}
+                    numberOfLines={2}
+                    className="text-sm font-medium text-foreground"
+                >
                     {entry.memo}
                 </Text>
                 <Small text={item.type} />
@@ -166,7 +170,10 @@ export function EntryCard(props: ItemProps) {
             </View>
             <View className="items-end justify-between gap-1">
                 <Status entry={entry} />
-                <Text className="text-sm font-medium text-foreground">
+                <Text
+                    testID={`entries-cell-total-${entry.id}`}
+                    className="text-sm font-medium text-foreground"
+                >
                     {entryTotalText(entry, currency)}
                 </Text>
             </View>

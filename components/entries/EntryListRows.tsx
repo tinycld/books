@@ -7,6 +7,7 @@ import type { useEntryList } from '../../hooks/use-entry-list'
 import { MOST_FOUND } from '../../hooks/use-entry-list'
 import { useNow } from '../../hooks/use-now'
 import { autoReversalOverdueAt } from '../../shared/entry-display'
+import { FullWidthCell } from '../FullWidthCell'
 import { COLUMNS, EntryCard, EntryRow } from './EntryListItem'
 
 /** Below this width the columns do not fit */
@@ -100,6 +101,8 @@ export function EntryListRows({ list, currency, canWrite, isTable }: EntryListRo
             <HeadingRow isVisible={isTable} />
             <FlashList
                 key={isTable ? 'table' : 'cards'}
+                testID="entries-list"
+                CellRendererComponent={FullWidthCell}
                 data={list.rows}
                 extraData={`${canWrite}:${now}:${currency}`}
                 keyExtractor={entry => entry.id}

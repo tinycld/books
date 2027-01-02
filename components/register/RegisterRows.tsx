@@ -8,11 +8,12 @@ import { Button, ButtonText } from '@tinycld/core/client/ui/button'
 import { formatMoney } from '@tinycld/core/shared/lib/money'
 import { ArrowDown, ArrowUp } from 'lucide-react-native'
 import { useEffect, useRef } from 'react'
-import { type KeyDownEvent, Pressable, Text, View, type ViewProps } from 'react-native'
+import { type KeyDownEvent, Pressable, Text, View } from 'react-native'
 import type { RegisterModel, RegisterRow } from '../../hooks/use-register'
 import { balanceText, balanceTone } from '../../lib/account-display'
 import { formatDay, type RegisterOrder } from '../../shared/register'
 import { useRegisterStore } from '../../stores/register-store'
+import { FullWidthCell } from '../FullWidthCell'
 
 /** Below this width of the list, the minimum widths of the columns do not fit */
 export const REGISTER_TABLE_MIN_WIDTH = 820
@@ -305,14 +306,6 @@ function NextPageFailure({ isVisible, onRetry }: { isVisible: boolean; onRetry: 
             </Button>
         </View>
     )
-}
-
-const FULL_WIDTH = { width: '100%' as const }
-
-// FlashList gives each item a width in pixels and corrects it a pass after the list changed its width: for that pass a
-// row or a card of the old width runs out of the window. The width of the list itself is right at each moment
-function FullWidthCell({ style, ...props }: ViewProps) {
-    return <View {...props} style={[style, FULL_WIDTH]} />
 }
 
 type Item = { id: string; row: RegisterRow | null }

@@ -11,6 +11,7 @@ import {
     search,
     uniqueName,
 } from './helpers/journal'
+import { JOURNAL, layoutFaults } from './helpers/layout'
 
 for (const [sizeName, viewport] of [
     ['desktop', undefined],
@@ -95,4 +96,19 @@ test('a new entry dated today is among the first rows without searching', async 
     await openJournal(page)
     await makeDraft(page, memo)
     await expect(listItems(page, memo)).toHaveCount(1)
+})
+
+test('no cell overlaps the next one and the total is inside, at each width', async ({ page }) => {
+    const memo = uniqueName('A memo that is much longer than the column of the memo has room for')
+    await openJournal(page)
+    await makeDraft(page, memo, '123456.78')
+    for (const width of [1440, 1024, 900, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect.poll(() => layoutFaults(page, undefined, JOURNAL), `at ${width}`).toEqual([])
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(shown(page, 'entries-table')).toBeVisible()
+    await expect.poll(() => layoutFaults(page, undefined, JOURNAL)).toEqual([])
+    // The first frame after a change of the width, before the app has measured it
+    expect(await layoutFaults(page, 700, JOURNAL), 'first frame at 700').toEqual([])
 })

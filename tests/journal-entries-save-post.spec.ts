@@ -292,3 +292,22 @@ for (const [sizeName, viewport] of [
         await expect(shown(page, 'entry-line-error-0')).toHaveCount(0)
     })
 }
+
+test('after a refused post, a changed line clears the refusal and Cancel asks again', async ({
+    page,
+}) => {
+    const memo = uniqueName('Stale refusal')
+    const writes = await holdWrites(page, { call: 'books.postEntry' })
+    await openJournal(page)
+    await fillEntry(page, memo)
+    writes.start()
+    await shown(page, 'entry-post').click()
+    await writes.arrived()
+    await writes.accept()
+    await writes.refuse({ code: 'rejected', reason: 'post_closed', message: 'Books are closed.' })
+    await expect(shown(page, 'entry-error-summary')).toContainText('Books are closed.')
+    await fillLine(page, 1, { credit: '11.00' })
+    await expect(page.getByText('Books are closed.')).toHaveCount(0)
+    await shown(page, 'entry-cancel').click()
+    await expect(page.getByTestId('discard-dialog')).toBeVisible()
+})
