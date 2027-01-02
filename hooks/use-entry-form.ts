@@ -1,22 +1,18 @@
 // The form of a journal entry: its typed values, the save of a draft and the post
-import type { Connection } from '@ferrobase/client'
+import { type Connection, FerrobaseError, newId } from '@ferrobase/client'
 import { useFerrobase, usePackage } from '@ferrobase/client/react'
 import { eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { errorToString, isSessionEnd } from '@tinycld/core/client/lib/errors'
-import { atomic, useMutation } from '@tinycld/core/client/lib/mutations'
-import {
-    makeNewRecord,
-    type RecordOfDraft,
-    saveNewRecord,
-} from '@tinycld/core/client/lib/new-record'
+import { atomic, performMutations, useMutation } from '@tinycld/core/client/lib/mutations'
 import { useWritesAvailable } from '@tinycld/core/client/lib/use-writes-available'
 import { useForm, zodResolver } from '@tinycld/core/client/ui/form'
 import { useEffect, useRef, useState } from 'react'
 import type { Rpc } from '../ferrobase-rpc'
-import { failureOf, NOT_SAVED_TEXT, OFFLINE_TEXT } from '../lib/entry-failure'
+import { ENTRY_LOAD_FAILED, failureOf, NOT_SAVED_TEXT, OFFLINE_TEXT } from '../lib/entry-failure'
 import type { EntryMoney } from '../lib/entry-money'
 import { copyValues, sameValues } from '../lib/entry-values'
+import { LoadFailed, withServerEntry } from '../lib/server-entry'
 import schema from '../schema'
 import {
     dropBlankLines,
@@ -24,6 +20,7 @@ import {
     formIndexOfLine,
     linePlan,
 } from '../shared/entry-lines'
+import { type EntryContent, judgeLost } from '../shared/entry-lost'
 import { type EntryFormValues, entryFormSchema } from '../shared/entry-schema'
 import { ENTRY_CONFLICT } from '../shared/messages'
 import { createKeptForms } from '../stores/kept-form-store'
@@ -38,12 +35,15 @@ export interface EntryBase {
     values: EntryFormValues
     /** The posted entry that a new draft replaces */
     replaces?: string
+    /** A write got no answer: what it sent. The next press asks the server what it has */
+    unsure?: { content: EntryContent; values: EntryFormValues }
 }
 
 interface Kept {
     values: EntryFormValues
     base: EntryBase
-    record: RecordOfDraft
+    /** The id of a new draft: each try to save it uses the same one */
+    draftId: string
     isDirty: boolean
 }
 
@@ -65,6 +65,10 @@ class Refusal extends Error {
     }
 }
 
+// With no answer, or with the entry of an insert already there, the server can have what was sent
+const canBeStored = (error: unknown) =>
+    error instanceof FerrobaseError && ['unknown_outcome', 'conflict'].includes(error.code)
+
 export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOptions) {
     const book = useBook()
     const books = usePackage('books')
@@ -80,7 +84,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             forms.read(formKey) ?? {
                 values: copyValues(initial.values),
                 base: initial,
-                record: makeNewRecord(),
+                draftId: newId(),
                 isDirty: false,
             }
     )
@@ -114,9 +118,12 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         const isDirty = !sameValues(values, sent.current ?? base.current.values)
         // A new form with a saved draft keeps the draft, so its next save writes the same one
         // The copy stays until the server has the text, so a save that fails loses nothing
-        const isHeld = isChanged || (base.current.entryId !== null && !formKey.startsWith('entry:'))
+        const isHeld =
+            isChanged ||
+            base.current.unsure !== undefined ||
+            (base.current.entryId !== null && !formKey.startsWith('entry:'))
         if (!isHeld) return forms.drop(formKey)
-        forms.keep(formKey, { values, base: base.current, record: start.record, isDirty })
+        forms.keep(formKey, { values, base: base.current, draftId: start.draftId, isDirty })
     }
     const rememberRef = useRef(remember)
     rememberRef.current = remember
@@ -156,48 +163,44 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         auto_reverse_on: values.autoReverseOn,
     })
 
-    const attempt = useRef(0)
+    /** Sends a write or a post of `values`. With no answer, the form remembers what it sent. */
+    const tracked = async (values: EntryFormValues, send: () => Promise<unknown>) => {
+        try {
+            await send()
+        } catch (error) {
+            if (canBeStored(error)) {
+                const { date, memo, autoReverseOn } = values
+                const content = { date, memo, autoReverseOn, lines: rowsOf(values) }
+                base.current = {
+                    ...base.current,
+                    unsure: { content, values: copyValues(values) },
+                }
+            }
+            throw error
+        }
+    }
+
     const createDraft = async (values: EntryFormValues, rows: EntryLineRecord[]) => {
-        const record = start.record
-        const { id, sent } = record.store.getState()
-        const header = headerOf(values)
-        const replaces = base.current.replaces
-        attempt.current += 1
-        await saveNewRecord(entries, record, {
-            // `seen` differs at each try, so a save after a lost answer states the entry also when only a line changed
-            values: { ...header, seen: attempt.current, lines: rows },
-            rows: {
-                lines: {
-                    collection: lines,
-                    parent: 'entry',
-                    position: 'position',
-                    added: { book: book.id },
-                },
-            },
-            insert: newEntryId =>
-                atomic(() => {
+        const id = start.draftId
+        const { replaces } = base.current
+        await tracked(values, () =>
+            performMutations(function* () {
+                yield atomic(() => {
                     entries.insert({
-                        id: newEntryId,
+                        id,
                         book: book.id,
-                        ...header,
+                        ...headerOf(values),
                         status: 'draft',
                         doc_type: 'journal',
                         origin: 'manual',
                         seen: 0,
                         ...(replaces ? { replaces } : {}),
                     })
-                    for (const row of rows) {
-                        lines.insert({ ...row, entry: newEntryId, book: book.id })
-                    }
-                }),
-            change: (storedId, { seen: _seen, ...changed }) =>
-                entries.update(storedId, draft => {
-                    Object.assign(draft, changed)
-                    draft.seen = draft.revision ?? 0
-                }),
-        })
-        const revision = sent.length > 0 ? (entries.get(id)?.revision ?? 1) : 1
-        return { entryId: id, revision }
+                    for (const row of rows) lines.insert({ ...row, entry: id, book: book.id })
+                })
+            })
+        )
+        return { entryId: id, revision: 1 }
     }
 
     const changeDraft = async (id: string, values: EntryFormValues, rows: EntryLineRecord[]) => {
@@ -211,19 +214,21 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             plan.inserts.length + plan.updates.length + plan.removes.length === 0 &&
             sameValues({ ...before, lines: [] }, { ...values, lines: [] })
         if (isSame) return { entryId: id, revision }
-        await atomic(() => {
-            for (const lineId of plan.removes) lines.delete(lineId)
-            for (const { id: lineId, ...row } of plan.updates) {
-                lines.update(lineId, draft => {
-                    Object.assign(draft, row)
+        await tracked(values, () =>
+            atomic(() => {
+                for (const lineId of plan.removes) lines.delete(lineId)
+                for (const { id: lineId, ...row } of plan.updates) {
+                    lines.update(lineId, draft => {
+                        Object.assign(draft, row)
+                    })
+                }
+                for (const row of plan.inserts) lines.insert({ ...row, entry: id, book: book.id })
+                entries.update(id, draft => {
+                    Object.assign(draft, header)
+                    draft.seen = revision
                 })
-            }
-            for (const row of plan.inserts) lines.insert({ ...row, entry: id, book: book.id })
-            entries.update(id, draft => {
-                Object.assign(draft, header)
-                draft.seen = revision
-            })
-        }).when('settled')
+            }).when('settled')
+        )
         return { entryId: id, revision: revision + 1 }
     }
 
@@ -239,29 +244,50 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         return saved
     }
 
+    const send = async (values: EntryFormValues, outcome: SaveOutcome) => {
+        const { entryId: id, revision } = await save(values)
+        if (outcome === 'draft') return { id, isPosted: false }
+        await tracked(values, () => connection.call('books.postEntry', { id, revision }))
+        return { id, isPosted: true }
+    }
+
+    // After a write with no answer, the server says what it has before anything more is sent
+    const sendAgain = (values: EntryFormValues, outcome: SaveOutcome) => {
+        const { unsure } = base.current
+        if (!unsure) return send(values, outcome)
+        const id = base.current.entryId ?? start.draftId
+        return withServerEntry({ entries, lines }, id, async stored => {
+            const { entryId: saved, revision } = base.current
+            const verdict = judgeLost(stored?.content ?? null, unsure.content, revision)
+            const isGone = verdict === 'absent' && saved !== null
+            if (verdict === 'other' || isGone) throw new Refusal('conflict_revision')
+            if (verdict === 'posted') return { id, isPosted: true }
+            const landed =
+                verdict === 'ours' && stored
+                    ? {
+                          entryId: id,
+                          revision: stored.content.revision,
+                          lines: unsure.content.lines,
+                          values: unsure.values,
+                      }
+                    : {}
+            base.current = { ...base.current, ...landed, unsure: undefined }
+            setEntryId(base.current.entryId)
+            return send(values, outcome)
+        })
+    }
+
     const work = useMutation({
-        mutationFn: async ({
-            values,
-            outcome,
-        }: {
-            values: EntryFormValues
-            outcome: SaveOutcome
-        }) => {
+        mutationFn: ({ values, outcome }: { values: EntryFormValues; outcome: SaveOutcome }) => {
             sent.current = values
             rememberRef.current()
-            const { entryId: id, revision } = await save(values)
-            if (outcome !== 'draft') {
-                // After a lost answer the entry can be posted already
-                if (entries.get(id)?.status !== 'posted') {
-                    await connection.call('books.postEntry', { id, revision })
-                }
-                forms.drop(formKey)
-            }
-            return id
+            return sendAgain(values, outcome)
         },
-        onSuccess: (id, { outcome }) => {
-            if (outcome === 'draft' && !formKey.startsWith('entry:')) moveKeptForm(id)
-            onSaved(id, outcome)
+        onSuccess: ({ id, isPosted }, { outcome }) => {
+            if (isPosted) forms.drop(formKey)
+            else if (!formKey.startsWith('entry:')) moveKeptForm(id)
+            // A save can find the entry posted: then the screen shows the posted entry
+            onSaved(id, isPosted && outcome === 'draft' ? 'post' : outcome)
         },
         onError: error => {
             // Another user can be on the screen
@@ -287,12 +313,15 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         return isStored ? OFFLINE_TEXT : NOT_SAVED_TEXT
     }
 
+    const failureFor = (error: unknown) => {
+        if (error instanceof Refusal) return { reason: error.reason, message: ENTRY_CONFLICT }
+        if (error instanceof LoadFailed) return { reason: '', message: ENTRY_LOAD_FAILED }
+        const found = failureOf(error, errorToString(error))
+        return found.reason === 'offline' ? { ...found, message: offlineText() } : found
+    }
+
     const showFailure = (error: unknown) => {
-        const found =
-            error instanceof Refusal
-                ? { reason: error.reason, field: undefined, message: ENTRY_CONFLICT }
-                : failureOf(error, errorToString(error))
-        const failure = found.reason === 'offline' ? { ...found, message: offlineText() } : found
+        const failure: { reason: string; message: string; field?: string } = failureFor(error)
         if (failure.reason === 'conflict_revision') {
             form.setError('root.conflict', { type: 'server', message: failure.message })
             return
@@ -334,13 +363,15 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         }
     }
 
-    const isDirty = keptEntries.use(forms => forms[formKey]?.isDirty === true)
+    const isDirty = keptEntries.use(kept => kept[formKey]?.isDirty === true)
 
     return {
         form,
         entryId,
         isDirty,
         isPending: work.isPending,
+        // A post is final: nothing can be typed while it is on its way
+        isLocked: work.isPending && work.variables?.outcome !== 'draft',
         saveDraft: submit('draft'),
         post: submit('post'),
         postAndNew: submit('post-new'),

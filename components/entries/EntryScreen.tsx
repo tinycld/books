@@ -1,6 +1,8 @@
 // The screen of one entry: the form while it is a draft that the person may write, else the page that only reads
+import { usePackage } from '@ferrobase/client/react'
 import { LoadingState } from '@tinycld/core/client/components/LoadingState'
 import { openPage } from '@tinycld/core/client/lib/open-page'
+import { useWritesAvailable } from '@tinycld/core/client/lib/use-writes-available'
 import { useEffect, useState } from 'react'
 import { useBookHref } from '../../hooks/use-book'
 import { useBookAccess } from '../../hooks/use-book-access'
@@ -11,6 +13,8 @@ import { useEntryBack } from '../../hooks/use-entry-back'
 import { type EntryBase, keptEntries, type SaveOutcome } from '../../hooks/use-entry-form'
 import type { EntryMoney } from '../../lib/entry-money'
 import { recordsOf, storedValues } from '../../lib/entry-values'
+import { LoadFailed, withServerEntry } from '../../lib/server-entry'
+import schema from '../../schema'
 import { DeleteDraftDialog } from './DeleteDraftDialog'
 import { EntryForm } from './EntryForm'
 import { EntryNotice } from './EntryNotice'
@@ -29,7 +33,7 @@ interface DraftProps {
     money: EntryMoney
     /** The number that a correction keeps */
     number?: string
-    onReload: () => void
+    onReload: () => Promise<void>
     remove: DeleteDraft
     /** Where the screen goes after its draft */
     next: string | null
@@ -90,11 +94,21 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     const isSettled = !found.isLoading && isReady && !access.isLoading
     const isDraft = entry?.status === 'draft' && access.canWrite
     if (!held && isSettled && entry && isDraft) setHeld(baseOf(entry, lines, money))
-    // The rows are live, so the next form starts from the entry as it is now
-    const reload = () => {
-        forms.drop(`entry:${entryId}`)
-        setHeld(null)
-        setRound(count => count + 1)
+    // Only a good answer of the server takes the place of what is typed
+    const books = usePackage('books')
+    const writes = useWritesAvailable()
+    const reload = async () => {
+        if (!writes.available) throw new LoadFailed()
+        const collections = {
+            entries: books.collection(schema.journal_entries),
+            lines: books.collection(schema.journal_lines),
+        }
+        await withServerEntry(collections, entryId, async stored => {
+            forms.drop(`entry:${entryId}`)
+            const isStillDraft = stored?.content.status === 'draft'
+            setHeld(isStillDraft ? baseOf(stored.record, stored.rows, money) : null)
+            setRound(count => count + 1)
+        })
     }
     // A reload of the live queries can show loading for a moment: the form stays
     if (held && (isDraft || isDeleting || found.isLoading || found.isError)) {

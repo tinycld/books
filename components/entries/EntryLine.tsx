@@ -42,6 +42,8 @@ interface LineProps {
     options: AccountOption[]
     actions: LineActions
     money: EntryMoney
+    /** A post is on its way */
+    isLocked: boolean
 }
 
 // The trigger of the select is no target of a ref, so the wrapper finds the node that takes the focus on web. A phone
@@ -57,7 +59,7 @@ function accountFocusNode(node: ViewInstance, lineId: string, actions: LineActio
     }
 }
 
-function AccountPick({ index, lineId, options, actions }: LineProps) {
+function AccountPick({ index, lineId, options, actions, isLocked }: LineProps) {
     const { control } = useFormContext<EntryFormValues>()
     const register = actions.register(lineId, 'account')
     return (
@@ -72,6 +74,7 @@ function AccountPick({ index, lineId, options, actions }: LineProps) {
                 hideLabel
                 hideError
                 options={options}
+                disabled={isLocked}
                 placeholder="Choose account"
                 testID={`entry-line-account-${index}`}
                 wrapperProps={{ style: { marginBottom: 0, minWidth: 0 } }}
@@ -80,8 +83,10 @@ function AccountPick({ index, lineId, options, actions }: LineProps) {
     )
 }
 
-function LineMenu({ index, isFirst, isLast, actions }: LineProps) {
+function LineMenu({ index, isFirst, isLast, actions, isLocked }: LineProps) {
     const color = useThemeColor('muted-foreground')
+    // With no menu, a locked line has no action. The space stays, so the columns do not move
+    if (isLocked) return <View className="size-11" />
     return (
         <Menu
             // A move keeps the line mounted but changes its index; a new key drops the sheet that still closes

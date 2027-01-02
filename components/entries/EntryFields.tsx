@@ -11,6 +11,7 @@ interface DayProps {
     hint: string
     testID: string
     autoFocus?: boolean
+    isLocked: boolean
 }
 
 function Note({ hint, message }: { hint: string; message?: string }) {
@@ -24,7 +25,7 @@ function Note({ hint, message }: { hint: string; message?: string }) {
     return <Text className="text-xs text-muted-foreground">{hint}</Text>
 }
 
-function DayField({ name, label, hint, testID, autoFocus = false }: DayProps) {
+function DayField({ name, label, hint, testID, autoFocus = false, isLocked }: DayProps) {
     const { control } = useFormContext<EntryFormValues>()
     const { field, fieldState } = useController({ control, name })
     return (
@@ -39,13 +40,20 @@ function DayField({ name, label, hint, testID, autoFocus = false }: DayProps) {
                 inputRef={field.ref}
                 testID={testID}
                 autoFocus={autoFocus}
+                disabled={isLocked}
             />
             <Note hint={hint} message={fieldState.error?.message} />
         </View>
     )
 }
 
-export function EntryFields({ isWide, number }: { isWide: boolean; number?: string }) {
+interface FieldsProps {
+    isWide: boolean
+    number?: string
+    isLocked: boolean
+}
+
+export function EntryFields({ isWide, number, isLocked }: FieldsProps) {
     const { control } = useFormContext<EntryFormValues>()
     const cell = isWide ? 'min-w-0 flex-1' : ''
     return (
@@ -57,6 +65,7 @@ export function EntryFields({ isWide, number }: { isWide: boolean; number?: stri
                         label="Date"
                         hint="YYYY-MM-DD"
                         testID="entry-date"
+                        isLocked={isLocked}
                         // On a phone a focused field opens the keyboard over the form
                         autoFocus={isWide && Platform.OS === 'web'}
                     />
@@ -77,10 +86,17 @@ export function EntryFields({ isWide, number }: { isWide: boolean; number?: stri
                         label="Auto-reverse on"
                         hint="Posts a reversing entry on this date"
                         testID="entry-auto-reverse"
+                        isLocked={isLocked}
                     />
                 </View>
             </View>
-            <TextAreaInput name="memo" control={control} label="Memo" testID="entry-memo" />
+            <TextAreaInput
+                name="memo"
+                control={control}
+                label="Memo"
+                testID="entry-memo"
+                editable={!isLocked}
+            />
         </View>
     )
 }

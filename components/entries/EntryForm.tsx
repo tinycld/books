@@ -1,5 +1,6 @@
 // The form of a journal entry: a new one, a saved draft, or a correction of a posted entry
 import { useBreakpoint } from '@tinycld/core/client/components/workspace/use-breakpoint'
+import { log } from '@tinycld/core/client/lib/logger'
 import { useLeaveGuard } from '@tinycld/core/client/lib/use-leave-guard'
 import { useState } from 'react'
 import { FormProvider, useFormContext, useFormState } from 'react-hook-form'
@@ -8,6 +9,7 @@ import { useAccountOptions } from '../../hooks/use-account-options'
 import { type EntryBase, type SaveOutcome, useEntryForm } from '../../hooks/use-entry-form'
 import { useEntryFormKeys } from '../../hooks/use-entry-form-keys'
 import { useEntryLines } from '../../hooks/use-entry-lines'
+import { ENTRY_LOAD_FAILED } from '../../lib/entry-failure'
 import type { EntryMoney } from '../../lib/entry-money'
 import type { EntryFormValues } from '../../shared/entry-schema'
 import { DiscardDialog } from './DiscardDialog'
@@ -32,27 +34,53 @@ export interface EntryFormProps {
     number?: string
     back: BackTarget
     onSaved: (entryId: string, outcome: SaveOutcome) => void
-    /** Reads the draft again and starts the form anew. Only a saved draft has it */
-    onReload?: () => void
+    /** Reads the draft again and starts the form anew. Only a saved draft has it. Rejects when the read fails */
+    onReload?: () => Promise<void>
     /** Opens the question of the delete of a saved draft */
     onDelete?: (entryId: string) => void
     /** The delete of this draft is done: the way out asks nothing */
     isDeleted?: boolean
 }
 
-function Conflict({ onReload }: { onReload?: () => void }) {
+/** The load of the entry. A failure stays in the summary, and the form stays as it is */
+function useLoad(onReload?: () => Promise<void>) {
+    const { setError, clearErrors } = useFormContext<EntryFormValues>()
+    const [isLoading, setLoading] = useState(false)
+    if (!onReload) return { isLoading, load: undefined }
+    const load = () => {
+        if (isLoading) return
+        clearErrors('root.server')
+        setLoading(true)
+        onReload()
+            .catch(error => {
+                log.error('books.entry', error, { operation: 'reload' })
+                setError('root.server', { type: 'client', message: ENTRY_LOAD_FAILED })
+            })
+            .finally(() => setLoading(false))
+    }
+    return { isLoading, load }
+}
+
+function Conflict({ onReload }: { onReload?: () => Promise<void> }) {
     const { control } = useFormContext<EntryFormValues>()
     const { errors } = useFormState({ control })
+    const { isLoading, load: read } = useLoad(onReload)
     const conflict = errors.root?.conflict as { message?: string } | undefined
     if (!conflict) return null
-    const load = onReload ? (
+    const load = read ? (
         <Pressable
             testID="entry-conflict-load"
             accessibilityRole="button"
-            onPress={onReload}
+            accessibilityState={{ busy: isLoading, disabled: isLoading }}
+            aria-busy={isLoading}
+            aria-disabled={isLoading}
+            disabled={isLoading}
+            onPress={read}
             className="min-h-11 justify-center self-start"
         >
-            <Text className="text-sm font-medium text-primary">Load the current entry</Text>
+            <Text className="text-sm font-medium text-primary">
+                {isLoading ? 'Loading…' : 'Load the current entry'}
+            </Text>
         </Pressable>
     ) : null
     const advice = onReload ? null : (
@@ -88,7 +116,8 @@ function Summary() {
     )
 }
 
-function AddLine({ onPress }: { onPress: () => void }) {
+function AddLine({ onPress, isLocked }: { onPress: () => void; isLocked: boolean }) {
+    if (isLocked) return <View className="min-h-11" />
     return (
         <Pressable
             testID="entry-add-line"
@@ -147,7 +176,7 @@ export function EntryForm(props: EntryFormProps) {
         if (!model.isDirty) model.discard()
         back.go()
     }
-    const { entryId, isPending } = model
+    const { entryId, isPending, isLocked } = model
     const remove = entryId && onDelete ? () => onDelete(entryId) : undefined
     const unlessPending = (action?: () => void) => (isPending ? undefined : action)
     useEntryFormKeys({
@@ -156,7 +185,7 @@ export function EntryForm(props: EntryFormProps) {
         saveDraft: unlessPending(model.saveDraft),
         cancel: unlessPending(cancel),
         deleteDraft: unlessPending(remove),
-        addLine: actions.add,
+        addLine: isLocked ? undefined : actions.add,
     })
     // The lines wait for the width: else a wide window shows cards for a moment, and a press there is lost
     const shown = width === 0 ? [] : fields
@@ -171,6 +200,7 @@ export function EntryForm(props: EntryFormProps) {
             options={options}
             actions={actions}
             money={money}
+            isLocked={isLocked}
         />
     ))
     return (
@@ -187,12 +217,12 @@ export function EntryForm(props: EntryFormProps) {
                 <Conflict onReload={props.onReload} />
                 <Summary />
                 <ScrollView className="flex-1" contentContainerClassName="gap-4 py-4">
-                    <EntryFields isWide={isWide} number={number} />
+                    <EntryFields isWide={isWide} number={number} isLocked={isLocked} />
                     <View testID="entry-lines">
                         <ColumnHeadings isVisible={isTable} />
                         {lines}
                     </View>
-                    <AddLine onPress={actions.add} />
+                    <AddLine onPress={actions.add} isLocked={isLocked} />
                 </ScrollView>
                 <EntryTotals money={money} />
                 <EntryActionBar

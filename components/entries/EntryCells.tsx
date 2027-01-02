@@ -14,9 +14,10 @@ interface CellProps {
     column: 'debit' | 'credit' | 'memo'
     actions: LineActions
     money: EntryMoney
+    isLocked: boolean
 }
 
-export function EntryCell({ index, lineId, column, actions, money }: CellProps) {
+export function EntryCell({ index, lineId, column, actions, money, isLocked }: CellProps) {
     const { control, setValue } = useFormContext<EntryFormValues>()
     const color = useThemeColor('foreground')
     const placeholderColor = useThemeColor('field-placeholder')
@@ -43,6 +44,7 @@ export function EntryCell({ index, lineId, column, actions, money }: CellProps) 
             placeholder={isAmount ? undefined : 'Line memo'}
             placeholderTextColor={placeholderColor}
             value={field.value}
+            editable={!isLocked}
             onChangeText={onChangeText}
             onBlur={onBlur}
             ref={node => {

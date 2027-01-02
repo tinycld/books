@@ -75,3 +75,24 @@ export async function refuseSubs(page: Page, isRefused: (frame: Frame) => boolea
         refused: () => count,
     }
 }
+
+/** Keeps back each subscription that `isHeld` takes, until `release`. Call it before the page loads the app. */
+export async function holdSubs(page: Page, isHeld: (frame: Frame) => boolean) {
+    let isOn = true
+    const held: (() => void)[] = []
+    await page.routeWebSocket('**/ws', socket => {
+        const server = socket.connectToServer()
+        socket.onMessage(message => {
+            const frame = JSON.parse(String(message)) as Frame
+            if (!isOn || frame.t !== 'sub' || !isHeld(frame)) return server.send(message)
+            held.push(() => server.send(message))
+        })
+    })
+    return {
+        release: () => {
+            isOn = false
+            for (const send of held.splice(0)) send()
+        },
+        held: () => held.length,
+    }
+}
