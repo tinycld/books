@@ -83,6 +83,28 @@ function CutNotice({ isVisible }: { isVisible: boolean }) {
     )
 }
 
+// The region stays mounted, so that a screen reader hears its text come. It lies over the rows, which do not move
+function Searching({ isVisible }: { isVisible: boolean }) {
+    const text = isVisible ? (
+        <Text
+            testID="entries-searching"
+            className="self-center rounded-md border border-border bg-surface px-3 py-1 text-sm text-foreground"
+        >
+            Searching…
+        </Text>
+    ) : null
+    return (
+        <View
+            role="status"
+            accessibilityLiveRegion="polite"
+            pointerEvents="none"
+            className="absolute left-0 right-0 top-2"
+        >
+            {text}
+        </View>
+    )
+}
+
 interface EntryListRowsProps {
     list: ReturnType<typeof useEntryList>
     currency: string
@@ -99,20 +121,31 @@ export function EntryListRows({ list, currency, canWrite, isTable }: EntryListRo
     return (
         <View testID={isTable ? 'entries-table' : 'entries-cards'} className="min-h-0 flex-1">
             <HeadingRow isVisible={isTable} />
-            <FlashList
-                key={isTable ? 'table' : 'cards'}
-                testID="entries-list"
-                CellRendererComponent={FullWidthCell}
-                data={list.rows}
-                extraData={`${canWrite}:${now}:${currency}`}
-                keyExtractor={entry => entry.id}
-                onEndReached={loadNextPage}
-                onEndReachedThreshold={1}
-                ListFooterComponent={<NextPage list={list} />}
-                renderItem={({ item }) => (
-                    <Item entry={item} currency={currency} canWrite={canWrite} now={now} />
-                )}
-            />
+            <View className="min-h-0 flex-1">
+                <View
+                    testID="entries-results"
+                    // Rows of the text before are no results: dimmed, and not read
+                    aria-busy={list.isSearching}
+                    aria-hidden={list.isSearching}
+                    className={`min-h-0 flex-1 ${list.isSearching ? 'opacity-40' : ''}`}
+                >
+                    <FlashList
+                        key={isTable ? 'table' : 'cards'}
+                        testID="entries-list"
+                        CellRendererComponent={FullWidthCell}
+                        data={list.rows}
+                        extraData={`${canWrite}:${now}:${currency}`}
+                        keyExtractor={entry => entry.id}
+                        onEndReached={loadNextPage}
+                        onEndReachedThreshold={1}
+                        ListFooterComponent={<NextPage list={list} />}
+                        renderItem={({ item }) => (
+                            <Item entry={item} currency={currency} canWrite={canWrite} now={now} />
+                        )}
+                    />
+                </View>
+                <Searching isVisible={list.isSearching} />
+            </View>
         </View>
     )
 }

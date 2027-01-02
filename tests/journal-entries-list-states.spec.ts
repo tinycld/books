@@ -11,6 +11,7 @@ import {
     showList,
     uniqueName,
 } from './helpers/journal'
+import { holdSubs } from './helpers/socket'
 
 type Page = Parameters<typeof login>[0]
 
@@ -131,6 +132,23 @@ test('All dates keeps the seeded rows and Last fiscal year hides them', async ({
 
     await shown(page, 'entries-clear-filters').click()
     await expect(shown(page, 'entries-range')).toContainText('This fiscal year')
+})
+
+test('while a search is on its way, the list says so and its rows are no results', async ({
+    page,
+}) => {
+    const memo = uniqueName('Pending search')
+    const searches = await holdSubs(page, frame => frame.search !== undefined)
+    await openJournal(page)
+    await makeDraft(page, memo)
+    await search(page, 'nothingfindsthis')
+    await expect(shown(page, 'entries-searching')).toHaveText('Searching…')
+    await expect(shown(page, 'entries-results')).toHaveAttribute('aria-busy', 'true')
+    await expect(shown(page, 'entries-results')).toHaveAttribute('aria-hidden', 'true')
+    await expect.poll(searches.held).toBeGreaterThan(0)
+    searches.release()
+    await expect(shown(page, 'entries-no-match')).toBeVisible()
+    await expect(page.getByTestId('entries-searching')).toHaveCount(0)
 })
 
 test('an empty list response shows the none state with a New button', async ({ page }) => {

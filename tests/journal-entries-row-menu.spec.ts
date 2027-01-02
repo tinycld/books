@@ -3,6 +3,8 @@ import { expect, holdWrites, type login, PHONE, test } from '@tinycld/core/e2e-h
 import { shown } from './helpers/book'
 import {
     backToList,
+    chooseRange,
+    fillEntry,
     findItem,
     listItems,
     makeDraft,
@@ -13,6 +15,7 @@ import {
     search,
     uniqueName,
 } from './helpers/journal'
+import { holdSubs } from './helpers/socket'
 
 type Page = Parameters<typeof login>[0]
 
@@ -271,4 +274,70 @@ test('Delete confirmed on a draft that was posted elsewhere refuses and never de
     await cancelDialog(page, 'delete-draft-dialog')
     await expect(shown(page, `entries-status-${id}`)).toHaveText('Posted')
     await expect(listItems(page, memo)).toHaveCount(1)
+})
+
+test('a reversed entry never offers Reverse, also while its reversals are not read', async ({
+    page,
+}) => {
+    const memo = uniqueName('Gate reversed')
+    const year = new Date().getFullYear()
+    let isArmed = false
+    // After the reload, neither the list of this year nor a read of the reversals gets its rows
+    const held = await holdSubs(page, frame => {
+        // A join asks by `keys`, a query of its own by `where`
+        const where = JSON.stringify([frame.where, frame.keys])
+        const isOfEntries = frame.collection === 'books/journal_entries'
+        return isArmed && isOfEntries && new RegExp(`reverses|${year}-01-01`).test(where)
+    })
+    await openJournal(page)
+    await fillEntry(page, memo)
+    // In the year before, so that a list of that year shows the entry and not its reversal. Its last day: the
+    // entries of other tests do not push the row out of the rows that the list draws
+    await shown(page, 'entry-date').fill(`${year - 1}-12-31`)
+    await postEntry(page)
+    await backToList(page)
+    await chooseRange(page, 'All dates')
+    const id = await findItem(page, memo)
+    await chooseFromMenu(page, id, 'reverse')
+    await page.getByTestId('reverse-confirm').click()
+    await expect(shown(page, 'entry-read-only')).toBeVisible()
+
+    isArmed = true
+    await openSecondJournal(page)
+    await chooseRange(page, 'Last fiscal year')
+    // The list waits for the reversals of its rows, so it offers nothing meanwhile
+    await expect.poll(held.held).toBeGreaterThan(0)
+    await expect(listItems(page, memo)).toHaveCount(0)
+    held.release()
+    await expect(listItems(page, memo)).toHaveCount(1)
+    await openMenu(page, id)
+    await expect(page.getByTestId('entries-menu-void')).toHaveCount(1)
+    await expect(page.getByTestId('entries-menu-reverse')).toHaveCount(0)
+})
+
+test('a reversal that ends after the person left the list moves nobody and leaves no dialog', async ({
+    page,
+}) => {
+    const memo = uniqueName('Reverse and leave')
+    const writes = await holdWrites(page, { call: 'books.reverseEntry' })
+    await openJournal(page)
+    await makePosted(page, memo)
+    const id = await findItem(page, memo)
+    await chooseFromMenu(page, id, 'reverse')
+    writes.start()
+    await page.getByTestId('reverse-confirm').click()
+    await writes.arrived()
+
+    // The dialog covers the screen, so the way out is the browser's
+    await page.goBack()
+    await expect(page.getByTestId('reverse-dialog')).toHaveCount(0)
+    await page.goForward()
+    await expect(shown(page, 'entries-screen')).toBeVisible()
+    await writes.accept()
+    // The reversal is dated next month, so the list shows it with all dates
+    await search(page, '')
+    await chooseRange(page, 'All dates')
+    await expect(listItems(page, 'Reversal of').first()).toBeVisible()
+    await expect(page.getByTestId('reverse-dialog')).toHaveCount(0)
+    await expect(shown(page, 'entries-screen')).toBeVisible()
 })

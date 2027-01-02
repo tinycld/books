@@ -7,7 +7,7 @@ import { useState } from 'react'
 
 /** Where the store learns who is signed in. A test gives one of its own. */
 export interface UserSource {
-    current: () => { url: string; userId: string; isClosed: boolean } | null
+    current: () => { key: string; url: string; userId: string } | null
     subscribe: (listener: () => void) => () => void
 }
 
@@ -23,20 +23,18 @@ export function createKeptForms<T>(source: UserSource = SESSION) {
         return db === null ? null : `${db.url} ${db.userId}`
     }
     let user = userNow()
-    // Goes up at each change, also when the same user signs out and in again
-    let round = 0
     source.subscribe(() => {
         const next = userNow()
         if (next === user) return
         user = next
-        round += 1
         store.setState({ forms: {} })
     })
 
-    /** What one mounted form reads and writes. It does nothing after the session of its user ended. */
+    /** What one mounted form reads and writes. It does nothing after its `Db` is no longer the current one. */
     function open() {
-        const openedIn = round
-        const isLive = () => round === openedIn && source.current()?.isClosed === false
+        // As core holds the text of an editor: by the key of the `Db`. The screens start again with a new one
+        const key = source.current()?.key
+        const isLive = () => key !== undefined && source.current()?.key === key
         return {
             read: (key: string): T | undefined =>
                 isLive() ? store.getState().forms[key] : undefined,

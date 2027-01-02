@@ -115,10 +115,12 @@ export function useEntryList(filters: ListFilters, startMonth: number) {
     )
 
     // A page that fails gives no error: the list only stays as long as it was
-    const [asked, setAsked] = useState({ list: pages.collection, pages: 1 })
+    const [asked, setAsked] = useState<{ list: unknown; from: number }>({ list: null, from: 0 })
+    // Only when the ask added no page. A list that got shorter since then is no failure
     const isNextFailed =
         asked.list === pages.collection &&
-        asked.pages > pages.pages.length &&
+        pages.hasNextPage &&
+        asked.from === pages.pages.length &&
         !pages.isFetchingNextPage
 
     // While the search for a new text is on its way, the rows of the text before stay
@@ -131,15 +133,16 @@ export function useEntryList(filters: ListFilters, startMonth: number) {
 
     return {
         rows: hasNoWord ? [] : shown,
-        // Until the typed text reaches the server, the rows are not those of the text
         isReady: !pages.isLoading && filters.search === debounced,
+        // Until the server answers the typed text, the rows that show are not those of the text
+        isSearching: typed !== null && (filters.search !== debounced || !pages.isReady),
         isError: pages.isLoadingError || pages.isCrashed,
         isCut: text !== '' && source.size > MOST_FOUND,
         hasMore: searched === null && pages.hasNextPage,
         isLoadingMore: pages.isFetchingNextPage,
         isNextFailed,
         loadMore: () => {
-            setAsked({ list: pages.collection, pages: pages.pages.length + 1 })
+            setAsked({ list: pages.collection, from: pages.pages.length })
             void pages.fetchNextPage()
         },
         retry: () => {

@@ -11,6 +11,7 @@ import { useEntryBack } from '../../hooks/use-entry-back'
 import type { EntryBase, SaveOutcome } from '../../hooks/use-entry-form'
 import type { EntryMoney } from '../../lib/entry-money'
 import { newEntryValues, storedValues } from '../../lib/entry-values'
+import { isJournalForm } from '../../shared/entry-actions'
 import { localDay } from '../../shared/register'
 import { EntryForm } from './EntryForm'
 import { EntryNotice } from './EntryNotice'
@@ -66,7 +67,9 @@ function Correction({ replaces, money }: { replaces: string; money: EntryMoney }
     const found = useEntry(replaces)
     const [held, setHeld] = useState<{ initial: EntryBase; number: string } | null>(null)
     const original = found.entry
-    const canReplace = original?.status === 'posted' && original.origin !== 'void_reversal'
+    const canReplace =
+        original?.status === 'posted' &&
+        isJournalForm({ doc_type: original.doc_type, origin: original.origin })
     if (!held && !found.isLoading && original && canReplace) {
         const values = storedValues(original, found.lines, money)
         setHeld({

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createKeptForms, type UserSource } from '../stores/kept-form-store'
 
 function session(first: string) {
-    let db: { url: string; userId: string; isClosed: boolean } | null = null
+    let opened = 0
+    let db: { key: string; url: string; userId: string } | null = null
     const listeners = new Set<() => void>()
     const source: UserSource = {
         current: () => db,
@@ -11,33 +12,44 @@ function session(first: string) {
             return () => listeners.delete(listener)
         },
     }
-    const signIn = (userId: string | null) => {
-        if (db) db.isClosed = true
-        db = userId === null ? null : { url: 'http://server', userId, isClosed: false }
+    const notify = () => {
         for (const listener of listeners) listener()
     }
+    const signIn = (userId: string) => {
+        opened += 1
+        db = { key: `${userId}-${opened}`, url: 'http://server', userId }
+        notify()
+    }
+    /** The `Db` is gone and the app has not heard of it yet */
+    const close = () => {
+        db = null
+    }
+    const signOut = () => {
+        close()
+        notify()
+    }
     signIn(first)
-    return { source, signIn, close: () => db && Object.assign(db, { isClosed: true }) }
+    return { source, signIn, signOut, close }
 }
 
 describe('a kept form belongs to the user who typed it', () => {
-    it('is read and written while that user is signed in', () => {
+    it('is there for a new form when another Db of the same user takes over', () => {
         const { source, signIn } = session('ann')
         const forms = createKeptForms<string>(source)
-        const ann = forms.open()
-        ann.keep('new', 'text')
-        // The app connects again: another `Db` of the same user
+        const before = forms.open()
+        before.keep('new', 'text')
         signIn('ann')
-        ann.keep('new', 'more text')
-        expect(forms.open().read('new')).toBe('more text')
+        // The screens start again with the new `Db`: what the old one still writes is dropped
+        before.keep('new', 'late')
+        expect(forms.open().read('new')).toBe('text')
     })
 
     it('goes at a change of the user, and the writer of before writes nothing', () => {
-        const { source, signIn } = session('ann')
+        const { source, signIn, signOut } = session('ann')
         const forms = createKeptForms<string>(source)
         const ann = forms.open()
         ann.keep('new', 'text of ann')
-        signIn(null)
+        signOut()
         ann.keep('new', 'late')
         signIn('bob')
         ann.keep('new', 'later')
@@ -46,10 +58,10 @@ describe('a kept form belongs to the user who typed it', () => {
     })
 
     it('writes nothing after the same user signed out and in again', () => {
-        const { source, signIn } = session('ann')
+        const { source, signIn, signOut } = session('ann')
         const forms = createKeptForms<string>(source)
         const before = forms.open()
-        signIn(null)
+        signOut()
         signIn('ann')
         before.keep('new', 'late')
         forms.open().keep('other', 'text')
@@ -58,12 +70,13 @@ describe('a kept form belongs to the user who typed it', () => {
         expect(forms.open().read('other')).toBe('text')
     })
 
-    it('writes nothing when the session is closed and the app has not heard of it yet', () => {
-        const { source, close } = session('ann')
+    it('writes nothing when the Db is closed and the app has not heard of it yet', () => {
+        const { source, signIn, close } = session('ann')
         const forms = createKeptForms<string>(source)
         const ann = forms.open()
         close()
         ann.keep('new', 'late')
+        signIn('ann')
         expect(forms.open().read('new')).toBeUndefined()
     })
 })

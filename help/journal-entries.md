@@ -17,15 +17,17 @@ The strip under the lines shows Debits, Credits and the balance. If the two side
 
 ## Save a draft
 
-To keep your work and come back later, choose Save draft. A draft has no number and does not change any balance. To continue, open the draft from the list. To remove it, open the menu on its row and choose Delete, or use the menu in the draft header. Deleting a draft cannot be undone.
+To keep your work and come back later, choose Save draft. A draft has no number and does not change any balance. To continue, open the draft from the list. To remove it, open the menu on its row and choose Delete, or open the draft, choose More and then Delete draft. Deleting a draft cannot be undone. The journal form cannot edit a draft transfer or a draft opening balance: you can open or delete it.
 
 ## Without a connection
 
-Save draft, Post, Void and Reverse need a connection. Without one, Books does not save anything and says so. What you typed stays on this device until you close or reload the app. When the connection is back, choose Save draft or Post again. Books makes one entry, also when it saved your first try and could not tell you.
+Save draft, Post, Void and Reverse need a connection. Without one, Books does not save anything and says so. What you typed stays on this device until you close or reload the app, or sign out. When the connection is back, choose Save draft or Post again. Books makes one entry, also when it saved your first try and could not tell you.
 
 ## Post an entry
 
 To post an entry, choose Post. The entry gets its number (for example JE-1046) and starts to count in the balances and in the registers of its accounts. Books refuses to post into a closed period, which is any day on or before the close date, unless an admin gave you a close-date override that has not expired. Without one, Books shows the close date and the date of the entry. Ask an admin for an override, or change the entry date to a day after the close date.
+
+While a post is on its way, you cannot change the fields or the lines.
 
 To post and start the next entry at once, choose Post & new. On a phone, it is in the More menu.
 
@@ -60,7 +62,7 @@ To edit a posted entry, open it and choose Edit, or choose Edit in the menu of i
 
 To reverse a posted entry, open it and choose Reverse, or choose Reverse in the menu of its row. A dialog asks for the reversal date and a memo. The date cannot be before the entry date. It starts as the first day of the next month, or today if that is later. Choose Reverse entry. Books posts a new entry that swaps every debit and credit, and opens it. An entry that is already reversed cannot be reversed again.
 
-A transfer cannot be reversed. To correct a transfer, edit or void it.
+A transfer cannot be reversed, and the journal cannot edit it. To remove its effect, void it.
 
 ## Void an entry
 
@@ -96,6 +98,7 @@ With bookkeeper access you can create, post, edit, reverse, void and delete draf
 - A draft can be opened or deleted.
 - A posted entry can be opened, edited, reversed and voided. Reverse is hidden once a reversal exists.
 - A posted transfer can be opened and voided, but not reversed.
+- A posted opening balance can be opened, reversed and voided, but not edited.
 - A posted reversal or auto reversal can be opened, reversed and voided, but not edited.
 - A void entry can only be opened.
 - A void reversal entry (the reversing entry that a void creates) can only be opened. You cannot edit, reverse or void it.

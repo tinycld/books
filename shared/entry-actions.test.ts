@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryActions, entryChangeNote } from './entry-actions'
+import { entryActions, entryChangeNote, isJournalForm } from './entry-actions'
 
 const posted = { status: 'posted', origin: 'manual', doc_type: 'journal', isReversed: false }
 const draft = { ...posted, status: 'draft' }
@@ -56,10 +56,32 @@ describe('entryActions', () => {
 
 describe('entryChangeNote', () => {
     it('says that an inventory adjustment changes with its item or document', () => {
-        expect(entryChangeNote('inventory_adjustment')).toBe(
+        expect(entryChangeNote('inventory_adjustment', 'document')).toBe(
             'Books posts this entry for an inventory item. It changes only when the opening stock of the item or the document it re-costs changes.'
         )
-        expect(entryChangeNote('invoice')).toBeNull()
-        expect(entryChangeNote('journal')).toBeNull()
+        expect(entryChangeNote('journal', 'manual')).toBeNull()
+        expect(entryChangeNote('journal', 'reversal')).toBeNull()
+    })
+
+    it.each([
+        ['transfer', 'manual', 'This is a transfer.'],
+        ['journal', 'opening_balance', 'This is the opening balance entry.'],
+        ['invoice', 'document', 'This entry belongs to a document.'],
+    ])('says what a %s of origin %s is', (docType, origin, start) => {
+        expect(entryChangeNote(docType, origin)).toContain(start)
+    })
+})
+
+describe('isJournalForm', () => {
+    it('is true for a journal entry that a person wrote, and for no other', () => {
+        expect(isJournalForm({ doc_type: 'journal', origin: 'manual' })).toBe(true)
+        for (const [doc_type, origin] of [
+            ['transfer', 'manual'],
+            ['journal', 'opening_balance'],
+            ['journal', 'reversal'],
+            ['invoice', 'document'],
+        ] as const) {
+            expect(isJournalForm({ doc_type, origin })).toBe(false)
+        }
     })
 })

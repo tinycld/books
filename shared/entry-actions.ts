@@ -30,8 +30,23 @@ export function entryActions(entry: EntryState, canWrite: boolean): EntryActionI
     return actions
 }
 
-/** What the page says of an entry that Books keeps in step with something else */
-export function entryChangeNote(docType: string): string | null {
-    if (docType !== INVENTORY_ADJUSTMENT) return null
-    return 'Books posts this entry for an inventory item. It changes only when the opening stock of the item or the document it re-costs changes.'
+/** The journal form writes only a journal entry of a person: another one has its own screen, or none yet */
+export const isJournalForm = ({ doc_type, origin }: Pick<EntryState, 'doc_type' | 'origin'>) =>
+    doc_type === 'journal' && origin === 'manual'
+
+/** What the page says of an entry that the journal does not change */
+export function entryChangeNote(docType: string, origin: string): string | null {
+    if (docType === INVENTORY_ADJUSTMENT) {
+        return 'Books posts this entry for an inventory item. It changes only when the opening stock of the item or the document it re-costs changes.'
+    }
+    if (docType === 'transfer') {
+        return 'This is a transfer. It is not edited on the journal screens.'
+    }
+    if (origin === 'opening_balance') {
+        return 'This is the opening balance entry. It is not edited on the journal screens.'
+    }
+    if (origin === 'document') {
+        return 'This entry belongs to a document. It changes only with that document.'
+    }
+    return null
 }

@@ -15,6 +15,7 @@ import type { EntryMoney } from '../../lib/entry-money'
 import { recordsOf, storedValues } from '../../lib/entry-values'
 import { LoadFailed, withServerEntry } from '../../lib/server-entry'
 import schema from '../../schema'
+import { isJournalForm } from '../../shared/entry-actions'
 import { DeleteDraftDialog } from './DeleteDraftDialog'
 import { EntryForm } from './EntryForm'
 import { EntryNotice } from './EntryNotice'
@@ -92,7 +93,10 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     })
     const isDeleting = remove.isPending || remove.isDeleted || remove.error !== null
     const isSettled = !found.isLoading && isReady && !access.isLoading
-    const isDraft = entry?.status === 'draft' && access.canWrite
+    const isDraft =
+        entry?.status === 'draft' &&
+        access.canWrite &&
+        isJournalForm({ doc_type: entry.doc_type, origin: entry.origin })
     if (!held && isSettled && entry && isDraft) setHeld(baseOf(entry, lines, money))
     // Only a good answer of the server takes the place of what is typed
     const books = usePackage('books')

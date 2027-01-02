@@ -9,6 +9,9 @@ interface Frame {
     name?: string
     collection?: string
     limit?: number
+    search?: unknown
+    where?: unknown
+    keys?: unknown
 }
 
 const refusal = { code: 'forbidden', message: 'no' }
