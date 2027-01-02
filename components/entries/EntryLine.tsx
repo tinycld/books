@@ -4,7 +4,7 @@ import { SelectInput } from '@tinycld/core/client/ui/form'
 import { Menu } from '@tinycld/core/client/ui/menu'
 import { EllipsisVertical } from 'lucide-react-native'
 import { memo } from 'react'
-import { useFormContext, useFormState } from 'react-hook-form'
+import { useFormContext } from 'react-hook-form'
 import { Platform, Pressable, Text, View, type ViewInstance } from 'react-native'
 import type { AccountOption } from '../../hooks/use-account-options'
 import type { LineActions } from '../../hooks/use-entry-lines'
@@ -36,8 +36,10 @@ const LAYOUTS = {
 interface LineProps {
     index: number
     lineId: string
-    isFirst: boolean
-    isLast: boolean
+    /** The count of lines of the entry, also of those that are not mounted */
+    total: number
+    /** The messages of this line, one on each row of the text */
+    errorText: string
     isTable: boolean
     options: AccountOption[]
     actions: LineActions
@@ -83,7 +85,9 @@ function AccountPick({ index, lineId, options, actions, isLocked }: LineProps) {
     )
 }
 
-function LineMenu({ index, isFirst, isLast, actions, isLocked }: LineProps) {
+function LineMenu({ index, total, actions, isLocked }: LineProps) {
+    const isFirst = index === 0
+    const isLast = index === total - 1
     const color = useThemeColor('muted-foreground')
     // With no menu, a locked line has no action. The space stays, so the columns do not move
     if (isLocked) return <View className="size-11" />
@@ -120,20 +124,9 @@ function LineMenu({ index, isFirst, isLast, actions, isLocked }: LineProps) {
 }
 
 // The errors of the fields and a refusal of the server for this line stand under it
-function LineError({ index }: { index: number }) {
-    const { control } = useFormContext<EntryFormValues>()
-    const { errors } = useFormState({ control, name: `lines.${index}` })
-    const line = errors.lines?.[index]
-    // A refusal of the server for the line has no input of its own: it stands on the id of the line
-    const messages = [
-        line?.id?.message,
-        line?.account?.message,
-        line?.debit?.message,
-        line?.credit?.message,
-        line?.memo?.message,
-    ].filter(message => message !== undefined && message !== '')
-    if (messages.length === 0) return null
-    const texts = messages.map(message => (
+function LineError({ index, errorText }: LineProps) {
+    if (errorText === '') return null
+    const texts = errorText.split('\n').map(message => (
         <Text key={message} className="text-xs text-danger">
             {message}
         </Text>
@@ -150,10 +143,15 @@ function Cell({ column, ...props }: LineProps & { column: 'debit' | 'credit' | '
 }
 
 export const EntryLine = memo(function EntryLine(props: LineProps) {
-    const { index, isTable } = props
+    const { index, total, isTable } = props
     const layout = LAYOUTS[isTable ? 'table' : 'card']
     return (
-        <View className="border-b border-border">
+        // The position, for a screen reader: not all lines are mounted
+        <View
+            role="group"
+            aria-label={`Line ${index + 1} of ${total}`}
+            className="border-b border-border"
+        >
             <View testID={`entry-line-${index}`} className={layout.row}>
                 <View className="min-h-11 w-8 items-center justify-center">
                     <Text className="text-sm text-muted-foreground">{index + 1}</Text>
@@ -176,7 +174,7 @@ export const EntryLine = memo(function EntryLine(props: LineProps) {
                 </View>
                 <LineMenu {...props} />
             </View>
-            <LineError index={index} />
+            <LineError {...props} />
         </View>
     )
 })

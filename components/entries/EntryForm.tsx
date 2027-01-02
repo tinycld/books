@@ -4,11 +4,10 @@ import { log } from '@tinycld/core/client/lib/logger'
 import { useLeaveGuard } from '@tinycld/core/client/lib/use-leave-guard'
 import { useState } from 'react'
 import { FormProvider, useFormContext, useFormState } from 'react-hook-form'
-import { type LayoutChangeEvent, Pressable, ScrollView, Text, View } from 'react-native'
+import { type LayoutChangeEvent, Pressable, Text, View } from 'react-native'
 import { useAccountOptions } from '../../hooks/use-account-options'
 import { type EntryBase, type SaveOutcome, useEntryForm } from '../../hooks/use-entry-form'
 import { useEntryFormKeys } from '../../hooks/use-entry-form-keys'
-import { useEntryLines } from '../../hooks/use-entry-lines'
 import { ENTRY_LOAD_FAILED } from '../../lib/entry-failure'
 import type { EntryMoney } from '../../lib/entry-money'
 import type { EntryFormValues } from '../../shared/entry-schema'
@@ -16,7 +15,7 @@ import { DiscardDialog } from './DiscardDialog'
 import { EntryActionBar } from './EntryActionBar'
 import { EntryFields } from './EntryFields'
 import { type BackTarget, EntryHeader } from './EntryHeader'
-import { EntryLine } from './EntryLine'
+import { EntryLineList } from './EntryLineList'
 import { EntryStatusBadge } from './EntryStatusBadge'
 import { EntryBigTotal, EntryTotals } from './EntryTotals'
 
@@ -130,23 +129,6 @@ function AddLine({ onPress, isLocked }: { onPress: () => void; isLocked: boolean
     )
 }
 
-function ColumnHeadings({ isVisible }: { isVisible: boolean }) {
-    if (!isVisible) return null
-    const text = 'text-xs font-semibold uppercase text-muted-foreground'
-    return (
-        <View className="flex-row items-center gap-2 border-b border-border px-2 py-2">
-            <Text className={`w-8 text-center ${text}`}>#</Text>
-            <Text className={`min-w-0 flex-[2] ${text}`}>Account</Text>
-            <View className="w-64 flex-row gap-2">
-                <Text className={`flex-1 text-right ${text}`}>Debit</Text>
-                <Text className={`flex-1 text-right ${text}`}>Credit</Text>
-            </View>
-            <Text className={`min-w-0 flex-[2] ${text}`}>Memo</Text>
-            <View className="w-11" />
-        </View>
-    )
-}
-
 function Title({ note }: { note?: string }) {
     if (!note) return null
     return (
@@ -163,7 +145,7 @@ export function EntryForm(props: EntryFormProps) {
     const measure = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)
     const isTable = width >= ENTRY_TABLE_MIN_WIDTH
     const model = useEntryForm({ formKey, initial, money, onSaved })
-    const { fields, actions } = useEntryLines(model.form)
+    const { actions } = model.lineList
     const [storedAccounts] = useState(() => initial.lines.map(line => line.account))
     const { options } = useAccountOptions(storedAccounts)
     const guard = useLeaveGuard(model.isDirty && !props.isDeleted)
@@ -173,7 +155,7 @@ export function EntryForm(props: EntryFormProps) {
     }
     // The guard asks before a way out that would lose typed text
     const cancel = () => {
-        if (!model.isDirty) model.discard()
+        if (!model.flush()) model.discard()
         back.go()
     }
     const { entryId, isPending, isLocked } = model
@@ -187,44 +169,36 @@ export function EntryForm(props: EntryFormProps) {
         deleteDraft: unlessPending(remove),
         addLine: isLocked ? undefined : actions.add,
     })
-    // The lines wait for the width: else a wide window shows cards for a moment, and a press there is lost
-    const shown = width === 0 ? [] : fields
-    const lines = shown.map((field, index) => (
-        <EntryLine
-            key={field.key}
-            index={index}
-            lineId={field.id}
-            isFirst={index === 0}
-            isLast={index === fields.length - 1}
-            isTable={isTable}
-            options={options}
-            actions={actions}
-            money={money}
-            isLocked={isLocked}
-        />
-    ))
     return (
         <FormProvider {...model.form}>
-            <View testID="entry-screen" className="min-w-0 flex-1 bg-background" onLayout={measure}>
+            <View
+                testID="entry-screen"
+                className="min-w-0 flex-1 bg-background"
+                onLayout={measure}
+                // A blur of any field copies the typed text to the kept forms
+                onBlur={model.flush}
+            >
                 <EntryHeader
                     title={title}
                     back={{ label: back.label, go: cancel }}
                     badge={<EntryStatusBadge status="draft" />}
-                    total={<EntryBigTotal money={money} />}
+                    total={<EntryBigTotal money={money} sums={model.sums} />}
                 >
                     <Title note={note} />
                 </EntryHeader>
                 <Conflict onReload={props.onReload} />
                 <Summary />
-                <ScrollView className="flex-1" contentContainerClassName="gap-4 py-4">
-                    <EntryFields isWide={isWide} number={number} isLocked={isLocked} />
-                    <View testID="entry-lines">
-                        <ColumnHeadings isVisible={isTable} />
-                        {lines}
-                    </View>
-                    <AddLine onPress={actions.add} isLocked={isLocked} />
-                </ScrollView>
-                <EntryTotals money={money} />
+                <EntryLineList
+                    model={model.lineList}
+                    isMeasured={width > 0}
+                    isTable={isTable}
+                    options={options}
+                    money={money}
+                    isLocked={isLocked}
+                    header={<EntryFields isWide={isWide} number={number} isLocked={isLocked} />}
+                    footer={<AddLine onPress={actions.add} isLocked={isLocked} />}
+                />
+                <EntryTotals money={money} sums={model.sums} />
                 <EntryActionBar
                     isWide={isWide}
                     isPending={isPending}

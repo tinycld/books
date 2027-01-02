@@ -18,7 +18,7 @@ interface CellProps {
 }
 
 export function EntryCell({ index, lineId, column, actions, money, isLocked }: CellProps) {
-    const { control, setValue } = useFormContext<EntryFormValues>()
+    const { control, setValue, getValues } = useFormContext<EntryFormValues>()
     const color = useThemeColor('foreground')
     const placeholderColor = useThemeColor('field-placeholder')
     const { field, fieldState } = useController({ control, name: `lines.${index}.${column}` })
@@ -26,10 +26,9 @@ export function EntryCell({ index, lineId, column, actions, money, isLocked }: C
     // Typing in one side empties the other. It is done in the change itself, not by a watch
     const onChangeText = (text: string) => {
         field.onChange(text)
-        if (isAmount && text.trim() !== '') {
-            setValue(`lines.${index}.${column === 'debit' ? 'credit' : 'debit'}`, '')
-        }
-        actions.recheck()
+        const other = `lines.${index}.${column === 'debit' ? 'credit' : 'debit'}` as const
+        // Only a side that has a text: a set tells the whole list of a change
+        if (isAmount && text.trim() !== '' && getValues(other) !== '') setValue(other, '')
     }
     const onBlur = () => {
         if (isAmount) field.onChange(money.tidy(field.value))

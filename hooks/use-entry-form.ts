@@ -8,6 +8,7 @@ import { atomic, performMutations, useMutation } from '@tinycld/core/client/lib/
 import { useWritesAvailable } from '@tinycld/core/client/lib/use-writes-available'
 import { useForm, zodResolver } from '@tinycld/core/client/ui/form'
 import { useEffect, useRef, useState } from 'react'
+import type { FieldErrors } from 'react-hook-form'
 import type { Rpc } from '../ferrobase-rpc'
 import { ENTRY_LOAD_FAILED, failureOf, NOT_SAVED_TEXT, OFFLINE_TEXT } from '../lib/entry-failure'
 import type { EntryMoney } from '../lib/entry-money'
@@ -15,16 +16,30 @@ import { copyValues, sameValues } from '../lib/entry-values'
 import { LoadFailed, withServerEntry } from '../lib/server-entry'
 import schema from '../schema'
 import {
+    createLineSums,
     dropBlankLines,
     type EntryLineRecord,
     formIndexOfLine,
     linePlan,
 } from '../shared/entry-lines'
 import { type EntryContent, judgeLost } from '../shared/entry-lost'
-import { type EntryFormValues, entryFormSchema } from '../shared/entry-schema'
+import {
+    type EntryFormValues,
+    entryFormSchema,
+    fieldErrors,
+    linesFaults,
+} from '../shared/entry-schema'
 import { ENTRY_CONFLICT } from '../shared/messages'
 import { createKeptForms } from '../stores/kept-form-store'
 import { useBook } from './use-book'
+import { useEntryLines } from './use-entry-lines'
+import { useKeptValues } from './use-kept-values'
+
+const HEADER_FIELDS = ['date', 'autoReverseOn', 'memo'] as const
+const LINE_COLUMNS = ['account', 'debit', 'credit', 'memo'] as const
+// The message about all lines, and that of the server. The types of the library know no name for them in each method
+const LINES_ROOT = 'lines.root' as `lines.${number}`
+const SERVER_ROOT = 'root.server' as `lines.${number}`
 
 /** The customer or the vendor of a line. The form does not show it yet, and a save must not lose it */
 export interface LineParty {
@@ -111,8 +126,23 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
 
     const form = useForm<EntryFormValues>({
         defaultValues: start.values,
-        resolver: (values, context, options) =>
-            zodResolver(entryFormSchema(money.parse, mode.current))(values, context, options),
+        // A line with an error can be unmounted, where the library would take the next one: `jumpToError` does it
+        shouldFocusError: false,
+        resolver: (values, context, options) => {
+            const errors = fieldErrors(money.parse, values, options.names)
+            if (!errors) {
+                const schema = entryFormSchema(money.parse, mode.current)
+                return zodResolver(schema)(values, context, options)
+            }
+            const isGood = Object.keys(errors).length === 0
+            return isGood ? { values, errors: {} } : { values: {}, errors }
+        },
+    })
+    const lineList = useEntryLines(form)
+    const [sums] = useState(() => {
+        const kept = createLineSums(money.parse)
+        kept.reset(start.values.lines)
+        return kept
     })
 
     // A save can end after the person discarded the form: nothing of it is kept then
@@ -133,27 +163,51 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         if (!isHeld) return forms.drop(formKey)
         forms.keep(formKey, { values, base: base.current, draftId: start.draftId, isDirty })
     }
-    const rememberRef = useRef(remember)
-    rememberRef.current = remember
+    const kept = useKeptValues(remember)
+    const refusedLine = useRef<number | null>(null)
+
+    const sumAgain = (name: string | undefined) => {
+        const index = /^lines\.(\d+)\./.exec(name ?? '')?.[1]
+        if (index !== undefined) {
+            sums.change(Number(index), form.getValues(`lines.${Number(index)}`))
+        } else if (name === undefined || name === 'lines') {
+            sums.reset(form.getValues('lines'))
+        }
+    }
+    // A message about the whole entry follows the lines only while it shows, so a clean form is not checked early
+    const checkLinesAgain = () => {
+        const shown = form.getFieldState('lines').error?.root
+        if (!shown) return
+        const fault = linesFaults(sums.read(), mode.current)[0]
+        if (fault === undefined) form.clearErrors(LINES_ROOT)
+        else if (fault !== shown.message) {
+            form.setError(LINES_ROOT, { type: 'custom', message: fault })
+        }
+    }
+    const onEdit = (name: string | undefined) => {
+        // A refusal is about the values that were sent. A conflict stays until the draft is read again. Only a
+        // message that shows is cleared: each clear renders all fields again
+        if (form.getFieldState(SERVER_ROOT).invalid) form.clearErrors('root.server')
+        const refused = refusedLine.current
+        if (refused !== null) {
+            refusedLine.current = null
+            form.clearErrors(`lines.${refused}.id`)
+        }
+        sumAgain(name)
+        checkLinesAgain()
+        if (!isDiscarded.current) kept.later()
+    }
+    const onEditRef = useRef(onEdit)
+    onEditRef.current = onEdit
     const { subscribe } = form
     useEffect(
         () =>
             subscribe({
                 formState: { values: true },
-                callback: () => {
-                    // A refusal is about the values that were sent. A conflict stays until the draft is read again
-                    form.clearErrors('root.server')
-                    const refused = refusedLine.current
-                    if (refused !== null) {
-                        refusedLine.current = null
-                        form.clearErrors(`lines.${refused}.id`)
-                    }
-                    rememberRef.current()
-                },
+                callback: ({ name }) => onEditRef.current(name),
             }),
-        [subscribe, form.clearErrors]
+        [subscribe]
     )
-    const refusedLine = useRef<number | null>(null)
 
     const rowsOf = (values: EntryFormValues): EntryLineRecord[] =>
         dropBlankLines(values.lines).map((line, position) => ({
@@ -250,7 +304,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         sent.current = null
         setEntryId(saved.entryId)
         // The person can have typed more during the save
-        rememberRef.current()
+        kept.now()
         return saved
     }
 
@@ -290,10 +344,11 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
     const work = useMutation({
         mutationFn: ({ values, outcome }: { values: EntryFormValues; outcome: SaveOutcome }) => {
             sent.current = values
-            rememberRef.current()
+            kept.now()
             return sendAgain(values, outcome)
         },
         onSuccess: ({ id, isPosted }, { outcome }) => {
+            kept.flush()
             if (isPosted) forms.drop(formKey)
             else if (!formKey.startsWith('entry:')) moveKeptForm(id)
             // A save can find the entry posted: then the screen shows the posted entry
@@ -303,7 +358,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             // Another user can be on the screen
             if (isSessionEnd(error)) return
             sent.current = null
-            rememberRef.current()
+            kept.now()
             showFailure(error)
         },
     })
@@ -341,6 +396,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         if (index >= 0) {
             refusedLine.current = index
             form.setError(`lines.${index}.id`, { type: 'server', message: failure.message })
+            lineList.actions.show(index, 'account')
         } else if (failure.field === 'date') {
             form.setError('date', { type: 'server', message: failure.message })
         } else if (failure.field === 'auto_reverse_on') {
@@ -348,6 +404,18 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         } else {
             form.setError('root.server', { type: 'server', message: failure.message })
         }
+    }
+
+    /** The focus to the first field with an error, in the order of the screen */
+    const jumpToError = (errors: FieldErrors<EntryFormValues>) => {
+        const header = HEADER_FIELDS.find(name => errors[name])
+        if (header) return form.setFocus(header)
+        // A refused array has its errors by index, and `find` skips the holes
+        const rows = Array.from(form.getValues('lines'), (_, index) => errors.lines?.[index])
+        const index = rows.findIndex(row => row !== undefined)
+        if (index < 0) return
+        const column = LINE_COLUMNS.find(name => rows[index]?.[name]) ?? 'account'
+        lineList.actions.show(index, column)
     }
 
     // Two presses in one tick see the same state, so a ref
@@ -367,18 +435,25 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             await form.handleSubmit(async values => {
                 // `onError` of the mutation shows a failure
                 await work.mutateAsync({ values: copyValues(values), outcome }).catch(() => {})
-            })()
+            }, jumpToError)()
         } finally {
             inFlight.current = false
         }
     }
 
-    const isDirty = keptEntries.use(kept => kept[formKey]?.isDirty === true)
+    const isKeptDirty = keptEntries.use(all => all[formKey]?.isDirty === true)
 
     return {
         form,
+        lineList,
+        sums,
         entryId,
-        isDirty,
+        isDirty: kept.isTyped || isKeptDirty,
+        /** Copies what waits. True: typed text would be lost by a way out */
+        flush: () => {
+            kept.flush()
+            return forms.read(formKey)?.isDirty === true
+        },
         isPending: work.isPending,
         // A post is final: nothing can be typed while it is on its way
         isLocked: work.isPending && work.variables?.outcome !== 'draft',
@@ -387,6 +462,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         postAndNew: submit('post-new'),
         discard: () => {
             isDiscarded.current = true
+            kept.stop()
             forms.drop(formKey)
         },
     }

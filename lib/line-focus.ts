@@ -25,11 +25,15 @@ export function createFocusRegistry() {
                 }
             }
         },
+        /** False: the cell is not there, and gets the focus when it comes */
         focus(key: string, column: LineColumn) {
             const cell = `${key}:${column}`
             const node = nodes.get(cell)
-            if (node) node.focus()
-            else pending = cell
+            if (node) {
+                pending = null
+                node.focus()
+            } else pending = cell
+            return node !== undefined
         },
     }
 }

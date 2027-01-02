@@ -2,7 +2,13 @@
 
 import { z } from 'zod'
 import { isDay } from './days'
-import { amountOf, dropBlankLines, isBlankLine, type ParseAmount, sumLines } from './entry-lines'
+import {
+    amountOf,
+    createLineSums,
+    isBlankLine,
+    type LineTotals,
+    type ParseAmount,
+} from './entry-lines'
 import { ENTRY_MEMO_MAX, LINE_MEMO_MAX, MAX_ENTRY_LINES } from './field-limits'
 import { tooManyLinesMessage } from './messages'
 import { MAX_LINE_AMOUNT } from './money'
@@ -54,37 +60,86 @@ function lineSchema(parse: ParseAmount) {
         })
 }
 
+/** What is wrong with the lines as a whole, from their sums. The first one is shown. */
+export function linesFaults(
+    sums: LineTotals & { count: number; withAmount: number },
+    mode: 'draft' | 'post'
+) {
+    const faults: string[] = []
+    if (sums.count > MAX_ENTRY_LINES) faults.push(tooManyLinesMessage(MAX_ENTRY_LINES))
+    if (sums.isTooLarge) faults.push('The total is too large')
+    if (mode === 'draft' || sums.hasInvalid || sums.isTooLarge) return faults
+    if (sums.withAmount < 2) faults.push('Enter an amount on at least two lines')
+    if (!sums.isBalanced) faults.push(NOT_BALANCED)
+    return faults
+}
+
+const headerShape = {
+    date: z.string().refine(isDay, DAY_MESSAGE),
+    memo: atMost(ENTRY_MEMO_MAX, `A memo can have at most ${ENTRY_MEMO_MAX} characters`),
+    autoReverseOn: z.string(),
+}
+
+function autoReverseFault(date: string, autoReverseOn: string) {
+    if (autoReverseOn === '') return undefined
+    if (!isDay(autoReverseOn)) return DAY_MESSAGE
+    if (isDay(date) && autoReverseOn <= date) {
+        return 'The auto-reverse date must be after the entry date'
+    }
+    return undefined
+}
+
 /** `post` also asks for what only a post needs. A blank line is not saved and counts nowhere. */
 export function entryFormSchema(parse: ParseAmount, mode: 'draft' | 'post') {
     return z
-        .object({
-            date: z.string().refine(isDay, DAY_MESSAGE),
-            memo: atMost(ENTRY_MEMO_MAX, `A memo can have at most ${ENTRY_MEMO_MAX} characters`),
-            autoReverseOn: z.string(),
-            lines: z.array(lineSchema(parse)),
-        })
+        .object({ ...headerShape, lines: z.array(lineSchema(parse)) })
         .superRefine((values, ctx) => {
             const refuse = (field: string, message: string) =>
                 ctx.addIssue({ code: 'custom', path: [field], message })
-            const typed = dropBlankLines(values.lines)
-            if (typed.length > MAX_ENTRY_LINES) {
-                refuse('lines', tooManyLinesMessage(MAX_ENTRY_LINES))
-            }
-            if (values.autoReverseOn !== '') {
-                if (!isDay(values.autoReverseOn)) refuse('autoReverseOn', DAY_MESSAGE)
-                else if (isDay(values.date) && values.autoReverseOn <= values.date) {
-                    refuse('autoReverseOn', 'The auto-reverse date must be after the entry date')
-                }
-            }
-            const totals = sumLines(typed, parse)
-            if (totals.isTooLarge) refuse('lines', 'The total is too large')
-            if (mode === 'draft' || totals.hasInvalid || totals.isTooLarge) return
-            const withAmount = typed.filter(line =>
-                [line.debit, line.credit].some(text => (amountOf(text, parse) ?? 0) !== 0)
-            )
-            if (withAmount.length < 2) refuse('lines', 'Enter an amount on at least two lines')
-            if (!totals.isBalanced) refuse('lines', NOT_BALANCED)
+            const auto = autoReverseFault(values.date, values.autoReverseOn)
+            if (auto) refuse('autoReverseOn', auto)
+            const sums = createLineSums(parse)
+            sums.reset(values.lines)
+            for (const fault of linesFaults(sums.read(), mode)) refuse('lines', fault)
         })
+}
+
+type FieldError = { type: string; message: string }
+
+const errorsOf = (issues: readonly { path: PropertyKey[]; message: string }[]) => {
+    const errors: Record<string, FieldError> = {}
+    for (const { path, message } of issues) {
+        errors[String(path[0])] ??= { type: 'custom', message }
+    }
+    return errors
+}
+
+/**
+ * The errors for a check of one typed field: only that line, or that header field. A check of all lines at each key is
+ * too slow for a long entry. Null: the check is about more than one typed field, so the whole schema runs.
+ */
+export function fieldErrors(
+    parse: ParseAmount,
+    values: EntryFormValues,
+    names: readonly string[] | undefined
+) {
+    const [name, ...others] = names ?? []
+    if (name === undefined || others.length > 0) return null
+    const index = /^lines\.(\d+)\./.exec(name)?.[1]
+    if (index !== undefined) {
+        const result = lineSchema(parse).safeParse(values.lines[Number(index)])
+        if (result.success) return {}
+        return { lines: { [index]: errorsOf(result.error.issues) } }
+    }
+    if (name === 'autoReverseOn') {
+        const message = autoReverseFault(values.date, values.autoReverseOn)
+        return message ? { autoReverseOn: { type: 'custom', message } } : {}
+    }
+    if (name !== 'date' && name !== 'memo') return null
+    const result = headerShape[name].safeParse(values[name])
+    return result.success
+        ? {}
+        : errorsOf(result.error.issues.map(issue => ({ ...issue, path: [name] })))
 }
 
 export type EntryFormValues = z.infer<ReturnType<typeof entryFormSchema>>

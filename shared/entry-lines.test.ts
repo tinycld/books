@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+    createLineSums,
     dropBlankLines,
     type EntryFormLine,
     formIndexOfLine,
@@ -70,6 +71,43 @@ describe('lines of the form', () => {
         const lines = [line('1'), line('2', { account: 'a' }), line('3', { account: 'b' })]
         expect(formIndexOfLine(lines, 2)).toBe(2)
         expect(formIndexOfLine(lines, 3)).toBe(-1)
+    })
+})
+
+describe('the kept sums', () => {
+    const lines = [
+        line('a', { account: 'x', debit: '5' }),
+        line('b', { account: 'y', credit: '5' }),
+        line('c'),
+    ]
+
+    it('counts the typed lines and the lines with an amount', () => {
+        const sums = createLineSums(parse)
+        sums.reset(lines)
+        expect(sums.read()).toMatchObject({ count: 2, withAmount: 2, debits: 5, credits: 5 })
+    })
+
+    it('gives after a change of one line what a new count of all lines gives', () => {
+        const sums = createLineSums(parse)
+        sums.reset(lines)
+        const changed = line('b', { account: 'y', credit: 'x' })
+        sums.change(1, changed)
+        expect(sums.read()).toMatchObject({ credits: 0, hasInvalid: true, withAmount: 1 })
+        sums.change(1, line('b', { account: 'y', credit: '7' }))
+        expect(sums.read()).toMatchObject({ credits: 7, hasInvalid: false, difference: 2 })
+    })
+
+    it('tells a listener of each change', () => {
+        const sums = createLineSums(parse)
+        let calls = 0
+        const stop = sums.subscribe(() => {
+            calls += 1
+        })
+        sums.reset(lines)
+        sums.change(2, line('c', { memo: 'm' }))
+        stop()
+        sums.reset(lines)
+        expect(calls).toBe(2)
     })
 })
 

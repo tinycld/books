@@ -5,6 +5,7 @@ import {
     type EntryFormValues,
     entryAmount,
     entryFormSchema,
+    fieldErrors,
     reverseSchema,
 } from './entry-schema'
 
@@ -118,6 +119,30 @@ describe('the schema of the form', () => {
         expect(entryAmount.safeParse(1.5).success).toBe(false)
         expect(entryAmount.safeParse(-1).success).toBe(false)
         expect(entryAmount.safeParse(1_000_000_000_000_001).success).toBe(false)
+    })
+})
+
+describe('the check of one typed field', () => {
+    const wrong = values({
+        date: 'soon',
+        lines: [line({ account: '', debit: '5.' }), line({ credit: 'x' })],
+    })
+
+    it('says only what is wrong with the line of that field', () => {
+        expect(fieldErrors(parse, wrong, ['lines.1.credit'])).toEqual({
+            lines: { 1: { credit: { type: 'custom', message: expect.any(String) } } },
+        })
+    })
+
+    it('says only what is wrong with that header field', () => {
+        expect(Object.keys(fieldErrors(parse, wrong, ['date']) ?? {})).toEqual(['date'])
+        expect(fieldErrors(parse, wrong, ['memo'])).toEqual({})
+    })
+
+    it('leaves a check of more to the whole schema', () => {
+        expect(fieldErrors(parse, wrong, ['date', 'memo'])).toBeNull()
+        expect(fieldErrors(parse, wrong, ['lines'])).toBeNull()
+        expect(fieldErrors(parse, wrong, undefined)).toBeNull()
     })
 })
 
