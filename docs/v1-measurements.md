@@ -217,3 +217,21 @@ pass, not a CPU time.
 | Margin, `before` of one record | 4 ms | 4 ms | 16 ms | 100 ms |
 | Margin, `beforeCommit` of one collection | 3 ms | 3 ms | 16 ms | 100 ms |
 | Margin, all hooks of the write | 36 ms | 13 ms | 100 ms | 5,000 ms |
+
+## The first page of a register and `books.registerStart` (A1.8)
+
+`server/measure/register-cost.test.ts`: an account with 100,000 posted lines in a book of 500,000, on a new server
+right after the rows were written, with no restart (G215). The client sends the frames of the page: the lines (limit
+201), then the entries and their lines by key, and `books.registerStart` at the same time. 20 runs for each case,
+`19:25 up 14 days, load averages: 8.84 38.60 57.11`. Times in ms: least / middle / most.
+
+| Range and order | Rows of the first page | First page | `registerStart` |
+|---|---|---|---|
+| One month, newest | 204 | 4 / 4 / 57 | 2 / 3 / 57 |
+| One year, newest | 203 | 3 / 4 / 6 | 1 / 2 / 3 |
+| One year, oldest | 210 | 4 / 4 / 5 | 2 / 2 / 3 |
+| All ten years, newest | 203 | 4 / 4 / 5 | 2 / 3 / 3 |
+
+- The target is 100 ms. The first run after the start is the slowest (57 ms).
+- A page ends at the end of a day, so it can hold more than 200 rows.
+- The time is that of the server and the socket, not of the screen. The app was not measured with this size.
