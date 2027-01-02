@@ -175,6 +175,16 @@ async function copyProducts(db: Tx, { from, to, seeds, counts }: Copy) {
         SELECT count(*) AS "count" FROM "books_products" INDEXED BY "ix_books_products:book,code"
         WHERE "book" = ${to}`
     counts.products = found?.count ?? 0
+    // Only damaged data: the copy of such a product has no account, and the log says how many
+    const [lost] = await db.sql<{ count: number }>`
+        SELECT count(*) AS "count"
+        FROM "books_products" AS s INDEXED BY "ix_books_products:book,code"
+        LEFT JOIN "books_accounts" AS i ON i."id" = s."income_account"
+        LEFT JOIN "books_accounts" AS e ON e."id" = s."expense_account"
+        WHERE s."book" = ${from}
+            AND ((s."income_account" IS NOT NULL AND i."book" IS NOT ${from})
+                OR (s."expense_account" IS NOT NULL AND e."book" IS NOT ${from}))`
+    if (lost?.count) counts.products_without_account = lost.count
 }
 
 export const taxCopier: Copier = {

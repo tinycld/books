@@ -21,6 +21,20 @@ describe('account types', () => {
         expect(keys).toHaveLength(15)
     })
 
+    // Only an account of an expense type takes a 1099 box
+    it('have these expense types, and bank and income are not among them', () => {
+        const expense = ACCOUNT_TYPES.filter(type => type.group === 'expense')
+        expect(expense.map(type => type.key).sort()).toEqual([
+            'cost_of_goods_sold',
+            'expense',
+            'other_expense',
+        ])
+        for (const key of ['bank', 'income', 'other_income']) {
+            expect(accountTypeDef(key)?.group, key).not.toBe('expense')
+        }
+        expect(accountTypeDef('')).toBeUndefined()
+    })
+
     it('list "Bad debts" among the Expense detail types', () => {
         expect(accountTypeDef('expense')?.detailTypes).toContainEqual({
             key: 'bad_debts',

@@ -684,6 +684,9 @@ describe('the life of a book', () => {
         const copy = await made({ copyFrom: source.id, copyKinds: ['accounts'] })
         const request = (await server.records.get(BOOKS, copy.id))?.create_request
         expect(request).toContain(source.id)
+        const read = (await rows(await owner(), BOOKS)).find(row => row.id === copy.id)
+        expect(read).toBeDefined()
+        expect(JSON.stringify(read)).not.toContain(source.id)
         await deleteBook(await owner(), copy.id)
         const entries = (await rows(await owner(), 'core/audit_logs')).filter(
             entry => entry.resource_id === copy.id

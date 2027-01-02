@@ -75,6 +75,17 @@ describe('sales tax', () => {
         expect(ratePercentText(ppm)).toBe(text)
     })
 
+    it.each([
+        [-5, '-0.0005%'],
+        [-88750, '-8.875%'],
+    ])('keeps the sign of %i ppm', (ppm, text) => {
+        expect(ratePercentText(ppm)).toBe(text)
+    })
+
+    it.each([1.5, Number.NaN, 2 ** 53])('gives no text of %s ppm', ppm => {
+        expect(() => ratePercentText(ppm)).toThrow(RangeError)
+    })
+
     it('sums a group and shows its percent', () => {
         expect(groupPpm([29000, 10000, 48100])).toBe(87100)
         expect(ratePercentText(87100)).toBe('8.71%')

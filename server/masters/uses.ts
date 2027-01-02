@@ -1,7 +1,12 @@
 // What holds a customer or a vendor, and what loses its link to a record that is deleted
 
-import { kv, type Tx } from 'ferrobase:server'
+import { kv, reject, type Tx } from 'ferrobase:server'
 import { productOnBundlesMessage } from '@tinycld/books/shared/product-messages'
+import {
+    accountOfTooManyVendors,
+    rateDefaultOfTooMany,
+    vendorOfTooManyProducts,
+} from '@tinycld/books/shared/too-many-messages'
 
 export interface PartyUse {
     party: 'customer' | 'vendor'
@@ -59,10 +64,19 @@ export async function takeCleared(collection: Cleared, id: string) {
 // of the log for a row. That is safe: the caller passed the checks of the delete of the named record, the live check
 // first, and each row only loses a link to a record that goes
 
+// The statement of more rows can pass the time of the hook of the delete on a slower server, and that refusal says
+// nothing to a person. The count reads the index of the link only
+const MOST_CLEARED = 2000
+
+function refuseTooMany(count: number, message: (count: number) => string) {
+    if (count > MOST_CLEARED) throw reject('too_many_links', message(count))
+}
+
 export async function clearExpenseAccount(db: Tx, account: string) {
     const [found] = await db.sql<{ count: number }>`
         SELECT count(*) AS "count" FROM "books_vendors" INDEXED BY "ix_books_vendors:expense_account"
         WHERE "expense_account" = ${account}`
+    refuseTooMany(found?.count ?? 0, accountOfTooManyVendors)
     await db.sql`
         UPDATE "books_vendors" INDEXED BY "ix_books_vendors:expense_account"
         SET "expense_account" = NULL WHERE "expense_account" = ${account}`
@@ -83,6 +97,7 @@ export async function clearDefaultTaxRate(db: Tx, rate: string) {
     const [found] = await db.sql<{ count: number }>`
         SELECT count(*) AS "count" FROM "books_customers" INDEXED BY "ix_books_customers:default_tax_rate"
         WHERE "default_tax_rate" = ${rate}`
+    refuseTooMany(found?.count ?? 0, rateDefaultOfTooMany)
     await db.sql`
         UPDATE "books_customers" INDEXED BY "ix_books_customers:default_tax_rate"
         SET "default_tax_rate" = NULL WHERE "default_tax_rate" = ${rate}`
@@ -93,6 +108,7 @@ export async function clearPreferredVendor(db: Tx, vendor: string) {
     const [found] = await db.sql<{ count: number }>`
         SELECT count(*) AS "count" FROM "books_products" INDEXED BY "ix_books_products:preferred_vendor"
         WHERE "preferred_vendor" = ${vendor}`
+    refuseTooMany(found?.count ?? 0, vendorOfTooManyProducts)
     await db.sql`
         UPDATE "books_products" INDEXED BY "ix_books_products:preferred_vendor"
         SET "preferred_vendor" = NULL WHERE "preferred_vendor" = ${vendor}`

@@ -1,6 +1,7 @@
 // The rows of one book that a new book takes. The settings that it takes are in `lifecycle.ts`
 
-import { newId, type Tx } from 'ferrobase:server'
+import { log, newId, reject, type Tx } from 'ferrobase:server'
+import { COPY_FAILED } from '@tinycld/books/shared/messages'
 import { accountsCopier } from '../ledger/copy-accounts'
 import { productsCopier, taxCopier } from '../masters/copy'
 
@@ -17,7 +18,7 @@ export interface Copy {
      */
     seeds: { accounts: string }
     /** The number of the rows of each kind, for the one log entry of the copy */
-    counts: Partial<Record<CopyKind, number>>
+    counts: Partial<Record<CopyKind | 'products_without_account', number>>
 }
 
 export interface Copier {
@@ -31,8 +32,17 @@ const COPIERS: readonly Copier[] = [accountsCopier, taxCopier, productsCopier]
 
 export async function copyBook(db: Tx, from: string, to: string, kinds: readonly CopyKind[]) {
     const run: Copy = { db, from, to, seeds: { accounts: newId() }, counts: {} }
-    for (const copier of COPIERS) {
-        if (copier.kinds.some(kind => kinds.includes(kind))) await copier.copy(run)
+    try {
+        for (const copier of COPIERS) {
+            if (copier.kinds.some(kind => kinds.includes(kind))) await copier.copy(run)
+        }
+    } catch (error) {
+        // A row of a statement that broke a constraint: only damaged data of the source gives it. Its text is that of
+        // the database, which a person does not see
+        const { code, message } = error as { code?: string; message?: string }
+        if (code !== 'invalid_row') throw error
+        log.error('books.copy', 'the copy of a book failed', { from, reason: String(message) })
+        throw reject('book_copy_failed', COPY_FAILED, { field: 'copyFrom' })
     }
     return run.counts
 }

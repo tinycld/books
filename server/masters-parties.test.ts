@@ -13,6 +13,7 @@ import {
 } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
+import { EXEMPTION_REASON_KEYS } from '../shared/exemption-reasons'
 import { customerHost, vendorHost } from '../shared/form-hosts'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 import { accountRow } from './test-ledger'
@@ -454,6 +455,11 @@ describe('the sales tax of a customer', () => {
         await expect(changeCustomer(id, { exemption_reason: null })).rejects.toMatchObject(reason)
     })
 
+    test.each([null, ...EXEMPTION_REASON_KEYS])('takes the reason %j', async reason => {
+        const id = await addCustomer({ exemption_reason: reason })
+        expect((await stored(CUSTOMERS, id))?.exemption_reason).toBe(reason)
+    })
+
     test('checks a default that the write sets or changes', async () => {
         const closed = await rate({ inactive: true })
         const elsewhere = await rate({}, second)
@@ -627,6 +633,20 @@ describe('a vendor', () => {
         const id = await tax({ tax_id_type: 'ein', tax_id: '12-3456789' })
         await expect(changeVendor(id, { tax_id })).rejects.toMatchObject(digits)
         expect((await stored(VENDORS, id))?.tax_id).toBe('12-3456789')
+    })
+
+    test('takes no tax ID type', async () => {
+        const id = await addVendor({ tax_id_type: null })
+        expect((await stored(VENDORS, id))?.tax_id_type).toBeNull()
+    })
+
+    test.each([null, 'net_30'])('takes the terms %j', async terms => {
+        const id = await addVendor({ terms })
+        expect((await stored(VENDORS, id))?.terms).toBe(terms)
+    })
+
+    test('takes no terms that are not in the list', async () => {
+        await expect(addVendor({ terms: 'net_90' })).rejects.toMatchObject({ code: 'invalid_row' })
     })
 
     test('needs a type for a tax ID, and none for no tax ID', async () => {
