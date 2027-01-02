@@ -66,6 +66,8 @@ To delete a vendor, open the menu on its row and choose Delete, then choose Dele
 
 A vendor that is on a bill, draft, posted or void, cannot be deleted: make it inactive instead. A vendor that is on an expense, in any status, cannot be deleted either: make it inactive instead. The same is true for a vendor that a journal line names, and for a vendor that is on a vendor credit or a vendor refund. See [Vendor credits](help://books:vendor-credits) and [Vendor refunds](help://books:vendor-refunds).
 
+Books refuses to delete a vendor that is the preferred vendor of more than 2,000 products. Make it inactive instead.
+
 If you only want to stop using a vendor, make it inactive instead.
 
 ## Custom fields

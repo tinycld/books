@@ -49,7 +49,7 @@ You can also open the menu on a rate or group row and choose Make default or Rem
 
 To hide an agency, rate or group that you no longer use, open its menu and choose Make inactive. Inactive items do not show until you turn on Show inactive. To use one again, open its menu and choose Make active. An inactive agency's card has no Add rate.
 
-To delete one, open its menu, choose Delete, then confirm in the dialog. When you delete a rate or a group, customers whose default it is lose that default.
+To delete one, open its menu, choose Delete, then confirm in the dialog. When you delete a rate or a group, customers whose default it is lose that default. Books refuses to delete a rate or group that is the default of more than 2,000 customers. Make it inactive instead.
 
 ## Mark products taxable
 

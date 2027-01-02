@@ -59,6 +59,8 @@ To delete an account, open the menu on its row and choose Delete. The dialog che
 
 When you choose Delete, Books also refuses to delete the Retained earnings account. Rename it instead.
 
+Books refuses to delete an account that is the expense account of more than 2,000 vendors. Make it inactive instead.
+
 ## Import accounts from a CSV file
 
 To add many accounts at once, choose Import on the Chart of Accounts page. The import has three steps.
