@@ -53,7 +53,17 @@ const CLIENT_FIELDS = {
         'seen',
         'replaces',
     ],
-    journal_lines: ['book', 'entry', 'account', 'debit', 'credit', 'memo', 'position'],
+    journal_lines: [
+        'book',
+        'entry',
+        'account',
+        'customer',
+        'vendor',
+        'debit',
+        'credit',
+        'memo',
+        'position',
+    ],
 }
 
 let server: TestServer

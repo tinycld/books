@@ -638,8 +638,7 @@ describe('the start of a run', () => {
             refusals.admin
         )
         for (const name of ['manager', 'books'] as const) {
-            await start(main, await ledger.person(name))
-            await ledger.server.jobs.idle()
+            await ended(await start(main, await ledger.person(name)))
         }
     })
 

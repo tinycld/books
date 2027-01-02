@@ -39,6 +39,7 @@ afterAll(async () => {
 
 async function run() {
     await ledger.server.cron.run('books', 'books.auto-reverse')
+    // The few entries of this file are one job: no run ends early and makes a next one
     await ledger.server.jobs.idle()
 }
 

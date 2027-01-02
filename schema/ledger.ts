@@ -107,8 +107,8 @@ const journal_entries = collection({
         // The revision that the writer saw
         seen: int({ default: 0 }),
         // The changed lines, from one hook to the next in one transaction. Null in each committed row.
-        // 50 lines with the old and the new memo of 80 characters can be above 32 KiB
-        lines_note: json({ maxBytes: 64 * 1024 }),
+        // 50 lines with the old and the new memo of 80 characters and the ids can be above 64 KiB
+        lines_note: json({ maxBytes: 96 * 1024 }),
         currency: text(),
         memo: text(),
         auto_reverse_on: text(),
@@ -178,6 +178,9 @@ const journal_lines = collection({
         book: ofBook(),
         entry: relation('journal_entries', { required: true, onDelete: 'cascade' }),
         account: accountRef(),
+        // At most one of the two. A party that a line names is not deleted
+        customer: relation('customers', { onDelete: 'restrict' }),
+        vendor: relation('vendors', { onDelete: 'restrict' }),
         debit: int({ default: 0 }),
         credit: int({ default: 0 }),
         memo: text(),
@@ -196,6 +199,8 @@ const journal_lines = collection({
         { fields: ['account', 'date'] },
         { fields: ['account', 'posted', 'date'] },
         { fields: ['reverses_line'] },
+        { fields: ['customer'] },
+        { fields: ['vendor'] },
     ],
     fieldRules: {
         posted: ofServer,

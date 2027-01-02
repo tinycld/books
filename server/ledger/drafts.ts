@@ -16,6 +16,7 @@ import * as messages from '@tinycld/books/shared/messages'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { noAccess, requireBook } from '../access/level'
 import { entryLabel, entryName, entryNouns } from './entry-name'
+import { checkLineParties, checkOneParty, type LineParent } from './line-parties'
 import { checkOpening, openingKeyOf } from './opening'
 import { type BookLink, checkLinks, MOST_IN_LIST, partsOf } from './scope'
 import { draftSum, unmirrored, voidReversalOf } from './sql'
@@ -35,6 +36,8 @@ const LOGGED_TEXT = 2000
 interface LineValues {
     position: number
     account: string
+    customer: string | null
+    vendor: string | null
     debit: number
     credit: number
     memo: string
@@ -110,6 +113,22 @@ export interface Draft {
     restate(db: Tx, parent: string): Promise<{ count: number; values: { total: number } }>
     /** The links of a line to a row of its own book */
     links: readonly BookLink[]
+    /**
+     * A check of one line that reads no row. It runs in the one `before` hook of the lines: each more hook costs time
+     * for each line of a write
+     */
+    checkLine?(line: {
+        debit: number
+        credit: number
+        customer?: string | null
+        vendor?: string | null
+    }): void
+    /** The checks of all lines of a write that need a read, after the checks of the right and of the links */
+    checkLines?(
+        db: Tx,
+        parents: readonly LineParent[],
+        changes: readonly LineChange[]
+    ): Promise<void>
     messages: {
         conflict: string
         posted(name: string, fields: string): string
@@ -160,12 +179,13 @@ export function bindDraft(draft: Draft): void {
         throw reject('entry_fixed', message)
     })
 
-    const checkLine = (record: { debit: number; credit: number }) => {
+    const checkLine = (record: Parameters<NonNullable<Draft['checkLine']>>[0]) => {
         for (const field of ['debit', 'credit'] as const) {
             if (entryAmount.safeParse(record[field]).success) continue
             throw reject('line_amount', messages.LINE_AMOUNT, { field })
         }
         checkLimit('journal_lines', record)
+        draft.checkLine?.(record)
     }
     hooks.before(lines, 'create', ({ record }) => checkLine(record))
     hooks.before(lines, 'update', ({ record, old }) => {
@@ -196,7 +216,16 @@ export function bindDraft(draft: Draft): void {
         const found = partsOf([...ofParent.keys()]).map(part =>
             db.find(parent, {
                 where: { id: { _in: part } },
-                fields: ['book', 'status', 'revision', 'seen', 'doc_type', 'number', 'total'],
+                fields: [
+                    'book',
+                    'status',
+                    'revision',
+                    'seen',
+                    'doc_type',
+                    'number',
+                    'total',
+                    'replaces',
+                ],
                 limit: MOST_IN_LIST,
             })
         )
@@ -224,6 +253,7 @@ export function bindDraft(draft: Draft): void {
 
         const live: StoredLine[] = changes.flatMap(({ record }) => (record ? [record] : []))
         await checkLinks(db, live, draft.links)
+        await draft.checkLines?.(db, parents, changes)
 
         for (const row of parents) {
             const { count, values } = await draft.restate(db, row.id)
@@ -300,6 +330,8 @@ const LINES = 'books/journal_lines'
 const valuesOf = (line: Omit<LineValues, 'memo'> & { memo: string | null }) => ({
     position: line.position,
     account: line.account,
+    customer: line.customer,
+    vendor: line.vendor,
     debit: line.debit,
     credit: line.credit,
     memo: line.memo ?? '',
@@ -326,6 +358,8 @@ bindDraft({
         const { count, total } = await draftSum(db, entry)
         return { count, values: { total } }
     },
+    checkLine: checkOneParty,
+    checkLines: checkLineParties,
     links: [
         { field: 'entry', collection: ENTRIES },
         { field: 'account', collection: 'books/accounts' },

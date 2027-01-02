@@ -33,5 +33,11 @@ export const EXPENSE_ACCOUNT_LEDGER =
 export const TAX_ID_DIGITS = 'A tax ID has 9 digits.'
 export const TAX_ID_TYPE_REQUIRED = 'Choose whether the tax ID is an EIN or an SSN.'
 
+export const LINE_BOTH_PARTIES = 'A line can name a customer or a vendor, not both.'
+export const linePartyInactive = (name: string) =>
+    `${name} is inactive. Choose an active customer or vendor.`
+export const partyOnLines = (name: string) =>
+    `${name} is on journal lines. Make it inactive instead.`
+
 export const CONTACT_ONE_PARTY = 'A contact belongs to exactly one customer or vendor.'
 export const CONTACT_PARTY_MISSING = 'That customer or vendor no longer exists.'
