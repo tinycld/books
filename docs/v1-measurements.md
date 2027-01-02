@@ -430,7 +430,42 @@ did not help (load 17 to 61). No index is added.
 The limit of a definition is 128 KiB and 10,000 parts. These sizes are from before the core change. The plans were read
 with `read.explain` in a changed copy of core, which was then put back. Each plan has `SCAN` of materialized sets.
 
-### The CSV export
+### The CSV and XLSX export of all accounts
 
-The General Ledger of one year with 9,559, 24,649 and 49,799 CSV lines: 3,162, 4,577 and 6,416 ms (load 5). 100 accounts
-(50,000 line rows) give 422 `too_many_rows`.
+Run: `BOOKS_REPORTS_SPEED=1 node_modules/.bin/vitest run packages/books/server/reports-speed.test.ts -t export`.
+
+- Date: 2027-01-02. The same machine, shared. One run of each case, each on a new server, in one slot.
+- Core `v1` eb65827ef, pin `237dde5b2`. The General Ledger of all 100 accounts. No limit refused a file.
+- "First bytes": the time until the answer of the server starts. Core refuses at 60 s.
+- Memory: the resident set of the server (`ps -o rss=`), read each 100 ms.
+- The load was not below 10 (30 minutes of wait). `uptime` (1 min) is before → after each number.
+
+| Period | Format | Rows below the headings | First bytes | Whole file | File, bytes | Memory, before → most | Load |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 year | CSV | 50,301 | 11.3 s | 14.9 s | 3,935,059 | 412 → 445 MB | 45 → 68 |
+| 1 year | XLSX | 50,301 | 6.3 s | 8.3 s | 2,132,805 | 383 → 432 MB | 55 → 47 |
+| 10 years | CSV | 500,301 | 36.6 s | 53.2 s | 39,367,399 | 408 → 448 MB | 33 → 18 |
+| 10 years | XLSX | 500,301 | 36.1 s | 61.6 s | 21,194,117 | 383 → 460 MB | 19 → 21 |
+
+The content of each file is read again and agrees with runs of the same report: 100 accounts, each with its first
+balance, its lines, its total and its ending balance; the running balance of each line; the last row; the debit total
+equals the credit total (93,500.00 for one year, 1,385,000.00 for ten). The XLSX has the same rows as the CSV.
+
+In the XLSX, amounts are number cells. **The days of the lines are text cells** (`Jan 1, 2026`), not date cells: core
+writes the first column of each row as text (`export/xlsx.ts`), so a spreadsheet cannot sort or filter by day.
+
+The read of an export holds its snapshot for at most 120 s, and the send to the client is part of that time (G247). For
+ten years a client that takes the XLSX has about 60 s more than a fast one, or it gets a broken file. This was not
+measured with a slow client.
+
+### What a person sees (from the code of core, not measured)
+
+- While the file is made and sent: the Export button says "Preparing…" and is disabled. There is no progress and no
+  cancel. The app has the whole file in memory before it saves it.
+- Refused: a toast "Could not create the file" for 6 s, with the text of the server: more than 1,000,000 rows of an
+  XLSX, "This report is too large to export. Choose a shorter period.", or after 60 s with no first bytes "The report
+  took too long to export.".
+- The connection is lost before the answer: the same toast, "The server could not be reached.".
+- The connection is lost, or the server breaks the file, after the first bytes: the same toast, "An unexpected error
+  occurred". No file is saved, and there is no second try.
+- With no connection to start with, Export is disabled.
