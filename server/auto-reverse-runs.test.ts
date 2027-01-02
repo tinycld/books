@@ -60,10 +60,11 @@ test('goes on in new jobs, past an entry that each run refuses', async () => {
         ledger.raw('SELECT id FROM books_journal_entries WHERE reverses = ?', id).length
 
     await ledger.server.cron.run('books', 'books.auto-reverse')
-    // Not `idle`: it can answer between the enqueue of the next job of the run and the end of the job before it
-    await ledger.server.jobs.drain({ withinMs: 60_000 })
-
-    expect(others.map(reversals)).toEqual([1, 1, 1])
+    // Not `idle` or `drain`: they can answer between two jobs of the run (G242). The sweep tries the refused entry first,
+    // so these reversals show that it did. A job that still works then is past each entry: it writes nothing
+    await expect
+        .poll(() => others.map(reversals), { timeout: 60_000, interval: 100 })
+        .toEqual([1, 1, 1])
     expect(reversals(failing)).toBe(0)
     ledger.raw(`DELETE FROM books_account_balances WHERE id = '01J00000000000000000000000'`)
     await expectCleanBooks(ledger)
