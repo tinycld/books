@@ -240,8 +240,8 @@ describe('a book with many rows', () => {
         await records.create('books/account_balances', balanceRow(book, top.id))
         await records.create('books/account_totals', totalRow(book, top.id))
         await records.create('books/repair_runs', repairRow(book))
-        // Not `idle`: the job that writes the access rows makes the next one
-        await server.jobs.drain({ withinMs: 60_000 })
+        // The rows that the test counts come with the writes above. A job that goes on adds no row of this book
+        await server.jobs.idle()
     })
 
     afterAll(async () => {
