@@ -146,6 +146,30 @@ describe('the refusals of a void, a reversal and a close date', () => {
     })
 })
 
+describe('the texts of a rebuild of the balances', () => {
+    it('holds each text', () => {
+        expect([
+            messages.REBUILD_ADMIN,
+            messages.REPAIR_STOPPED,
+            messages.REPAIR_ARCHIVED,
+            messages.repairFailedMessage('2030-05', 'overflow'),
+            messages.repairFailedMessage('2030-05', 'time'),
+            messages.repairFailedMessage(messages.REPAIR_TOTALS, 'other'),
+            messages.REPAIR_TOTALS_KEPT,
+            messages.repairStuckMessage('2030-05'),
+        ]).toEqual([
+            'Only a Books admin can rebuild balances.',
+            'The rebuild stopped before its end. Start it again.',
+            'The book was archived during the rebuild. Take it out of the archive and start again.',
+            '2030-05 could not be rebuilt. A sum is above the largest amount Books can store.',
+            '2030-05 could not be rebuilt. It took too long.',
+            'The totals of the accounts could not be rebuilt. The server had an error. The server log has the details.',
+            'The totals of the accounts were not rebuilt, because a month could not be rebuilt.',
+            'The rebuild could not go past 2030-05, because a date in it is not valid.',
+        ])
+    })
+})
+
 describe('sequenceUsedMessage', () => {
     it('names the highest used number and the first free number', () => {
         expect(sequenceUsedMessage(1004)).toBe(

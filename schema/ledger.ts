@@ -244,9 +244,11 @@ const repair_runs = collection({
         fixed: int({ default: 0 }),
         // The month where the job goes on
         next_period: text(),
+        // The time of the last step of the run. A field of its own, so that a step with nothing new writes no report
+        beat_at: date(),
         report: json({ maxBytes: 256 * 1024 }),
     },
-    indexes: [{ fields: ['book', 'started_at'] }],
+    indexes: [{ fields: ['book', 'started_at'] }, { fields: ['state', 'beat_at'] }],
     rules: { read: mayReadAsAdmin },
 })
 

@@ -8,7 +8,7 @@ import {
     DAY,
     type Draft,
     ENTRIES,
-    expectBalanced,
+    expectCleanBooks,
     type Ledger,
     LINES,
     type LineOf,
@@ -36,7 +36,7 @@ beforeAll(async () => {
     equity = await ledger.account('equity')
 })
 
-afterEach(() => expectBalanced(ledger))
+afterEach(() => expectCleanBooks(ledger))
 
 afterAll(async () => {
     await ledger?.stop()

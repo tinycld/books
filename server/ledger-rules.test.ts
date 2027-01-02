@@ -446,7 +446,6 @@ describe('the keys of the ledger', () => {
     test.each([
         { field: 'number_key', value: 7, index: 'book, doc_type, number_key' },
         { field: 'reversal_key', value: newId(), index: 'reversal_key' },
-        { field: 'opening_key', value: newId(), index: 'opening_key' },
     ])('one posted entry holds a $field', async ({ field, value, index }) => {
         const set = { status: 'posted', [field]: value }
         await create(ENTRIES, entryRow(book, set))
@@ -464,6 +463,26 @@ describe('the keys of the ledger', () => {
             create(ACCOUNTS, accountRow(book, { ...row, name: 'Rent 2' }))
         ).rejects.toThrow(ACCOUNT_NUMBER_TAKEN)
         await create(ACCOUNTS, accountRow(await otherBook(), row))
+    })
+
+    // The create hook gives the key, and it refuses a second opening entry before the index
+    test('one entry holds an opening_key also with no hook', async () => {
+        const first = await create(ENTRIES, entryRow(book))
+        const second = await create(ENTRIES, entryRow(book))
+        const database = new DatabaseSync(databasePath)
+        try {
+            database.exec('PRAGMA busy_timeout = 20000')
+            const set = database.prepare(
+                `UPDATE "books_journal_entries" SET "opening_key" = ? WHERE "id" = ?`
+            )
+            const key = newId()
+            set.run(key, first.id)
+            expect(() => set.run(key, second.id)).toThrow(
+                'UNIQUE constraint failed: books_journal_entries.opening_key'
+            )
+        } finally {
+            database.close()
+        }
     })
 
     // A write to the database file passes no hook, so only the indexes can refuse it

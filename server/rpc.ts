@@ -7,6 +7,7 @@ import { requireBookWrite } from './access/level'
 import { makeBook, type NewBook, removeBook } from './access/lifecycle'
 import { ensureAccount } from './ledger/ensure-account'
 import { postEntry } from './ledger/post'
+import { startRepair } from './ledger/repair'
 import { reverseEntry } from './ledger/reverse'
 import { voidEntry } from './ledger/void'
 
@@ -89,6 +90,20 @@ export const reverseJournalEntry = rpc.define(
                 now: Date.now(),
                 via,
             })
+        )
+    }
+)
+
+const rebuildArgs = z.object({ book: ulid })
+
+// It writes the run and its job. The rows that the job repairs have no rule for a write, so it has full authority, and
+// `startRepair` asks for an admin of the book on `tx`
+export const rebuildBalances = rpc.define(
+    'books.rebuildBalances',
+    async (args: z.input<typeof rebuildArgs>, ctx) => {
+        const { book } = parsed(rebuildArgs, args, REQUEST_NOT_VALID)
+        return ctx.admin.db.transaction(tx =>
+            startRepair(tx, { book, actor: ctx.user.id, now: Date.now() })
         )
     }
 )

@@ -73,6 +73,17 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
     dueReversals: db => statements.dueReversals(db, '2030-05-10', { id: '', on: '' }, 200),
     isDue: db => statements.isDue(db, '2030-05-10', 'e'),
     pendingBefore: db => statements.pendingBefore(db, 'b', '2030-05-31'),
+    nextMonth: db => statements.nextMonth(db, 'b', '2030-05'),
+    staleRuns: db => statements.staleRuns(db, 1, 100),
+    monthDrifts: db => statements.monthDrifts(db, 'b', '2030-05'),
+    removeStrayMonths: db => statements.removeStrayMonths(db, 'b', '2030-05'),
+    writeMonths: db =>
+        statements.writeMonths(db, { book: 'b', period: '2030-05', currency: 'USD', prefix: 'p' }),
+    totalDrifts: db => statements.totalDrifts(db, 'b'),
+    removeStrayTotals: db => statements.removeStrayTotals(db, 'b'),
+    writeTotals: db => statements.writeTotals(db, { book: 'b', currency: 'USD', prefix: 'p' }),
+    entryDrifts: db => statements.entryDrifts(db, 'b', '2030-05'),
+    lineDrifts: db => statements.lineDrifts(db, 'b', '2030-05'),
     // Not of `sql.ts`: a post takes its number with it
     allocateNumber: db => allocateNumber(db, 'b', 'journal').catch(() => undefined),
 }
