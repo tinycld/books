@@ -56,6 +56,10 @@ export function AccountRowMenu({
             <Menu trigger={trigger} title={account.name} placement="bottom-end">
                 <Menu.Item label="Edit" onSelect={() => openEdit(account.id)} />
                 {links}
+                <Menu.Item
+                    label="New entry"
+                    onSelect={() => openPage(href(`entries/new?from=${account.id}`))}
+                />
                 <Menu.Item label="Add sub-account" onSelect={() => openNew(account.id)} />
                 <Menu.Item
                     label={toggle}

@@ -3,15 +3,19 @@ import { DocumentTitle } from '@tinycld/core/client/components/DocumentTitle'
 import { HelpIcon } from '@tinycld/core/client/components/help/HelpIcon'
 import { LoadingState } from '@tinycld/core/client/components/LoadingState'
 import { PageHeading } from '@tinycld/core/client/components/PageHeading'
+import { openPage } from '@tinycld/core/client/lib/open-page'
+import { useShortcutScope } from '@tinycld/core/client/lib/shortcuts'
 import { useThemeColor } from '@tinycld/core/client/lib/use-app-theme'
 import { useNavigateBack } from '@tinycld/core/client/lib/use-navigate-back'
 import { Button, ButtonText } from '@tinycld/core/client/ui/button'
 import { PickMenu } from '@tinycld/core/client/ui/pick-menu'
+import { ShortcutButton } from '@tinycld/core/client/ui/shortcut-button'
 import { ArrowLeft } from 'lucide-react-native'
 import { useState } from 'react'
 import { type LayoutChangeEvent, Pressable, Text, View } from 'react-native'
 import type { Account } from '../../hooks/use-accounts'
 import { useBookHref } from '../../hooks/use-book'
+import { useBookAccess } from '../../hooks/use-book-access'
 import { type RegisterModel, useRegister } from '../../hooks/use-register'
 import { accountDisplay, balanceText, balanceTone } from '../../lib/account-display'
 import { formatDay, RANGE_PRESETS } from '../../shared/register'
@@ -157,6 +161,24 @@ function RangeSelect({ model }: { model: RegisterModel }) {
     )
 }
 
+function NewEntry({ accountId }: { accountId: string | undefined }) {
+    const href = useBookHref()
+    const { canWrite } = useBookAccess()
+    const scope = useShortcutScope('list')
+    if (!accountId || !canWrite) return null
+    return (
+        <ShortcutButton
+            label="New entry"
+            variant="outline"
+            size="sm"
+            testID="register-new-entry"
+            shortcut={{ keys: 'n', scope: 'list' }}
+            scopeOwner={scope}
+            onPress={() => openPage(href(`entries/new?from=${accountId}`))}
+        />
+    )
+}
+
 function Header({ model }: { model: RegisterModel }) {
     return (
         <View className="gap-2 border-b border-border px-4 pb-3 pt-2">
@@ -170,7 +192,10 @@ function Header({ model }: { model: RegisterModel }) {
                 <TitleBlock account={model.account} />
                 <Balances model={model} />
             </View>
-            <RangeSelect model={model} />
+            <View className="flex-row flex-wrap items-center justify-between gap-2">
+                <RangeSelect model={model} />
+                <NewEntry accountId={model.account?.id} />
+            </View>
         </View>
     )
 }

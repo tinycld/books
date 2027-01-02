@@ -1,7 +1,9 @@
 // The entry of a row of the register, read only: beside the list on a wide screen, over it elsewhere
 import { useBreakpoint } from '@tinycld/core/client/components/workspace/use-breakpoint'
+import { openPage } from '@tinycld/core/client/lib/open-page'
 import { useRegisterShortcuts, useShortcutScope } from '@tinycld/core/client/lib/shortcuts'
 import { useThemeColor } from '@tinycld/core/client/lib/use-app-theme'
+import { Button, ButtonText } from '@tinycld/core/client/ui/button'
 import {
     Drawer,
     DrawerBackdrop,
@@ -14,6 +16,7 @@ import { formatMoney } from '@tinycld/core/shared/lib/money'
 import { X } from 'lucide-react-native'
 import { useMemo } from 'react'
 import { Text, View } from 'react-native'
+import { useBookHref } from '../../hooks/use-book'
 import type { RegisterModel, RegisterRow } from '../../hooks/use-register'
 import { useReturnFocus } from '../../hooks/use-return-focus'
 import { entryNumberLabel, formatDay } from '../../shared/register'
@@ -93,6 +96,20 @@ function useCloseKey(isInline: boolean) {
     useRegisterShortcuts(shortcuts, scopeOwner)
 }
 
+function OpenEntry({ entryId }: { entryId: string }) {
+    const href = useBookHref()
+    return (
+        <Button
+            testID="register-open-entry"
+            variant="outline"
+            size="sm"
+            onPress={() => openPage(href(`entries/${entryId}`))}
+        >
+            <ButtonText>Open entry</ButtonText>
+        </Button>
+    )
+}
+
 interface EntryProps {
     row: RegisterRow
     currency: string
@@ -132,6 +149,7 @@ function Entry({ row, currency, isInline }: EntryProps) {
                         <LinesHeading />
                         {lines}
                     </View>
+                    <OpenEntry entryId={row.entryId} />
                 </View>
             </DrawerBody>
         </DrawerContent>

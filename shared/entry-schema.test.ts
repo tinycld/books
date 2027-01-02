@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { EntryFormLine } from './entry-lines'
-import { type EntryFormValues, entryAmount, entryFormSchema } from './entry-schema'
+import {
+    defaultReverseDate,
+    type EntryFormValues,
+    entryAmount,
+    entryFormSchema,
+    reverseSchema,
+} from './entry-schema'
 
 const parse = (text: string) => (/^-?\d+$/.test(text) ? Number(text) : null)
 
@@ -99,5 +105,27 @@ describe('the schema of the form', () => {
         expect(entryAmount.safeParse(1.5).success).toBe(false)
         expect(entryAmount.safeParse(-1).success).toBe(false)
         expect(entryAmount.safeParse(1_000_000_000_000_001).success).toBe(false)
+    })
+})
+
+describe('a reversal', () => {
+    const schema = reverseSchema('2030-05-10')
+    const problemOf = (date: string) =>
+        schema.safeParse({ date, memo: '' }).error?.issues[0]?.message
+
+    it('takes a day on or after the day of the entry', () => {
+        expect(problemOf('2030-05-10')).toBeUndefined()
+        expect(problemOf('2030-06-01')).toBeUndefined()
+    })
+
+    it('refuses an earlier day and a text that is no day', () => {
+        expect(problemOf('2030-05-09')).toBe('The reversal cannot be dated before the entry')
+        expect(problemOf('soon')).toBe('Enter a date as YYYY-MM-DD')
+    })
+
+    it('starts on the first day of the next month, and never before today', () => {
+        expect(defaultReverseDate('2030-05-10', '2030-05-11')).toBe('2030-06-01')
+        expect(defaultReverseDate('2030-12-31', '2030-12-31')).toBe('2031-01-01')
+        expect(defaultReverseDate('2030-05-10', '2030-08-02')).toBe('2030-08-02')
     })
 })

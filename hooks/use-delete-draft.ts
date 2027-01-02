@@ -5,9 +5,10 @@ import { useMutation } from '@tinycld/core/client/lib/mutations'
 import { useState } from 'react'
 import schema from '../schema'
 
-export function useDeleteDraft(onDeleted: (id: string) => void) {
+/** `initialId` opens the question at once, for a dialog that mounts when a person asks */
+export function useDeleteDraft(onDeleted: (id: string) => void, initialId: string | null = null) {
     const entries = usePackage('books').collection(schema.journal_entries)
-    const [id, setId] = useState<string | null>(null)
+    const [id, setId] = useState(initialId)
     const [error, setError] = useState<string | null>(null)
     const remove = useMutation({
         mutationFn: function* (entryId: string) {

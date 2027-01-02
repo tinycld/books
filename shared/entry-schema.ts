@@ -79,3 +79,24 @@ export function entryFormSchema(parse: ParseAmount, mode: 'draft' | 'post') {
 }
 
 export type EntryFormValues = z.infer<ReturnType<typeof entryFormSchema>>
+
+/** A reversal is dated on or after the entry that it reverses */
+export function reverseSchema(entryDate: string) {
+    return z.object({
+        date: z
+            .string()
+            .refine(isDay, DAY_MESSAGE)
+            .refine(
+                date => !isDay(date) || date >= entryDate,
+                'The reversal cannot be dated before the entry'
+            ),
+        memo: atMost(ENTRY_MEMO_MAX, `The memo is longer than ${ENTRY_MEMO_MAX} characters`),
+    })
+}
+
+/** The first day of the month after the entry, or today when that is later */
+export function defaultReverseDate(entryDate: string, today: string): string {
+    const [year = 0, month = 0] = entryDate.split('-').map(Number)
+    const next = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10)
+    return today > next ? today : next
+}

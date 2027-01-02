@@ -2,6 +2,8 @@ import { DIALOG_SUBMIT_SHORTCUT, Dialog } from '@tinycld/core/client/ui/dialog'
 import { Text } from 'react-native'
 import type { DeleteDraft } from '../../hooks/use-delete-draft'
 
+type Shown = Pick<DeleteDraft, 'isOpen' | 'isPending' | 'error' | 'cancel' | 'confirm'>
+
 function Refusal({ message }: { message: string | null }) {
     if (!message) return null
     return (
@@ -11,7 +13,7 @@ function Refusal({ message }: { message: string | null }) {
     )
 }
 
-export function DeleteDraftDialog({ remove }: { remove: DeleteDraft }) {
+export function DeleteDraftDialog({ remove }: { remove: Shown }) {
     return (
         <Dialog
             isOpen={remove.isOpen}
