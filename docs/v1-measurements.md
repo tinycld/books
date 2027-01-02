@@ -276,3 +276,18 @@ one day; `sub` and `watch` frames that are open, limit 100): 19. Of these, 7 are
 - 1 by key of `books/journal_entries` and 1 by key of the sibling lines, shared by all the rows;
 - 1 `watch` of `books/journal_lines`, for the sums.
 - The time is that of the server and the socket, not of the screen. The app was not measured with this size.
+
+## The search index of the journal
+
+Run: `BOOKS_MEASURE=1 pnpm exec vitest run --silent=false packages/books/server/measure/search-cost.test.ts`.
+
+- Date: 2027-01-01 (machine clock). The same machine, shared. Load (1 min) was 83 to 102.
+- Two servers side by side, one with the index removed from its database. The calls alternate. Middle of 30 calls, ms.
+
+| Lines | Save without | Save with | Post without | Post with |
+|---|---|---|---|---|
+| 2 | 16.9 | 16.8 (0.99) | 14.4 | 17.3 (1.21) |
+| 100 | 43.7 | 43.6 (1.00) | 21.0 | 25.7 (1.22) |
+| 1,000 | 223.8 | 203.2 (0.91) | 64.7 | 52.9 (0.82) |
+
+The limit is 1.25. The ratios below 1 show that the noise is about 20%.
