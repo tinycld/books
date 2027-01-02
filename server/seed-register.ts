@@ -158,10 +158,12 @@ async function putBulkSums(
         // The equity account has rows of May and of all time from the posts above and the entries of the book
         const [may] = await tx.find('books/account_balances', {
             where: { account: { _eq: accounts.equity }, period: { _eq: month.period } },
+            fields: ['credit_total'],
             limit: 1,
         })
         const [total] = await tx.find('books/account_totals', {
             where: { account: { _eq: accounts.equity } },
+            fields: ['credit_total'],
             limit: 1,
         })
         if (may) {
