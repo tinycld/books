@@ -13,6 +13,7 @@ export const BOOK_NOT_EMPTY = 'Only an empty book can be deleted.'
 export const LAST_BOOK = 'The last book cannot be deleted.'
 export const COPY_SOURCE_MISSING = 'The book to copy from does not exist.'
 export const BOOK_ID_TAKEN = 'A book with this id is already there.'
+export const COPY_FAILED = 'The book was not copied: some data of the book to copy from is damaged.'
 
 export const OVERRIDE_EXPIRED = 'A close-date override must expire in the future.'
 export const OVERRIDE_FIXED = "Only an override's expiry can change."

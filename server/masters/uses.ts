@@ -1,7 +1,12 @@
 // What holds a customer or a vendor, and what loses its link to a record that is deleted
 
-import { kv, type Tx } from 'ferrobase:server'
+import { kv, reject, type Tx } from 'ferrobase:server'
 import { productOnBundlesMessage } from '@tinycld/books/shared/product-messages'
+import {
+    accountOfTooManyVendors,
+    rateDefaultOfTooMany,
+    vendorOfTooManyProducts,
+} from '@tinycld/books/shared/too-many-messages'
 
 export interface PartyUse {
     party: 'customer' | 'vendor'
@@ -35,7 +40,7 @@ export const productUses: readonly ProductUse[] = [
 // delete notes it, and the hook of the log takes it in the same write. The note is in `kv`, which is part of the
 // transaction: a write that fails leaves none, and the module keeps nothing
 
-export type Cleared = 'books/accounts' | 'books/vendors'
+export type Cleared = 'books/accounts' | 'books/vendors' | 'books/tax_rates'
 
 const keyOf = (collection: Cleared, id: string) => `cleared:${collection}:${id}`
 
@@ -59,20 +64,51 @@ export async function takeCleared(collection: Cleared, id: string) {
 // of the log for a row. That is safe: the caller passed the checks of the delete of the named record, the live check
 // first, and each row only loses a link to a record that goes
 
+// The statement of more rows can pass the time of the hook of the delete on a slower server, and that refusal says
+// nothing to a person. The count reads the index of the link only
+const MOST_CLEARED = 2000
+
+function refuseTooMany(count: number, message: (count: number) => string) {
+    if (count > MOST_CLEARED) throw reject('too_many_links', message(count))
+}
+
 export async function clearExpenseAccount(db: Tx, account: string) {
     const [found] = await db.sql<{ count: number }>`
         SELECT count(*) AS "count" FROM "books_vendors" INDEXED BY "ix_books_vendors:expense_account"
         WHERE "expense_account" = ${account}`
+    refuseTooMany(found?.count ?? 0, accountOfTooManyVendors)
     await db.sql`
         UPDATE "books_vendors" INDEXED BY "ix_books_vendors:expense_account"
         SET "expense_account" = NULL WHERE "expense_account" = ${account}`
     await noteCleared('books/accounts', account, 'cleared_vendors', found?.count ?? 0)
 }
 
+/** The groups that have a rate, and the name of one of them. */
+export async function groupsWith(db: Tx, rate: string, { activeOnly }: { activeOnly: boolean }) {
+    const [found] = await db.sql<{ count: number; name: string | null }>`
+        SELECT count(*) AS "count", min(g."name") AS "name"
+        FROM "books_tax_rate_components" AS c INDEXED BY "ix_books_tax_rate_components:rate"
+        CROSS JOIN "books_tax_rates" AS g ON g."id" = c."parent"
+        WHERE c."rate" = ${rate} AND (${activeOnly ? 1 : 0} = 0 OR g."inactive" IS NOT TRUE)`
+    return { count: found?.count ?? 0, name: found?.name ?? '' }
+}
+
+export async function clearDefaultTaxRate(db: Tx, rate: string) {
+    const [found] = await db.sql<{ count: number }>`
+        SELECT count(*) AS "count" FROM "books_customers" INDEXED BY "ix_books_customers:default_tax_rate"
+        WHERE "default_tax_rate" = ${rate}`
+    refuseTooMany(found?.count ?? 0, rateDefaultOfTooMany)
+    await db.sql`
+        UPDATE "books_customers" INDEXED BY "ix_books_customers:default_tax_rate"
+        SET "default_tax_rate" = NULL WHERE "default_tax_rate" = ${rate}`
+    await noteCleared('books/tax_rates', rate, 'cleared_customers', found?.count ?? 0)
+}
+
 export async function clearPreferredVendor(db: Tx, vendor: string) {
     const [found] = await db.sql<{ count: number }>`
         SELECT count(*) AS "count" FROM "books_products" INDEXED BY "ix_books_products:preferred_vendor"
         WHERE "preferred_vendor" = ${vendor}`
+    refuseTooMany(found?.count ?? 0, vendorOfTooManyProducts)
     await db.sql`
         UPDATE "books_products" INDEXED BY "ix_books_products:preferred_vendor"
         SET "preferred_vendor" = NULL WHERE "preferred_vendor" = ${vendor}`

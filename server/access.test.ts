@@ -18,7 +18,17 @@ import schema from '../schema'
 import { staleAccess } from '../tests/stale-access'
 import { BOOKS_OF_TEST, type BookSlug, OWNER, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
-import { agencyRow, bundleItemRow, productRow, serviceRow, writeMasters } from './test-masters'
+import {
+    agencyRow,
+    bundleItemRow,
+    componentRow,
+    liabilityAccount,
+    ownRateRow,
+    productRow,
+    serviceRow,
+    writeGroup,
+    writeMasters,
+} from './test-masters'
 
 const ACCOUNTS = 'books/accounts'
 const ENTRIES = 'books/journal_entries'
@@ -518,11 +528,58 @@ const WRITES: Record<string, LiveCase> = {
     'books/bundle_items update': masterUpdate('bundle_items', { quantity: 3 }),
     'books/products delete': masterDelete('products'),
     'books/bundle_items delete': masterDelete('bundle_items'),
+    'books/tax_agencies create': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const account = await liabilityAccount(server.records, bookId('second'))
+            const row = { id: newId(), book: bookId('second'), name: `N ${newId()}`, account }
+            return { op: 'insert', collection: 'books/tax_agencies', row }
+        },
+    },
+    'books/tax_agencies update': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const book = bookId('second')
+            const account = await liabilityAccount(server.records, book)
+            const row = agencyRow(book, account)
+            const { id } = await server.records.create('books/tax_agencies', row)
+            const set = { inactive: true }
+            return { op: 'update', collection: 'books/tax_agencies', id, set }
+        },
+    },
+    'books/tax_rates create': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const book = bookId('second')
+            const { name_key: _, ...row } = (await ownRateRow(server.records, book)) as Row & {
+                id: string
+            }
+            return { op: 'insert', collection: 'books/tax_rates', row: row as Row & { id: string } }
+        },
+    },
+    'books/tax_rates update': masterUpdate('tax_rates', { rate_ppm: 20_000 }),
+    'books/tax_rates delete': masterDelete('tax_rates'),
+    // A third rate for a group of two
+    'books/tax_rate_components create': {
+        needs: 'admin of the second book',
+        write: async () => {
+            const book = bookId('second')
+            const rate = async () => {
+                const row = await ownRateRow(server.records, book)
+                return (await server.records.create('books/tax_rates', row)).id
+            }
+            const { group } = await writeGroup(server, book, [await rate(), await rate()])
+            const row = componentRow(book, group.id, await rate(), 3)
+            return { op: 'insert', collection: 'books/tax_rate_components', row }
+        },
+    },
+    'books/tax_rate_components update': masterUpdate('tax_rate_components', { position: 9 }),
+    'books/tax_rate_components delete': masterDelete('tax_rate_components'),
     // An agency with no rate: a rate holds its agency
     'books/tax_agencies delete': {
         needs: 'admin of the second book',
         write: async () => {
-            const { id: account } = await server.records.create(ACCOUNTS, newAccount())
+            const account = await liabilityAccount(server.records, bookId('second'))
             const row = agencyRow(bookId('second'), account)
             const { id } = await server.records.create('books/tax_agencies', row)
             return { op: 'delete', collection: 'books/tax_agencies', id }
