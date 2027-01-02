@@ -91,14 +91,18 @@ async function visibleTo(person: Parameters<Ledger['person']>[0], typed: string 
 
 describe('the search gives a person no more than the list does', () => {
     // `other` is a member, who reads this book by its default level
-    test.each(['owner', 'reader', 'keeper', 'manager', 'books', 'other'] as const)(
-        '%s',
-        async person => {
-            const seen = await visibleTo(person, null)
-            expect(seen.length).toBeGreaterThan(0)
-            expect(await visibleTo(person, 'rent')).toEqual(seen.filter(id => id === ids.plain))
-        }
-    )
+    test.each([
+        'owner',
+        'reader',
+        'keeper',
+        'manager',
+        'books',
+        'other',
+    ] as const)('%s', async person => {
+        const seen = await visibleTo(person, null)
+        expect(seen.length).toBeGreaterThan(0)
+        expect(await visibleTo(person, 'rent')).toEqual(seen.filter(id => id === ids.plain))
+    })
 
     test('a guest with no role in the book gets no entry of it', async () => {
         expect(await visibleTo('guest', null)).toEqual([])
