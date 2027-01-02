@@ -283,9 +283,11 @@ for (const [sizeName, viewport] of [
         await openJournal(page)
         if (viewport) await page.setViewportSize(viewport)
         await fillEntry(page, memo)
-        // A phone holds "Post & new" in "More"
-        if (viewport) await shown(page, 'entry-more').click()
-        await page.getByTestId('entry-post-new').click()
+        // A phone holds "Post & new" in "More"; a wide screen also takes the key
+        if (viewport) {
+            await shown(page, 'entry-more').click()
+            await page.getByTestId('entry-post-new').click()
+        } else await page.keyboard.press('ControlOrMeta+Shift+Enter')
         await expect(shown(page, 'entry-title')).toHaveText('New journal entry')
         await expect(shown(page, 'entry-memo')).toHaveValue('')
         await expect(shown(page, 'entry-line-account-0')).toContainText('Choose account')

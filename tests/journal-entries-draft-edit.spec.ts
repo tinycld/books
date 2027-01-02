@@ -99,7 +99,7 @@ test("delete: the menu's Cancel keeps the draft; Delete removes it without a not
     await openJournal(page)
     await makeDraft(page, memo)
     await openDraft(page, memo)
-    await chooseDeleteDraft(page)
+    await page.keyboard.press('ControlOrMeta+Backspace')
     await page
         .getByTestId('delete-draft-dialog')
         .getByRole('button', { name: 'Cancel', exact: true })
