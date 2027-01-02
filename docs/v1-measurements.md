@@ -374,18 +374,25 @@ one day; `sub` and `watch` frames that are open, limit 100): 19. Of these, 7 are
 
 ## The search index of the journal
 
-Run: `BOOKS_MEASURE=1 pnpm exec vitest run --silent=false packages/books/server/measure/search-cost.test.ts`.
+Run: `BOOKS_MEASURE=1 BOOKS_MEASURE_OLD=<dir> pnpm exec vitest run --silent=false packages/books/server/measure/search-cost.test.ts`.
+`<dir>` has `app`, a copy of the workspace with no `search` on journal entries (`schema/ledger.ts` and
+`migrations/0002_ledger.sql`), and `build`, the output of `ferrobase build` of that copy.
 
-- Date: 2027-01-01 (machine clock). The same machine, shared. Load (1 min) was 83 to 102.
-- Two servers side by side, one with the index removed from its database. The calls alternate. Middle of 30 calls, ms.
+- Date: 2027-01-02 (machine clock). The same machine, shared. The load (1 min) is beside each number.
+- Two servers side by side, two builds. The calls alternate. 30 pairs. The times are medians in ms. The ratio is
+  "with" divided by "without" in each pair: median, and the quartiles.
 
-| Lines | Save without | Save with | Post without | Post with |
-|---|---|---|---|---|
-| 2 | 16.9 | 16.8 (0.99) | 14.4 | 17.3 (1.21) |
-| 100 | 43.7 | 43.6 (1.00) | 21.0 | 25.7 (1.22) |
-| 1,000 | 223.8 | 203.2 (0.91) | 64.7 | 52.9 (0.82) |
+| Call | Lines | Without | With | Ratio (quartiles) | Load |
+|---|---|---|---|---|---|
+| Save | 2 | 10.3 | 10.7 | 1.02 (0.88 to 1.15) | 34 |
+| Post | 2 | 9.0 | 8.8 | 0.98 (0.80 to 1.09) | 34 |
+| Save | 100 | 47.8 | 51.8 | 1.08 (0.82 to 1.19) | 34 to 45 |
+| Post | 100 | 17.5 | 16.8 | 1.00 (0.89 to 1.06) | 34 to 45 |
+| Save | 1,000 | 360.7 | 403.7 | 1.02 (0.85 to 1.28) | 45 to 98 |
+| Post | 1,000 | 47.6 | 43.5 | 0.94 (0.80 to 1.25) | 45 to 98 |
 
-The limit is 1.25. The ratios below 1 show that the noise is about 20%.
+The limit is 1.25 for the median ratio: each case is below it. The spread of the pairs is wide, so a cost below about
+10% is not visible here.
 
 ## The entry form with many lines
 

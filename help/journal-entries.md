@@ -5,7 +5,7 @@ tags: [journal entries, post, reverse, void, ledger]
 order: 26
 ---
 
-A journal entry moves money between accounts. Each entry has a date, a memo and two or more lines. Every line has an account and an amount on the debit or credit side. Debits must equal credits before you can post. To move money between bank, card, asset, liability or equity accounts, use a [transfer](help://books:transfers).
+A journal entry moves money between accounts. Each entry has a date, a memo and two or more lines. Every line has an account and an amount on the debit or credit side. Debits must equal credits before you can post.
 
 To see all entries, choose Journal Entries in the sidebar. Use the filters above the list to narrow it by status, search or date range. The search looks for words in the number and in the memo. The last word that you type also finds the start of a word: "off" finds "office", but "fice" does not. Type each word before it in full. Type a number as the list shows it. The newest date is at the top. Entries of the same day are in the order in which they were made, not in the order in which they were posted. A read-only user can open entries but cannot change them.
 
@@ -17,13 +17,13 @@ The strip under the lines shows Debits, Credits and the balance. If the two side
 
 ## Save a draft
 
-To keep your work and come back later, choose Save draft. A draft has no number and does not change any balance. To continue, open the draft from the list. To remove it, open the menu on its row and choose Delete, or open the draft, choose More and then Delete draft. Deleting a draft cannot be undone. The journal form cannot edit a draft transfer or a draft opening balance: you can open or delete it.
+To keep your work and come back later, choose Save draft. A draft does not change any balance. It has no number, but a draft of an edit shows the number of the entry that it replaces. To continue, open the draft from the list. To remove it, open the menu on its row and choose Delete, or open the draft, choose More and then Delete draft. Deleting a draft cannot be undone. The journal form cannot edit a draft transfer or a draft opening balance: you can open or delete it.
 
 ## Without a connection
 
 Save draft, Post, Void and Reverse need a connection. Without one, Books does not save anything and says so. What you typed stays on this device until you close or reload the app, or sign out. When the connection is back, choose Save draft or Post again. Books makes one entry, also when it saved your first try and could not tell you.
 
-If the entry is posted and it does not have your last changes, Books says so and keeps what you typed. This can happen when an answer did not reach you, or when another person posted the draft. To change the posted entry, open it and choose Edit. If another person deletes the draft while you have text that is not saved, Books says so and keeps the text until you leave.
+If the entry is posted and it does not have your last changes, Books says so and keeps what you typed. This can happen when an answer did not reach you, or when another person posted the draft. To change the posted entry, open it and choose Edit. If another person deletes the draft while you have text that is not saved, Books says so and keeps the text until you leave. That draft cannot be saved or posted.
 
 ## Post an entry
 
@@ -69,8 +69,6 @@ A transfer cannot be reversed, and the journal cannot edit it. To remove its eff
 ## Void an entry
 
 To void a posted entry, open it and choose Void, or choose Void in the menu of its row. Books posts a reversing entry in the original period and marks the entry as Void. The number is kept. Both entries stay in the registers, and both count in the balances.
-
-A line of a journal entry can settle a line of another entry, for example a payment line that pays an invoice line. No Books screen sets this link: a program that writes to Books through the API sets it, for example an import. While a line of a posted entry settles a line of this entry, Books refuses the void, for example "Journal entry JE-1046 has a line that entry JE-1050 settles. Void entry JE-1050 first." Void the entry that the message names, then void this entry. Books refuses the post of an edit of such an entry with the same message, because the edit voids the original. Reverse is not refused: after a reversal, the open items show the settling line as an open amount.
 
 ## Keyboard shortcuts
 
