@@ -15,7 +15,7 @@ Each account shows its number, name, type, detail type and balance. A sub-accoun
 
 If a balance reads "Too large", the account's totals are larger than Books can show to the cent. The entries are not changed.
 
-To see the transactions of an account, open the menu on its row and choose View register. See [Account register](help://books:account-register).
+To see the transactions of an account, open the menu on its row and choose View register. You can also press the row to open the account panel, and choose the View register button. See [Account register](help://books:account-register).
 
 To find an account, type part of its name or number in the search box. To narrow the list to one kind of account, use the group chips. On a phone, choose Filters. To re-sort, press the Name, Type or Balance heading. Press it again to reverse the order. Inactive accounts are hidden until you turn on Show inactive.
 

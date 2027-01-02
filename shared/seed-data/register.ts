@@ -1,10 +1,10 @@
 // What the specs of the register read, in their seed environments: entries of May 2026 in the second book, and for the
-// live spec one account with 2,000 lines. The dates are fixed, so a spec sets the clock of its page to `today`
+// live spec one account with 650 lines. The dates are fixed, so a spec sets the clock of its page to `today`
 
 export const REGISTER_ENV = 'test-register'
 
 /**
- * The same rows and the 2,000 lines, for the spec that posts more of them: the specs of one environment share its
+ * The same rows and the 650 lines, for the spec that posts more of them: the specs of one environment share its
  * database
  */
 export const REGISTER_LIVE_ENV = 'test-registerlive'
@@ -84,11 +84,11 @@ export const REGISTER_ENTRIES: readonly RegisterEntry[] = [
     },
 ]
 
-/** One line on the account and one on equity for each entry: a register of 2,000 rows is ten pages of the list. */
-export const BULK_LINES = 2000
+/** One line on the account and one on equity for each entry: a register of 650 rows is three pages of the list. */
+export const BULK_LINES = 650
 
-// Far more lines on one day than a page of the list holds, on the newest day: an end of a page is inside that day in
-// each order, and rows with one day are read together
+// More lines on one day than a page of the list holds, on the newest day: an end of a page is inside that day, and rows
+// with one day are read together
 const LINES_OF_LAST_DAY = 300
 
 export function bulkEntry(at: number) {

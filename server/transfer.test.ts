@@ -7,7 +7,7 @@ import { TRANSFER_ACCOUNT_TYPES } from '../shared/transfer'
 import {
     ACCOUNTS,
     ENTRIES,
-    expectBalanced,
+    expectCleanBooks,
     type Ledger,
     type LineOf,
     startLedger,
@@ -26,7 +26,7 @@ beforeAll(async () => {
     savings = await ledger.account('bank')
 })
 
-afterEach(() => expectBalanced(ledger))
+afterEach(() => expectCleanBooks(ledger))
 
 afterAll(async () => {
     await ledger?.stop()

@@ -9,8 +9,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { connect, newId, type Row } from '@ferrobase/client'
 import { type Client, rows, startCoreServer } from '@tinycld/core/server-test-helpers'
 import { expect, vi } from 'vitest'
+import { verifyBook } from '../server/ledger/verify'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from '../server/test-books'
 import { accountRow, lineRow } from '../server/test-ledger'
+import { noDrifts } from '../shared/repair-report'
 
 export const ENTRIES = 'books/journal_entries'
 export const LINES = 'books/journal_lines'
@@ -41,18 +43,37 @@ const DETAIL_TYPES = {
     other_asset: 'security_deposits',
 } as const
 
-/** A server whose directory is in one of our own, so that a test can open its database file. */
-async function startInOwnDirectory(settings?: Record<string, string>) {
+/**
+ * A server whose directory is in one of our own, so that a test can open its database file. `settings` are settings of
+ * the server.
+ */
+export async function startWithDatabase(settings?: Record<string, string>) {
     const directory = mkdtempSync(join(tmpdir(), 'books-ledger-'))
+    const clean = () => rmSync(directory, { recursive: true, force: true })
     const before = process.env.TMPDIR
     process.env.TMPDIR = directory
     try {
         const server = await startCoreServer(TEST_ENV, settings)
         const [path] = globSync(join(directory, '*/db/data.sqlite'))
         if (path === undefined) throw new Error('the server has no database file')
-        return { server, path, directory }
+        const file = path
+
+        /** The database file of the server. A write there passes no rule, no hook and no limit of the server. */
+        function open<T>(run: (database: DatabaseSync) => T): T {
+            const database = new DatabaseSync(file)
+            try {
+                // A job of the server can hold the writer, and with no wait SQLite fails at once
+                database.exec('PRAGMA busy_timeout = 20000')
+                return run(database)
+            } finally {
+                database.close()
+            }
+        }
+
+        const stop = () => server.stop().finally(clean)
+        return { server, path, open, stop }
     } catch (error) {
-        rmSync(directory, { recursive: true, force: true })
+        clean()
         throw error
     } finally {
         if (before === undefined) delete process.env.TMPDIR
@@ -62,7 +83,7 @@ async function startInOwnDirectory(settings?: Record<string, string>) {
 
 /** `settings` are settings of the server, such as a limit of a measurement. */
 export async function startLedger(settings?: Record<string, string>) {
-    const { server, path, directory } = await startInOwnDirectory(settings)
+    const { server, path, open, stop: stopServer } = await startWithDatabase(settings)
     const clients = new Map<string, Client>()
     const books = { main: '', second: '', third: '' }
 
@@ -113,29 +134,13 @@ export async function startLedger(settings?: Record<string, string>) {
     const post = async ({ id, revision }: Pick<Draft, 'id' | 'revision'>, by = owner) =>
         (await by.connection.call('books.postEntry', { id, revision })) as Posted
 
-    /** The database file of the server. A write there passes no rule, no hook and no limit of the server. */
-    function open<T>(run: (database: DatabaseSync) => T): T {
-        const database = new DatabaseSync(path)
-        try {
-            // A job of the server can hold the writer, and with no wait SQLite fails at once
-            database.exec('PRAGMA busy_timeout = 20000')
-            return run(database)
-        } finally {
-            database.close()
-        }
-    }
-
     /** SQL on that file, for a row that no write of a record makes. */
     const raw = <T = Row>(text: string, ...values: (string | number | null)[]) =>
         open(database => database.prepare(text).all(...values) as T[])
 
     async function stop() {
         for (const { connection } of clients.values()) connection.close()
-        try {
-            await server.stop()
-        } finally {
-            rmSync(directory, { recursive: true, force: true })
-        }
+        await stopServer()
     }
 
     return { server, database: path, books, owner, person, account, draft, post, open, raw, stop }
@@ -143,8 +148,35 @@ export async function startLedger(settings?: Record<string, string>) {
 
 export type Ledger = Awaited<ReturnType<typeof startLedger>>
 
+/**
+ * `verifyBook` of the server finds nothing in each book: it runs here on the database file, so a test needs no function
+ * of the server. Also the month rows and the totals of all books against sums with SQL of their own, so that a fault of
+ * `verifyBook` does not hide a wrong sum.
+ */
+export async function expectCleanBooks({ raw, database }: Pick<Ledger, 'raw' | 'database'>) {
+    expectBalanced({ raw })
+    for (const { id } of raw<{ id: string }>('SELECT id FROM books_books')) {
+        expect(await checkBook({ database }, id)).toEqual(noDrifts())
+    }
+}
+
+/** `verifyBook` of the server on the database file. */
+export async function checkBook({ database }: Pick<Ledger, 'database'>, book: string) {
+    const file = new DatabaseSync(database)
+    try {
+        file.exec('PRAGMA busy_timeout = 20000')
+        const db = {
+            sql: async (parts: TemplateStringsArray, ...values: (string | number)[]) =>
+                file.prepare(parts.join('?')).all(...values),
+        }
+        return await verifyBook(db as never, book)
+    } finally {
+        file.close()
+    }
+}
+
 /** The month rows are the sums of the posted lines, and the total of each account is the sum of its month rows. */
-export function expectBalanced({ raw }: { raw: Ledger['raw'] }) {
+function expectBalanced({ raw }: { raw: Ledger['raw'] }) {
     const plain = (found: object[]) => found.map(row => ({ ...row }))
     expect(
         plain(

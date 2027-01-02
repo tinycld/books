@@ -120,6 +120,37 @@ it by SQL directly before its post; the wall time has those two writes too. 500,
 | empty | 48 / 50 / 57 | 29 |
 | 500,000 | 51 / 55 / 63 | 30 |
 
+### Rebuild of the balances (`books.rebuildBalances`, M8 of the A1 plan)
+
+Run: `BOOKS_MEASURE=1 pnpm exec vitest run --silent=false packages/books/server/measure/repair-cost.test.ts`.
+100 accounts, entries of 100 lines, written by SQL. A new server, the fixture right after the seed, no restart. Pin
+`3569d9f67`. The machine was shared.
+
+- Wall: from the call to the end of all jobs of the run, min / middle / max. "Right": the derived rows are right before
+  the run. "Wrong": each month row and total is wrong.
+- Margin: the smallest `serverCode.transactionLimitMs` at which 5 of 5 runs end `done`, so the margin of the longest
+  transaction of the run. The limit of the server is 1,000 ms, the target 160 ms.
+
+| Data | Runs timed | Wall, right | Wall, wrong | Margin | `uptime` load (1 min), before → after each number |
+|---|---|---|---|---|---|
+| 1 month, 4,200 lines | 20 | 13 / 14 / 18 | 28 / 40 / 141 | 10 | 74 → 80 → 76 → 62 |
+| 1 month, 42,000 lines | 20 | 54 / 56 / 70 | 65 / 68 / 80 | 62 | 62 → 58 → 53 → 41 |
+| 120 months of 4,200 lines (504,000) | 5 | 814 / 1014 / 3465 | 1847 / 1890 / 2140 | 26 | 41 → 38 → 29 → 12 |
+| 12 months of 42,000 lines (504,000) | 5 | 1141 / 1893 / 3123 | 899 / 1096 / 1770 | 62 | 12 → 26 → 21 → 20 |
+| 1 month, 84,000 lines | 5 | 214 / 227 / 290 | 248 / 275 / 297 | 234 | 31 → 29 → 27 → 24 |
+| 1 month, 126,000 lines | 5 | 305 / 360 / 444 | 360 / 369 / 409 | 452 | 24 → 23 → 22 → 19 |
+| 1 month, 4,200 lines, 2,000 accounts | 5 | 209 / 214 / 275 | 256 / 258 / 264 | 187 | 19 → 17 → 18 → 30 |
+
+The last three rows are `MEASURE_ONLY=M8l`. Each whole run of 500,000 lines ends in one job (a job goes on in a new one
+after 5 s). The load was far above the 14 cores for most numbers, so a wall time of one case against another says
+little.
+
+**The limit of the rebuild.** One month is one transaction, with 1,000 ms of CPU. There is no fallback for a month that
+passes it: the run says "It took too long", that month is not rebuilt, and no total is written. On this machine a month
+of 126,000 lines uses 452 ms, so a server 2.2 times slower cannot rebuild it. For 84,000 lines the factor is 4.3. A
+chart of 2,000 accounts is above the target of 160 ms also with 4,200 lines, because each statement of a step asks for
+each account of the book. Not measured: more than 126,000 lines in a month, and a large chart with a large month.
+
 ### Post, old and new binary
 
 | Case | Old: wall | Margin | New: wall | Margin |
@@ -223,15 +254,25 @@ pass, not a CPU time.
 `server/measure/register-cost.test.ts`: an account with 100,000 posted lines in a book of 500,000, on a new server
 right after the rows were written, with no restart (G215). The client sends the frames of the page: the lines (limit
 201), then the entries and their lines by key, and `books.registerStart` at the same time. 20 runs for each case,
-`19:25 up 14 days, load averages: 8.84 38.60 57.11`. Times in ms: least / middle / most.
+load average 23.8. Times in ms: least / middle / most.
 
 | Range and order | Rows of the first page | First page | `registerStart` |
 |---|---|---|---|
-| One month, newest | 204 | 4 / 4 / 57 | 2 / 3 / 57 |
-| One year, newest | 203 | 3 / 4 / 6 | 1 / 2 / 3 |
-| One year, oldest | 210 | 4 / 4 / 5 | 2 / 2 / 3 |
-| All ten years, newest | 203 | 4 / 4 / 5 | 2 / 3 / 3 |
+| One month, newest | 204 | 4 / 5 / 58 | 1 / 3 / 58 |
+| One year, newest | 203 | 4 / 5 / 8 | 1 / 3 / 5 |
+| One year, oldest | 210 | 4 / 5 / 12 | 1 / 3 / 7 |
+| All ten years, newest | 203 | 4 / 5 / 6 | 1 / 2 / 4 |
 
-- The target is 100 ms. The first run after the start is the slowest (57 ms).
-- A page ends at the end of a day, so it can hold more than 200 rows.
+- The target is 100 ms. The first run after the start is the slowest (58 ms).
+- `books.registerStart` is one SQL statement that names its indexes. The statement before it had no `INDEXED BY`: with
+  the statistics of an empty table it read each row of `books_account_balances` (G215).
+- A page ends at the end of a day, so it can hold more than 200 rows. A day with 50,000 lines is then one read. That
+  was not measured.
+
+Subscriptions of one page of the app at 1,000 loaded rows of a register (an account with 1,500 lines, 300 of them on
+one day; `sub` and `watch` frames that are open, limit 100): 19. Of these, 7 are of the register:
+
+- 4 of `books/journal_lines`, one for each window that was loaded (limits 201, 300, 699 and 1,000);
+- 1 by key of `books/journal_entries` and 1 by key of the sibling lines, shared by all the rows;
+- 1 `watch` of `books/journal_lines`, for the sums.
 - The time is that of the server and the socket, not of the screen. The app was not measured with this size.

@@ -7,13 +7,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 import {
     ACCOUNTS,
     ENTRIES,
-    expectBalanced,
+    expectCleanBooks,
     type Ledger,
     LINES,
     type LineOf,
     startLedger,
 } from '../tests/ledger-world'
-import { lineRow } from './test-ledger'
+import { entryRow, lineRow } from './test-ledger'
 
 const OPENING = { origin: 'opening_balance' }
 const LARGEST = 9_007_199_254_740_991
@@ -25,7 +25,7 @@ beforeAll(async () => {
     ledger = await startLedger()
 })
 
-afterEach(() => expectBalanced(ledger))
+afterEach(() => expectCleanBooks(ledger))
 
 afterAll(async () => {
     await ledger?.stop()
@@ -144,6 +144,51 @@ describe('one opening entry for a book', () => {
         expect(live(book)).toBe(1)
         expect(totalOf(bank)).toEqual({ debit: 11_000, credit: 5000 })
         await expect(opening()).rejects.toMatchObject(exists(`Journal entry ${original.number}`))
+    })
+
+    test.each([
+        'one after the other',
+        'at one time',
+    ])('two corrections of one entry, posted %s, give one refusal', async order => {
+        const { book, opening, posted } = await world()
+        const original = await posted()
+        const first = await opening(6000, { replaces: original.id })
+        const second = await opening(7000, { replaces: original.id })
+
+        const post = [() => ledger.post(first), () => ledger.post(second)] as const
+        const results =
+            order === 'at one time'
+                ? await Promise.allSettled(post.map(run => run()))
+                : [
+                      ...(await Promise.allSettled([post[0]()])),
+                      ...(await Promise.allSettled([post[1]()])),
+                  ]
+
+        expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+        expect(results.find(result => result.status === 'rejected')).toMatchObject({
+            reason: exists(`Journal entry ${original.number}`),
+        })
+        expect(live(book)).toBe(2)
+        expect(
+            ledger.raw('SELECT id FROM books_journal_entries WHERE opening_key = ?', book)
+        ).toHaveLength(1)
+    })
+
+    // No client gives a key (`rule_denied`). Server code with full authority does not keep one either
+    test('a create by server code keeps no key of an entry that gets none', async () => {
+        const { book, posted } = await world()
+        const original = await posted()
+        const replacement = await ledger.server.records.create(
+            ENTRIES,
+            entryRow(book, { ...OPENING, replaces: original.id, opening_key: 'stray' })
+        )
+        const manual = await ledger.server.records.create(
+            ENTRIES,
+            entryRow(book, { opening_key: 'other' })
+        )
+
+        expect(keyOf(replacement.id)).toBeNull()
+        expect(keyOf(manual.id)).toBeNull()
     })
 
     test('a void lets a new one be made', async () => {

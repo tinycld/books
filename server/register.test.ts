@@ -1,8 +1,9 @@
-// `books.registerStart`: the sums that the running balance of a register starts from, as the caller reads them
+// `books.registerStart`: the sums that the running balance of a register starts from, for a caller who reads the book
 
 import { newId } from '@ferrobase/client'
 import { type Client, insert, testClients } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import type { RegisterSums } from '../shared/register'
 import { type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
 
 let ledger: Ledger
@@ -30,7 +31,7 @@ const start = async (account: string, range: { from: string; to: string }, by?: 
     (await (by ?? ledger.owner).connection.call('books.registerStart', {
         account,
         ...range,
-    })) as { opening: string; ending: string }
+    })) as RegisterSums
 
 /** A posted entry on `date`: `amount` on the debit of the account, or on its credit when it is negative. */
 async function post(account: string, date: string, amount: number) {
@@ -142,7 +143,15 @@ describe('the sums of a register', () => {
         await expect(start(account, MAY, reader)).rejects.toMatchObject(noAccess)
     })
 
-    test('a sum at the limit of a number keeps each cent', async () => {
+    // No screen asks for such a range. It is not refused: each sum is that of its own day
+    test('a range that ends before it starts gives the sum at each of its days', async () => {
+        expect(await start(account, { from: MAY.to, to: MAY.from })).toEqual({
+            opening: '11111',
+            ending: '111',
+        })
+    })
+
+    test('a large sum keeps each cent', async () => {
         const own = await ledger.account('bank')
         for (let at = 0; at < 9; at++) await post(own, '2030-05-02', 1_000_000_000_000_000)
         await post(own, '2030-05-03', 1)

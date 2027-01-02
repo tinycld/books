@@ -8,7 +8,7 @@ import {
     DAY,
     type Draft,
     ENTRIES,
-    expectBalanced,
+    expectCleanBooks,
     type Ledger,
     LINES,
     type LineOf,
@@ -46,7 +46,7 @@ beforeAll(async () => {
     mainSettings = String(found.find(row => row.book === ledger.books.main)?.id)
 })
 
-afterEach(() => expectBalanced(ledger))
+afterEach(() => expectCleanBooks(ledger))
 
 afterAll(async () => {
     await ledger?.stop()

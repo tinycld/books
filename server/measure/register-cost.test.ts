@@ -5,6 +5,7 @@
 
 import { loadavg } from 'node:os'
 import { expect, test } from 'vitest'
+import { SOCKET_PROTOCOL } from '../../tests/helpers/protocol'
 import { type Ledger, startLedger } from '../../tests/ledger-world'
 
 const LINES = 500_000
@@ -77,7 +78,7 @@ async function socketOf(ledger: Ledger) {
     const waiting = new Map<string, (frame: Frame) => void>()
     const ready = new Promise<void>((resolve, reject) => {
         socket.addEventListener('open', () =>
-            socket.send(JSON.stringify({ t: 'hello', protocol: 9, token }))
+            socket.send(JSON.stringify({ t: 'hello', protocol: SOCKET_PROTOCOL, token }))
         )
         socket.addEventListener('message', event => {
             const frame = JSON.parse(String(event.data)) as Frame & { id?: string }

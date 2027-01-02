@@ -87,6 +87,15 @@ async function readAll(client: Client) {
 
 const nothing = Object.fromEntries(COLLECTIONS.map(name => [name, []]))
 
+/** Resolves when the client is connected again. Call it before the change that ends the socket. */
+const connectedAgain = ({ connection }: Client) =>
+    new Promise<void>(resolve => {
+        const end = connection.onReady?.(() => {
+            end?.()
+            resolve()
+        })
+    })
+
 // A guest has no access to a package until a row gives it
 async function guest() {
     const client = await ledger.person('guest')
@@ -184,11 +193,22 @@ describe('a person with the level none', () => {
         const owner = await ledger.person('owner')
         const user = (await ledger.person('keeper')).id
         const client = role === 'owner' ? owner : await ledger.person('keeper')
-        if (role === 'admin') await ledger.server.records.update('users', user, { role })
+        if (role === 'admin') {
+            // A change of a role ends the socket of the person. The client connects again after up to 1 s, and a read
+            // waits for that: do not give the read a time limit of its own
+            const again = connectedAgain(client)
+            await ledger.server.records.update('users', user, { role })
+            await again
+        }
         try {
-            // An owner and an admin read each book. The rows of the access can follow a change of a role with a job
-            await vi.waitFor(async () => expect((await readAll(client)).books).toHaveLength(3))
+            // An after hook writes the rows of the access of the new role
+            expect(await ledger.server.hooks.settled()).toEqual({
+                afterFailed: 0,
+                afterAttemptsFailed: 0,
+            })
+            // An owner and an admin read each book
             const before = await readAll(client)
+            expect(before.books).toHaveLength(3)
             expect(before.customers).not.toEqual([])
             const remove = rawLevel(client.id, 'none')
             try {

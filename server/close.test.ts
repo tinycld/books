@@ -7,7 +7,7 @@ import {
     DAY,
     type Draft,
     ENTRIES,
-    expectBalanced,
+    expectCleanBooks,
     type Ledger,
     type LineOf,
     startLedger,
@@ -35,7 +35,7 @@ beforeAll(async () => {
     await update(ledger.owner, SETTINGS, mainSettings, { close_date: CLOSED_THROUGH })
 })
 
-afterEach(() => expectBalanced(ledger))
+afterEach(() => expectCleanBooks(ledger))
 
 afterAll(async () => {
     await ledger?.stop()

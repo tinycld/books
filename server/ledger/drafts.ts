@@ -444,10 +444,9 @@ hooks.before(ENTRIES, 'create', async ({ record, authority, user, db }) => {
     await checkReplaced(db, record)
     // A replacement takes the key from its original at its post
     const key = record.status === 'void' ? null : openingKeyOf(record)
-    if (key !== null) {
-        await checkOpening(db, record)
-        if (!record.replaces) record.opening_key = key
-    }
+    if (key !== null) await checkOpening(db, record)
+    // Also when there is none: a create with full authority keeps no key that it gave itself
+    record.opening_key = record.replaces ? null : key
     if (record.currency) return
     const [settings] = await db.find('books/settings', {
         where: { book: { _eq: record.book } },
