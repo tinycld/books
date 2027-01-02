@@ -117,6 +117,7 @@ const journalEntries: ReportSource = {
             { value: 'auto_reversal', label: 'Auto-reversal' },
             { value: 'void_reversal', label: 'Void reversal' },
             { value: 'opening_balance', label: 'Opening balance' },
+            { value: 'document', label: 'Document' },
         ]),
         select('doc_type', 'Document type', docTypes),
         ordered('number', 'Number'),
