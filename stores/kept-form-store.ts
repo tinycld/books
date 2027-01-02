@@ -53,7 +53,11 @@ export function createKeptForms<T>(source: UserSource = SESSION) {
         open,
         /** `open` for a component: the forms of the user who was there at its mount. */
         useForms: () => useState(open)[0],
-        /** The store, for a value that the screen draws */
-        use: <S>(select: (forms: Record<string, T>) => S) => store(state => select(state.forms)),
+        /**
+         * The store, for a value that the screen draws. The name says that it is a hook: the React Compiler keeps the
+         * call of a plain `use` for a next render, and that render then has one hook less.
+         */
+        useKept: <S>(select: (forms: Record<string, T>) => S) =>
+            store(state => select(state.forms)),
     }
 }

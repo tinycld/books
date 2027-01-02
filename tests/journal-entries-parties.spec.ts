@@ -1,5 +1,6 @@
 // A line of the journal can name a customer or a vendor. The form does not show it yet, and must not lose it
-import { expect, type login, newUserId, test } from '@tinycld/core/e2e-helpers'
+import { randomUUID } from 'node:crypto'
+import { expect, type login, newUserId, ownerOf, test } from '@tinycld/core/e2e-helpers'
 import { shown } from './helpers/book'
 import {
     backToList,
@@ -41,13 +42,31 @@ test('a save and a correction keep the customer of a line', async ({ page, serve
     const [first = ''] = lines
     const line = await server.records.get('books/journal_lines', first)
     const customer = newUserId()
-    // raw write: no screen sets the customer of a line yet
-    await server.records.create('books/customers', {
-        id: customer,
-        book: String(line?.book),
-        display_name: memo,
+    const entry = String(line?.entry)
+    const stored = await server.records.get('books/journal_entries', entry)
+    const auth = await ownerOf(server)
+    // raw write: no screen sets the customer of a line yet. A write of a line names the revision of its entry
+    const response = await auth.fetch('/api/ferrobase/v1/records/write', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+        body: JSON.stringify({
+            ops: [
+                {
+                    op: 'insert',
+                    collection: 'books/customers',
+                    row: { id: customer, book: line?.book, display_name: memo },
+                },
+                { op: 'update', collection: 'books/journal_lines', id: first, set: { customer } },
+                {
+                    op: 'update',
+                    collection: 'books/journal_entries',
+                    id: entry,
+                    set: { seen: stored?.revision },
+                },
+            ],
+        }),
     })
-    await server.records.update('books/journal_lines', first, { customer })
+    expect(response.status, await response.text()).toBe(200)
     const customerOf = async (id: string) =>
         (await server.records.get('books/journal_lines', id))?.customer
 

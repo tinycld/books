@@ -4,7 +4,7 @@ import type { FerrobaseCollection } from '@ferrobase/client'
 import { createLiveQueryCollection, eq } from '@tanstack/db'
 import type schema from '../schema'
 import type { StoredEntry } from '../shared/entry-lost'
-import { recordsOf } from './entry-values'
+import { partiesOf, recordsOf } from './entry-values'
 
 const LOAD_MS = 15_000
 
@@ -63,11 +63,12 @@ export async function withServerEntry<T>(
         const sorted = [...rows.toArray].sort(
             (a, b) => (a.position ?? 0) - (b.position ?? 0) || a.id.localeCompare(b.id)
         )
+        const parties = partiesOf(sorted)
         const content: StoredEntry = {
             date: record.date,
             memo: record.memo ?? '',
             autoReverseOn: record.auto_reverse_on ?? '',
-            lines: recordsOf(sorted),
+            lines: recordsOf(sorted).map(line => ({ ...line, ...parties[line.id] })),
             status: record.status ?? 'draft',
             revision: record.revision ?? 0,
         }

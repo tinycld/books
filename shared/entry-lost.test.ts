@@ -45,6 +45,11 @@ describe('what the server has after a write that got no answer', () => {
         ['another amount', { lines: [line('1', 101, 0), line('2', 200, 1)] }],
         ['one line more', { lines: [...sent.lines, line('3', 1, 2)] }],
         ['one line less', { lines: [line('1', 100, 0)] }],
+        [
+            'another customer',
+            { lines: [{ ...line('1', 100, 0), customer: 'c' }, line('2', 200, 1)] },
+        ],
+        ['another vendor', { lines: [line('1', 100, 0), { ...line('2', 200, 1), vendor: 'v' }] }],
         ['a void', { status: 'void' }],
     ])('has %s: another person wrote', (_name, set) => {
         expect(judgeLost(stored(set), sent, 4)).toBe('other')

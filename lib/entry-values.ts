@@ -62,6 +62,17 @@ export function storedValues(
     }
 }
 
+/** The party of each line that has one, by the id of the line. */
+export const partiesOf = (
+    lines: readonly { id: string; customer?: string | null; vendor?: string | null }[]
+) =>
+    Object.fromEntries(
+        lines.map(line => [
+            line.id,
+            { customer: line.customer || undefined, vendor: line.vendor || undefined },
+        ])
+    )
+
 /** A copy that a change of the form does not write to. */
 export const copyValues = (values: EntryFormValues): EntryFormValues => ({
     ...values,

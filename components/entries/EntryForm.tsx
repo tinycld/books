@@ -6,7 +6,12 @@ import { useState } from 'react'
 import { FormProvider, useFormContext, useFormState } from 'react-hook-form'
 import { type LayoutChangeEvent, Pressable, Text, View } from 'react-native'
 import { useAccountOptions } from '../../hooks/use-account-options'
-import { type EntryBase, type SaveOutcome, useEntryForm } from '../../hooks/use-entry-form'
+import {
+    type EntryBase,
+    type SaveOutcome,
+    type TakenEntry,
+    useEntryForm,
+} from '../../hooks/use-entry-form'
 import { useEntryFormKeys } from '../../hooks/use-entry-form-keys'
 import { ENTRY_LOAD_FAILED } from '../../lib/entry-failure'
 import type { EntryMoney } from '../../lib/entry-money'
@@ -17,6 +22,7 @@ import { EntryFields } from './EntryFields'
 import { type BackTarget, EntryHeader } from './EntryHeader'
 import { EntryLineList } from './EntryLineList'
 import { EntryStatusBadge } from './EntryStatusBadge'
+import { EntryTaken } from './EntryTaken'
 import { EntryBigTotal, EntryTotals } from './EntryTotals'
 
 /** Below this width of the form, the columns of a line do not fit side by side */
@@ -39,6 +45,10 @@ export interface EntryFormProps {
     onDelete?: (entryId: string) => void
     /** The delete of this draft is done: the way out asks nothing */
     isDeleted?: boolean
+    /** Another person posted or deleted the draft under this form */
+    taken?: TakenEntry
+    /** Goes on after the person left the text of a deleted draft */
+    onLeaveDeleted?: () => void
 }
 
 /** The load of the entry. A failure stays in the summary, and the form stays as it is */
@@ -60,12 +70,17 @@ function useLoad(onReload?: () => Promise<void>) {
     return { isLoading, load }
 }
 
-function Conflict({ onReload }: { onReload?: () => Promise<void> }) {
+interface ConflictProps {
+    isVisible: boolean
+    onReload?: () => Promise<void>
+}
+
+function Conflict({ isVisible, onReload }: ConflictProps) {
     const { control } = useFormContext<EntryFormValues>()
     const { errors } = useFormState({ control })
     const { isLoading, load: read } = useLoad(onReload)
     const conflict = errors.root?.conflict as { message?: string } | undefined
-    if (!conflict) return null
+    if (!isVisible || !conflict) return null
     const load = read ? (
         <Pressable
             testID="entry-conflict-load"
@@ -158,6 +173,12 @@ export function EntryForm(props: EntryFormProps) {
         if (!model.flush()) model.discard()
         back.go()
     }
+    const taken = props.taken ?? model.posted ?? undefined
+    const leaveTaken = (left: TakenEntry) => {
+        model.discard()
+        if (left.kind === 'posted') onSaved(left.entryId, 'post')
+        else props.onLeaveDeleted?.()
+    }
     const { entryId, isPending, isLocked } = model
     const remove = entryId && onDelete ? () => onDelete(entryId) : undefined
     const unlessPending = (action?: () => void) => (isPending ? undefined : action)
@@ -186,7 +207,8 @@ export function EntryForm(props: EntryFormProps) {
                 >
                     <Title note={note} />
                 </EntryHeader>
-                <Conflict onReload={props.onReload} />
+                <EntryTaken taken={taken} onLeave={leaveTaken} />
+                <Conflict isVisible={!taken} onReload={props.onReload} />
                 <Summary />
                 <EntryLineList
                     model={model.lineList}

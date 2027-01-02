@@ -11,6 +11,12 @@ export interface EntryFormLine {
 
 export type ParseAmount = (text: string) => number | null
 
+/** The customer or the vendor of a line. The form does not show it yet, and a save must not lose it */
+export interface LineParty {
+    customer?: string
+    vendor?: string
+}
+
 /** The columns of a line record that a save writes, besides its entry and its book. */
 export interface EntryLineRecord {
     id: string

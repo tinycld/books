@@ -8,10 +8,11 @@ import { useBookAccess } from '../../hooks/use-book-access'
 import { useBookCurrency } from '../../hooks/use-book-currency'
 import { type Entry, type EntryLine, useEntry } from '../../hooks/use-entry'
 import { useEntryBack } from '../../hooks/use-entry-back'
-import type { EntryBase, LineParty, SaveOutcome } from '../../hooks/use-entry-form'
+import type { EntryBase, SaveOutcome } from '../../hooks/use-entry-form'
 import type { EntryMoney } from '../../lib/entry-money'
-import { newEntryValues, storedValues } from '../../lib/entry-values'
+import { newEntryValues, partiesOf, storedValues } from '../../lib/entry-values'
 import { isJournalForm } from '../../shared/entry-actions'
+import type { LineParty } from '../../shared/entry-lines'
 import { localDay } from '../../shared/register'
 import { EntryForm } from './EntryForm'
 import { EntryNotice } from './EntryNotice'
@@ -63,14 +64,11 @@ function FreshForm({ money, onNext }: FreshProps) {
 /** A new draft with the figures of a posted entry. Each copied line is a new one, with the party of its line */
 function correctionOf(original: Entry, lines: EntryLine[], money: EntryMoney): EntryBase {
     const values = storedValues(original, lines, money)
+    const stored = partiesOf(lines)
     const parties: Record<string, LineParty> = {}
     const copies = values.lines.map(line => {
         const id = newId()
-        const source = lines.find(one => one.id === line.id)
-        parties[id] = {
-            customer: source?.customer || undefined,
-            vendor: source?.vendor || undefined,
-        }
+        parties[id] = stored[line.id] ?? {}
         return { ...line, id }
     })
     return {

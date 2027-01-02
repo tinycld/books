@@ -23,6 +23,8 @@ To keep your work and come back later, choose Save draft. A draft has no number 
 
 Save draft, Post, Void and Reverse need a connection. Without one, Books does not save anything and says so. What you typed stays on this device until you close or reload the app, or sign out. When the connection is back, choose Save draft or Post again. Books makes one entry, also when it saved your first try and could not tell you.
 
+If the entry is posted and it does not have your last changes, Books says so and keeps what you typed. This can happen when an answer did not reach you, or when another person posted the draft. To change the posted entry, open it and choose Edit. If another person deletes the draft while you have text that is not saved, Books says so and keeps the text until you leave.
+
 ## Post an entry
 
 To post an entry, choose Post. The entry gets its number (for example JE-1046) and starts to count in the balances and in the registers of its accounts. Books refuses to post into a closed period, which is any day on or before the close date, unless an admin gave you a close-date override that has not expired. Without one, Books shows the close date and the date of the entry. Ask an admin for an override, or change the entry date to a day after the close date.

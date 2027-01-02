@@ -20,9 +20,10 @@ import {
     dropBlankLines,
     type EntryLineRecord,
     formIndexOfLine,
+    type LineParty,
     linePlan,
 } from '../shared/entry-lines'
-import { type EntryContent, judgeLost } from '../shared/entry-lost'
+import { type EntryContent, judgeLost, sameContent } from '../shared/entry-lost'
 import {
     type EntryFormValues,
     entryFormSchema,
@@ -41,11 +42,8 @@ const LINE_COLUMNS = ['account', 'debit', 'credit', 'memo'] as const
 const LINES_ROOT = 'lines.root' as `lines.${number}`
 const SERVER_ROOT = 'root.server' as `lines.${number}`
 
-/** The customer or the vendor of a line. The form does not show it yet, and a save must not lose it */
-export interface LineParty {
-    customer?: string
-    vendor?: string
-}
+/** The entry was taken from the form: posted by a write that the form does not hold, or deleted. */
+export type TakenEntry = { kind: 'posted'; entryId: string; number: string } | { kind: 'deleted' }
 
 /** What the form started from, or what its last save wrote. */
 export interface EntryBase {
@@ -56,7 +54,7 @@ export interface EntryBase {
     values: EntryFormValues
     /** The posted entry that a new draft replaces */
     replaces?: string
-    /** The parties of the copied lines of that entry, by the id of the line of the form */
+    /** The parties of the lines, by the id of the line of the form */
     parties?: Record<string, LineParty>
     /** A write got no answer: what it sent. The next press asks the server what it has */
     unsure?: { content: EntryContent; values: EntryFormValues }
@@ -67,7 +65,10 @@ interface Kept {
     base: EntryBase
     /** The id of a new draft: each try to save it uses the same one */
     draftId: string
+    /** A way out would lose typed text */
     isDirty: boolean
+    /** The text is not what the server has from this form, also while a save of it is on its way */
+    isChanged: boolean
 }
 
 export const keptEntries = createKeptForms<Kept>()
@@ -85,6 +86,16 @@ interface EntryFormOptions {
 class Refusal extends Error {
     constructor(readonly reason: string) {
         super(reason)
+    }
+}
+
+/** The entry is posted, and the posted one does not hold what this press has */
+class PostedWithout extends Error {
+    constructor(
+        readonly entryId: string,
+        readonly number: string
+    ) {
+        super('posted without the last changes')
     }
 }
 
@@ -148,12 +159,15 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
     // A save can end after the person discarded the form: nothing of it is kept then
     const isDiscarded = useRef(false)
     const sent = useRef<EntryFormValues | null>(null)
+    const [posted, setPosted] = useState<TakenEntry | null>(null)
+    // Read before the render of `posted`
+    const isPostedWithout = useRef(false)
     const remember = () => {
         if (isDiscarded.current) return
         const values = copyValues(form.getValues())
-        const isChanged = !sameValues(values, base.current.values)
+        const isChanged = isPostedWithout.current || !sameValues(values, base.current.values)
         // While a save is on its way, a way out loses only what was typed after it
-        const isDirty = !sameValues(values, sent.current ?? base.current.values)
+        const isDirty = sent.current ? !sameValues(values, sent.current) : isChanged
         // A new form with a saved draft keeps the draft, so its next save writes the same one
         // The copy stays until the server has the text, so a save that fails loses nothing
         const isHeld =
@@ -161,7 +175,8 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             base.current.unsure !== undefined ||
             (base.current.entryId !== null && !formKey.startsWith('entry:'))
         if (!isHeld) return forms.drop(formKey)
-        forms.keep(formKey, { values, base: base.current, draftId: start.draftId, isDirty })
+        const draftId = start.draftId
+        forms.keep(formKey, { values, base: base.current, draftId, isDirty, isChanged })
     }
     const kept = useKeptValues(remember)
     const refusedLine = useRef<number | null>(null)
@@ -225,17 +240,23 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         auto_reverse_on: values.autoReverseOn,
     })
 
+    /** What the entry holds after a good write of `values` */
+    const contentOf = (values: EntryFormValues): EntryContent => {
+        const { date, memo, autoReverseOn } = values
+        const { parties } = base.current
+        const withParty = rowsOf(values).map(row => ({ ...row, ...parties?.[row.id] }))
+        return { date, memo, autoReverseOn, lines: withParty }
+    }
+
     /** Sends a write or a post of `values`. With no answer, the form remembers what it sent. */
     const tracked = async (values: EntryFormValues, send: () => Promise<unknown>) => {
         try {
             await send()
         } catch (error) {
             if (canBeStored(error)) {
-                const { date, memo, autoReverseOn } = values
-                const content = { date, memo, autoReverseOn, lines: rowsOf(values) }
                 base.current = {
                     ...base.current,
-                    unsure: { content, values: copyValues(values) },
+                    unsure: { content: contentOf(values), values: copyValues(values) },
                 }
             }
             throw error
@@ -325,7 +346,11 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             const verdict = judgeLost(stored?.content ?? null, unsure.content, revision)
             const isGone = verdict === 'absent' && saved !== null
             if (verdict === 'other' || isGone) throw new Refusal('conflict_revision')
-            if (verdict === 'posted') return { id, isPosted: true }
+            if (verdict === 'posted' && stored) {
+                // A success only when the posted entry is what this press has: else the text would go with no word
+                if (sameContent(stored.content, contentOf(values))) return { id, isPosted: true }
+                throw new PostedWithout(id, stored.record.number ?? '')
+            }
             const landed =
                 verdict === 'ours' && stored
                     ? {
@@ -358,8 +383,13 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             // Another user can be on the screen
             if (isSessionEnd(error)) return
             sent.current = null
+            if (error instanceof PostedWithout) {
+                isPostedWithout.current = true
+                const { entryId: taken, number } = error
+                setPosted({ kind: 'posted', entryId: taken, number })
+            }
             kept.now()
-            showFailure(error)
+            if (!(error instanceof PostedWithout)) showFailure(error)
         },
     })
 
@@ -424,6 +454,9 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         if (inFlight.current) return
         form.clearErrors('root')
         refusedLine.current = null
+        // The next press asks the server again
+        isPostedWithout.current = false
+        setPosted(null)
         // A write would wait in the connection with no word to the person, so none is sent
         if (!writes.available) {
             form.setError('root.server', { type: 'client', message: offlineText() })
@@ -441,13 +474,14 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         }
     }
 
-    const isKeptDirty = keptEntries.use(all => all[formKey]?.isDirty === true)
+    const isKeptDirty = keptEntries.useKept(all => all[formKey]?.isDirty === true)
 
     return {
         form,
         lineList,
         sums,
         entryId,
+        posted,
         isDirty: kept.isTyped || isKeptDirty,
         /** Copies what waits. True: typed text would be lost by a way out */
         flush: () => {

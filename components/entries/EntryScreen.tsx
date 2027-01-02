@@ -10,9 +10,14 @@ import { useBookCurrency } from '../../hooks/use-book-currency'
 import { type DeleteDraft, useDeleteDraft } from '../../hooks/use-delete-draft'
 import { type Entry, type EntryLine, useEntry } from '../../hooks/use-entry'
 import { useEntryBack } from '../../hooks/use-entry-back'
-import { type EntryBase, keptEntries, type SaveOutcome } from '../../hooks/use-entry-form'
+import {
+    type EntryBase,
+    keptEntries,
+    type SaveOutcome,
+    type TakenEntry,
+} from '../../hooks/use-entry-form'
 import type { EntryMoney } from '../../lib/entry-money'
-import { recordsOf, storedValues } from '../../lib/entry-values'
+import { partiesOf, recordsOf, storedValues } from '../../lib/entry-values'
 import { LoadFailed, withServerEntry } from '../../lib/server-entry'
 import schema from '../../schema'
 import { isJournalForm } from '../../shared/entry-actions'
@@ -27,7 +32,12 @@ const baseOf = (entry: Entry, lines: EntryLine[], money: EntryMoney): EntryBase 
     lines: recordsOf(lines),
     values: storedValues(entry, lines, money),
     replaces: entry.replaces ?? undefined,
+    parties: partiesOf(lines),
 })
+
+/** What another person did to a draft that is no draft now */
+const takenOf = (entry: Entry | undefined): TakenEntry =>
+    entry ? { kind: 'posted', entryId: entry.id, number: entry.number ?? '' } : { kind: 'deleted' }
 
 interface DraftProps {
     held: EntryBase
@@ -39,9 +49,10 @@ interface DraftProps {
     /** Where the screen goes after its draft */
     next: string | null
     setNext: (next: string) => void
+    taken?: TakenEntry
 }
 
-function Draft({ held, money, number, onReload, remove, next, setNext }: DraftProps) {
+function Draft({ held, money, number, onReload, remove, next, setNext, taken }: DraftProps) {
     const back = useEntryBack()
     const href = useBookHref()
     // Goes after the render that turned the guard off
@@ -66,6 +77,8 @@ function Draft({ held, money, number, onReload, remove, next, setNext }: DraftPr
                 onReload={onReload}
                 onDelete={remove.open}
                 isDeleted={remove.isDeleted || next !== null}
+                taken={taken}
+                onLeaveDeleted={() => setNext('entries')}
             />
             <DeleteDraftDialog remove={remove} />
         </>
@@ -114,8 +127,13 @@ export function EntryScreen({ entryId }: { entryId: string }) {
             setRound(count => count + 1)
         })
     }
+    // Another person posted or deleted the draft, and the form holds text that it does not have: the form stays until
+    // the person leaves the text
+    const isUnsaved = keptEntries.useKept(kept => kept[`entry:${entryId}`]?.isChanged === true)
+    const isTaken = isSettled && access.canWrite && entry?.status !== 'draft' && isUnsaved
     // A reload of the live queries can show loading for a moment: the form stays
-    if (held && (isDraft || isDeleting || found.isLoading || found.isError)) {
+    const isStaying = isDraft || isDeleting || isTaken || next !== null
+    if (held && (isStaying || found.isLoading || found.isError)) {
         return (
             <Draft
                 key={`${held.entryId}:${round}`}
@@ -126,6 +144,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
                 remove={remove}
                 next={next}
                 setNext={setNext}
+                taken={isTaken && !isDeleting ? takenOf(entry) : undefined}
             />
         )
     }
