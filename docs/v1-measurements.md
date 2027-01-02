@@ -221,6 +221,21 @@ text at its limit.
 The CPU time of the `before` hook (100 ms) refuses before `writes.maxChangeBytes` does. This is a known limit: no
 code works around it.
 
+## The delete of a tax rate and the copy of a book (A2.4)
+
+`server/measure/tax-cost.test.ts`, `17:22 up 14 days, 19:53, 2 users, load averages: 18.01 36.89 52.91`, and
+`load averages: 40.17 39.76 52.26` at the end. 5 runs for each. A margin is the smallest limit at which 5 runs pass, not
+a CPU time. The target is 160 ms and the limit 1 s.
+
+| Write | Wall time, middle (most) | Margin | Limit of the margin |
+|---|---|---|---|
+| Delete of a rate that 2,000 customers have as default (`load averages` 156 and 173) | 171 (195) ms | 21 ms, `before` of one record | 100 ms |
+| Copy of 1,000 accounts and 2,000 products | 522 (644) ms, load 44 | 92 ms, `db.transaction` | 1,000 ms |
+
+- The copy is below 1 s and above 160 ms on a machine with this load. It was not measured on an idle machine.
+- A delete clears at most 2,000 links (a default tax rate, an expense account, a preferred vendor). Above that it is
+  refused with a text. Before the limit, 10,000 customers took 69 ms of the 100 ms of the hook.
+
 ## The save of a bundle of 50 items (A2.3)
 
 `server/measure/bundle-cost.test.ts`, `14:29 up 14 days, 17 hrs, load averages: 13.63 23.32 37.60`. A create writes

@@ -5,12 +5,13 @@ import { connect, newId, type Row, type SubscriptionQuery } from '@ferrobase/cli
 import { type Client, insert, remove, rows, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import schema from '../schema'
+import { EXEMPTION_REASON_KEYS } from '../shared/exemption-reasons'
 import { customerHost, vendorHost } from '../shared/form-hosts'
 import { nameKey, sortName } from '../shared/name-keys'
 import { startWithDatabase } from '../tests/ledger-world'
 import { emailOf, OWNER, type PersonName } from './test-books'
 import { accountRow } from './test-ledger'
-import { rateRow, serviceRow } from './test-masters'
+import { ownRateRow, serviceRow, writeGroup } from './test-masters'
 
 const CUSTOMERS = 'books/customers'
 const VENDORS = 'books/vendors'
@@ -466,8 +467,13 @@ describe('the address, the email and the web address', () => {
 })
 
 describe('the sales tax of a customer', () => {
-    const rate = async (set: Row = {}) =>
-        (await server.records.create('books/tax_rates', rateRow(main, set))).id
+    const rate = async (set: Row = {}, book = main) =>
+        (
+            await server.records.create(
+                'books/tax_rates',
+                await ownRateRow(server.records, book, set)
+            )
+        ).id
 
     test('needs a reason for an exempt customer', async () => {
         const reason = invalid('Choose an exemption reason.', 'exemption_reason')
@@ -476,9 +482,14 @@ describe('the sales tax of a customer', () => {
         await expect(changeCustomer(id, { exemption_reason: null })).rejects.toMatchObject(reason)
     })
 
+    test.each([null, ...EXEMPTION_REASON_KEYS])('takes the reason %j', async reason => {
+        const id = await addCustomer({ exemption_reason: reason })
+        expect((await stored(CUSTOMERS, id))?.exemption_reason).toBe(reason)
+    })
+
     test('checks a default that the write sets or changes', async () => {
         const closed = await rate({ inactive: true })
-        const elsewhere = (await server.records.create('books/tax_rates', rateRow(second))).id
+        const elsewhere = await rate({}, second)
         const field = 'default_tax_rate'
         await expect(addCustomer({ default_tax_rate: newId() })).rejects.toMatchObject(
             invalid('The default sales tax does not exist.', field)
@@ -489,7 +500,8 @@ describe('the sales tax of a customer', () => {
         await expect(addCustomer({ default_tax_rate: elsewhere })).rejects.toMatchObject(
             otherBook(field)
         )
-        const group = await rate({ type: 'group', rate_ppm: 0 })
+        const parts = [await rate(), await rate()]
+        const group = (await writeGroup(server, main, parts)).group.id
         const id = await addCustomer({ default_tax_rate: group })
         // A default that became inactive stays
         await server.records.update('books/tax_rates', group, { inactive: true })
@@ -666,6 +678,20 @@ describe('a vendor', () => {
         const id = await tax({ tax_id_type: 'ein', tax_id: '12-3456789' })
         await expect(changeVendor(id, { tax_id })).rejects.toMatchObject(digits)
         expect((await stored(VENDORS, id))?.tax_id).toBe('12-3456789')
+    })
+
+    test('takes no tax ID type', async () => {
+        const id = await addVendor({ tax_id_type: null })
+        expect((await stored(VENDORS, id))?.tax_id_type).toBeNull()
+    })
+
+    test.each([null, 'net_30'])('takes the terms %j', async terms => {
+        const id = await addVendor({ terms })
+        expect((await stored(VENDORS, id))?.terms).toBe(terms)
+    })
+
+    test('takes no terms that are not in the list', async () => {
+        await expect(addVendor({ terms: 'net_90' })).rejects.toMatchObject({ code: 'invalid_row' })
     })
 
     test('needs a type for a tax ID, and none for no tax ID', async () => {

@@ -45,10 +45,9 @@ export const WRITES_OF: Readonly<Record<string, Partial<Record<Operation, Writer
     'books/party_contacts': byBookkeeper,
     'books/products': byBookkeeper,
     'books/bundle_items': byBookkeeper,
-    'books/tax_agencies': { delete: 'bookkeeper' },
-    // No rule permits a write of a client
-    'books/tax_rates': {},
-    'books/tax_rate_components': {},
+    'books/tax_agencies': byBookkeeper,
+    'books/tax_rates': byBookkeeper,
+    'books/tax_rate_components': byBookkeeper,
 }
 
 // Each row of these collections has its book in `book`

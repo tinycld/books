@@ -47,8 +47,8 @@ export const AUDITED = {
         label: 'name',
         typeName: 'Customer or vendor contact',
     },
-    // A person can delete this one, and no more yet. Products are not here: `masters/products.ts` writes one entry for
-    // a save, with the items of a bundle
+    // Products, and rates and groups, are not here: `masters/products.ts` and `masters/tax.ts` write one entry for a
+    // save, with the rows of a bundle or of a group
     'books/tax_agencies': {
         book: 'book',
         label: 'name',

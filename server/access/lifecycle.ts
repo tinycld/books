@@ -15,7 +15,7 @@ import {
 } from '@tinycld/books/shared/messages'
 import { auditEvent, viaOf } from '@tinycld/core/server/audit'
 import { type CopyKind, copyBook } from './copy'
-import { requireBooksAdmin } from './level'
+import { requireBook, requireBooksAdmin } from './level'
 import { RECORDS_OF_A_BOOK, ROWS_OF_A_BOOK } from './of-a-book'
 import { FRESH_SEQUENCES } from './sequences'
 
@@ -128,6 +128,8 @@ export async function makeBook(
         throw reject('book_id_taken', BOOK_ID_TAKEN)
     }
     const settings = copyFrom ? await copiedSettings(db, copyFrom) : undefined
+    // The right to read the source as it is now: the copy reads its rows with full authority
+    if (copyFrom) await requireBook({ user, admin: { db } }, copyFrom, 'read')
     const values = {
         id,
         name,

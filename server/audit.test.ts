@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { AUDITED, withBookIn } from './audited'
 import { emailOf, OWNER, TEST_ENV } from './test-books'
 import { accountRow } from './test-ledger'
-import { agencyRow } from './test-masters'
+import { agencyRow, liabilityAccount } from './test-masters'
 
 const LOG = 'core/audit_logs'
 
@@ -53,13 +53,6 @@ async function changeOf(address: string, set: Row) {
 }
 
 const party = () => ({ id: newId(), book: main, display_name: `N ${newId()}` })
-
-// A row of server code, which a person then deletes
-async function deleteOf(address: string, row: Row & { id: string }) {
-    await server.records.create(address, row)
-    await remove(owner, address, row.id)
-    return { id: row.id, book: main, events: 1 }
-}
 
 // The type asks for a write of each audited collection
 const WRITES: Record<
@@ -111,11 +104,10 @@ const WRITES: Record<
         return lifeOf('books/party_contacts', row, { role: 'Buyer' })
     },
     'books/tax_agencies': async () => {
-        const account = await server.records.create(
-            'books/accounts',
-            accountRow(main, { name: 'Tax', name_key: ':tax', full_name: 'Tax' })
-        )
-        return deleteOf('books/tax_agencies', agencyRow(main, account.id))
+        const account = await liabilityAccount(server.records, main)
+        const { id, book } = agencyRow(main, account)
+        const row = { id, book, name: 'Revenue office', account }
+        return lifeOf('books/tax_agencies', row, { name: 'Revenue department' })
     },
 }
 
