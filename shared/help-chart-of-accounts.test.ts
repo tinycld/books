@@ -53,8 +53,13 @@ describe('help/chart-of-accounts.md', () => {
 
     // The screens of these words do not exist yet
     it('names no screen that the package does not have', () => {
-        expect(body).not.toMatch(/View register|Banking|tax agency|Lists page|Opening balances/i)
-        expect(body).not.toContain('help://')
+        expect(body).not.toMatch(/Banking|tax agency|Lists page|Opening balances/i)
+    })
+
+    it('says how to open the register of an account, and links its help', () => {
+        expect(body).toContain('View register')
+        expect(body).toContain('help://books:account-register')
+        expect(existsSync(path.join(help, 'account-register.md'))).toBe(true)
     })
 
     it('shows only images that are there', () => {
