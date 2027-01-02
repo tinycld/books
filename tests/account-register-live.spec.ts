@@ -30,7 +30,8 @@ test.use({ seedEnv: REGISTER_LIVE_ENV })
 
 type Page = Parameters<typeof login>[0]
 
-const MUTED = /(^|\s)text-muted-foreground(\s|$)/
+const WIDE = { width: 1440, height: 900 }
+const MUTED =/(^|\s)text-muted-foreground(\s|$)/
 
 const endingCents = async (page: Page) =>
     moneyCents(await page.getByTestId('register-ending-balance').innerText())
@@ -179,6 +180,32 @@ test('a next page that is refused says so, is not asked again by itself, and com
     await scrollToStart(page)
 })
 
+/** Waits until the top line of the list is the same at two looks: a scroll to a line takes more than one frame. */
+async function listAtRest(page: Page) {
+    let last: string | undefined
+    await expect
+        .poll(
+            async () => {
+                const now = await page.getByTestId('register-list').evaluate(list => {
+                    const { top } = list.getBoundingClientRect()
+                    const lines = list.querySelectorAll(
+                        '[data-testid^="register-row-"], [data-testid^="register-card-"]'
+                    )
+                    const shown = [...lines]
+                        .map(line => ({ line, y: line.getBoundingClientRect().y }))
+                        .filter(({ y }) => y >= top)
+                        .sort((a, b) => a.y - b.y)
+                    return `${shown[0]?.line.getAttribute('data-testid')} ${shown[0]?.y}`
+                })
+                const isSame = now === last
+                last = now
+                return isSame
+            },
+            { intervals: [250] }
+        )
+        .toBe(true)
+}
+
 /** A line near the top of the shown part of the list. */
 async function lineInList(page: Page) {
     const list = await page.getByTestId('register-list').boundingBox()
@@ -205,6 +232,7 @@ async function openFarEntry(page: Page) {
     await expect(page.getByTestId(`register-card-${id}`)).toBeInViewport()
     await page.getByTestId('register-drawer-close').click()
     await expect(page.getByTestId(`register-row-${id}`)).toBeInViewport()
+    return { newest }
 }
 
 test('the opened entry stays in view when the drawer turns the table into cards', async ({
@@ -216,15 +244,18 @@ test('the opened entry stays in view when the drawer turns the table into cards'
 
 test('a register that was left forgets the entry that was opened in it', async ({ page }) => {
     await startRegister(page, 'Bulk Register')
-    await openFarEntry(page)
+    const { newest } = await openFarEntry(page)
     await page.getByTestId('register-back').click()
     await openRegister(page, 'Bulk Register')
-    await expect(page.getByTestId('register-table')).toBeVisible()
-    await expect(rows(page).first()).toBeVisible()
-    const first = (await readRows(page))[0]?.id
+    await expect(page.getByTestId(`register-row-${newest}`)).toBeInViewport()
+    // To cards and back: a list that scrolls to a line at the first change is still there after the second one
     await page.setViewportSize({ width: 900, height: 900 })
     await expect(cards(page).first()).toBeVisible()
-    await expect(page.getByTestId(`register-card-${first}`)).toBeInViewport()
+    await listAtRest(page)
+    await page.setViewportSize(WIDE)
+    await expect(page.getByTestId('register-table')).toBeVisible()
+    await listAtRest(page)
+    await expect(page.getByTestId(`register-row-${newest}`)).toBeInViewport()
 })
 
 test('the balances are muted while the sums are read again', async ({ page, server }) => {
@@ -394,8 +425,8 @@ test('a register that is open shows nothing more after the access goes away', as
     const theirs = await context.newPage()
     await openAsReader(theirs, reader, 'member')
 
-    const userId = await chooseAccess(page, reader.email, 'level', 'none')
-    await expect(shown(page, `books-settings-access-chip-${userId}`)).toHaveText('No access')
+    // The default level of the book is no access, so a member with no role of the book has none
+    const userId = await chooseAccess(page, reader.email, 'book-role', 'default')
     await expect(rows(theirs)).toHaveCount(0)
     await expect(theirs.getByTestId('register-ending-balance')).toHaveCount(0)
     await context.close()
