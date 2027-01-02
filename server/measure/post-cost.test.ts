@@ -218,6 +218,34 @@ const manyMonths: Fixture = async ledger => {
     return () => ledger.draft(linesOf(accounts, 100, 0))
 }
 
+// A draft whose lines each name their own customer. The parties are written to the database file: the post reads no
+// party, so only the lines must hold them
+const ownCustomers =
+    (lines: number): Fixture =>
+    async ledger => {
+        const make = await plain(lines, 50)(ledger)
+        ledger.raw(
+            `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${lines - 1})
+             INSERT INTO books_customers (id, book, display_name, name_key, code, sort_key)
+             SELECT '01C' || printf('%023d', i), ?, 'C' || i, 'c' || i, 'C' || i, 'c' || i FROM n`,
+            ledger.books.main
+        )
+        return async (at, set) => {
+            const made = await make(at, set)
+            ledger.raw(
+                `UPDATE books_journal_lines SET customer = '01C' || printf('%023d', position - 1) WHERE entry = ?`,
+                made.id
+            )
+            return made
+        }
+    }
+
+// The same lines with no party stand beside it, for the same load of the machine
+test.runIf(runs('M4p'))('M4p: the post with parties', { timeout: 3_600_000 }, async () => {
+    await measure('M4p 1000 lines, no party', plain(1000, 50))
+    await measure('M4p 1000 lines, 1000 customers', ownCustomers(1000))
+})
+
 // A month that has the rows of 5,000 other accounts. The accounts themselves are not there: a post reads only the rows
 // of its own accounts
 const wideMonth: Fixture = async ledger => {

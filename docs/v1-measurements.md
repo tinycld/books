@@ -248,3 +248,84 @@ pass, not a CPU time.
 | Margin, `before` of one record | 4 ms | 4 ms | 16 ms | 100 ms |
 | Margin, `beforeCommit` of one collection | 3 ms | 3 ms | 16 ms | 100 ms |
 | Margin, all hooks of the write | 36 ms | 13 ms | 100 ms | 5,000 ms |
+
+## The customer or vendor of a journal line (A2.1b)
+
+Old: the code before the two columns (a copy of the workspace). New: with them. Both ran on 2027-01-01 (machine clock),
+on the same shared machine, one after the other under the lock of the lane and one slot. Wall is min / middle / max in
+ms; a margin as above. The load is `uptime` (1 min).
+
+### Post (M4, M7)
+
+| Case | Old: wall | Margin | New: wall | Margin | Load |
+|---|---|---|---|---|---|
+| empty, 2 lines, 50 accounts | 3 / 4 / 4 | 3 or less | 3 / 3 / 4 | 3 | 11 to 17 |
+| empty, 100 lines, 50 accounts | 6 / 7 / 17 | 5 | 5 / 6 / 22 | 5 | 13 to 16 |
+| empty, 1,000 lines, 50 accounts | 20 / 22 / 41 | 15 | 25 / 36 / 93 | 15 | 13 to 17 |
+| empty, 2 lines, 500 accounts | 3 / 4 / 5 | 2 | 3 / 3 / 4 | 2 | 13 to 16 |
+| empty, 100 lines, 500 accounts | 7 / 8 / 19 | 5 | 9 / 9 / 22 | 5 | 10 to 17 |
+| empty, 1,000 lines, 500 accounts | 37 / 43 / 90 | 21 | 37 / 58 / 87 | 22 | 14 to 16 |
+| 500,000, 2 lines | 3 / 3 / 4 | 3 | 3 / 3 / 3 | 3 | 6 to 68 |
+| 500,000, 100 lines | 10 / 13 / 36 | 9 | 10 / 11 / 16 | 9 | 8 to 18 |
+| 500,000, 1,000 lines | 23 / 27 / 35 | 24 | 23 / 26 / 36 | 19 | 7 to 9 |
+
+In the table above, the post is at or below 1.25 times the old one in each margin.
+
+A post of 1,000 lines with 1,000 different customers (`MEASURE_ONLY=M4p`, new code), beside the same post with no
+party in one run. The parties are written to the database file after the save of each draft.
+
+| Run | No party: wall, middle | Margin | 1,000 customers: wall, middle | Margin | Load |
+|---|---|---|---|---|---|
+| 1 | 24 | 15 | 25 | 19 | 20 to 44 |
+| 2 | 22 | 15 | 32 | 23 | 15 to 33 |
+| 3 | 47 | 20 | 62 | 18 | 11 to 25 |
+| 4 | 24 | 15 | 44 | 15 | 19 to 23 |
+| 5 | 21 | 14 | 21 | 14 | 7 to 8 |
+| 6 | 21 | 14 | 21 | 14 | 4 to 5 |
+
+At the lowest load (runs 5 and 6) the two posts are equal. The margin with parties is 1.27 times the other one in run 1
+and 1.53 times in run 2: in both the load rose during the half with parties.
+
+Two earlier runs of the 500,000 cases had a load of 16 to
+392, and their margins were 3 to 42 ms with no order between old and new.
+
+### Save of a draft (M1)
+
+| Lines | Old: wall | New: wall | Load |
+|---|---|---|---|
+| empty, 2 | 6 / 7 / 12 | 6 / 9 / 21 | 18 to 20 |
+| empty, 100 | 18 / 20 / 39 | 20 / 22 / 25 | 13 to 18 |
+| empty, 1,000 | 126 / 156 / 312 | 122 / 126 / 139 | 12 to 15 |
+| 500,000, 2 | 4 / 7 / 10 | 4 / 6 / 8 | 18 |
+| 500,000, 100 | 18 / 23 / 67 | 18 / 20 / 23 | 15 to 18 |
+| 500,000, 1,000 | 182 / 234 / 361 | 148 / 220 / 673 | 15 to 18 |
+
+`draft-cost.test.ts`, 1,000 lines:
+
+| Write | Wall, middle (most) | `beforeCommit` margin | All hooks margin | Load |
+|---|---|---|---|---|
+| old, no party | 326 (879) | 9 ms | 56 ms | 17 to 29 |
+| new, no party | 136 (172) | 7 ms | 45 ms | 19 to 26 |
+| new, 1,000 customers | 141 (151) | 10 ms | 58 ms | 11 to 17 |
+
+A first form of the check "not both" was a second `before` hook of the lines. It made the save of 1,000 lines with no
+party 1.5 times slower: wall 117 to 177 ms, margin of all hooks 43 to 121 ms. Each hook of a record costs for each line,
+so the check now runs in the one `before` hook that the lines have.
+
+### Void, reverse, correct (M5)
+
+Margins in ms, old then new.
+
+| Lines | Call | Empty | 500,000, no restart |
+|---|---|---|---|
+| 2 | void | 3 / 3 | 3 or less / 6 |
+| 2 | reverse | 5 / 3 | 3 / 3 |
+| 2 | correct | 7 / 4 | 5 / 4 |
+| 100 | void | 10 / 5 | 19 / 9 |
+| 100 | reverse | 5 / 6 | 11 / 11 |
+| 100 | correct | 10 / 9 | 28 / 15 |
+| 1,000 | void | 23 / 24 | 40 / 32 |
+| 1,000 | reverse | 24 / 19 | 29 / 26 |
+| 1,000 | correct | 48 / 38 | 65 / 62 |
+
+The load was 10 to 190. The old runs had the higher load in most cases.

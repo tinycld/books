@@ -3,13 +3,14 @@ import { REQUEST_NOT_VALID } from '@tinycld/books/shared/messages'
 import { viaOf } from '@tinycld/core/server/audit'
 import { z } from 'zod'
 import { COPY_KINDS } from './access/copy'
-import { requireBookWrite } from './access/level'
+import { requireBook, requireBookWrite } from './access/level'
 import { makeBook, type NewBook, removeBook } from './access/lifecycle'
 import { ensureAccount } from './ledger/ensure-account'
 import { postEntry } from './ledger/post'
 import { startRepair } from './ledger/repair'
 import { reverseEntry } from './ledger/reverse'
 import { voidEntry } from './ledger/void'
+import { balanceOfParty } from './masters/balances'
 
 // The types of the functions that a client calls come from the exports of this file
 export { importAccounts } from './ledger/import'
@@ -105,6 +106,21 @@ export const rebuildBalances = rpc.define(
         return ctx.admin.db.transaction(tx =>
             startRepair(tx, { book, actor: ctx.user.id, now: Date.now() })
         )
+    }
+)
+
+const balanceArgs = z.object({ book: ulid, party: z.enum(['customer', 'vendor']), id: ulid })
+
+// It writes nothing. Full authority, as the sum names its index, which no read of records can: `requireBook` on `tx`
+// protects the book, and the statement takes only the lines of that book
+export const partyBalance = rpc.define(
+    'books.partyBalance',
+    async (args: z.input<typeof balanceArgs>, ctx) => {
+        const { book, party, id } = parsed(balanceArgs, args, REQUEST_NOT_VALID)
+        return ctx.admin.db.transaction(async tx => {
+            await requireBook({ user: ctx.user, admin: { db: tx } }, book, 'read')
+            return { balance: await balanceOfParty(tx, party, { book, id }) }
+        })
     }
 )
 

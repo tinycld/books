@@ -153,9 +153,58 @@ export async function openingOf(db: Tx, book: string) {
     return row
 }
 
+/**
+ * The customers and vendors of the two lists of ids, each a JSON list in one bound value: one statement for a write of
+ * any number of lines. It reads past the rules, as a hook does: it says from which book each party is.
+ */
+export const partiesById = (db: Tx, ids: { customers: string; vendors: string }) => db.sql<{
+    party: 'customer' | 'vendor'
+    id: string
+    book: string
+    name: string
+    inactive: number
+}>`
+    SELECT 'customer' AS "party", "id" AS "id", "book" AS "book", "display_name" AS "name", "inactive" AS "inactive"
+    FROM "books_customers" INDEXED BY "sqlite_autoindex_books_customers_1"
+    WHERE "id" IN (SELECT "value" FROM json_each(${ids.customers}))
+    UNION ALL
+    SELECT 'vendor', "id", "book", "display_name", "inactive"
+    FROM "books_vendors" INDEXED BY "sqlite_autoindex_books_vendors_1"
+    WHERE "id" IN (SELECT "value" FROM json_each(${ids.vendors}))`
+
+/** The parties that the lines of some entries name. It reads only. */
+export const partiesOfEntries = (db: Tx, entries: string) => db.sql<{
+    entry: string
+    customer: string | null
+    vendor: string | null
+}>`
+    SELECT DISTINCT "entry" AS "entry", "customer" AS "customer", "vendor" AS "vendor"
+    FROM "books_journal_lines" INDEXED BY "ix_books_journal_lines:entry,position"
+    WHERE "entry" IN (SELECT "value" FROM json_each(${entries}))`
+
+/** Whether a line, of a draft too, names the customer. It reads only. */
+export async function isCustomerOnLines(db: Tx, id: string) {
+    const found = await db.sql`
+        SELECT 1 AS "used" FROM "books_journal_lines" INDEXED BY "ix_books_journal_lines:customer"
+        WHERE "customer" = ${id} LIMIT 1`
+    return found.length > 0
+}
+
+/** As `isCustomerOnLines`, for a vendor. */
+export async function isVendorOnLines(db: Tx, id: string) {
+    const found = await db.sql`
+        SELECT 1 AS "used" FROM "books_journal_lines" INDEXED BY "ix_books_journal_lines:vendor"
+        WHERE "vendor" = ${id} LIMIT 1`
+    return found.length > 0
+}
+
 /** The first line that an opening entry cannot hold: one line for each account of the balance sheet. It reads only. */
 export async function firstBadOpeningLine(db: Tx, entry: string) {
-    const [row] = await db.sql<{ n: number; kind: 'repeated' | 'profit_and_loss'; name: string }>`
+    const [row] = await db.sql<{
+        n: number
+        kind: 'repeated' | 'profit_and_loss' | 'party'
+        name: string
+    }>`
         SELECT n AS "n", kind AS "kind", name AS "name" FROM (
             SELECT row_number() OVER (ORDER BY l."position", l."id") AS n,
                    a."name" AS name,
@@ -164,6 +213,7 @@ export async function firstBadOpeningLine(db: Tx, entry: string) {
                            THEN 'repeated'
                        WHEN a."type" IN ('income', 'other_income', 'cost_of_goods_sold', 'expense', 'other_expense')
                            THEN 'profit_and_loss'
+                       WHEN l."customer" IS NOT NULL OR l."vendor" IS NOT NULL THEN 'party'
                    END AS kind
             FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
             CROSS JOIN "books_accounts" AS a INDEXED BY "sqlite_autoindex_books_accounts_1" ON a."id" = l."account"
@@ -363,19 +413,19 @@ export const mirrorLines = (
 ) => db.sql`
     INSERT INTO "books_journal_lines"
         ("id", "book", "entry", "account", "debit", "credit", "memo", "position", "posted", "date", "currency",
-         "card_payment", "doc_type", "reverses_line")
+         "card_payment", "doc_type", "reverses_line", "customer", "vendor")
     SELECT substr(${mirror.prefix}, 1, 22)
         || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 15) & 31), 1)
         || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 10) & 31), 1)
         || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + ((n >> 5) & 31), 1)
         || substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', 1 + (n & 31), 1),
         book, ${mirror.reversal}, account, credit, debit, memo, position, 1, ${mirror.day}, currency,
-        card_payment, doc_type, root
+        card_payment, doc_type, root, customer, vendor
     FROM (
         SELECT l."book" AS book, l."account" AS account, l."debit" AS debit, l."credit" AS credit,
                l."memo" AS memo, l."position" AS position, l."currency" AS currency,
                l."card_payment" AS card_payment, l."doc_type" AS doc_type,
-               coalesce(l."reverses_line", l."id") AS root,
+               coalesce(l."reverses_line", l."id") AS root, l."customer" AS customer, l."vendor" AS vendor,
                row_number() OVER (ORDER BY l."position", l."id") AS n
         FROM "books_journal_lines" AS l INDEXED BY "ix_books_journal_lines:entry,position"
         WHERE l."entry" = ${mirror.source})`

@@ -7,6 +7,7 @@ import { rows, startCoreServer, type TestServer } from '@tinycld/core/server-tes
 import { expect, test, vi } from 'vitest'
 import { OWNER, TEST_ENV } from '../test-books'
 import { accountRow, lineRow } from '../test-ledger'
+import { customerRow } from '../test-masters'
 
 const LINES = 1000
 const RUNS = 5
@@ -21,7 +22,8 @@ const LIMITS = {
     }),
 }
 
-async function writer(server: TestServer) {
+/** `ownParties`: each line names its own customer, so the write reads 1,000 parties. */
+async function writer(server: TestServer, ownParties: boolean) {
     const { id, token } = await server.signInAs(OWNER)
     const url = `${server.url.replace(/^http/, 'ws')}/ws`
     const owner = { id, connection: connect({ url, auth: () => token }) }
@@ -33,6 +35,10 @@ async function writer(server: TestServer) {
         const name = `Account ${newId()}`
         const row = accountRow(book, { name, name_key: `:${name}`, full_name: name })
         accounts.push((await server.records.create('books/accounts', row)).id)
+    }
+    const customers: string[] = []
+    for (let at = 0; ownParties && at < LINES; at++) {
+        customers.push((await server.records.create('books/customers', customerRow(book))).id)
     }
     const write = async () => {
         const entry = {
@@ -46,6 +52,7 @@ async function writer(server: TestServer) {
             lineRow(book, entry.id, accounts[at % 50] as string, {
                 position: at + 1,
                 memo: 'Office supplies May',
+                ...(ownParties ? { customer: customers[at] } : {}),
             })
         )
         const started = performance.now()
@@ -64,11 +71,12 @@ async function writer(server: TestServer) {
 
 async function withServer<T>(
     settings: Record<string, string>,
+    ownParties: boolean,
     run: (write: () => Promise<number>) => Promise<T>
 ) {
     const server = await startCoreServer(TEST_ENV, settings)
     try {
-        const { write, end } = await writer(server)
+        const { write, end } = await writer(server, ownParties)
         try {
             return await run(write)
         } finally {
@@ -79,8 +87,8 @@ async function withServer<T>(
     }
 }
 
-const passes = (settings: Record<string, string>) =>
-    withServer(settings, async write => {
+const passes = (settings: Record<string, string>, ownParties: boolean) =>
+    withServer(settings, ownParties, async write => {
         for (let run = 0; run < RUNS; run++) {
             if (
                 !(await write().then(
@@ -94,38 +102,37 @@ const passes = (settings: Record<string, string>) =>
     })
 
 /** The smallest limit at which each write passes, by halves. */
-async function margin(limit: keyof typeof LIMITS, most: number) {
+async function margin(limit: keyof typeof LIMITS, most: number, ownParties: boolean) {
     let failed = 0
     let passed = most
-    expect(await passes(LIMITS[limit](passed)), `${limit} at ${most} ms`).toBe(true)
+    expect(await passes(LIMITS[limit](passed), ownParties), `${limit} at ${most} ms`).toBe(true)
     while (passed - failed > Math.max(1, passed / 20)) {
         const middle = Math.floor((passed + failed) / 2)
-        if (await passes(LIMITS[limit](middle))) passed = middle
+        if (await passes(LIMITS[limit](middle), ownParties)) passed = middle
         else failed = middle
     }
     return passed
 }
 
-test.runIf(process.env.BOOKS_MEASURE === '1')(
-    'the write of a draft with 1,000 lines',
-    { timeout: 900_000 },
-    async () => {
-        const wall = await withServer({}, async write => {
-            for (let warm = 0; warm < 3; warm++) await write()
-            const times: number[] = []
-            for (let run = 0; run < 20; run++) times.push(await write())
-            return times.sort((a, b) => a - b)
-        })
+test.runIf(process.env.BOOKS_MEASURE === '1').each([
+    ['no party', false],
+    ['1,000 customers', true],
+])('the write of a draft with 1,000 lines, %s', { timeout: 900_000 }, async (_name, ownParties) => {
+    const wall = await withServer({}, ownParties, async write => {
+        for (let warm = 0; warm < 3; warm++) await write()
+        const times: number[] = []
+        for (let run = 0; run < 20; run++) times.push(await write())
+        return times.sort((a, b) => a - b)
+    })
+    process.stdout.write(
+        `wall ms: middle ${wall[10]?.toFixed(0)}, most ${wall.at(-1)?.toFixed(0)}, load ${loadavg()[0]?.toFixed(1)}\n`
+    )
+    for (const [limit, most] of [
+        ['beforeCommit of one collection (default 100)', 100],
+        ['all hooks of the write (default 5000)', 5000],
+    ] as const) {
         process.stdout.write(
-            `wall ms: middle ${wall[10]?.toFixed(0)}, most ${wall.at(-1)?.toFixed(0)}, load ${loadavg()[0]?.toFixed(1)}\n`
+            `${limit}: margin ${await margin(limit, most, ownParties)} ms, load ${loadavg()[0]?.toFixed(1)}\n`
         )
-        for (const [limit, most] of [
-            ['beforeCommit of one collection (default 100)', 100],
-            ['all hooks of the write (default 5000)', 5000],
-        ] as const) {
-            process.stdout.write(
-                `${limit}: margin ${await margin(limit, most)} ms, load ${loadavg()[0]?.toFixed(1)}\n`
-            )
-        }
     }
-)
+})

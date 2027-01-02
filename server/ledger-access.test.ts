@@ -62,8 +62,11 @@ const newBook = (by: Client, id = newId()) =>
         defaultLevel: 'none',
     })
 
-/** Each function of books. tsc fails for an export of `rpc.ts` with no case. */
-const FUNCTIONS: Record<keyof typeof functions, Case> = {
+/**
+ * Each function of books that writes. tsc fails for an export of `rpc.ts` with no case. `partyBalance` only reads: its
+ * cases are in `party-balance.test.ts`.
+ */
+const FUNCTIONS: Record<Exclude<keyof typeof functions, 'partyBalance'>, Case> = {
     createBook: { refusal: noAccess, allowed: 'books', run: by => newBook(by) },
     deleteBook: {
         refusal: noAccess,

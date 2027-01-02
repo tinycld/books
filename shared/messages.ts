@@ -92,6 +92,8 @@ export const openingRepeatedMessage = (n: number, account: string) =>
     `Opening balances: line ${n} repeats ${account}. Enter one amount for each account.`
 export const openingProfitAndLossMessage = (n: number, account: string) =>
     `Opening balances: line ${n} is on ${account}, an income or expense account. Use asset, liability and equity accounts.`
+export const openingPartyMessage = (n: number) =>
+    `Opening balances: line ${n} names a customer or a vendor. An opening balance has neither.`
 export const TRANSFER_TWO_LINES =
     'A transfer has two lines: the account the money comes from and the account it goes to.'
 export const TRANSFER_FROM_CREDIT =

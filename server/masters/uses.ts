@@ -1,12 +1,14 @@
 // What holds a customer or a vendor, and what loses its link to a record that is deleted
 
 import { kv, reject, type Tx } from 'ferrobase:server'
+import { partyOnLines } from '@tinycld/books/shared/party-messages'
 import { productOnBundlesMessage } from '@tinycld/books/shared/product-messages'
 import {
     accountOfTooManyVendors,
     rateDefaultOfTooMany,
     vendorOfTooManyProducts,
 } from '@tinycld/books/shared/too-many-messages'
+import { isCustomerOnLines, isVendorOnLines } from '../ledger/sql'
 
 export interface PartyUse {
     party: 'customer' | 'vendor'
@@ -14,8 +16,12 @@ export interface PartyUse {
     message: (name: string) => string
 }
 
-// The order is the order of the refusals. Each area of documents adds its records here
-export const partyUses: readonly PartyUse[] = []
+// The order is the order of the refusals. Each area of documents adds its records here, before the journal lines
+export const partyUses: readonly PartyUse[] = [
+    // A draft line holds its party as a posted one does
+    { party: 'customer', has: isCustomerOnLines, message: partyOnLines },
+    { party: 'vendor', has: isVendorOnLines, message: partyOnLines },
+]
 
 export interface ProductUse {
     count: (db: Tx, id: string) => Promise<number>
