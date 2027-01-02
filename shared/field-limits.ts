@@ -11,6 +11,10 @@ type Check = (value: unknown) => string | null
 /** The most lines of one journal entry. */
 export const MAX_ENTRY_LINES = 1000
 
+/** The longest memo of an entry and of a line, in characters. */
+export const ENTRY_MEMO_MAX = 4000
+export const LINE_MEMO_MAX = 1000
+
 /** The largest quantity of stock, and of an item of a bundle. */
 const MAX_QUANTITY = 1_000_000
 
@@ -75,8 +79,8 @@ const LIMITS = {
         next_number: whole(1, 999_999_999, 'Enter a number from 1 to 999999999.'),
     },
     close_overrides: { reason: text(500, 3) },
-    journal_entries: { memo: text(4000) },
-    journal_lines: { memo: text(1000) },
+    journal_entries: { memo: text(ENTRY_MEMO_MAX) },
+    journal_lines: { memo: text(LINE_MEMO_MAX) },
     accounts: {
         name: text(200),
         number: value =>

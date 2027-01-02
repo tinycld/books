@@ -1,0 +1,61 @@
+// The inputs of one line
+import { useThemeColor } from '@tinycld/core/client/lib/use-app-theme'
+import { useController } from '@tinycld/core/client/ui/form'
+import { PlainInput } from '@tinycld/core/client/ui/PlainInput'
+import { useFormContext } from 'react-hook-form'
+import { Platform } from 'react-native'
+import type { LineActions } from '../../hooks/use-entry-lines'
+import type { EntryMoney } from '../../lib/entry-money'
+import type { EntryFormValues } from '../../shared/entry-schema'
+
+interface CellProps {
+    index: number
+    lineId: string
+    column: 'debit' | 'credit' | 'memo'
+    actions: LineActions
+    money: EntryMoney
+}
+
+export function EntryCell({ index, lineId, column, actions, money }: CellProps) {
+    const { control, setValue } = useFormContext<EntryFormValues>()
+    const color = useThemeColor('foreground')
+    const placeholderColor = useThemeColor('field-placeholder')
+    const { field, fieldState } = useController({ control, name: `lines.${index}.${column}` })
+    const isAmount = column !== 'memo'
+    // Typing in one side empties the other. It is done in the change itself, not by a watch
+    const onChangeText = (text: string) => {
+        field.onChange(text)
+        if (isAmount && text.trim() !== '') {
+            setValue(`lines.${index}.${column === 'debit' ? 'credit' : 'debit'}`, '')
+        }
+        actions.recheck()
+    }
+    const onBlur = () => {
+        if (isAmount) field.onChange(money.tidy(field.value))
+        field.onBlur()
+    }
+    const register = actions.register(lineId, column)
+    const edge = fieldState.error ? 'border-danger' : 'border-border'
+    return (
+        <PlainInput
+            accessibilityLabel={`Line ${index + 1} ${column}`}
+            testID={`entry-line-${column}-${index}`}
+            placeholder={isAmount ? undefined : 'Line memo'}
+            placeholderTextColor={placeholderColor}
+            value={field.value}
+            onChangeText={onChangeText}
+            onBlur={onBlur}
+            ref={node => {
+                field.ref(node)
+                register(node)
+            }}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => actions.next(index, column)}
+            keyboardType={isAmount && Platform.OS !== 'web' ? 'decimal-pad' : undefined}
+            textAlign={isAmount ? 'right' : 'left'}
+            className={`min-h-11 w-full min-w-0 rounded-lg border bg-background px-3 text-base text-foreground ${edge}`}
+            style={{ color }}
+        />
+    )
+}

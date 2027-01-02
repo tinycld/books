@@ -1,0 +1,177 @@
+// One line of the entry form: a row of the table, or a card where the table does not fit
+import { useThemeColor } from '@tinycld/core/client/lib/use-app-theme'
+import { SelectInput } from '@tinycld/core/client/ui/form'
+import { Menu } from '@tinycld/core/client/ui/menu'
+import { EllipsisVertical } from 'lucide-react-native'
+import { memo } from 'react'
+import { useFormContext, useFormState } from 'react-hook-form'
+import { Platform, Pressable, Text, View, type ViewInstance } from 'react-native'
+import type { AccountOption } from '../../hooks/use-account-options'
+import type { LineActions } from '../../hooks/use-entry-lines'
+import type { EntryMoney } from '../../lib/entry-money'
+import type { EntryFormValues } from '../../shared/entry-schema'
+import { EntryCell } from './EntryCells'
+
+// One tree of elements for the row and the card, with other classes: a change of the width must not mount a line again,
+// which loses the focus that it has
+const LAYOUTS = {
+    table: {
+        row: 'min-h-13 flex-row items-start gap-2 px-2 py-1',
+        account: 'min-w-0 flex-[2]',
+        amounts: 'w-64 flex-row gap-2',
+        amount: 'min-w-0 flex-1',
+        memo: 'min-w-0 flex-[2]',
+        label: 'hidden',
+    },
+    card: {
+        row: 'flex-row flex-wrap items-start gap-2 p-3',
+        account: 'min-w-0 flex-1',
+        amounts: 'order-last w-full flex-row gap-2',
+        amount: 'min-w-0 flex-1',
+        memo: 'order-last w-full',
+        label: 'text-xs text-muted-foreground',
+    },
+}
+
+interface LineProps {
+    index: number
+    lineId: string
+    isFirst: boolean
+    isLast: boolean
+    isTable: boolean
+    options: AccountOption[]
+    actions: LineActions
+    money: EntryMoney
+}
+
+// The trigger of the select is no target of a ref, so the wrapper finds the node that takes the focus on web. A phone
+// has no focus to show, so its keyboard goes to the debit
+function accountFocusNode(node: ViewInstance, lineId: string, actions: LineActions) {
+    return {
+        focus() {
+            if (Platform.OS !== 'web') return actions.focus(lineId, 'debit')
+            const root = node as unknown as HTMLElement
+            const target = root.querySelector<HTMLElement>('[tabindex="0"]') ?? root
+            target.focus()
+        },
+    }
+}
+
+function AccountPick({ index, lineId, options, actions }: LineProps) {
+    const { control } = useFormContext<EntryFormValues>()
+    const register = actions.register(lineId, 'account')
+    return (
+        <View
+            ref={node => register(node ? accountFocusNode(node, lineId, actions) : null)}
+            className="min-w-0"
+        >
+            <SelectInput
+                name={`lines.${index}.account`}
+                control={control}
+                label={`Line ${index + 1} account`}
+                hideLabel
+                hideError
+                options={options}
+                placeholder="Choose account"
+                testID={`entry-line-account-${index}`}
+                wrapperProps={{ style: { marginBottom: 0, minWidth: 0 } }}
+            />
+        </View>
+    )
+}
+
+function LineMenu({ index, isFirst, isLast, actions }: LineProps) {
+    const color = useThemeColor('muted-foreground')
+    return (
+        <Menu
+            // A move keeps the line mounted but changes its index; a new key drops the sheet that still closes
+            key={index}
+            title={`Line ${index + 1}`}
+            placement="bottom-end"
+            trigger={
+                <Pressable
+                    testID={`entry-line-menu-${index}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Actions for line ${index + 1}`}
+                    className="size-11 items-center justify-center"
+                >
+                    <EllipsisVertical size={18} color={color} />
+                </Pressable>
+            }
+        >
+            <Menu.Item
+                label="Move up"
+                isDisabled={isFirst}
+                onSelect={() => actions.moveUp(index)}
+            />
+            <Menu.Item
+                label="Move down"
+                isDisabled={isLast}
+                onSelect={() => actions.moveDown(index)}
+            />
+            <Menu.Item label="Delete line" isDestructive onSelect={() => actions.remove(index)} />
+        </Menu>
+    )
+}
+
+// The errors of the fields and a refusal of the server for this line stand under it
+function LineError({ index }: { index: number }) {
+    const { control } = useFormContext<EntryFormValues>()
+    const { errors } = useFormState({ control, name: `lines.${index}` })
+    const line = errors.lines?.[index]
+    // A refusal of the server for the line has no input of its own: it stands on the id of the line
+    const messages = [
+        line?.id?.message,
+        line?.account?.message,
+        line?.debit?.message,
+        line?.credit?.message,
+        line?.memo?.message,
+    ].filter(message => message !== undefined && message !== '')
+    if (messages.length === 0) return null
+    const texts = messages.map(message => (
+        <Text key={message} className="text-xs text-danger">
+            {message}
+        </Text>
+    ))
+    return (
+        <View testID={`entry-line-error-${index}`} role="alert" className="gap-0.5 px-3 pb-1">
+            {texts}
+        </View>
+    )
+}
+
+function Cell({ column, ...props }: LineProps & { column: 'debit' | 'credit' | 'memo' }) {
+    return <EntryCell column={column} {...props} />
+}
+
+export const EntryLine = memo(function EntryLine(props: LineProps) {
+    const { index, isTable } = props
+    const layout = LAYOUTS[isTable ? 'table' : 'card']
+    return (
+        <View className="border-b border-border">
+            <View testID={`entry-line-${index}`} className={layout.row}>
+                <View className="min-h-11 w-8 items-center justify-center">
+                    <Text className="text-sm text-muted-foreground">{index + 1}</Text>
+                </View>
+                <View className={layout.account}>
+                    <AccountPick {...props} />
+                </View>
+                <View className={layout.amounts}>
+                    <View className={layout.amount}>
+                        <Text className={layout.label}>Debit</Text>
+                        <Cell column="debit" {...props} />
+                    </View>
+                    <View className={layout.amount}>
+                        <Text className={layout.label}>Credit</Text>
+                        <Cell column="credit" {...props} />
+                    </View>
+                </View>
+                <View className={layout.memo}>
+                    <Cell column="memo" {...props} />
+                </View>
+                <LineMenu {...props} />
+            </View>
+            <LineError index={index} />
+        </View>
+    )
+})
