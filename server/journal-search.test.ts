@@ -64,6 +64,48 @@ beforeAll(async () => {
 
 afterAll(() => ledger?.stop())
 
+/** The ids of all entries that `person` gets from the list, with a search or without. */
+async function visibleTo(person: Parameters<Ledger['person']>[0], typed: string | null) {
+    const { connection } = await ledger.person(person)
+    const query: SubscriptionQuery = {
+        where: null,
+        ...(typed === null ? {} : { search: { text: searchTextOf(typed), prefix: true } }),
+        orderBy: [{ field: 'id', direction: 'asc', nulls: 'last' }],
+        limit: 50,
+    }
+    return new Promise<string[]>(resolve => {
+        const end = connection.subscribe(ENTRIES, query, {
+            onSnapshot(all) {
+                resolve(all.map(row => String(row.id)))
+                queueMicrotask(() => end())
+            },
+            onDelta() {},
+            onInsert() {},
+            onUpdate() {},
+            onDelete() {},
+            // A person with no access can be refused: then the person sees nothing
+            onError: () => resolve([]),
+        })
+    })
+}
+
+describe('the search gives a person no more than the list does', () => {
+    // `other` is a member, who reads this book by its default level
+    test.each(['owner', 'reader', 'keeper', 'manager', 'books', 'other'] as const)(
+        '%s',
+        async person => {
+            const seen = await visibleTo(person, null)
+            expect(seen.length).toBeGreaterThan(0)
+            expect(await visibleTo(person, 'rent')).toEqual(seen.filter(id => id === ids.plain))
+        }
+    )
+
+    test('a guest with no role in the book gets no entry of it', async () => {
+        expect(await visibleTo('guest', null)).toEqual([])
+        expect(await visibleTo('guest', 'rent')).toEqual([])
+    })
+})
+
 describe('the memo', () => {
     test.each(['rent', 'Ren', 'OFFICE', 'rent off', 'office ren'])('%s finds it', async typed => {
         expect(await found(typed)).toEqual(['plain'])
