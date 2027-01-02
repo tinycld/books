@@ -37,7 +37,7 @@ The balances change by themselves when an entry is posted or voided.
 
 ## Sort the rows
 
-To sort, press the Date heading. Press it again to reverse the order. The newest entry shows first by default. On cards, use the button above the list.
+To sort, press the Date heading. Press it again to reverse the order. The newest entry shows first by default. On cards, use the button above the list. Entries of the same day are in the order in which they were made, not in the order in which they were posted.
 
 ## See an entry
 
