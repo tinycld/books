@@ -31,6 +31,7 @@ test.use({ seedEnv: REGISTER_LIVE_ENV })
 type Page = Parameters<typeof login>[0]
 
 const WIDE = { width: 1440, height: 900 }
+const ALL_ROWS = { width: 1440, height: 2000 }
 const MUTED = /(^|\s)text-muted-foreground(\s|$)/
 
 const endingCents = async (page: Page) =>
@@ -389,7 +390,10 @@ async function openAsReader(
     await accountRow(theirs, 'Business Checking').getByText('Business Checking').click()
     await theirs.getByTestId('account-panel-view-register').click()
     await expect(title(theirs)).toContainText('Business Checking')
-    await expect.poll(async () => (await balancesByScreen(theirs)).length).toBeGreaterThan(5)
+    // The list draws its rows over several frames, and the earlier tests of the file leave lines in the account. So the
+    // window holds all rows, and the opening balance row, the last one, says that each one is drawn
+    await theirs.setViewportSize(ALL_ROWS)
+    await expect(theirs.getByTestId('register-opening-row')).toBeVisible()
 }
 
 for (const role of ['member', 'guest'] as const) {

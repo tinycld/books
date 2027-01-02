@@ -14,6 +14,7 @@ import {
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { emailOf, OWNER, type PersonName, TEST_ENV } from './test-books'
 import { accountRow, entryRow, lineRow } from './test-ledger'
+import { customerRow, vendorRow } from './test-masters'
 
 const ENTRIES = 'books/journal_entries'
 const LINES = 'books/journal_lines'
@@ -645,6 +646,8 @@ describe('a record write of the status', () => {
         await server.records.create(ENTRIES, entry)
         const mirror = (await linesOf(id)).map(line => ({
             account: line.account,
+            customer: line.customer,
+            vendor: line.vendor,
             debit: line.credit,
             credit: line.debit,
             position: line.position,
@@ -682,6 +685,34 @@ describe('a record write of the status', () => {
         await expect(
             server.records.update(ENTRIES, id, { status: 'posted' })
         ).rejects.toMatchObject(refused('Journal entry 42 is void and cannot change.'))
+    })
+
+    // The balance of a party holds only if the two entries of a void cancel for each party
+    test.each([
+        ['customer', 'no', '91', customerRow],
+        ['customer', 'another', '92', customerRow],
+        ['vendor', 'no', '93', vendorRow],
+        ['vendor', 'another', '94', vendorRow],
+    ] as const)('takes no reversal of a line of a %s with %s one', async (field, as, number, rowOf) => {
+        const party = async () => {
+            const row = rowOf(books.main)
+            await server.records.create(`books/${field}s`, row)
+            return row.id
+        }
+        const named = await party()
+        const other = as === 'another' ? await party() : null
+        const { id, lines } = await draft(await signedInAs('keeper'))
+        await server.records.update(LINES, lines[0] as string, { [field]: named })
+        await stamp(id, 'posted', number)
+        await reversalFor(id, {
+            lines: mirror =>
+                mirror.map(line => (line[field] === named ? { ...line, [field]: other } : line)),
+        })
+
+        await expect(voidWrite(id)).rejects.toMatchObject(
+            refused(`Journal entry ${number} is posted and cannot change (status).`)
+        )
+        expect(await stored(id)).toMatchObject({ status: 'posted' })
     })
 
     const noProof: [name: string, forged: () => Forged][] = [
@@ -908,13 +939,20 @@ describe('the log', () => {
         expect(first?.memo).toBe('\u0002'.repeat(80))
     })
 
-    // The note of one save is a field with a limit of 65,536 bytes. This is its largest case. A new field of the note
+    // The note of one save is a field with a limit of 98,304 bytes. This is its largest case. A new field of the note
     // fails the list of the names: give it the largest value here and look at the size again
     test('the largest note is below the limit of its field', async () => {
         const keeper = await signedInAs('keeper')
         const most = 1_000_000_000_000_000
+        // A line names one party: the longest note has one id before and one after, and a null beside each
+        const partyOf = async (collection: 'customers' | 'vendors') => {
+            const row = (collection === 'customers' ? customerRow : vendorRow)(books.main)
+            return (await server.records.create(`books/${collection}`, row)).id
+        }
+        const customer = await partyOf('customers')
+        const vendor = await partyOf('vendors')
         const { id, lines } = await draft(keeper, entry =>
-            many(entry, 50, { debit: most, credit: 0, memo: '\u0001'.repeat(1000) }).map(
+            many(entry, 50, { debit: most, credit: 0, customer, memo: '\u0001'.repeat(1000) }).map(
                 (row, at) => ({ ...row, position: 8_000_000_000_000_000 + at })
             )
         )
@@ -927,6 +965,8 @@ describe('the log', () => {
                     debit: 0,
                     credit: most,
                     position: 9_000_000_000_000_000 + n,
+                    customer: null,
+                    vendor,
                     memo: '\u0002'.repeat(1000),
                 })
             ),
@@ -934,10 +974,13 @@ describe('the log', () => {
 
         const { metadata } = await lastOf(id)
         const note = (metadata as { lines: { lines: (Row & { old: Row })[] } }).lines
-        const values = ['account', 'credit', 'debit', 'memo', 'position']
+        const values = ['account', 'credit', 'customer', 'debit', 'memo', 'position', 'vendor']
         expect(Object.keys(note.lines[0] as Row).sort()).toEqual([...values, 'old', 'op'].sort())
         expect(Object.keys(note.lines[0]?.old as Row).sort()).toEqual(values)
-        expect(new TextEncoder().encode(JSON.stringify(note)).length).toBeLessThan(65_536)
+        const bytes = new TextEncoder().encode(JSON.stringify(note)).length
+        // Above 64 KiB, and below the 96 KiB of the field
+        expect(bytes).toBeGreaterThan(65_536)
+        expect(bytes).toBeLessThan(98_304)
     })
 
     test('has one entry for the delete of a draft with 1,000 lines', async () => {

@@ -31,9 +31,10 @@ export async function checkOpeningLines(tx: Tx, entry: Pick<Opening, 'id' | 'ori
     if (entry.origin !== 'opening_balance') return
     const bad = await firstBadOpeningLine(tx, entry.id)
     if (bad === undefined) return
-    const say =
-        bad.kind === 'repeated'
-            ? messages.openingRepeatedMessage
-            : messages.openingProfitAndLossMessage
+    const say = {
+        repeated: messages.openingRepeatedMessage,
+        profit_and_loss: messages.openingProfitAndLossMessage,
+        party: messages.openingPartyMessage,
+    }[bad.kind]
     throw reject('opening_line', say(bad.n, bad.name), { field: `lines.${bad.n - 1}` })
 }

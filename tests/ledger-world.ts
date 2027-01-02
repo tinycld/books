@@ -43,17 +43,23 @@ const DETAIL_TYPES = {
     other_asset: 'security_deposits',
 } as const
 
+/** Another start than that of a server test, such as a server of an older build for a measurement. */
+export type StartServer = typeof startCoreServer
+
 /**
  * A server whose directory is in one of our own, so that a test can open its database file. `settings` are settings of
  * the server.
  */
-export async function startWithDatabase(settings?: Record<string, string>) {
+export async function startWithDatabase(
+    settings?: Record<string, string>,
+    start: StartServer = startCoreServer
+) {
     const directory = mkdtempSync(join(tmpdir(), 'books-ledger-'))
     const clean = () => rmSync(directory, { recursive: true, force: true })
     const before = process.env.TMPDIR
     process.env.TMPDIR = directory
     try {
-        const server = await startCoreServer(TEST_ENV, settings)
+        const server = await start(TEST_ENV, settings)
         const [path] = globSync(join(directory, '*/db/data.sqlite'))
         if (path === undefined) throw new Error('the server has no database file')
         const file = path
@@ -82,8 +88,8 @@ export async function startWithDatabase(settings?: Record<string, string>) {
 }
 
 /** `settings` are settings of the server, such as a limit of a measurement. */
-export async function startLedger(settings?: Record<string, string>) {
-    const { server, path, open, stop: stopServer } = await startWithDatabase(settings)
+export async function startLedger(settings?: Record<string, string>, start?: StartServer) {
+    const { server, path, open, stop: stopServer } = await startWithDatabase(settings, start)
     const clients = new Map<string, Client>()
     const books = { main: '', second: '', third: '' }
 

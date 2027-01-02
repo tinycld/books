@@ -6,6 +6,9 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { type Ledger, startLedger } from '../tests/ledger-world'
 import { allocateNumber } from './access/sequences'
 import * as statements from './ledger/sql'
+import { balanceStatements } from './masters/balances'
+
+const ASKED = { book: 'b', id: 'p' }
 
 let ledger: Ledger
 
@@ -51,6 +54,10 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
     lineSums: db => statements.lineSums(db, checked),
     firstBadLine: db => statements.firstBadLine(db, checked),
     firstBadOpeningLine: db => statements.firstBadOpeningLine(db, 'e'),
+    partiesById: db => statements.partiesById(db, { customers: '["c"]', vendors: '["v"]' }),
+    partiesOfEntries: db => statements.partiesOfEntries(db, '["e"]'),
+    isCustomerOnLines: db => statements.isCustomerOnLines(db, 'c'),
+    isVendorOnLines: db => statements.isVendorOnLines(db, 'v'),
     transferLines: db => statements.transferLines(db, 'e'),
     openingOf: db => statements.openingOf(db, 'b'),
     stampLines: db =>
@@ -98,14 +105,33 @@ test('each statement of the ledger has a case', () => {
     expect(names.sort()).toEqual(Object.keys(statements).sort())
 })
 
-test.each(Object.entries(STATEMENTS))('%s reads no whole table', async (_name, run) => {
-    const { text, values } = await sent(run)
-    const plan = ledger.open(db =>
+function planOf({ text, values }: Statement) {
+    return ledger.open(db =>
         db
             .prepare(`EXPLAIN QUERY PLAN ${text}`)
             .all(...values)
             .map(row => String(row.detail))
     )
+}
+
+// The other statements that read the lines by their party: each one searches the index of the party
+const BY_PARTY: [string, string, (db: never) => unknown][] = [
+    ['the balance of a customer', 'customer', db => balanceStatements.customer(db, ASKED)],
+    ['the balance of a vendor', 'vendor', db => balanceStatements.vendor(db, ASKED)],
+    ['the lines of a customer', 'customer', db => statements.isCustomerOnLines(db, 'c')],
+    ['the lines of a vendor', 'vendor', db => statements.isVendorOnLines(db, 'v')],
+]
+
+test.each(BY_PARTY)('%s uses the index of the %s', async (_name, party, run) => {
+    const plan = planOf(await sent(run))
+    expect(plan.join('\n')).toMatch(
+        new RegExp(`SEARCH (l|books_journal_lines) USING .*ix_books_journal_lines:${party} `)
+    )
+    expect(plan.filter(step => step.startsWith('SCAN'))).toEqual([])
+})
+
+test.each(Object.entries(STATEMENTS))('%s reads no whole table', async (_name, run) => {
+    const plan = planOf(await sent(run))
     // A `SCAN` of a subquery or of a recursive list is its own rows
     const scans = plan.filter(step => /^SCAN (l|a|b|t|c|e|r|books_\w+)\b/.test(step))
     expect(scans, plan.join('\n')).toEqual([])
