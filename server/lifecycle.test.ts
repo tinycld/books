@@ -709,6 +709,7 @@ describe('the life of a book', () => {
             const ledger = [
                 'books.openingEquityAccount',
                 'books.postEntry',
+                'books.rebuildBalances',
                 'books.reverseEntry',
                 'books.voidEntry',
             ]

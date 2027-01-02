@@ -36,6 +36,12 @@ const readOnly = {
     message: 'Your access to this book is read-only.',
 }
 
+const notAdmin = {
+    code: 'rejected',
+    reason: 'rebuild_admin',
+    message: 'Only a Books admin can rebuild balances.',
+}
+
 const call = (by: Client, name: string, args: unknown) => by.connection.call(name, args as null)
 
 interface Case {
@@ -100,6 +106,12 @@ const FUNCTIONS: Record<Exclude<keyof typeof functions, Reads>, Case> = {
         refusal: readOnly,
         allowed: 'manager',
         run: by => call(by, 'books.openingEquityAccount', { book: ledger.books.main }),
+    },
+    // It asks for the level `admin`: a reader gets its own refusal
+    rebuildBalances: {
+        refusal: notAdmin,
+        allowed: 'books',
+        run: (by, _draft, book) => call(by, 'books.rebuildBalances', { book }),
     },
 }
 
@@ -216,7 +228,21 @@ describe('a post reads the live rows', () => {
         })
     }
 
-    test('an archived book takes no post', async () => {
+    // The account that takes the difference is made at its first call, so a refused call makes none
+    const equity = async (by: Client, book: string) => {
+        const made = () =>
+            ledger.raw(
+                `SELECT id FROM books_accounts WHERE book = ? AND detail_type = 'opening_balance_equity'`,
+                book
+            ).length
+        const before = made()
+        await expect(call(by, 'books.openingEquityAccount', { book })).rejects.toMatchObject(
+            readOnly
+        )
+        expect(made()).toBe(before)
+    }
+
+    test('an archived book takes no post and gets no equity account', async () => {
         const draft = await ledger.draft(lines)
         // As the owner: the rows of the person who makes the change follow in the write. Those of a person who is no
         // member follow a change of server code with a job, and the next test writes as the owner
@@ -225,12 +251,13 @@ describe('a post reads the live rows', () => {
         await archive(true)
         try {
             await post(await ledger.person('manager'), draft, readOnly)
+            await equity(await ledger.person('manager'), ledger.books.main)
         } finally {
             await archive(false)
         }
     })
 
-    test('read-only package access posts nothing', async () => {
+    test('read-only package access posts nothing and makes no equity account', async () => {
         const limited = await ledger.person('limited')
         const draft = await ledger.draft(lines)
         await ledger.server.records.create('core/org_pkg_access', {
@@ -239,10 +266,11 @@ describe('a post reads the live rows', () => {
             access: 'readonly',
         })
         await post(limited, draft, readOnly)
+        await equity(limited, ledger.books.main)
     })
 
     // The membership goes with no hook, so the row of `book_access` stays: the state before the rows follow
-    test('a removed admin posts, voids and reverses nothing before the rows follow', async () => {
+    test('a removed admin posts, voids, reverses and rebuilds nothing before the rows follow', async () => {
         const book = ledger.books.second
         const admin = await ledger.person('other')
         const own: LineOf[] = [
@@ -264,7 +292,11 @@ describe('a post reads the live rows', () => {
             )
         ).toHaveLength(1)
         await post(admin, draft, noAccess)
-        for (const name of ['voidJournalEntry', 'reverseJournalEntry'] as const) {
+        for (const name of [
+            'voidJournalEntry',
+            'reverseJournalEntry',
+            'rebuildBalances',
+        ] as const) {
             await expect(FUNCTIONS[name].run(admin, posted, book)).rejects.toMatchObject(noAccess)
         }
         expect(await ledger.server.records.get(ENTRIES, posted.id)).toMatchObject({

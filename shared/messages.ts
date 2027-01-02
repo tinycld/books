@@ -124,3 +124,26 @@ export const pendingAutoReversalMessage = (name: string, day: string, closeDate:
     `${name} reverses automatically on ${day} and has not been reversed yet. Reverse or void it before closing through ${closeDate}.`
 export const balanceOverflowMessage = (account: string, period: string, most: string) =>
     `Posting this entry would take the balance of ${account} for ${period} past the largest amount Books can store (${most}).`
+
+// The rebuild of the balances: its refusal, and why a run did not finish
+
+export const REBUILD_ADMIN = 'Only a Books admin can rebuild balances.'
+export const REPAIR_STOPPED = 'The rebuild stopped before its end. Start it again.'
+export const REPAIR_ARCHIVED =
+    'The book was archived during the rebuild. Take it out of the archive and start again.'
+/** What the last step of a run rebuilds, where a month is named for the other steps */
+export const REPAIR_TOTALS = 'The totals of the accounts'
+export const REPAIR_TOTALS_KEPT =
+    'The totals of the accounts were not rebuilt, because a month could not be rebuilt.'
+export const repairStuckMessage = (period: string) =>
+    `The rebuild could not go past ${period}, because a date in it is not valid.`
+
+const REPAIR_CAUSES = {
+    overflow: 'A sum is above the largest amount Books can store.',
+    time: 'It took too long.',
+    other: 'The server had an error. The server log has the details.',
+}
+export type RepairCause = keyof typeof REPAIR_CAUSES
+
+export const repairFailedMessage = (what: string, cause: RepairCause) =>
+    `${what} could not be rebuilt. ${REPAIR_CAUSES[cause]}`

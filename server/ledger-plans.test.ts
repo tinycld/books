@@ -77,6 +77,17 @@ const STATEMENTS: Record<string, (db: never) => unknown> = {
         const may = { month: '2030-05', first: '2030-05-01', date: '2030-05-20' }
         return statements.registerSums(db, 'a', may, may)
     },
+    nextMonth: db => statements.nextMonth(db, 'b', '2030-05'),
+    staleRuns: db => statements.staleRuns(db, 1, 100),
+    monthDrifts: db => statements.monthDrifts(db, 'b', '2030-05'),
+    removeStrayMonths: db => statements.removeStrayMonths(db, 'b', '2030-05'),
+    writeMonths: db =>
+        statements.writeMonths(db, { book: 'b', period: '2030-05', currency: 'USD', prefix: 'p' }),
+    totalDrifts: db => statements.totalDrifts(db, 'b'),
+    removeStrayTotals: db => statements.removeStrayTotals(db, 'b'),
+    writeTotals: db => statements.writeTotals(db, { book: 'b', currency: 'USD', prefix: 'p' }),
+    entryDrifts: db => statements.entryDrifts(db, 'b', '2030-05'),
+    lineDrifts: db => statements.lineDrifts(db, 'b', '2030-05'),
     // Not of `sql.ts`: a post takes its number with it
     allocateNumber: db => allocateNumber(db, 'b', 'journal').catch(() => undefined),
 }

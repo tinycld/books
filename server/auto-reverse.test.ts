@@ -5,7 +5,7 @@ import { rows, update } from '@tinycld/core/server-test-helpers'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 import {
     ENTRIES,
-    expectBalanced,
+    expectCleanBooks,
     type Ledger,
     type LineOf,
     startLedger,
@@ -31,7 +31,7 @@ beforeAll(async () => {
     mainSettings = String(found.find(row => row.book === ledger.books.main)?.id)
 })
 
-afterEach(() => expectBalanced(ledger))
+afterEach(() => expectCleanBooks(ledger))
 
 afterAll(async () => {
     await ledger?.stop()

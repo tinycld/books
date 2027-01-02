@@ -2,7 +2,7 @@
 // stop after one entry, so the cursor and the next job do the rest
 
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { expectBalanced, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
+import { expectCleanBooks, type Ledger, type LineOf, startLedger } from '../tests/ledger-world'
 
 const LARGEST = 9_007_199_254_740_991
 
@@ -10,7 +10,7 @@ let ledger: Ledger
 
 beforeAll(async () => {
     // With no hold, the hourly run can come between a post and the read of the test
-    ledger = await startLedger({ 'test.cron': 'held', 'pkg.books.autoReverseRunMs': '0' })
+    ledger = await startLedger({ 'test.cron': 'held', 'pkg.books.jobRunMs': '0' })
 })
 
 afterAll(async () => {
@@ -60,10 +60,13 @@ test('goes on in new jobs, past an entry that each run refuses', async () => {
         ledger.raw('SELECT id FROM books_journal_entries WHERE reverses = ?', id).length
 
     await ledger.server.cron.run('books', 'books.auto-reverse')
-    await ledger.server.jobs.idle()
-
-    expect(others.map(reversals)).toEqual([1, 1, 1])
+    // Not `idle` or `drain`: they can answer between two jobs of the run, after one job added the next and before that
+    // one is claimed. The sweep tries the refused entry first, so these reversals show that it did. A job that still
+    // works then is past each entry: it writes nothing
+    await expect
+        .poll(() => others.map(reversals), { timeout: 60_000, interval: 100 })
+        .toEqual([1, 1, 1])
     expect(reversals(failing)).toBe(0)
     ledger.raw(`DELETE FROM books_account_balances WHERE id = '01J00000000000000000000000'`)
-    expectBalanced(ledger)
+    await expectCleanBooks(ledger)
 })

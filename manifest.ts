@@ -9,11 +9,11 @@ export default defineManifest({
     // A number of a document comes from one `UPDATE … RETURNING`
     capabilities: { sql: true },
     config: {
-        autoReverseRunMs: {
+        jobRunMs: {
             type: 'int',
             default: 5000,
             description:
-                'The time, in milliseconds, after which a run of the automatic reversals goes on in a new job',
+                'The time, in milliseconds, after which a run of a job of the ledger (the automatic reversals, the rebuild of the balances) goes on in a new job',
         },
     },
     client: {

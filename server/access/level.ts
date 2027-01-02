@@ -89,11 +89,13 @@ const readOnly = () => reject('book_read_only', 'Your access to this book is rea
 export async function requireBook(
     ctx: AccessContext,
     book: string,
-    need: 'read' | 'write' | 'admin'
+    need: 'read' | 'write' | 'admin',
+    // The refusal for a person who reads the book and is no admin of it
+    notAdmin: () => Error = noAccess
 ): Promise<AccessLevel> {
     const access = await liveAccess(ctx.admin.db, ctx.user.id, book)
     if (access === null) throw noAccess()
-    if (need === 'admin' && !access.is_admin) throw noAccess()
+    if (need === 'admin' && !access.is_admin) throw notAdmin()
     if (need !== 'read' && !access.can_write) throw readOnly()
     return access.level
 }
