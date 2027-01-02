@@ -1,7 +1,13 @@
-// What the specs of the register read, in the seed environment `test-register`: entries of May 2026 in the second book,
-// and one account with 2,000 lines. The dates are fixed, so a spec sets the clock of its page to `today`
+// What the specs of the register read, in their seed environments: entries of May 2026 in the second book, and for the
+// live spec one account with 2,000 lines. The dates are fixed, so a spec sets the clock of its page to `today`
 
 export const REGISTER_ENV = 'test-register'
+
+/**
+ * The same rows and the 2,000 lines, for the spec that posts more of them: the specs of one environment share its
+ * database
+ */
+export const REGISTER_LIVE_ENV = 'test-registerlive'
 
 export const REGISTER_TODAY = '2026-05-20T12:00:00'
 

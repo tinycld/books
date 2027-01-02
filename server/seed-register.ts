@@ -56,7 +56,8 @@ async function post(ctx: SeedContext, ids: string[]) {
     })
 }
 
-export async function putRegister(ctx: SeedContext, book: string) {
+/** `withBulk` adds the 2,000 lines, which make the start of a server much longer */
+export async function putRegister(ctx: SeedContext, book: string, withBulk: boolean) {
     for (const { key, ...account } of REGISTER_ACCOUNTS) {
         await ctx.put('books/accounts', { ...account, id: ctx.id(`account-${key}`), book })
     }
@@ -71,7 +72,7 @@ export async function putRegister(ctx: SeedContext, book: string) {
             )
         }
     }
-    await putBulk(ctx, book)
+    if (withBulk) await putBulk(ctx, book)
 }
 
 // Above each number that a post of this seed takes

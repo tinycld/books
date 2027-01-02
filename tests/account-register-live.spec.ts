@@ -1,5 +1,5 @@
 // The register of many lines, and of lines that another person posts while it is open. The 2,000 lines are seeded
-// (environment `test-register`). The app has no screen yet that makes an entry, so the other person is a client in Node
+// (environment `test-registerlive`). The app has no screen yet that makes an entry, so the other person is a client in Node
 // that saves a draft and posts it as a signed-in user: the register in the page is what the spec tests
 import { randomUUID } from 'node:crypto'
 import {
@@ -9,16 +9,17 @@ import {
     navigateToPackage,
     newUserId,
     ownerOf,
+    serverSwitch,
     type TestServer,
     test,
 } from '@tinycld/core/e2e-helpers'
 import { SECOND_BOOK } from '../shared/seed-data/books'
-import { BULK_TOTAL, REGISTER_ENV, REGISTER_TODAY } from '../shared/seed-data/register'
+import { BULK_TOTAL, REGISTER_LIVE_ENV, REGISTER_TODAY } from '../shared/seed-data/register'
 import { accessRow, openSettingsSection, shown } from './helpers/book'
 import { accountRow, showChart } from './helpers/chart'
 import { accountIdOf, moneyCents, readRows, rows, startRegister, title } from './helpers/register'
 
-test.use({ seedEnv: REGISTER_ENV })
+test.use({ seedEnv: REGISTER_LIVE_ENV })
 
 type Page = Parameters<typeof login>[0]
 
@@ -52,6 +53,7 @@ interface Posting {
 }
 
 /** A posted entry of another person, on the day of the clock of the page. */
+// raw write: no screen makes a journal entry yet
 async function postElsewhere(server: TestServer, { debit, credit, amount }: Posting) {
     const auth = await ownerOf(server)
     const book = String((await server.records.get('books/accounts', debit))?.book)
@@ -95,15 +97,83 @@ test('the register shows the right last balance for 2,000 lines', async ({ page 
     await page.getByTestId('register-sort-date').click()
     await expect(page.getByTestId('register-opening-row')).toBeVisible()
     await rows(page).first().hover()
+    // One wait for each part of the list that comes, and not one wait for all ten pages
+    let last: number | undefined
+    while (last !== BULK_TOTAL) {
+        const before = last
+        await expect
+            .poll(
+                async () => {
+                    await page.mouse.wheel(0, 20_000)
+                    last = (await balancesByScreen(page)).at(-1)
+                    return last !== before
+                },
+                { intervals: [100] }
+            )
+            .toBe(true)
+    }
+})
+
+test('a next page that waits for the server says so, and comes when the server is back', async ({
+    page,
+}) => {
+    const server = await serverSwitch(page)
+    await startRegister(page, 'Bulk Register')
+    await expect(rows(page).first()).toBeVisible()
+    await server.start()
+    // The start of the text of `useNextPageWait`: a spec cannot import the module, which loads the client
+    const wait = page.getByText('Waiting for the server. The next items come')
+    await rows(page).first().hover()
+    // The app calls the server down after checks that are seconds apart by its clock, which stands still here
+    let now = Date.parse(REGISTER_TODAY)
+    const passTime = async () => {
+        now += 30_000
+        await page.clock.setFixedTime(now)
+    }
     await expect
-        .poll(
-            async () => {
-                await page.mouse.wheel(0, 20_000)
-                return (await balancesByScreen(page)).at(-1)
-            },
-            { intervals: [100] }
-        )
-        .toBe(BULK_TOTAL)
+        .poll(async () => {
+            await passTime()
+            await page.mouse.wheel(0, 20_000)
+            return wait.isVisible()
+        })
+        .toBe(true)
+    await server.stop()
+    await expect
+        .poll(async () => {
+            await passTime()
+            return wait.count()
+        })
+        .toBe(0)
+})
+
+/** A line near the top of the shown part of the list, and whether the list is away from its start. */
+async function lineInList(page: Page) {
+    const list = await page.getByTestId('register-list').boundingBox()
+    if (!list) throw new Error('no list')
+    const found = await readRows(page)
+    const ids = found.map(row => row.id)
+    const tops = await Promise.all(
+        ids.map(async id => (await page.getByTestId(`register-row-${id}`).boundingBox())?.y ?? 0)
+    )
+    const at = tops.findIndex(top => top > list.y + 60)
+    return { id: ids[at] ?? '', scrolled: tops[0] !== undefined && tops[0] < list.y }
+}
+
+test('the opened entry stays in view when the drawer turns the table into cards', async ({
+    page,
+}) => {
+    await startRegister(page, 'Bulk Register')
+    await expect(page.getByTestId('register-table')).toBeVisible()
+    await rows(page).first().hover()
+    await page.mouse.wheel(0, 4_000)
+    await expect.poll(async () => (await lineInList(page)).scrolled).toBe(true)
+    // A card is higher than a row, so the same offset would show other lines
+    const { id } = await lineInList(page)
+    await page.getByTestId(`register-row-${id}`).click()
+    await expect(page.getByTestId('register-cards')).toBeVisible()
+    await expect(page.getByTestId(`register-card-${id}`)).toBeInViewport()
+    await page.getByTestId('register-drawer-close').click()
+    await expect(page.getByTestId(`register-row-${id}`)).toBeInViewport()
 })
 
 async function grantReadOnly(page: Page, email: string) {

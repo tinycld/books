@@ -8,6 +8,7 @@ import { accountIdOf, title } from './helpers/register'
 
 const NAME = 'Business Checking'
 
+// the address is the subject: which page is in the history, and that Back and forward reach it
 test('the register opens from the row menu and the panel, and Back returns to the chart', async ({
     page,
 }) => {

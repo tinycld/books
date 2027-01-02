@@ -2,6 +2,7 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import { pressedA11y, selectedA11y } from '@tinycld/core/client/lib/a11y-state'
 import { useThemeColor } from '@tinycld/core/client/lib/use-app-theme'
+import { useNextPageWait } from '@tinycld/core/client/lib/use-next-page-wait'
 import { Button, ButtonText } from '@tinycld/core/client/ui/button'
 import { formatMoney } from '@tinycld/core/shared/lib/money'
 import { ArrowDown, ArrowUp } from 'lucide-react-native'
@@ -233,6 +234,16 @@ function SortButton({ order, onToggleOrder, isVisible }: HeadingRowProps) {
     )
 }
 
+function NextPageWait({ isLoading }: { isLoading: boolean }) {
+    const text = useNextPageWait(isLoading)
+    if (text === null) return null
+    return (
+        <Text role="status" className="px-4 py-3 text-center text-sm text-muted-foreground">
+            {text}
+        </Text>
+    )
+}
+
 function NextPageFailure({ isVisible, onRetry }: { isVisible: boolean; onRetry: () => void }) {
     if (!isVisible) return null
     return (
@@ -305,7 +316,10 @@ export function RegisterRows({ model, isTable }: { model: RegisterModel; isTable
                 onEndReached={loadNextPage}
                 onEndReachedThreshold={1}
                 ListFooterComponent={
-                    <NextPageFailure isVisible={lines.isNextFailed} onRetry={lines.loadMore} />
+                    <>
+                        <NextPageWait isLoading={lines.isLoadingMore} />
+                        <NextPageFailure isVisible={lines.isNextFailed} onRetry={lines.loadMore} />
+                    </>
                 }
                 renderItem={({ item }) => {
                     if (item.row === null) {

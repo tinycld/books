@@ -16,7 +16,7 @@ import { ACCOUNTS_ENV } from './server/test-ensure'
 import { MAIN_BOOK, SECOND_BOOK, SEED_BOOKS } from './shared/seed-data/books'
 import { SEEDED_ACCOUNTS, SEEDED_ENTRIES, seededSums } from './shared/seed-data/ledger'
 import { SEEDED_CONTACTS, SEEDED_CUSTOMERS, SEEDED_VENDORS } from './shared/seed-data/parties'
-import { REGISTER_ENV } from './shared/seed-data/register'
+import { REGISTER_ENV, REGISTER_LIVE_ENV } from './shared/seed-data/register'
 
 /**
  * A post takes one number. The seed runs `allocateNumber` in the server with the cases that no post makes: a prefix, and
@@ -427,6 +427,9 @@ export default defineSeed(async ctx => {
         await ensureAccounts(ctx, ctx.id('third'))
     } else {
         await seededBooks(ctx)
-        if (ctx.env === REGISTER_ENV) await putRegister(ctx, ctx.id(SECOND_BOOK.slug))
+        if (ctx.env === REGISTER_ENV || ctx.env === REGISTER_LIVE_ENV) {
+            const withBulk = ctx.env === REGISTER_LIVE_ENV
+            await putRegister(ctx, ctx.id(SECOND_BOOK.slug), withBulk)
+        }
     }
 })
