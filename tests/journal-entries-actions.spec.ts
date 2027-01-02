@@ -354,3 +354,27 @@ test('a correction of an entry that another correction replaced shows not found'
     await expect(shown(other, 'entry-error-summary')).toBeVisible()
     await other.close()
 })
+
+test('with no connection, Void and Reverse say why and write nothing', async ({
+    page,
+    context,
+}) => {
+    const memo = uniqueName('Offline actions')
+    await openJournal(page)
+    await makePosted(page, memo)
+    await openPosted(page, memo)
+    for (const [action, confirm] of [
+        ['Void', 'void-confirm'],
+        ['Reverse', 'reverse-confirm'],
+    ] as const) {
+        await context.setOffline(true)
+        await choose(page, action)
+        await expect(page.getByTestId(confirm)).toBeDisabled()
+        await expect(page.getByRole('dialog')).toContainText(/offline/i)
+        await context.setOffline(false)
+        await expect(page.getByTestId(confirm)).toBeEnabled()
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+    await expect(shown(page, 'entry-badge')).toHaveText('Posted')
+})

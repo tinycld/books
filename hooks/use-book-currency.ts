@@ -1,6 +1,7 @@
 import { usePackage } from '@ferrobase/client/react'
 import { eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
+import { useMemo } from 'react'
 import { moneyOf } from '../lib/entry-money'
 import schema from '../schema'
 import { fiscalStartMonth } from '../shared/register'
@@ -15,5 +16,7 @@ export function useBookCurrency() {
         query: q => q.from({ settings }).where(({ settings: row }) => eq(row.book, book.id)),
     })
     const currency = data?.[0]?.currency ?? 'USD'
-    return { currency, money: moneyOf(currency), isReady, startMonth: fiscalStartMonth(data?.[0]) }
+    // One object for each currency: a form keeps it as a part of its rules
+    const money = useMemo(() => moneyOf(currency), [currency])
+    return { currency, money, isReady, startMonth: fiscalStartMonth(data?.[0]) }
 }

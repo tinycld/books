@@ -73,6 +73,19 @@ describe('the schema of the form', () => {
         ])
     })
 
+    it.each([
+        ['12.', 'Add the digits after the point, or remove the point'],
+        ['.5', 'Add a digit before the point: 0.50'],
+        ['1,23', 'Use a point for the decimals: 1,234.50'],
+        ['1.234,56', 'Use a point for the decimals: 1,234.50'],
+        ['1.005', 'Too many digits after the point'],
+        ['abc', 'Enter an amount like 1,234.50'],
+    ])('says what is wrong with the amount %s', (debit, message) => {
+        expect(issues('draft', values({ lines: [line({ debit })] }))).toEqual([
+            `lines.0.debit: ${message}`,
+        ])
+    })
+
     it('refuses bad days', () => {
         expect(issues('draft', values({ date: '2026-02-30' }))).toEqual([
             'date: Enter a date as YYYY-MM-DD',

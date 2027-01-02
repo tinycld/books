@@ -26,6 +26,12 @@ import { ENTRY_CONFLICT } from '../shared/messages'
 import { createKeptForms } from '../stores/kept-form-store'
 import { useBook } from './use-book'
 
+/** The customer or the vendor of a line. The form does not show it yet, and a save must not lose it */
+export interface LineParty {
+    customer?: string
+    vendor?: string
+}
+
 /** What the form started from, or what its last save wrote. */
 export interface EntryBase {
     /** Null until the draft is saved */
@@ -35,6 +41,8 @@ export interface EntryBase {
     values: EntryFormValues
     /** The posted entry that a new draft replaces */
     replaces?: string
+    /** The parties of the copied lines of that entry, by the id of the line of the form */
+    parties?: Record<string, LineParty>
     /** A write got no answer: what it sent. The next press asks the server what it has */
     unsure?: { content: EntryContent; values: EntryFormValues }
 }
@@ -182,7 +190,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
 
     const createDraft = async (values: EntryFormValues, rows: EntryLineRecord[]) => {
         const id = start.draftId
-        const { replaces } = base.current
+        const { replaces, parties } = base.current
         await tracked(values, () =>
             performMutations(function* () {
                 yield atomic(() => {
@@ -196,7 +204,9 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
                         seen: 0,
                         ...(replaces ? { replaces } : {}),
                     })
-                    for (const row of rows) lines.insert({ ...row, entry: id, book: book.id })
+                    for (const row of rows) {
+                        lines.insert({ ...row, ...parties?.[row.id], entry: id, book: book.id })
+                    }
                 })
             })
         )

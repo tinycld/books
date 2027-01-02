@@ -16,6 +16,15 @@ const atMost = (most: number, message: string) =>
 const DAY_MESSAGE = 'Enter a date as YYYY-MM-DD'
 const NOT_BALANCED = 'Debits and credits must be equal before this entry can be posted.'
 
+// What is wrong with a text that is no amount, for the faults that a person makes most
+function amountFault(text: string) {
+    if (/\d\.$/.test(text)) return 'Add the digits after the point, or remove the point'
+    if (/^-?\./.test(text)) return 'Add a digit before the point: 0.50'
+    if (/,\d{1,2}$/.test(text)) return 'Use a point for the decimals: 1,234.50'
+    if (/\.\d{3,}$/.test(text)) return 'Too many digits after the point'
+    return 'Enter an amount like 1,234.50'
+}
+
 function lineSchema(parse: ParseAmount) {
     return z
         .object({
@@ -32,7 +41,7 @@ function lineSchema(parse: ParseAmount) {
             if (line.account === '') refuse('account', 'Choose an account')
             const sides = (['debit', 'credit'] as const).map(side => {
                 const amount = amountOf(line[side], parse)
-                if (amount === null) refuse(side, 'Enter an amount like 1,234.50')
+                if (amount === null) refuse(side, amountFault(line[side].trim()))
                 else if (amount < 0) refuse(side, 'Amounts cannot be negative')
                 else if (!entryAmount.safeParse(amount).success) {
                     refuse(side, 'The amount is too large')

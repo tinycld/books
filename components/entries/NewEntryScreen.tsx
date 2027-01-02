@@ -6,9 +6,9 @@ import { useEffect, useState } from 'react'
 import { useBook, useBookHref } from '../../hooks/use-book'
 import { useBookAccess } from '../../hooks/use-book-access'
 import { useBookCurrency } from '../../hooks/use-book-currency'
-import { useEntry } from '../../hooks/use-entry'
+import { type Entry, type EntryLine, useEntry } from '../../hooks/use-entry'
 import { useEntryBack } from '../../hooks/use-entry-back'
-import type { EntryBase, SaveOutcome } from '../../hooks/use-entry-form'
+import type { EntryBase, LineParty, SaveOutcome } from '../../hooks/use-entry-form'
 import type { EntryMoney } from '../../lib/entry-money'
 import { newEntryValues, storedValues } from '../../lib/entry-values'
 import { isJournalForm } from '../../shared/entry-actions'
@@ -60,6 +60,29 @@ function FreshForm({ money, onNext }: FreshProps) {
     )
 }
 
+/** A new draft with the figures of a posted entry. Each copied line is a new one, with the party of its line */
+function correctionOf(original: Entry, lines: EntryLine[], money: EntryMoney): EntryBase {
+    const values = storedValues(original, lines, money)
+    const parties: Record<string, LineParty> = {}
+    const copies = values.lines.map(line => {
+        const id = newId()
+        const source = lines.find(one => one.id === line.id)
+        parties[id] = {
+            customer: source?.customer || undefined,
+            vendor: source?.vendor || undefined,
+        }
+        return { ...line, id }
+    })
+    return {
+        entryId: null,
+        revision: 0,
+        lines: [],
+        values: { ...values, lines: copies },
+        replaces: original.id,
+        parties,
+    }
+}
+
 // The post voids the original while this screen is up, so the form starts from it one time only
 function Correction({ replaces, money }: { replaces: string; money: EntryMoney }) {
     const back = useEntryBack()
@@ -71,20 +94,9 @@ function Correction({ replaces, money }: { replaces: string; money: EntryMoney }
         original?.status === 'posted' &&
         isJournalForm({ doc_type: original.doc_type, origin: original.origin })
     if (!held && !found.isLoading && original && canReplace) {
-        const values = storedValues(original, found.lines, money)
         setHeld({
             number: original.number ?? '',
-            initial: {
-                entryId: null,
-                revision: 0,
-                lines: [],
-                // Each copied line is a new one of the new draft
-                values: {
-                    ...values,
-                    lines: values.lines.map(line => ({ ...line, id: newId() })),
-                },
-                replaces,
-            },
+            initial: correctionOf(original, found.lines, money),
         })
     }
     if (held) {
