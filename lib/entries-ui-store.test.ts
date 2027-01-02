@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useEntriesUiStore } from './entries-ui-store'
+import { useEntriesUiStore } from '../stores/entries-ui-store'
 
 const store = () => useEntriesUiStore.getState()
 
