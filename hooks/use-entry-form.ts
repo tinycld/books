@@ -101,11 +101,18 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             zodResolver(entryFormSchema(money.parse, mode.current))(values, context, options),
     })
 
+    // A save can end after the person discarded the form: nothing of it is kept then
+    const isDiscarded = useRef(false)
+    const sent = useRef<EntryFormValues | null>(null)
     const remember = () => {
+        if (isDiscarded.current) return
         const values = copyValues(form.getValues())
-        const isDirty = !sameValues(values, base.current.values)
+        const isChanged = !sameValues(values, base.current.values)
+        // While a save is on its way, a way out loses only what was typed after it
+        const isDirty = !sameValues(values, sent.current ?? base.current.values)
         // A new form with a saved draft keeps the draft, so its next save writes the same one
-        const isHeld = isDirty || (base.current.entryId !== null && !formKey.startsWith('entry:'))
+        // The copy stays until the server has the text, so a save that fails loses nothing
+        const isHeld = isChanged || (base.current.entryId !== null && !formKey.startsWith('entry:'))
         if (!isHeld) return keptEntries.drop(formKey)
         keptEntries.keep(formKey, { values, base: base.current, record: start.record, isDirty })
     }
@@ -223,6 +230,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         const id = base.current.entryId
         const saved = id ? await changeDraft(id, values, rows) : await createDraft(values, rows)
         base.current = { ...base.current, ...saved, lines: rows, values: copyValues(values) }
+        sent.current = null
         setEntryId(saved.entryId)
         // The person can have typed more during the save
         rememberRef.current()
@@ -237,6 +245,8 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             values: EntryFormValues
             outcome: SaveOutcome
         }) => {
+            sent.current = values
+            rememberRef.current()
             const { entryId: id, revision } = await save(values)
             if (outcome !== 'draft') {
                 // After a lost answer the entry can be posted already
@@ -247,9 +257,23 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             }
             return id
         },
-        onSuccess: (id, { outcome }) => onSaved(id, outcome),
-        onError: error => showFailure(error),
+        onSuccess: (id, { outcome }) => {
+            if (outcome === 'draft' && !formKey.startsWith('entry:')) moveKeptForm(id)
+            onSaved(id, outcome)
+        },
+        onError: error => {
+            sent.current = null
+            rememberRef.current()
+            showFailure(error)
+        },
     })
+
+    // The draft now has its own screen. What was typed during the save goes there with it
+    const moveKeptForm = (id: string) => {
+        const kept = keptEntries.read(formKey)
+        keptEntries.drop(formKey)
+        if (kept?.isDirty) keptEntries.keep(`entry:${id}`, kept)
+    }
 
     const showFailure = (error: unknown) => {
         const failure =
@@ -306,7 +330,10 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         saveDraft: submit('draft'),
         post: submit('post'),
         postAndNew: submit('post-new'),
-        discard: () => keptEntries.drop(formKey),
+        discard: () => {
+            isDiscarded.current = true
+            keptEntries.drop(formKey)
+        },
     }
 }
 

@@ -1,6 +1,6 @@
 // One entry of the list: a row of the table, or a card
 import { openPage } from '@tinycld/core/client/lib/open-page'
-import { Pressable, Text, View } from 'react-native'
+import { type KeyDownEvent, Pressable, Text, View } from 'react-native'
 import { useBookHref } from '../../hooks/use-book'
 import type { EntryListRow } from '../../hooks/use-entry-list'
 import { entryActions } from '../../shared/entry-actions'
@@ -36,8 +36,16 @@ export const COLUMNS = {
 function useItem({ entry, canWrite, now }: ItemProps) {
     const href = useBookHref()
     const isReversed = entry.reversals.some(row => row.status === 'posted')
+    const open = () => openPage(href(`entries/${entry.id}`))
+    // The Pressable of React Native Web takes Space only for a button
+    const onKeyDown = (event: KeyDownEvent) => {
+        if (event.nativeEvent.key !== ' ' || event.target !== event.currentTarget) return
+        event.preventDefault()
+        open()
+    }
     return {
-        open: () => openPage(href(`entries/${entry.id}`)),
+        open,
+        onKeyDown,
         number: entryNumberText(entry),
         type: entryTypeLabel(entry.origin, entry.doc_type, ''),
         reverses: entry.reverses ? reversesText(entry.original?.number) : null,
@@ -87,6 +95,7 @@ export function EntryRow(props: ItemProps) {
             role="row"
             tabIndex={0}
             onPress={item.open}
+            onKeyDown={item.onKeyDown}
             className="min-h-11 flex-row items-center gap-2 border-b border-border px-4 hover:bg-accent"
         >
             <View testID={cellId('date')} className={COLUMNS.date}>
@@ -133,6 +142,7 @@ export function EntryCard(props: ItemProps) {
             role="row"
             tabIndex={0}
             onPress={item.open}
+            onKeyDown={item.onKeyDown}
             className="flex-row gap-3 border-b border-border px-4 py-2"
         >
             <View className="min-w-0 flex-1 gap-0.5">

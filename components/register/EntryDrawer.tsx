@@ -96,14 +96,15 @@ function useCloseKey(isInline: boolean) {
     useRegisterShortcuts(shortcuts, scopeOwner)
 }
 
-function OpenEntry({ entryId }: { entryId: string }) {
+function OpenEntry({ entryId, accountId }: { entryId: string; accountId: string }) {
     const href = useBookHref()
     return (
         <Button
             testID="register-open-entry"
             variant="outline"
             size="sm"
-            onPress={() => openPage(href(`entries/${entryId}`))}
+            // `from` names the register that the back link of the entry leads to
+            onPress={() => openPage(href(`entries/${entryId}?from=${accountId}`))}
         >
             <ButtonText>Open entry</ButtonText>
         </Button>
@@ -112,11 +113,12 @@ function OpenEntry({ entryId }: { entryId: string }) {
 
 interface EntryProps {
     row: RegisterRow
+    accountId: string
     currency: string
     isInline: boolean
 }
 
-function Entry({ row, currency, isInline }: EntryProps) {
+function Entry({ row, accountId, currency, isInline }: EntryProps) {
     const color = useThemeColor('foreground')
     useCloseKey(isInline)
     const number = entryNumberLabel(row.number)
@@ -149,7 +151,7 @@ function Entry({ row, currency, isInline }: EntryProps) {
                         <LinesHeading />
                         {lines}
                     </View>
-                    <OpenEntry entryId={row.entryId} />
+                    <OpenEntry entryId={row.entryId} accountId={accountId} />
                 </View>
             </DrawerBody>
         </DrawerContent>
@@ -167,7 +169,14 @@ export function EntryDrawer({ model }: { model: RegisterModel }) {
             ? model.rows.find(each => each.entryId === selected.entryId)
             : undefined
     const panelRef = useReturnFocus(isInline && row !== undefined)
-    const content = row ? <Entry row={row} currency={model.currency} isInline={isInline} /> : null
+    const content = row ? (
+        <Entry
+            row={row}
+            accountId={model.accountId}
+            currency={model.currency}
+            isInline={isInline}
+        />
+    ) : null
     return (
         <View ref={panelRef} className="flex-row">
             <Drawer

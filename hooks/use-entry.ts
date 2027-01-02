@@ -3,7 +3,6 @@ import { usePackage } from '@ferrobase/client/react'
 import { eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
 import { log } from '@tinycld/core/client/lib/logger'
-import { useRecord } from '@tinycld/core/client/lib/use-record'
 import { reloadCrashed } from '../lib/reload-crashed'
 import schema from '../schema'
 import { useBook } from './use-book'
@@ -14,7 +13,12 @@ export function useEntry(id: string) {
     const books = usePackage('books')
     const entries = books.collection(schema.journal_entries)
     const lines = books.collection(schema.journal_lines)
-    const { record, isLoading } = useRecord(entries, id)
+    // A query of its own, not `useRecord`: a reload reads it again
+    const head = useLiveQuery({
+        queryKey: ['books-entry', id],
+        query: q => (id ? q.from({ e: entries }).where(({ e }) => eq(e.id, id)) : null),
+    })
+    const record = id ? head.data?.[0] : undefined
     const found = useLiveQuery({
         queryKey: ['books-entry-lines', id],
         query: q => (id ? q.from({ line: lines }).where(({ line }) => eq(line.entry, id)) : null),
@@ -26,15 +30,13 @@ export function useEntry(id: string) {
         // The entry of another book is not one of this screen
         entry: record?.book === book.id ? record : undefined,
         lines: rows,
-        isLoading: id !== '' && (isLoading || found.isLoading),
-        isError: found.isLoadingError || found.isCrashed,
+        isLoading: id !== '' && (head.isLoading || found.isLoading),
+        isError: head.isLoadingError || head.isCrashed || found.isLoadingError || found.isCrashed,
         retry: () => {
-            reloadCrashed(lines, found.collection).catch(error => log.error('books.entry', error))
-        },
-        /** Reads both again from the server */
-        reload: async () => {
-            await entries.utils.refetch()
-            await found.collection?.reload()
+            Promise.all([
+                reloadCrashed(entries, head.collection),
+                reloadCrashed(lines, found.collection),
+            ]).catch(error => log.error('books.entry', error))
         },
     }
 }

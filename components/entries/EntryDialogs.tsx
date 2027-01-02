@@ -15,11 +15,14 @@ interface DialogProps {
 }
 
 function DeleteDialog({ target, onClose, onDeleted }: DialogProps & { onDeleted?: () => void }) {
+    // The list can hold the row only as a search result: the delete needs it in the store
+    const { isLoading } = useEntry(target.entryId)
     const remove = useDeleteDraft(() => {
         onClose()
         onDeleted?.()
     }, target.entryId)
-    return <DeleteDraftDialog remove={{ ...remove, cancel: onClose }} />
+    const isPending = remove.isPending || isLoading
+    return <DeleteDraftDialog remove={{ ...remove, isPending, cancel: onClose }} />
 }
 
 function PostedDialog({ target, onClose, onReversed }: DialogProps) {

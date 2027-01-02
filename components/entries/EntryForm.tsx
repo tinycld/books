@@ -33,44 +33,36 @@ export interface EntryFormProps {
     back: BackTarget
     onSaved: (entryId: string, outcome: SaveOutcome) => void
     /** Reads the draft again and starts the form anew. Only a saved draft has it */
-    onReload?: () => Promise<void>
+    onReload?: () => void
     /** Opens the question of the delete of a saved draft */
     onDelete?: (entryId: string) => void
     /** The delete of this draft is done: the way out asks nothing */
     isDeleted?: boolean
 }
 
-function Conflict({ onReload }: { onReload?: () => Promise<void> }) {
+function Conflict({ onReload }: { onReload?: () => void }) {
     const { control } = useFormContext<EntryFormValues>()
     const { errors } = useFormState({ control })
-    const [failed, setFailed] = useState(false)
     const conflict = errors.root?.conflict as { message?: string } | undefined
     if (!conflict) return null
-    const reload = onReload && (() => onReload().catch(() => setFailed(true)))
-    const load = reload ? (
+    const load = onReload ? (
         <Pressable
             testID="entry-conflict-load"
             accessibilityRole="button"
-            onPress={reload}
+            onPress={onReload}
             className="min-h-11 justify-center self-start"
         >
             <Text className="text-sm font-medium text-primary">Load the current entry</Text>
         </Pressable>
     ) : null
-    const advice = reload ? null : (
+    const advice = onReload ? null : (
         <Text className="text-sm text-foreground">Open it again from Journal Entries.</Text>
     )
-    const failure = failed ? (
-        <Text className="text-sm text-danger">
-            Books could not load this entry. Check your connection, then try again.
-        </Text>
-    ) : null
     return (
         <View testID="entry-conflict" role="alert" className="gap-1 px-4 pt-3">
             <Text className="text-sm text-danger">{conflict.message}</Text>
             {advice}
             {load}
-            {failure}
         </View>
     )
 }
@@ -145,7 +137,7 @@ export function EntryForm(props: EntryFormProps) {
     const { fields, actions } = useEntryLines(model.form)
     const [storedAccounts] = useState(() => initial.lines.map(line => line.account))
     const { options } = useAccountOptions(storedAccounts)
-    const guard = useLeaveGuard(model.isDirty && !model.isPending && !props.isDeleted)
+    const guard = useLeaveGuard(model.isDirty && !props.isDeleted)
     const discard = () => {
         model.discard()
         guard.discard()

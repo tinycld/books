@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useBookHref } from '../../hooks/use-book'
 import { useBookAccess } from '../../hooks/use-book-access'
 import { useBookCurrency } from '../../hooks/use-book-currency'
-import { useDeleteDraft } from '../../hooks/use-delete-draft'
+import { type DeleteDraft, useDeleteDraft } from '../../hooks/use-delete-draft'
 import { type Entry, type EntryLine, useEntry } from '../../hooks/use-entry'
 import { useEntryBack } from '../../hooks/use-entry-back'
 import { type EntryBase, keptEntries, type SaveOutcome } from '../../hooks/use-entry-form'
@@ -29,17 +29,16 @@ interface DraftProps {
     money: EntryMoney
     /** The number that a correction keeps */
     number?: string
-    onReload: () => Promise<void>
+    onReload: () => void
+    remove: DeleteDraft
+    /** Where the screen goes after its draft */
+    next: string | null
+    setNext: (next: string) => void
 }
 
-function Draft({ held, money, number, onReload }: DraftProps) {
-    const href = useBookHref()
+function Draft({ held, money, number, onReload, remove, next, setNext }: DraftProps) {
     const back = useEntryBack()
-    const [next, setNext] = useState<string | null>(null)
-    const remove = useDeleteDraft(id => {
-        keptEntries.drop(`entry:${id}`)
-        setNext('entries')
-    })
+    const href = useBookHref()
     // Goes after the render that turned the guard off
     useEffect(() => {
         if (next) openPage(href(next), { action: 'replace' })
@@ -79,17 +78,25 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     const [held, setHeld] = useState<EntryBase | null>(null)
     // A reload makes a new form
     const [round, setRound] = useState(0)
+    // Here, and not in the form: the row of a deleted draft is gone before the server answers, and the form, the
+    // question and its refusal must stay
+    const [next, setNext] = useState<string | null>(null)
+    const remove = useDeleteDraft(id => {
+        keptEntries.drop(`entry:${id}`)
+        setNext('entries')
+    })
+    const isDeleting = remove.isPending || remove.isDeleted || remove.error !== null
     const isSettled = !found.isLoading && isReady && !access.isLoading
     const isDraft = entry?.status === 'draft' && access.canWrite
     if (!held && isSettled && entry && isDraft) setHeld(baseOf(entry, lines, money))
-    const reload = async () => {
-        await found.reload()
+    // The rows are live, so the next form starts from the entry as it is now
+    const reload = () => {
         keptEntries.drop(`entry:${entryId}`)
         setHeld(null)
         setRound(count => count + 1)
     }
     // A reload of the live queries can show loading for a moment: the form stays
-    if (held && (isDraft || found.isLoading || found.isError)) {
+    if (held && (isDraft || isDeleting || found.isLoading || found.isError)) {
         return (
             <Draft
                 key={`${held.entryId}:${round}`}
@@ -97,6 +104,9 @@ export function EntryScreen({ entryId }: { entryId: string }) {
                 money={money}
                 number={original.entry?.number ?? undefined}
                 onReload={reload}
+                remove={remove}
+                next={next}
+                setNext={setNext}
             />
         )
     }

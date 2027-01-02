@@ -1,4 +1,5 @@
 // The page of an entry that only reads: its fields, its links, its lines and what a person may do with it
+import { LoadingState } from '@tinycld/core/client/components/LoadingState'
 import { useBreakpoint } from '@tinycld/core/client/components/workspace/use-breakpoint'
 import { openPage } from '@tinycld/core/client/lib/open-page'
 import { usePersons } from '@tinycld/core/client/lib/use-persons'
@@ -429,7 +430,20 @@ function MoreItem({
     return <Menu.Item label={label} isDestructive={isDestructive} onSelect={onSelect} />
 }
 
+// The page shows whole: no account without its name, no stamp without its person and no reversed entry without its link
 export function EntryReadView(props: ReadViewProps) {
+    const accounts = useAccounts()
+    const persons = usePersons()
+    const links = useEntryLinks(props.entry)
+    const isReady =
+        (accounts.isReady || accounts.isError) &&
+        (persons.isReady || persons.isError) &&
+        links.hasReversals
+    if (!isReady) return <LoadingState />
+    return <ReadPage {...props} />
+}
+
+function ReadPage(props: ReadViewProps) {
     const { entry, lines, money } = props
     const model = useReadModel(props)
     const back = useEntryBack()

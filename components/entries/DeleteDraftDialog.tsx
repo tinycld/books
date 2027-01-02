@@ -13,11 +13,14 @@ function Refusal({ message }: { message: string | null }) {
     )
 }
 
+function ignore() {}
+
 export function DeleteDraftDialog({ remove }: { remove: Shown }) {
     return (
         <Dialog
             isOpen={remove.isOpen}
-            onClose={remove.cancel}
+            // A delete on its way keeps its question
+            onClose={remove.isPending ? ignore : remove.cancel}
             title="Delete this draft?"
             testID="delete-draft-dialog"
             hasCloseButton={false}
@@ -29,7 +32,7 @@ export function DeleteDraftDialog({ remove }: { remove: Shown }) {
                 <Refusal message={remove.error} />
             </Dialog.Body>
             <Dialog.Footer>
-                <Dialog.CancelButton onPress={remove.cancel} />
+                <Dialog.CancelButton onPress={remove.cancel} isDisabled={remove.isPending} />
                 <Dialog.ActionButton
                     label="Delete draft"
                     onPress={remove.confirm}

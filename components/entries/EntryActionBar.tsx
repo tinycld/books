@@ -31,7 +31,7 @@ function PostAndNewButton({ isVisible, ...props }: ButtonsProps & { isVisible: b
 
 type ButtonsProps = Pick<EntryActionBarProps, 'isPending' | 'onPostAndNew'>
 
-function MoreMenu({ isWide, isPending, onPostAndNew, onDelete }: EntryActionBarProps) {
+function MoreMenu({ isWide, onPostAndNew, onDelete }: EntryActionBarProps) {
     if (isWide && !onDelete) return null
     const postAndNew = isWide ? null : (
         <Menu.Item testID="entry-post-new" label="Post & new" onSelect={onPostAndNew} />
@@ -48,13 +48,9 @@ function MoreMenu({ isWide, isPending, onPostAndNew, onDelete }: EntryActionBarP
         <Menu
             title="More"
             placement="top-end"
+            // Open also while a save is on its way: a draft can be deleted then
             trigger={
-                <Button
-                    testID="entry-more"
-                    variant="outline"
-                    className="min-h-11"
-                    isDisabled={isPending}
-                >
+                <Button testID="entry-more" variant="outline" className="min-h-11">
                     <ButtonText>More</ButtonText>
                 </Button>
             }

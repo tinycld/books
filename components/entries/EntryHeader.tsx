@@ -45,10 +45,12 @@ export function EntryHeader({ title, back, badge, total, menu, children }: Entry
                 {menu}
             </View>
             <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <View testID="entry-title" className="min-w-0 shrink flex-row items-center gap-2">
-                    <PageHeading className="shrink text-xl font-semibold text-foreground">
-                        {title}
-                    </PageHeading>
+                <View className="min-w-0 shrink flex-row items-center gap-2">
+                    <View testID="entry-title" className="min-w-0 shrink">
+                        <PageHeading className="text-xl font-semibold text-foreground">
+                            {title}
+                        </PageHeading>
+                    </View>
                     <View testID="entry-badge" className="shrink-0">
                         {badge}
                     </View>
