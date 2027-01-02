@@ -2,6 +2,7 @@
 // (environment `test-register`), because the app has no screen yet that makes an entry. The spec writes nothing
 import { expect, PHONE, test } from '@tinycld/core/e2e-helpers'
 import { REGISTER_ENV, REGISTER_MEMOS } from '../shared/seed-data/register'
+import { layoutFaults } from './helpers/layout'
 import {
     cardByMemo,
     cards,
@@ -15,7 +16,6 @@ import {
     SELECTED,
     startRegister,
 } from './helpers/register'
-import { layoutFaults } from './helpers/layout'
 
 const TABLET = { width: 900, height: 1000 }
 const MONEY = /^-?\$[\d,]+\.\d{2}$/

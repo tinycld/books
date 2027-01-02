@@ -31,7 +31,7 @@ test.use({ seedEnv: REGISTER_LIVE_ENV })
 type Page = Parameters<typeof login>[0]
 
 const WIDE = { width: 1440, height: 900 }
-const MUTED =/(^|\s)text-muted-foreground(\s|$)/
+const MUTED = /(^|\s)text-muted-foreground(\s|$)/
 
 const endingCents = async (page: Page) =>
     moneyCents(await page.getByTestId('register-ending-balance').innerText())
@@ -118,6 +118,19 @@ test('a post of an earlier day changes the balances of a list of several pages',
     await expect.poll(async () => (await balancesByScreen(page))[0]).toBe(BULK_TOTAL + 500)
     await posted.void()
     await expect.poll(() => endingCents(page)).toBe(BULK_TOTAL)
+
+    // A day before the range changes the sum that the range starts from
+    const opening = page.getByTestId('register-opening-balance')
+    await expect(opening).toHaveText('$0.00')
+    const before = await postElsewhere(server, {
+        debit: accounts.bulk,
+        credit: accounts.income,
+        amount: 500,
+        date: '2026-04-02',
+    })
+    await expect(opening).toHaveText('$5.00')
+    await expect.poll(() => endingCents(page)).toBe(BULK_TOTAL + 500)
+    await before.void()
 })
 
 test('a next page that waits for the server says so, and comes when the server is back', async ({
@@ -427,6 +440,7 @@ test('a register that is open shows nothing more after the access goes away', as
 
     // The default level of the book is no access, so a member with no role of the book has none
     const userId = await chooseAccess(page, reader.email, 'book-role', 'default')
+    await expect(shown(page, `books-settings-access-chip-${userId}`)).toHaveText('No access')
     await expect(rows(theirs)).toHaveCount(0)
     await expect(theirs.getByTestId('register-ending-balance')).toHaveCount(0)
     await context.close()

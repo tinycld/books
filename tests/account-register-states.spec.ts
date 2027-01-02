@@ -109,10 +109,7 @@ test('shows an error and recovers on Retry', async ({ page }) => {
 test('shows an error and recovers on Retry when the entries of the lines fail to load', async ({
     page,
 }) => {
-    const entries = await refuseSubs(
-        page,
-        frame => frame.collection === 'books/journal_entries'
-    )
+    const entries = await refuseSubs(page, frame => frame.collection === 'books/journal_entries')
     await startRegister(page, 'Business Checking')
     await expect(page.getByTestId('register-error')).toContainText('Could not load this register')
     entries.pass()
