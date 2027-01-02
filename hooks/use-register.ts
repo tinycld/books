@@ -65,11 +65,10 @@ export type RegisterRow = ReturnType<typeof toRow>
 
 function useRange(preset: RangePreset) {
     const book = useBook()
-    const settings = usePackage('books').collection(schema['books/settings'])
+    const settings = usePackage('books').collection(schema.settings)
     const { data, isReady, isLoadingError } = useLiveQuery({
         queryKey: ['books-register-settings', book.id],
-        query: q =>
-            q.from({ settings }).where(({ settings: row }) => eq(row.book, book.id)),
+        query: q => q.from({ settings }).where(({ settings: row }) => eq(row.book, book.id)),
     })
     const month = fiscalStartMonth(data?.[0])
     return {
@@ -92,7 +91,10 @@ function useResetOnLeave(accountId: string) {
     )
 }
 
-function figures(account: Account | undefined, sums: { opening: string; ending: string } | undefined) {
+function figures(
+    account: Account | undefined,
+    sums: { opening: string; ending: string } | undefined
+) {
     if (!account || !sums) return { opening: null, ending: null }
     return {
         opening: amountOfText(account.type, sums.opening),

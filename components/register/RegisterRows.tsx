@@ -125,11 +125,7 @@ function Line({ row, currency, isTable, isSelected, onOpen }: RowProps) {
                     </Text>
                     <VoidLabel isVisible={row.isVoid} />
                 </View>
-                <Text
-                    numberOfLines={isTable ? 1 : 2}
-                    className={layout.memo}
-                    testID={cell('memo')}
-                >
+                <Text numberOfLines={isTable ? 1 : 2} className={layout.memo} testID={cell('memo')}>
                     {row.memo}
                 </Text>
                 <Text numberOfLines={1} className={layout.account} testID={cell('account')}>
@@ -293,7 +289,11 @@ export function RegisterRows({ model, isTable }: { model: RegisterModel; isTable
     return (
         <View testID={isTable ? 'register-table' : 'register-cards'} className="min-h-0 flex-1">
             <HeadingRow order={model.order} onToggleOrder={model.toggleOrder} isVisible={isTable} />
-            <SortButton order={model.order} onToggleOrder={model.toggleOrder} isVisible={!isTable} />
+            <SortButton
+                order={model.order}
+                onToggleOrder={model.toggleOrder}
+                isVisible={!isTable}
+            />
             <FlashList
                 ref={list}
                 // A new order is a new list, which starts at its top

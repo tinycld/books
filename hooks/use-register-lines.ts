@@ -76,7 +76,9 @@ export function useRegisterLines(accountId: string, range: RegisterRange, order:
             void pages.fetchNextPage()
         },
         retry: () => {
-            reloadCrashed(lines, pages.collection).catch(error => log.error('books.register', error))
+            reloadCrashed(lines, pages.collection).catch(error =>
+                log.error('books.register', error)
+            )
         },
     }
 }

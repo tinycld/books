@@ -2,6 +2,7 @@ import { defineSeed, type SeedContext } from '@ferrobase/client/seed'
 import { rebuildAccess } from './server/access/rebuild'
 import { allocateNumber, FRESH_SEQUENCES } from './server/access/sequences'
 import { ensureAccount } from './server/ledger/ensure-account'
+import { putRegister } from './server/seed-register'
 // For the server tests of the access rules
 import {
     BOOKS_OF_TEST,
@@ -15,6 +16,7 @@ import { ACCOUNTS_ENV } from './server/test-ensure'
 import { MAIN_BOOK, SECOND_BOOK, SEED_BOOKS } from './shared/seed-data/books'
 import { SEEDED_ACCOUNTS, SEEDED_ENTRIES, seededSums } from './shared/seed-data/ledger'
 import { SEEDED_CONTACTS, SEEDED_CUSTOMERS, SEEDED_VENDORS } from './shared/seed-data/parties'
+import { REGISTER_ENV } from './shared/seed-data/register'
 
 /**
  * A post takes one number. The seed runs `allocateNumber` in the server with the cases that no post makes: a prefix, and
@@ -423,5 +425,8 @@ export default defineSeed(async ctx => {
     } else if (ctx.env === ACCOUNTS_ENV) {
         await testBooks(ctx)
         await ensureAccounts(ctx, ctx.id('third'))
-    } else await seededBooks(ctx)
+    } else {
+        await seededBooks(ctx)
+        if (ctx.env === REGISTER_ENV) await putRegister(ctx, ctx.id(SECOND_BOOK.slug))
+    }
 })

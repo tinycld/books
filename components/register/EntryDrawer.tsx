@@ -103,9 +103,7 @@ function Entry({ row, currency, isInline }: EntryProps) {
     const color = useThemeColor('foreground')
     useCloseKey(isInline)
     const number = entryNumberLabel(row.number)
-    const lines = row.lines.map(line => (
-        <EntryLine key={line.id} line={line} currency={currency} />
-    ))
+    const lines = row.lines.map(line => <EntryLine key={line.id} line={line} currency={currency} />)
     return (
         <DrawerContent
             testID="register-entry-drawer"
@@ -151,9 +149,7 @@ export function EntryDrawer({ model }: { model: RegisterModel }) {
             ? model.rows.find(each => each.entryId === selected.entryId)
             : undefined
     const panelRef = useReturnFocus(isInline && row !== undefined)
-    const content = row ? (
-        <Entry row={row} currency={model.currency} isInline={isInline} />
-    ) : null
+    const content = row ? <Entry row={row} currency={model.currency} isInline={isInline} /> : null
     return (
         <View ref={panelRef} className="flex-row">
             <Drawer
