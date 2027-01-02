@@ -45,16 +45,18 @@ test('the tree folds, filters and hides the inactive accounts', async ({ page })
     await page.getByTestId('account-show-inactive').click()
     await expect(accountRow(page, 'Old Petty Cash')).toContainText('Inactive')
 
-    // Other specs add accounts to this book, so the order is read between two seeded accounts
-    const isCheckingAbove = async () => {
-        const checking = await accountRow(page, 'Business Checking').boundingBox()
+    // Other specs add accounts to this book, so the order is read between two seeded accounts. Their numbers have the
+    // other order than their names, so the first order of the chart cannot pass
+    const isIncomeAbove = async () => {
         const income = await accountRow(page, 'Consulting Income').boundingBox()
-        return (checking?.y ?? 0) < (income?.y ?? 0)
+        const equity = await accountRow(page, "Owner's Equity").boundingBox()
+        return (income?.y ?? 0) < (equity?.y ?? 0)
     }
+    await expect.poll(isIncomeAbove).toBe(false)
     await page.getByRole('button', { name: 'Name', exact: true }).click()
-    await expect.poll(isCheckingAbove).toBe(true)
+    await expect.poll(isIncomeAbove).toBe(true)
     await page.getByRole('button', { name: 'Name', exact: true }).click()
-    await expect.poll(isCheckingAbove).toBe(false)
+    await expect.poll(isIncomeAbove).toBe(false)
 })
 
 test('a row opens the panel, and a used account keeps its type', async ({ page }) => {

@@ -131,6 +131,10 @@ test('a second press of Save or Delete sends nothing more', async ({ page }) => 
     await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
     writes.start()
     await pressTwice(page, 'Delete', 'delete')
+    await writes.arrived()
+    // A second delete of one row fails in the page, sends nothing, and shows its error while the first one waits
+    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled()
+    await expect(dialog.getByTestId('delete-account-dialog-body')).toHaveText(name)
     await writes.accept()
     await expect(dialog).toHaveCount(0)
     await expect(accountRow(page, name)).toHaveCount(0)

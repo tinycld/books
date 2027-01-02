@@ -329,3 +329,31 @@ Margins in ms, old then new.
 | 1,000 | correct | 48 / 38 | 65 / 62 |
 
 The load was 10 to 190. The old runs had the higher load in most cases.
+
+## The first page of a register and `books.registerStart` (A1.8)
+
+`server/measure/register-cost.test.ts`: an account with 100,000 posted lines in a book of 500,000, on a new server
+right after the rows were written, with no restart (G215). The client sends the frames of the page: the lines (limit
+201), then the entries and their lines by key, and `books.registerStart` at the same time. 20 runs for each case,
+load average 23.8. Times in ms: least / middle / most.
+
+| Range and order | Rows of the first page | First page | `registerStart` |
+|---|---|---|---|
+| One month, newest | 204 | 4 / 5 / 58 | 1 / 3 / 58 |
+| One year, newest | 203 | 4 / 5 / 8 | 1 / 3 / 5 |
+| One year, oldest | 210 | 4 / 5 / 12 | 1 / 3 / 7 |
+| All ten years, newest | 203 | 4 / 5 / 6 | 1 / 2 / 4 |
+
+- The target is 100 ms. The first run after the start is the slowest (58 ms).
+- `books.registerStart` is one SQL statement that names its indexes. The statement before it had no `INDEXED BY`: with
+  the statistics of an empty table it read each row of `books_account_balances` (G215).
+- A page ends at the end of a day, so it can hold more than 200 rows. A day with 50,000 lines is then one read. That
+  was not measured.
+
+Subscriptions of one page of the app at 1,000 loaded rows of a register (an account with 1,500 lines, 300 of them on
+one day; `sub` and `watch` frames that are open, limit 100): 19. Of these, 7 are of the register:
+
+- 4 of `books/journal_lines`, one for each window that was loaded (limits 201, 300, 699 and 1,000);
+- 1 by key of `books/journal_entries` and 1 by key of the sibling lines, shared by all the rows;
+- 1 `watch` of `books/journal_lines`, for the sums.
+- The time is that of the server and the socket, not of the screen. The app was not measured with this size.

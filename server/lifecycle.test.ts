@@ -709,7 +709,6 @@ describe('the life of a book', () => {
             // The functions of the ledger have their cases in `ledger-access.test.ts`
             const ledger = [
                 'books.openingEquityAccount',
-                // Its cases are in `party-balance.test.ts`: it reads only
                 'books.partyBalance',
                 'books.postEntry',
                 'books.rebuildBalances',
