@@ -21,6 +21,7 @@ export default defineManifest({
         slots: {
             'core.packageKey': 'client/package-key',
             'core.guestShares': 'client/guest-shares',
+            'core.reportHost': 'client/report-host',
         },
         settings: [
             { id: 'access', label: 'Access', component: 'settings/access' },

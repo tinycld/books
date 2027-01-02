@@ -10,6 +10,9 @@ interface BookState {
     leavingSlug: string | null
     /** The books deleted here. A Back can still come to the address of one. */
     deletedSlugs: string[]
+    /** The book of the report screen that had the focus last: each run of a report names it. */
+    reportBook: { id: string; slug: string } | null
+    setReportBook: (book: { id: string; slug: string }) => void
     show: (slug: string) => void
     arrive: (slug: string) => void
     leave: (slug: string | null) => void
@@ -23,6 +26,8 @@ export const useBookStore = create<BookState>()(
             arrivingSlug: null,
             leavingSlug: null,
             deletedSlugs: [],
+            reportBook: null,
+            setReportBook: reportBook => set({ reportBook }),
             // A book that shows is here, also when an earlier one of its slug was deleted
             show: slug =>
                 set(state => ({

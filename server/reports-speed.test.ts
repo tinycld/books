@@ -14,9 +14,11 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { noDrifts } from '../shared/repair-report'
 import { checkBook, startWithDatabase } from '../tests/ledger-world'
 import { type RunAnswer, reportCalls } from '../tests/report-calls'
+import { type AccountTruth, csvRows, wrongIn, xlsxRows } from '../tests/report-files'
 import { balanceSheet } from './reports/balance-sheet'
 import { generalLedger } from './reports/general-ledger'
 import {
+    FIRST_YEAR,
     LARGE_CHART,
     LARGE_ENV,
     LINES_OF_AN_ENTRY,
@@ -217,57 +219,127 @@ describe.runIf(ON)('the reports on a large book', { timeout: 3_600_000 }, () => 
         large = undefined
     })
 
-    // The CSV of the General Ledger of one year. Each account has the same number of lines, so the choice of the
-    // accounts gives the size. The memory is the resident set of the server
+    // The General Ledger of all accounts, of one year and of all years, as CSV and as Excel file. Each file is read
+    // again and compared with runs of the same report. Each export has a new server, for its memory
     test('the export of the General Ledger', async () => {
-        large = await startLarge('seed')
-        const { server, calls, book, open } = large
-        const accounts = (
-            open(database =>
-                database
-                    .prepare(
-                        `SELECT a.id FROM books_accounts a JOIN books_account_totals t ON t.account = a.id
-                         WHERE a.book = ? ORDER BY a.number`
-                    )
-                    .all(book)
-            ) as { id: string }[]
-        ).map(row => row.id)
-        const ofYear = ROWS / LINES_OF_AN_ENTRY / 10
-        const memory = () =>
-            Number(execFileSync('ps', ['-o', 'rss=', '-p', String(server.pid)]).toString()) / 1024
-        const { id: owner } = await calls.session('keeper')
-        const report = await server.records.create('core/reports', {
-            owner,
-            title: 'General Ledger of one year',
-            spec: generalLedger.spec,
-        })
-        for (const count of [19, 49, 99, accounts.length]) {
-            const params = { ...year, accounts: accounts.slice(0, count) }
-            const run = await medianOf(large, generalLedger.spec as object, params)
-            let most = memory()
-            const before = most
-            const sampler = setInterval(() => {
-                most = Math.max(most, memory())
-            }, 50)
-            const started = performance.now()
-            const answer = await calls.call('keeper', 'export', {
+        const truths = new Map<string, AccountTruth[]>()
+        const rowsOfCsv = new Map<string, string>()
+        const failed: string[] = []
+        for (const period of [year.period, { from: `${FIRST_YEAR}-01-01`, to: TODAY }]) {
+            const years = Number(period.to.slice(0, 4)) - Number(period.from.slice(0, 4)) + 1
+            for (const format of ['csv', 'xlsx'] as const) {
+                const name = `export ${format}, ${years} years`
+                large = await startLarge('seed')
+                const accounts = accountsWithLines(large)
+                const params = { period, accounts }
+                const truth = truths.get(period.from) ?? (await truthOf(large, params))
+                truths.set(period.from, truth)
+
+                const file = await exportOnce(large, format, params)
+                say(`${name}: ${file.text}`)
+                await large.stop()
+                large = undefined
+                if (!file.bytes) {
+                    failed.push(`${name}: ${file.text}`)
+                    continue
+                }
+
+                const rows = format === 'csv' ? csvRows(file.bytes) : xlsxRows(file.bytes)
+                const linesOfAccount = (ROWS / LINES_OF_AN_ENTRY / 10) * years
+                const wrong = wrongIn(rows, { accounts: truth, linesOfAccount, ...period })
+                // The two files have the same rows
+                const all = JSON.stringify(rows)
+                if (format === 'csv') rowsOfCsv.set(period.from, all)
+                else if (all !== rowsOfCsv.get(period.from)) wrong.push('not the rows of the CSV')
+                say(
+                    `${name}: ${rows.length} rows below the headings, ${truth.length} accounts, ` +
+                        `debit ${rows.at(-1)?.debit} = credit ${rows.at(-1)?.credit}, ${wrong.length} wrong`
+                )
+                failed.push(...wrong.map(text => `${name}: ${text}`))
+            }
+        }
+        expect(failed).toEqual([])
+    })
+})
+
+const accountsWithLines = ({ open, book }: Large) =>
+    (
+        open(database =>
+            database
+                .prepare(
+                    `SELECT a.id FROM books_accounts a JOIN books_account_totals t ON t.account = a.id
+                     WHERE a.book = ? ORDER BY a.number`
+                )
+                .all(book)
+        ) as { id: string }[]
+    ).map(row => row.id)
+
+/** One row of each account closed, and the first balance from the first page of the account alone. */
+async function truthOf(large: Large, params: { period: object; accounts: string[] }) {
+    const spec = generalLedger.spec as object
+    const { body } = await runOnce(large, spec, params, { expand: [] })
+    const groups = (body.rows ?? []).filter(row => row.kind === 'group')
+    const openings = new Map<string, unknown>()
+    for (const account of params.accounts) {
+        const one = await runOnce(large, spec, { ...params, accounts: [account] })
+        const rows = one.body.rows ?? []
+        const label = rows.find(row => row.kind === 'group')?.label ?? ''
+        openings.set(label, rows.find(row => row.label === 'Beginning balance')?.cells.balance)
+    }
+    return groups.map(({ label = '', cells }) => ({
+        label,
+        opening: openings.get(label),
+        debit: cells.debit,
+        credit: cells.credit,
+        ending: cells.balance,
+    }))
+}
+
+/** One export as the keeper of the book, with the memory of the server. `bytes` only when the whole file came. */
+async function exportOnce({ server, calls, book }: Large, format: string, params: object) {
+    const { id: owner, fetch } = await calls.session('keeper')
+    const report = await server.records.create('core/reports', {
+        owner,
+        title: 'General Ledger',
+        spec: generalLedger.spec,
+    })
+    const memory = () =>
+        Number(execFileSync('ps', ['-o', 'rss=', '-p', String(server.pid)]).toString()) / 1024
+    const before = memory()
+    let most = before
+    const sampler = setInterval(() => {
+        most = Math.max(most, memory())
+    }, 100)
+    const load = () => execFileSync('uptime').toString().trim()
+    const start = load()
+    const started = performance.now()
+    const since = () => `${(performance.now() - started).toFixed(0)} ms`
+    let status = 'no answer'
+    let bytes: Uint8Array | undefined
+    try {
+        // raw write: a server test calls the routes of the reports, and no screen is there
+        const answer = await fetch('/api/books/reports/export', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
                 reportId: report.id,
-                format: 'csv',
+                format,
                 params,
                 query: { book },
                 options: { today: TODAY },
                 hour12: false,
-            })
-            const ms = performance.now() - started
-            clearInterval(sampler)
-            const rows = answer.text.trimEnd().split('\n').length
-            say(
-                `export, ${count} accounts of ${ofYear} lines: status ${answer.status}, ${ms.toFixed(0)} ms, ` +
-                    `${rows} CSV lines, ${answer.text.length} bytes, memory ${before.toFixed(0)} MB before, ` +
-                    `${most.toFixed(0)} MB most. ${answer.status === 200 ? '' : answer.text}`
-            )
-            say(`run of the same: ${run.text}`)
-            if (answer.status === 200) say(`first CSV lines:\n${answer.text.slice(0, 900)}`)
-        }
-    })
-})
+            }),
+        })
+        status = `status ${answer.status} after ${since()}`
+        if (answer.ok) bytes = new Uint8Array(await answer.arrayBuffer())
+        else status += `: ${await answer.text()}`
+    } catch (error) {
+        status += `, broken after ${since()}: ${String(error)} ${String((error as Error).cause)}`
+    } finally {
+        clearInterval(sampler)
+    }
+    const text =
+        `${status}, end after ${since()}, ${bytes?.length ?? 0} bytes, memory ${before.toFixed(0)} MB ` +
+        `before, ${most.toFixed(0)} MB most. uptime before: ${start}; after: ${load()}`
+    return { bytes, text }
+}
