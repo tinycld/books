@@ -81,8 +81,9 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     // Here, and not in the form: the row of a deleted draft is gone before the server answers, and the form, the
     // question and its refusal must stay
     const [next, setNext] = useState<string | null>(null)
+    const forms = keptEntries.useForms()
     const remove = useDeleteDraft(id => {
-        keptEntries.drop(`entry:${id}`)
+        forms.drop(`entry:${id}`)
         setNext('entries')
     })
     const isDeleting = remove.isPending || remove.isDeleted || remove.error !== null
@@ -91,7 +92,7 @@ export function EntryScreen({ entryId }: { entryId: string }) {
     if (!held && isSettled && entry && isDraft) setHeld(baseOf(entry, lines, money))
     // The rows are live, so the next form starts from the entry as it is now
     const reload = () => {
-        keptEntries.drop(`entry:${entryId}`)
+        forms.drop(`entry:${entryId}`)
         setHeld(null)
         setRound(count => count + 1)
     }

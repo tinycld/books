@@ -365,6 +365,23 @@ test('another person who signs in sees nothing of what was typed', async ({ page
     await expect(shown(page, 'entry-memo')).toHaveValue('')
 })
 
+// The save fails at the sign-out, and its failure must not write the text again
+test('a save on its way at the sign-out leaves nothing for the next person', async ({ page }) => {
+    const memo = uniqueName('Private in flight')
+    const writes = await holdWrites(page)
+    await openBooks(page)
+    await showList(page)
+    await openNewEntry(page)
+    await shown(page, 'entry-memo').fill(memo)
+    writes.start()
+    await shown(page, 'entry-save-draft').click()
+    await writes.arrived()
+    writes.stop()
+    await signInAgain(page, TEST_COLLABORATOR_EMAIL, TEST_COLLABORATOR_PASSWORD)
+    await openNewEntry(page)
+    await expect(shown(page, 'entry-memo')).toHaveValue('')
+})
+
 test('a saved draft does not come back in the next new entry', async ({ page }) => {
     const memo = uniqueName('Saved and gone')
     await openJournal(page)

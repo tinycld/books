@@ -3,7 +3,7 @@ import type { Connection } from '@ferrobase/client'
 import { useFerrobase, usePackage } from '@ferrobase/client/react'
 import { eq } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
-import { errorToString } from '@tinycld/core/client/lib/errors'
+import { errorToString, isSessionEnd } from '@tinycld/core/client/lib/errors'
 import { atomic, useMutation } from '@tinycld/core/client/lib/mutations'
 import {
     makeNewRecord,
@@ -73,9 +73,11 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
     const connection = useFerrobase().connection as Connection<Rpc>
     const writes = useWritesAvailable()
 
+    // Of the user at the mount: it writes nothing after that user's session ended
+    const forms = keptEntries.useForms()
     const [start] = useState(
         () =>
-            keptEntries.read(formKey) ?? {
+            forms.read(formKey) ?? {
                 values: copyValues(initial.values),
                 base: initial,
                 record: makeNewRecord(),
@@ -113,8 +115,8 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         // A new form with a saved draft keeps the draft, so its next save writes the same one
         // The copy stays until the server has the text, so a save that fails loses nothing
         const isHeld = isChanged || (base.current.entryId !== null && !formKey.startsWith('entry:'))
-        if (!isHeld) return keptEntries.drop(formKey)
-        keptEntries.keep(formKey, { values, base: base.current, record: start.record, isDirty })
+        if (!isHeld) return forms.drop(formKey)
+        forms.keep(formKey, { values, base: base.current, record: start.record, isDirty })
     }
     const rememberRef = useRef(remember)
     rememberRef.current = remember
@@ -253,7 +255,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
                 if (entries.get(id)?.status !== 'posted') {
                     await connection.call('books.postEntry', { id, revision })
                 }
-                keptEntries.drop(formKey)
+                forms.drop(formKey)
             }
             return id
         },
@@ -262,6 +264,8 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
             onSaved(id, outcome)
         },
         onError: error => {
+            // Another user can be on the screen
+            if (isSessionEnd(error)) return
             sent.current = null
             rememberRef.current()
             showFailure(error)
@@ -270,9 +274,9 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
 
     // The draft now has its own screen. What was typed during the save goes there with it
     const moveKeptForm = (id: string) => {
-        const kept = keptEntries.read(formKey)
-        keptEntries.drop(formKey)
-        if (kept?.isDirty) keptEntries.keep(`entry:${id}`, kept)
+        const kept = forms.read(formKey)
+        forms.drop(formKey)
+        if (kept?.isDirty) forms.keep(`entry:${id}`, kept)
     }
 
     /** Offline: a saved draft with no newer text is on the server, each other text is only here */
@@ -342,7 +346,7 @@ export function useEntryForm({ formKey, initial, money, onSaved }: EntryFormOpti
         postAndNew: submit('post-new'),
         discard: () => {
             isDiscarded.current = true
-            keptEntries.drop(formKey)
+            forms.drop(formKey)
         },
     }
 }
