@@ -342,8 +342,14 @@ test('what was typed in a new entry stays when the layout changes and when a mov
 })
 
 /** In the same page, with no load of the app: what the app holds in memory stays. */
-async function signInAgain(page: Page, email: string, password: string) {
+async function signInAgain(
+    page: Page,
+    email: string,
+    password: string,
+    signedOut?: () => Promise<void>
+) {
     await signOut(page)
+    await signedOut?.()
     await signInWith(page, email, password)
     await expect(appShell(page)).toBeVisible()
     await navigateToPackage(page, 'books')
@@ -361,6 +367,24 @@ test('another person who signs in sees nothing of what was typed', async ({ page
     await signInAgain(page, TEST_COLLABORATOR_EMAIL, TEST_COLLABORATOR_PASSWORD)
     await expect(page.getByText(memo)).toHaveCount(0)
     await signInAgain(page, TEST_USER_EMAIL, TEST_USER_PASSWORD)
+    await openNewEntry(page)
+    await expect(shown(page, 'entry-memo')).toHaveValue('')
+})
+
+// The form copies typed text to the kept forms 400 ms after a key. The clock of the page stands, so the delay does not
+// end before the sign-out
+test('a sign-out before the delayed copy of the text leaves nothing', async ({ page }) => {
+    const memo = uniqueName('Private in the delay')
+    await page.clock.install()
+    await openBooks(page)
+    await showList(page)
+    await openNewEntry(page)
+    await page.clock.pauseAt(Date.now() + 60_000)
+    await shown(page, 'entry-memo').fill(memo)
+    // The sign-in needs timers, so the clock goes on, and with it the copy
+    await signInAgain(page, TEST_COLLABORATOR_EMAIL, TEST_COLLABORATOR_PASSWORD, () =>
+        page.clock.resume()
+    )
     await openNewEntry(page)
     await expect(shown(page, 'entry-memo')).toHaveValue('')
 })

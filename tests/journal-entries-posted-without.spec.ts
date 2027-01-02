@@ -2,6 +2,7 @@
 // form stays with its text and says what is stored
 import { expect, holdWrites, type login, test } from '@tinycld/core/e2e-helpers'
 import { shown } from './helpers/book'
+import { setCustomer } from './helpers/elsewhere'
 import {
     backToList,
     fillEntry,
@@ -13,6 +14,7 @@ import {
     openSecondJournal,
     uniqueName,
 } from './helpers/journal'
+import { writtenLines } from './helpers/many'
 
 type Page = Parameters<typeof login>[0]
 type Context = ReturnType<Page['context']>
@@ -136,6 +138,34 @@ test('another person posts the draft between the presses: the changed form stays
     await expect(shown(page, 'entry-memo')).toHaveValue(`${memo} mine again`)
 })
 
+test('a lost post, then another party on a line: the same text does not end as posted', async ({
+    page,
+    context,
+    server,
+}) => {
+    const memo = uniqueName('Other party')
+    const writes = await holdWrites(page, { call: 'books.postEntry' })
+    const lines = writtenLines(page)
+    await openJournal(page)
+    await fillEntry(page, memo)
+    writes.start()
+    await shown(page, 'entry-post').click()
+    await writes.accept()
+    await writes.loseWrite()
+    writes.stop()
+    await expect(shown(page, 'entry-error-summary')).toContainText('did not answer')
+
+    await setCustomer(server, lines[0]?.id ?? '', memo)
+    const other = await elsewhere(context, memo)
+    await shown(other, 'entry-post').click()
+    await expect(shown(other, 'entry-read-only')).toBeVisible()
+    await other.close()
+
+    await shown(page, 'entry-post').click()
+    await expect(shown(page, 'entry-elsewhere')).toContainText(WITHOUT)
+    await expect(shown(page, 'entry-memo')).toHaveValue(memo)
+})
+
 for (const action of ['posts', 'deletes'] as const) {
     test(`another person ${action} the draft while text is not saved: the form stays until a choice`, async ({
         page,
@@ -160,6 +190,14 @@ for (const action of ['posts', 'deletes'] as const) {
         const said = action === 'posts' ? WITHOUT : /This draft was deleted/
         await expect(shown(page, 'entry-elsewhere')).toContainText(said)
         await expect(shown(page, 'entry-line-memo-0')).toHaveValue('not saved')
+        if (action === 'deletes') {
+            // Nothing can be saved, so there is no press that could answer with another text
+            await expect(page.getByTestId('entry-save-draft')).toHaveCount(0)
+            await expect(page.getByTestId('entry-post')).toHaveCount(0)
+            await shown(page, 'entry-line-memo-0').press('ControlOrMeta+Enter')
+            await shown(page, 'entry-line-memo-0').press('ControlOrMeta+s')
+            await expect(page.getByTestId('entry-error-summary')).toHaveCount(0)
+        }
         await shown(page, 'entry-elsewhere-open').click()
         if (action === 'posts') await expect(shown(page, 'entry-badge')).toHaveText('Posted')
         else await expect(shown(page, 'entries-screen')).toBeVisible()

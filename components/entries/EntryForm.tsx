@@ -182,12 +182,15 @@ export function EntryForm(props: EntryFormProps) {
     const { entryId, isPending, isLocked } = model
     const remove = entryId && onDelete ? () => onDelete(entryId) : undefined
     const unlessPending = (action?: () => void) => (isPending ? undefined : action)
+    // Nothing can be written to a draft that another person deleted, so it offers no save
+    const canSave = taken?.kind !== 'deleted'
+    const ifCanSave = (action?: () => void) => (canSave ? unlessPending(action) : undefined)
     useEntryFormKeys({
-        post: unlessPending(model.post),
-        postAndNew: unlessPending(model.postAndNew),
-        saveDraft: unlessPending(model.saveDraft),
+        post: ifCanSave(model.post),
+        postAndNew: ifCanSave(model.postAndNew),
+        saveDraft: ifCanSave(model.saveDraft),
         cancel: unlessPending(cancel),
-        deleteDraft: unlessPending(remove),
+        deleteDraft: ifCanSave(remove),
         addLine: isLocked ? undefined : actions.add,
     })
     return (
@@ -224,6 +227,7 @@ export function EntryForm(props: EntryFormProps) {
                 <EntryActionBar
                     isWide={isWide}
                     isPending={isPending}
+                    canSave={canSave}
                     onCancel={cancel}
                     onSaveDraft={model.saveDraft}
                     onPost={model.post}

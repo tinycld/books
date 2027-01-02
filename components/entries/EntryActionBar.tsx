@@ -6,6 +6,8 @@ import { View } from 'react-native'
 interface EntryActionBarProps {
     isWide: boolean
     isPending: boolean
+    /** False for a draft that another person deleted: only Cancel stays */
+    canSave: boolean
     onCancel: () => void
     onSaveDraft: () => void
     onPost: () => void
@@ -61,23 +63,11 @@ function MoreMenu({ isWide, onPostAndNew, onDelete }: EntryActionBarProps) {
     )
 }
 
-export function EntryActionBar(props: EntryActionBarProps) {
-    const { isWide, isPending } = props
-    const layout = isWide ? 'justify-end' : 'justify-between'
+function SaveButtons(props: EntryActionBarProps) {
+    const { isWide, isPending, canSave } = props
+    if (!canSave) return null
     return (
-        <View
-            testID="entry-actions"
-            className={`flex-row flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-2 ${layout}`}
-        >
-            <Button
-                testID="entry-cancel"
-                variant="outline"
-                className="min-h-11"
-                isDisabled={isPending}
-                onPress={props.onCancel}
-            >
-                <ButtonText>Cancel</ButtonText>
-            </Button>
+        <>
             <Button
                 testID="entry-save-draft"
                 variant="outline"
@@ -97,6 +87,28 @@ export function EntryActionBar(props: EntryActionBarProps) {
                 <ButtonText>Post</ButtonText>
             </Button>
             <MoreMenu {...props} />
+        </>
+    )
+}
+
+export function EntryActionBar(props: EntryActionBarProps) {
+    const { isWide, isPending } = props
+    const layout = isWide ? 'justify-end' : 'justify-between'
+    return (
+        <View
+            testID="entry-actions"
+            className={`flex-row flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-2 ${layout}`}
+        >
+            <Button
+                testID="entry-cancel"
+                variant="outline"
+                className="min-h-11"
+                isDisabled={isPending}
+                onPress={props.onCancel}
+            >
+                <ButtonText>Cancel</ButtonText>
+            </Button>
+            <SaveButtons {...props} />
         </View>
     )
 }

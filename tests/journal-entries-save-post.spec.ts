@@ -90,6 +90,19 @@ test('validation: fewer than two amount lines blocks Post', async ({ page }) => 
     )
 })
 
+test('validation: the message of an amount goes when the other side empties it', async ({
+    page,
+}) => {
+    await openJournal(page)
+    await openNewEntry(page)
+    await fillLine(page, 0, { account: ACCOUNTS.checking, debit: 'ten' })
+    await shown(page, 'entry-post').click()
+    await expect(shown(page, 'entry-line-error-0')).toContainText('Enter an amount like')
+    await fillLine(page, 0, { credit: '$10.00' })
+    await expect(shown(page, 'entry-line-debit-0')).toHaveValue('')
+    await expect(shown(page, 'entry-line-error-0')).toHaveCount(0)
+})
+
 test('validation: a bad entry date and an auto-reverse date not after the entry date show their errors', async ({
     page,
 }) => {

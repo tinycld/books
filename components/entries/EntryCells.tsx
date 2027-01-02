@@ -18,7 +18,7 @@ interface CellProps {
 }
 
 export function EntryCell({ index, lineId, column, actions, money, isLocked }: CellProps) {
-    const { control, setValue, getValues } = useFormContext<EntryFormValues>()
+    const { control, setValue, getValues, clearErrors } = useFormContext<EntryFormValues>()
     const color = useThemeColor('foreground')
     const placeholderColor = useThemeColor('field-placeholder')
     const { field, fieldState } = useController({ control, name: `lines.${index}.${column}` })
@@ -28,7 +28,11 @@ export function EntryCell({ index, lineId, column, actions, money, isLocked }: C
         field.onChange(text)
         const other = `lines.${index}.${column === 'debit' ? 'credit' : 'debit'}` as const
         // Only a side that has a text: a set tells the whole list of a change
-        if (isAmount && text.trim() !== '' && getValues(other) !== '') setValue(other, '')
+        if (isAmount && text.trim() !== '' && getValues(other) !== '') {
+            setValue(other, '')
+            // The message was about the text that is gone
+            clearErrors(other)
+        }
     }
     const onBlur = () => {
         if (isAmount) field.onChange(money.tidy(field.value))

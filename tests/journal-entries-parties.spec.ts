@@ -1,7 +1,7 @@
 // A line of the journal can name a customer or a vendor. The form does not show it yet, and must not lose it
-import { randomUUID } from 'node:crypto'
-import { expect, type login, newUserId, ownerOf, test } from '@tinycld/core/e2e-helpers'
+import { expect, type login, test } from '@tinycld/core/e2e-helpers'
 import { shown } from './helpers/book'
+import { setCustomer } from './helpers/elsewhere'
 import {
     backToList,
     findItem,
@@ -40,33 +40,7 @@ test('a save and a correction keep the customer of a line', async ({ page, serve
     await openJournal(page)
     await makeDraft(page, memo)
     const [first = ''] = lines
-    const line = await server.records.get('books/journal_lines', first)
-    const customer = newUserId()
-    const entry = String(line?.entry)
-    const stored = await server.records.get('books/journal_entries', entry)
-    const auth = await ownerOf(server)
-    // raw write: no screen sets the customer of a line yet. A write of a line names the revision of its entry
-    const response = await auth.fetch('/api/ferrobase/v1/records/write', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
-        body: JSON.stringify({
-            ops: [
-                {
-                    op: 'insert',
-                    collection: 'books/customers',
-                    row: { id: customer, book: line?.book, display_name: memo },
-                },
-                { op: 'update', collection: 'books/journal_lines', id: first, set: { customer } },
-                {
-                    op: 'update',
-                    collection: 'books/journal_entries',
-                    id: entry,
-                    set: { seen: stored?.revision },
-                },
-            ],
-        }),
-    })
-    expect(response.status, await response.text()).toBe(200)
+    const customer = await setCustomer(server, first, memo)
     const customerOf = async (id: string) =>
         (await server.records.get('books/journal_lines', id))?.customer
 

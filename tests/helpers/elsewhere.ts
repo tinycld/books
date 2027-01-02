@@ -25,6 +25,38 @@ function callAs(server: TestServer, token: string, name: string, args: unknown) 
     }).finally(() => socket.close())
 }
 
+/** A new customer on a line of a draft. */
+export async function setCustomer(server: TestServer, lineId: string, name: string) {
+    const line = await server.records.get('books/journal_lines', lineId)
+    const entry = String(line?.entry)
+    const stored = await server.records.get('books/journal_entries', entry)
+    const auth = await ownerOf(server)
+    const customer = newUserId()
+    // raw write: no screen sets the customer of a line yet. A write of a line names the revision of its entry
+    const response = await auth.fetch('/api/ferrobase/v1/records/write', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+        body: JSON.stringify({
+            ops: [
+                {
+                    op: 'insert',
+                    collection: 'books/customers',
+                    row: { id: customer, book: line?.book, display_name: name },
+                },
+                { op: 'update', collection: 'books/journal_lines', id: lineId, set: { customer } },
+                {
+                    op: 'update',
+                    collection: 'books/journal_entries',
+                    id: entry,
+                    set: { seen: stored?.revision },
+                },
+            ],
+        }),
+    })
+    expect(response.status, await response.text()).toBe(200)
+    return customer
+}
+
 export interface Posting {
     debit: string
     credit: string

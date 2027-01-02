@@ -117,7 +117,7 @@ export async function longDraft(
 
 /** Collects the lines that this page writes from now on, for `longDraft`. Call it before the save of an entry. */
 export function writtenLines(page: Page) {
-    const lines: LineSeed[] = []
+    const lines: (LineSeed & { id: string })[] = []
     page.on('websocket', socket => {
         socket.on('framesent', ({ payload }) => {
             const frame = JSON.parse(String(payload))
